@@ -100,6 +100,8 @@ type UseChatSessionStateArgs = {
   ws: WebSocket | null;
   sendMessage: (message: unknown) => void;
   externalMessageUpdate?: number;
+  /** Split view: the Claude CLI in the terminal owns the session and nothing streams here, so the transcript file is the only source. */
+  terminalOwned?: boolean;
   newSessionTrigger?: number;
   processingSessions?: SessionActivityMap;
   onSessionIdle?: MarkSessionIdle;
@@ -200,6 +202,7 @@ export function useChatSessionState({
   ws,
   sendMessage,
   externalMessageUpdate,
+  terminalOwned = false,
   newSessionTrigger,
   processingSessions,
   onSessionIdle,
@@ -831,8 +834,9 @@ export function useChatSessionState({
 
     const reloadExternalMessages = async () => {
       try {
-        // Skip store refresh during active streaming
-        if (!isProcessing) {
+        // Skip store refresh during active streaming. A terminal-owned
+        // session streams nothing here: its file is reloaded as it grows.
+        if (!isProcessing || terminalOwned) {
           const shouldStickToBottom = isActiveRef.current && isNearBottom();
           await requestLatestMessages(selectedSession.id);
 
@@ -857,6 +861,7 @@ export function useChatSessionState({
     selectedProject,
     selectedSession,
     isProcessing,
+    terminalOwned,
   ]);
 
   // Search navigation target

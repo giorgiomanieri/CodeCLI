@@ -30,6 +30,7 @@ import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState'
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
+import { useTerminalToolStatus } from '@/modules/chat/hooks/useTerminalToolStatus';
 import {
   useProcessingSessions,
   useSessionProtectionActions,
@@ -163,6 +164,7 @@ function ChatInterface({
     requestLatestMessages,
   } = useChatSessionState({
     isActive,
+    terminalOwned: Boolean(terminalInput),
     selectedProject,
     selectedSession,
     ws,
@@ -388,6 +390,11 @@ function ChatInterface({
     sessionId: selectedSession?.id || currentSessionId || null,
     externalMessageUpdate,
   });
+  // Split view: the tool the terminal runs, shown in the status line when no chat run is.
+  const { activity: terminalToolActivity, report: reportTerminalToolStatus } = useTerminalToolStatus({
+    sessionId: selectedSession?.id || currentSessionId || null,
+  });
+  const displayedActivity = sessionActivity ?? terminalToolActivity;
 
   useChatRealtimeHandlers({
     isActive,
@@ -411,6 +418,7 @@ function ChatInterface({
     sessionStore,
     onSteerOutcome: handleSteerOutcome,
     onTerminalAttention: reportTerminalAttention,
+    onTerminalToolStatus: reportTerminalToolStatus,
   });
 
   // Lets other modules (the quick settings Commands tab) hand text to the
@@ -610,7 +618,7 @@ function ChatInterface({
   // Mirrors ChatComposer's own visibility check so the message pane can
   // reserve enough bottom space to keep the floating status tab from
   // overlapping the last message.
-  const hasActivityIndicator = Boolean(sessionActivity && pendingPermissionRequests.length === 0);
+  const hasActivityIndicator = Boolean(displayedActivity && pendingPermissionRequests.length === 0);
 
   const selectedProviderLabel =
     provider === 'cursor'
@@ -734,7 +742,7 @@ function ChatInterface({
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
-          activity={sessionActivity}
+          activity={displayedActivity}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           canAbortSession={canAbortSession}

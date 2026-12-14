@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { createToolActivityTracker, type ToolActivityTimers } from './claude-hooks.tool-activity.js';
+
 /** A chat WebSocket as the registry sees it: only what it needs to send. */
 export type WatcherClient = { readyState: number; send(data: string): void };
 
@@ -32,10 +34,19 @@ const OPEN_STATE = 1;
  * permission requests that Claude Code hooks are waiting on. One instance per
  * server (`claudeHooksRegistry`); tests build their own.
  */
-export function createClaudeHooksRegistry() {
+export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers } = {}) {
   // Each client watches at most one session.
   const watchedSession = new Map<WatcherClient, string>();
   const pending = new Map<string, PendingPermission>();
+
+  function sendToWatchers(sessionId: string, payload: unknown): void {
+    const data = JSON.stringify(payload);
+    for (const [client, watched] of watchedSession) {
+      if (watched === sessionId && client.readyState === OPEN_STATE) client.send(data);
+    }
+  }
+
+  const tools = createToolActivityTracker({ send: sendToWatchers, timers: options.timers });
 
   function hasWatcher(sessionId: string): boolean {
     for (const [client, watched] of watchedSession) {
@@ -48,6 +59,7 @@ export function createClaudeHooksRegistry() {
   // no output and Claude Code shows its usual prompt in the terminal.
   function releaseIfUnwatched(sessionId: string | undefined): void {
     if (!sessionId || hasWatcher(sessionId)) return;
+    tools.endSession(sessionId, { notify: false });
     for (const entry of [...pending.values()]) {
       if (entry.sessionId === sessionId) entry.settle(null);
     }
@@ -72,12 +84,21 @@ export function createClaudeHooksRegistry() {
       releaseIfUnwatched(previous);
     },
     hasWatcher,
-    sendToWatchers(sessionId: string, payload: unknown): void {
-      const data = JSON.stringify(payload);
-      for (const [client, watched] of watchedSession) {
-        if (watched === sessionId && client.readyState === OPEN_STATE) client.send(data);
-      }
+    sendToWatchers,
+    /** PreToolUse in a watched terminal: its status line names the tool and counts its seconds. */
+    toolStarted(sessionId: string, toolUseId: string, toolName: string): void {
+      if (hasWatcher(sessionId)) tools.toolStarted(sessionId, toolUseId, toolName);
     },
+    /** PostToolUse / PostToolUseFailure: the tool is done. */
+    toolFinished(sessionId: string, toolUseId: string): void {
+      if (hasWatcher(sessionId)) tools.toolFinished(sessionId, toolUseId);
+    },
+    /** Stop, StopFailure, SessionEnd or the terminal's exit: no tool is running any more. */
+    endToolActivity(sessionId: string): void {
+      tools.endSession(sessionId);
+    },
+    openToolCount: tools.openToolCount,
+    hasToolTicker: tools.hasTicker,
     openPermission(req: { sessionId: string; toolName: string; input: unknown }): {
       requestId: string;
       decision: Promise<HookDecision | null>;

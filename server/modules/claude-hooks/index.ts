@@ -7,6 +7,6 @@ export {
   removeClaudeHooksDescriptor,
   writeClaudeHooksDescriptor,
 } from './claude-hooks.token.js';
-export { getHookStatus, installHooks, uninstallHooks } from './claude-hooks.installer.js';
+export { getHookStatus, installHooks, uninstallHooks, upgradeInstalledHooks } from './claude-hooks.installer.js';
 export { createClaudeHooksSettingsRouter } from './claude-hooks.settings.routes.js';
 export { handleHookPermissionResponse, handleTerminalHooksWatch } from './claude-hooks.websocket.js';

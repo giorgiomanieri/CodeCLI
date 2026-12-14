@@ -7,10 +7,19 @@ import { findApplicationRoot, getModuleDirectory, resolveClaudeUserSettingsPath 
 /** Substring that identifies the hook entries this app wrote. */
 export const HOOK_MARKER = 'cloudcli-claude-hook';
 
-const HOOK_EVENTS = [
+// The tool-activity events only report which tool runs to the chat's status
+// line: `async` lets Claude Code run them in the background, so they never
+// hold the tool or the turn (hook-cli also gives up after 1 s).
+const HOOK_EVENTS: ReadonlyArray<{ event: string; timeout: number; async?: true }> = [
   { event: 'Notification', timeout: 10 },
   { event: 'PermissionRequest', timeout: 600 },
-] as const;
+  { event: 'PreToolUse', timeout: 5, async: true },
+  { event: 'PostToolUse', timeout: 5, async: true },
+  { event: 'PostToolUseFailure', timeout: 5, async: true },
+  { event: 'Stop', timeout: 5, async: true },
+  { event: 'StopFailure', timeout: 5, async: true },
+  { event: 'SessionEnd', timeout: 5, async: true },
+];
 
 type JsonObject = Record<string, unknown>;
 
@@ -136,11 +145,34 @@ export async function installHooks(
   const { settings, existed } = await readSettings(settingsPath);
   const command = buildCommand(options.hookCliPath ?? resolveHookCliPath());
   const hooks = { ...hooksOf(settings) };
-  for (const { event, timeout } of HOOK_EVENTS) {
+  for (const { event, timeout, async } of HOOK_EVENTS) {
     const others = Array.isArray(hooks[event]) ? (hooks[event] as unknown[]).filter((entry) => !isOurEntry(entry)) : [];
-    hooks[event] = [...others, { matcher: '*', hooks: [{ type: 'command', command, timeout }] }];
+    hooks[event] = [...others, { matcher: '*', hooks: [{ type: 'command', command, timeout, ...(async ? { async } : {}) }] }];
   }
   await writeSettings(settingsPath, { ...settings, hooks }, existed);
+}
+
+/**
+ * Run at server start: an installation made by an older CloudCLI has our
+ * entries for some events but not for the ones added since (the tool-activity
+ * hooks). Reinstalling gives it every event. Nothing is written when the hooks
+ * are complete, were never installed or were removed, or the file is not
+ * readable JSON. True when the settings were rewritten.
+ */
+export async function upgradeInstalledHooks(settingsPath: string = resolveClaudeUserSettingsPath()): Promise<boolean> {
+  let settings: JsonObject;
+  try {
+    ({ settings } = await readSettings(settingsPath));
+  } catch {
+    return false;
+  }
+  const hooks = hooksOf(settings);
+  const hasOurs = ({ event }: { event: string }) => Array.isArray(hooks[event]) && (hooks[event] as unknown[]).some(isOurEntry);
+  if (!HOOK_EVENTS.some(hasOurs) || HOOK_EVENTS.every(hasOurs)) {
+    return false;
+  }
+  await installHooks(settingsPath);
+  return true;
 }
 
 export async function uninstallHooks(settingsPath: string = resolveClaudeUserSettingsPath()): Promise<void> {

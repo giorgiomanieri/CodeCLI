@@ -60,6 +60,8 @@ type UseChatRealtimeHandlersArgs = {
   onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome) => void;
   /** Split view: a Claude Code `Notification` hook alert for the viewed session (`terminal_attention`). */
   onTerminalAttention?: (attention: TerminalAttention) => void;
+  /** Split view: the tool the terminal runs, from its hooks' `status` frames ('' when none). */
+  onTerminalToolStatus?: (sessionId: string, text: string) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -97,6 +99,7 @@ export function useChatRealtimeHandlers({
   sessionStore,
   onSteerOutcome,
   onTerminalAttention,
+  onTerminalToolStatus,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -469,7 +472,12 @@ export function useChatRealtimeHandlers({
         }
 
         case 'status': {
-          if (msg.text === 'token_budget' && msg.tokenBudget) {
+          if (isTerminalHookRequest({ context: msg.context })) {
+            // The terminal's tool, not a chat run: it never marks the session busy.
+            if (sid && sid === activeViewSessionId) {
+              onTerminalToolStatus?.(sid, typeof msg.text === 'string' ? msg.text : '');
+            }
+          } else if (msg.text === 'token_budget' && msg.tokenBudget) {
             // The counter shows the viewed session's context; budgets from
             // other concurrently running sessions must not overwrite it.
             if (sid === activeViewSessionId) {
@@ -535,5 +543,6 @@ export function useChatRealtimeHandlers({
     sessionStore,
     onSteerOutcome,
     onTerminalAttention,
+    onTerminalToolStatus,
   ]);
 }

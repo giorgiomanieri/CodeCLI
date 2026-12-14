@@ -810,14 +810,15 @@ export function useProjectsState({
       // The transcript of the currently viewed session changed on disk while
       // no run is active here (e.g. edited from another client or the CLI):
       // signal the chat view to reload its messages.
+      // A busy session is signalled too: the chat view skips the reload
+      // while a run streams to it, but a terminal-owned session (split view)
+      // has no stream and shows its replies only through this reload.
       const currentSelectedSession = selectedSessionRef.current;
-      if (
-        currentSelectedSession
-        && upsert.sessionId === currentSelectedSession.id
-        && !isSessionProcessing(upsert.sessionId)
-      ) {
+      const isViewed = Boolean(currentSelectedSession) && upsert.sessionId === currentSelectedSession?.id;
+      if (isViewed) {
         setExternalMessageUpdate((prev) => prev + 1);
-      } else {
+      }
+      if (!isViewed || isSessionProcessing(upsert.sessionId)) {
         markSessionAttention(upsert.sessionId);
       }
 

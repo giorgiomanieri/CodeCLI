@@ -83,3 +83,44 @@ test('hook-cli: no decision, no server, network error, bad stdin or other events
   assert.equal(await runHook(JSON.stringify({ hook_event_name: 'Stop' }), deps({ decision: { behavior: 'allow' } })), '');
   assert.equal(await runHook(permission, deps({ decision: { behavior: 'maybe' } })), '');
 });
+
+const preToolUse = JSON.stringify({
+  hook_event_name: 'PreToolUse',
+  session_id: 's',
+  tool_name: 'Bash',
+  tool_use_id: 'toolu_1',
+  tool_input: { command: 'x'.repeat(10000) },
+});
+const postToolUse = JSON.stringify({
+  hook_event_name: 'PostToolUse',
+  session_id: 's',
+  tool_name: 'Bash',
+  tool_use_id: 'toolu_1',
+  tool_input: { command: 'x' },
+  tool_response: { stdout: 'y'.repeat(10000) },
+});
+
+test('hook-cli: tool-activity hooks post a trimmed body with a 1 s timeout and print nothing', async () => {
+  for (const [input, event] of [[preToolUse, 'PreToolUse'], [postToolUse, 'PostToolUse']] as const) {
+    const calls: any[] = [];
+    // Even an answer that looks like a decision is never printed: these hooks only report.
+    assert.equal(await runHook(input, deps({ decision: { behavior: 'allow' } }, calls)), '');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'http://127.0.0.1:3001/api/claude-hooks/tool-activity');
+    assert.equal(calls[0].timeoutMs, 1000);
+    assert.deepEqual(calls[0].body, { hook_event_name: event, session_id: 's', tool_name: 'Bash', tool_use_id: 'toolu_1' });
+  }
+  for (const event of ['PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd']) {
+    const calls: any[] = [];
+    assert.equal(await runHook(JSON.stringify({ hook_event_name: event, session_id: 's' }), deps(null, calls)), '');
+    assert.equal(calls[0].url, 'http://127.0.0.1:3001/api/claude-hooks/tool-activity');
+  }
+});
+
+test('hook-cli: tool-activity hooks print nothing when the server is off, slow or the run is CloudCLI\'s own', async () => {
+  assert.equal(await runHook(preToolUse, deps(new Error('The operation was aborted due to timeout'))), '');
+  assert.equal(await runHook(preToolUse, { ...deps(null), readDescriptor: async () => null }), '');
+  const calls: any[] = [];
+  assert.equal(await runHook(preToolUse, deps(null, calls), { CLOUDCLI_SDK_RUN: '1' }), '');
+  assert.equal(calls.length, 0);
+});

@@ -54,7 +54,7 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
-import { claudeHooksRegistry, createClaudeHooksRouter, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
+import { claudeHooksRegistry, createClaudeHooksRouter, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, sessionsDb } from './modules/database/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
@@ -125,6 +125,10 @@ createWebSocketServer(server, {
         },
         transcriptExists: (providerSessionId, projectPath) =>
             claudeTranscriptExists(providerSessionId, projectPath),
+        // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
+        onPtyExit: (sessionId) => {
+            if (sessionId) claudeHooksRegistry.endToolActivity(sessionId);
+        },
     },
     getPluginPort,
 });
@@ -402,6 +406,10 @@ async function startServer() {
             const appInstallPath = APP_ROOT;
             await writeClaudeHooksDescriptor(Number(SERVER_PORT)).catch((error) => {
                 console.warn('[WARN] Could not write Claude hooks descriptor:', error.message);
+            });
+            // Hooks installed by an older CloudCLI get the events added since.
+            await upgradeInstalledHooks().catch((error) => {
+                console.warn('[WARN] Could not upgrade the Claude Code hooks:', error.message);
             });
             await writeLocalServerMarker().catch((error) => {
                 console.warn('[WARN] Could not write local server marker:', error.message);

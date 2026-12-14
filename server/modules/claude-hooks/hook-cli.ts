@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * `cloudcli-claude-hook`: the command Claude Code runs for its Notification and
- * PermissionRequest hooks (installed by claude-hooks.installer.ts). It hands
- * the hook input to the local CloudCLI server, which shows it in the chat of
- * the session in split view.
+ * `cloudcli-claude-hook`: the command Claude Code runs for its Notification,
+ * PermissionRequest and tool-activity hooks (installed by
+ * claude-hooks.installer.ts). It hands the hook input to the local CloudCLI
+ * server, which shows it in the chat of the session in split view.
  *
  * It never decides on its own: whenever no answer comes back (server off, no
  * one watching, an error, a timeout) it prints nothing and exits 0, so Claude
@@ -35,6 +35,18 @@ export function isProcessAlive(pid: number): boolean {
 
 export const NOTIFICATION_TIMEOUT_MS = 2000;
 export const PERMISSION_TIMEOUT_MS = 590000;
+/** Tool-activity hooks only report: a slow server must never hold the tool. */
+export const TOOL_ACTIVITY_TIMEOUT_MS = 1000;
+
+/** Hooks that tell the chat which tool runs; they never print a decision. */
+export const TOOL_ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
+  'PreToolUse',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'Stop',
+  'StopFailure',
+  'SessionEnd',
+]);
 
 function decisionOutput(answer: unknown): string {
   const decision = (answer as { decision?: unknown } | null)?.decision as Record<string, unknown> | null | undefined;
@@ -64,7 +76,8 @@ export async function runHook(
   try {
     const input = JSON.parse(stdinText) as Record<string, unknown>;
     const event = input?.hook_event_name;
-    if (event !== 'Notification' && event !== 'PermissionRequest') return '';
+    const isToolActivity = typeof event === 'string' && TOOL_ACTIVITY_EVENTS.has(event);
+    if (event !== 'Notification' && event !== 'PermissionRequest' && !isToolActivity) return '';
 
     const descriptor = await deps.readDescriptor();
     if (!descriptor) return '';
@@ -73,6 +86,17 @@ export async function runHook(
     if (typeof descriptor.pid === 'number' && deps.isProcessAlive && !deps.isProcessAlive(descriptor.pid)) return '';
     const base = `http://127.0.0.1:${descriptor.port}/api/claude-hooks`;
 
+    if (isToolActivity) {
+      // Only what the status line needs: tool_input and tool_response can be large.
+      const body = {
+        hook_event_name: event,
+        session_id: input.session_id,
+        tool_name: input.tool_name,
+        tool_use_id: input.tool_use_id,
+      };
+      await deps.post(`${base}/tool-activity`, body, descriptor.token, TOOL_ACTIVITY_TIMEOUT_MS);
+      return '';
+    }
     if (event === 'Notification') {
       await deps.post(`${base}/notification`, input, descriptor.token, NOTIFICATION_TIMEOUT_MS);
       return '';

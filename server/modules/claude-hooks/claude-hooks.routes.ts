@@ -21,7 +21,8 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /**
  * `/api/claude-hooks`: called by the `cloudcli-claude-hook` script that
- * Claude Code runs for its Notification and PermissionRequest hooks. Loopback
+ * Claude Code runs for its Notification, PermissionRequest and tool-activity
+ * hooks. Loopback
  * only, guarded by the local hook token rather than the user's session.
  */
 export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
@@ -53,6 +54,25 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
       });
     }
     res.status(204).end();
+  });
+
+  // PreToolUse / PostToolUse / PostToolUseFailure / Stop / StopFailure /
+  // SessionEnd: answered at once and never with a decision, so the tool is
+  // never held. The registry keeps the watched session's status line.
+  router.post('/tool-activity', (req, res) => {
+    res.status(204).end();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const sessionId = deps.resolveAppSessionId(str(body.session_id));
+    if (!sessionId) return;
+    const event = str(body.hook_event_name);
+    const toolUseId = str(body.tool_use_id);
+    if (event === 'PreToolUse') {
+      if (toolUseId) deps.registry.toolStarted(sessionId, toolUseId, str(body.tool_name) || 'Tool');
+    } else if (event === 'PostToolUse' || event === 'PostToolUseFailure') {
+      if (toolUseId) deps.registry.toolFinished(sessionId, toolUseId);
+    } else if (event === 'Stop' || event === 'StopFailure' || event === 'SessionEnd') {
+      deps.registry.endToolActivity(sessionId);
+    }
   });
 
   router.post('/permission-request', async (req, res) => {

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { getHookStatus, installHooks, uninstallHooks } from '../claude-hooks.installer.js';
+import { getHookStatus, installHooks, uninstallHooks, upgradeInstalledHooks } from '../claude-hooks.installer.js';
 
 const MARKER = 'cloudcli-claude-hook';
 
@@ -48,7 +48,8 @@ test('claude-hooks installer: install keeps other keys and other hooks untouched
     const json = await readJson(settingsPath);
     assert.equal(json.model, 'opus');
     assert.deepEqual(json.permissions, original.permissions);
-    assert.deepEqual(json.hooks.PreToolUse, [other]);
+    assert.equal(json.hooks.PreToolUse.length, 2);
+    assert.deepEqual(json.hooks.PreToolUse[0], other);
     assert.equal(json.hooks.Notification.length, 2);
     assert.deepEqual(json.hooks.Notification[0], other);
     assert.equal(json.hooks.PermissionRequest.length, 1);
@@ -124,5 +125,55 @@ test('claude-hooks installer: status needs both events', async () => {
     delete json.hooks.PermissionRequest;
     await writeFile(settingsPath, JSON.stringify(json));
     assert.deepEqual(await getHookStatus(settingsPath), { installed: false });
+  });
+});
+
+const TOOL_ACTIVITY_EVENTS = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd'];
+
+test('claude-hooks installer: tool-activity hooks are async with a short timeout', async () => {
+  await withTemp(async (settingsPath) => {
+    await installHooks(settingsPath);
+    const json = await readJson(settingsPath);
+    for (const event of TOOL_ACTIVITY_EVENTS) {
+      assert.equal(json.hooks[event].length, 1, event);
+      const hook = json.hooks[event][0].hooks[0];
+      assert.equal(hook.async, true, event);
+      assert.equal(hook.timeout, 5, event);
+      assert.ok(hook.command.includes(MARKER), event);
+    }
+    // The permission hook still waits for the answer.
+    assert.equal(json.hooks.PermissionRequest[0].hooks[0].async, undefined);
+  });
+});
+
+test('claude-hooks installer: upgrade adds the new events to an older installation only', async () => {
+  await withTemp(async (settingsPath) => {
+    const other = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
+    await installHooks(settingsPath);
+    const json = await readJson(settingsPath);
+    // What an older CloudCLI wrote: Notification and PermissionRequest only, beside a hook of the user's.
+    for (const event of TOOL_ACTIVITY_EVENTS) delete json.hooks[event];
+    json.hooks.PreToolUse = [other];
+    await writeFile(settingsPath, JSON.stringify(json));
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: false });
+
+    assert.equal(await upgradeInstalledHooks(settingsPath), true);
+    const upgraded = await readJson(settingsPath);
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: true });
+    assert.deepEqual(upgraded.hooks.PreToolUse[0], other);
+    assert.equal(upgraded.hooks.Notification.length, 1);
+    assert.equal(await upgradeInstalledHooks(settingsPath), false, 'a complete installation is left alone');
+  });
+});
+
+test('claude-hooks installer: upgrade never installs where the user has no CloudCLI hooks', async () => {
+  await withTemp(async (settingsPath) => {
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
+    assert.equal(await exists(settingsPath), false);
+    await writeFile(settingsPath, '{"model":"opus"}');
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
+    assert.equal(await readFile(settingsPath, 'utf8'), '{"model":"opus"}');
+    await writeFile(settingsPath, '{ bad');
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
   });
 });

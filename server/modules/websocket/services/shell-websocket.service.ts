@@ -133,6 +133,8 @@ type ShellWebSocketDependencies = {
    * a Claude session is always resumed, as before preassigned ids existed.
    */
   transcriptExists?: (providerSessionId: string, projectPath: string) => boolean;
+  /** Called with the app session id when a terminal's process exits. */
+  onPtyExit?: (sessionId: string | null) => void;
 };
 
 // `claude --session-id` takes only a UUID; any other stored id is resumed.
@@ -888,6 +890,7 @@ export function handleShellConnection(
             clearTimeout(session.timeoutId);
           }
 
+          dependencies.onPtyExit?.(sessionId);
           ptySessionsMap.delete(ptySessionKey);
           shellProcess = null;
         });

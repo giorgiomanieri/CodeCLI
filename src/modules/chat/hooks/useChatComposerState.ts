@@ -1410,10 +1410,8 @@ export function useChatComposerState({
           refuse('input.terminalReadOnly');
           return;
         }
-        if (isLoading) {
-          refuse('input.terminalBusy');
-          return;
-        }
+        // No busy check: the CLI queues what is typed while it works, as it
+        // does when the person types in the terminal itself.
         if (!terminalInput.bridge.isReady()) {
           refuse('input.terminalNotReady');
           return;

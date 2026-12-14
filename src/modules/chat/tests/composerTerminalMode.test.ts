@@ -202,18 +202,16 @@ test('outside split view the composer keeps the existing chat.send path', async 
   assert.equal(sent.filter((message) => message.type === 'chat.send').length, 1);
 });
 
-test('a chat run in flight blocks terminal sends', async () => {
+test('a busy session still sends to the terminal, which queues it as the CLI does', async () => {
   const bridge = createFakeBridge(true);
-  const { view, sent, messages } = renderComposer({ terminalInput: { bridge, enabled: true }, isLoading: true });
+  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true }, isLoading: true });
   await act(async () => { view.result.current.setInput('ciao'); });
 
   await submit(view);
   await flushEnter();
 
-  assert.deepEqual(bridge.written, []);
-  assert.deepEqual(sent, [], 'nothing is queued or steered into the chat run either');
-  assert.equal(view.result.current.input, 'ciao');
-  assert.ok(messages.some((message) => message.type === 'error'));
+  assert.ok(bridge.written.join('').includes('ciao'), 'the text reaches the terminal');
+  assert.equal(sent.filter((message) => message.type === 'chat.send').length, 0, 'no chat turn is started');
 });
 
 test('/btw goes to the side questions panel, never to the terminal', async () => {
