@@ -4,6 +4,15 @@
  */
 const ERROR_LOG_LINES = 20;
 
+/** Chiudere la finestra la nasconde (l'app resta nel tray); si chiude davvero solo uscendo. */
+export function decideWindowClose({ quitRequested }) {
+  return quitRequested ? 'close' : 'hide';
+}
+
+function logAsyncError(error) {
+  console.error('[Startup] errore:', error?.message || error);
+}
+
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -35,9 +44,9 @@ export async function runStartup({ localServer, showUrl, showError, createSuperv
   const supervisor = createSupervisor({
     onState: (state) => {
       if (state.status === 'ok' && state.url) {
-        void Promise.resolve(showUrl(state.url, { reload: true })).catch(() => {});
+        void Promise.resolve(showUrl(state.url, { reload: true })).catch(logAsyncError);
       } else if (state.status === 'failed') {
-        void Promise.resolve(fail('Il server non risponde e non è stato possibile riavviarlo.')).catch(() => {});
+        void Promise.resolve(fail('Il server non risponde e non è stato possibile riavviarlo.')).catch(logAsyncError);
       }
     },
   });

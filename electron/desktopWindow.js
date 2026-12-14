@@ -319,6 +319,13 @@ export class DesktopWindowManager {
       this.viewHost.resizeActiveView();
     });
 
+    this.mainWindow.on('close', (event) => {
+      if (this.actions.shouldHideOnClose?.()) {
+        event.preventDefault();
+        this.mainWindow.hide();
+      }
+    });
+
     this.mainWindow.on('closed', () => {
       this.viewHost.clear();
       this.mainWindow = null;

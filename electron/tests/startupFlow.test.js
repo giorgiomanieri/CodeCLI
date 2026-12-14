@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { runStartup } from '../startup/flow.js';
+import { decideWindowClose, runStartup } from '../startup/flow.js';
 
 function makeHarness({ ensure, logs = [] } = {}) {
   const calls = { urls: [], errors: [], started: 0 };
@@ -81,6 +81,11 @@ test('supervisorOkAfterRestartReloadsWindow', async () => {
   await flush();
   assert.equal(calls.errors.length, 0);
   assert.deepEqual(calls.urls[1], { url: 'http://localhost:3002', options: { reload: true } });
+});
+
+test('closingWindowHidesItUnlessQuitting', () => {
+  assert.equal(decideWindowClose({ quitRequested: false }), 'hide');
+  assert.equal(decideWindowClose({ quitRequested: true }), 'close');
 });
 
 test('supervisorOkWithoutRestartDoesNotReload', async () => {

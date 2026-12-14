@@ -6,7 +6,7 @@ import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
-import { runStartup } from './startup/flow.js';
+import { decideWindowClose, runStartup } from './startup/flow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,6 +22,7 @@ let desktopWindow = null;
 let localServer = null;
 let desktopNotifications = null;
 let isQuitting = false;
+let quitRequested = false;
 let supervisor = null;
 let startupError = null;
 // Stato mostrato nel tray: parte da 'restarting' finché il server non è pronto.
@@ -167,9 +168,14 @@ async function restartServer() {
   setServerStatus('restarting');
   try {
     const url = await localServer.restartOwnedServer();
-    supervisor?.resetFailures();
-    await showStartupUrl(url, { reload: true });
-    setServerStatus('ok');
+    if (supervisor) {
+      supervisor.resetFailures();
+      await showStartupUrl(url, { reload: true });
+      setServerStatus('ok');
+    } else {
+      // L'avvio era fallito: ora che il server è su, lo si mette sotto supervisione.
+      await startServer();
+    }
   } catch (error) {
     setServerStatus('failed');
     throw error;
@@ -373,6 +379,7 @@ function registerAppEvents() {
   });
 
   app.on('before-quit', () => {
+    quitRequested = true;
     desktopNotifications?.stop();
     supervisor?.stop();
   });
@@ -389,11 +396,6 @@ function registerAppEvents() {
     void localServer.shutdownOwnedServer().finally(() => app.quit());
   });
 
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      app.quit();
-    }
-  });
 }
 
 async function createDesktopWindow({ showWindow = true } = {}) {
@@ -422,6 +424,7 @@ async function createDesktopWindow({ showWindow = true } = {}) {
         )),
         quit: () => app.quit(),
       },
+      shouldHideOnClose: () => decideWindowClose({ quitRequested }) === 'hide',
       copyDiagnostics,
       getActiveTarget: () => activeTarget,
       openLocalInDesktop,
