@@ -21,6 +21,17 @@ const MIN_INIT_ROWS = 5;
 const DEFAULT_INIT_COLS = 120;
 const DEFAULT_INIT_ROWS = 30;
 const PROCESS_EXIT_REGEX = /Process exited with code (\d+)/;
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 30_000;
+
+/**
+ * The wait before reconnecting after the `attempt`-th failure in a row: 1 s, doubling up to
+ * 30 s, give or take 20 % so many Shells (bridge, panel, devices) do not retry in step.
+ */
+export function reconnectDelayMs(attempt: number, random: () => number = Math.random): number {
+  const step = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.max(0, attempt));
+  return Math.min(RECONNECT_MAX_MS, Math.round(step * (0.8 + 0.4 * random())));
+}
 
 /**
  * Whether a process runs in the pty after this frame. An open socket is not
@@ -104,6 +115,34 @@ export function useShellConnection({
   const connectingRef = useRef(false);
   const forceRestartOnInitRef = useRef(false);
   const suppressAutoConnectRef = useRef(false);
+  // A closed socket the person did not ask for: the next automatic connect waits (backoff).
+  const [isWaitingToReconnect, setIsWaitingToReconnect] = useState(false);
+  const reconnectAttemptRef = useRef(0);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const intentionalCloseRef = useRef(false);
+
+  const scheduleReconnect = useCallback(() => {
+    if (reconnectTimerRef.current !== null) return;
+    const delay = reconnectDelayMs(reconnectAttemptRef.current);
+    reconnectAttemptRef.current += 1;
+    setIsWaitingToReconnect(true);
+    reconnectTimerRef.current = window.setTimeout(() => {
+      reconnectTimerRef.current = null;
+      setIsWaitingToReconnect(false);
+    }, delay);
+  }, []);
+
+  const cancelReconnectWait = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    setIsWaitingToReconnect(false);
+  }, []);
+
+  useEffect(() => () => {
+    if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
+  }, []);
 
   const handleProcessCompletion = useCallback(
     (output: string) => {
@@ -185,6 +224,7 @@ export function useShellConnection({
         }
 
         connectingRef.current = true;
+        intentionalCloseRef.current = false;
 
         const socket = new WebSocket(wsUrl);
         wsRef.current = socket;
@@ -193,6 +233,7 @@ export function useShellConnection({
           setIsConnected(true);
           setIsConnecting(false);
           connectingRef.current = false;
+          reconnectAttemptRef.current = 0;
 
           window.setTimeout(() => {
             const currentTerminal = terminalRef.current;
@@ -251,6 +292,11 @@ export function useShellConnection({
           setClaudeLaunchColorScheme(null);
           connectingRef.current = false;
           clearTerminalScreen();
+          if (intentionalCloseRef.current) {
+            intentionalCloseRef.current = false;
+          } else {
+            scheduleReconnect();
+          }
         };
 
         socket.onerror = () => {
@@ -258,6 +304,7 @@ export function useShellConnection({
           setIsPtyLive(false);
           setIsConnecting(false);
           connectingRef.current = false;
+          if (!intentionalCloseRef.current) scheduleReconnect();
         };
       } catch {
         setIsConnected(false);
@@ -278,6 +325,7 @@ export function useShellConnection({
       isPlainShellRef,
       role,
       isVisibleRef,
+      scheduleReconnect,
       selectedProjectRef,
       selectedSessionRef,
       terminalContainerRef,
@@ -293,16 +341,20 @@ export function useShellConnection({
 
     forceRestartOnInitRef.current = Boolean(options?.forceRestart);
     suppressAutoConnectRef.current = false;
+    // Asked for now (a send, a restart): no backoff wait in between.
+    cancelReconnectWait();
     connectingRef.current = true;
     setIsConnecting(true);
     connectWebSocket(true);
-  }, [connectWebSocket, isConnected, isConnecting, isInitialized]);
+  }, [cancelReconnectWait, connectWebSocket, isConnected, isConnecting, isInitialized]);
 
   const disconnectFromShell = useCallback((options?: { suppressAutoConnect?: boolean }) => {
     if (options?.suppressAutoConnect) {
       suppressAutoConnectRef.current = true;
     }
 
+    intentionalCloseRef.current = true;
+    cancelReconnectWait();
     closeSocket();
     clearTerminalScreen();
     setIsConnected(false);
@@ -311,12 +363,13 @@ export function useShellConnection({
     setClaudeLaunchColorScheme(null);
     connectingRef.current = false;
     forceRestartOnInitRef.current = false;
-  }, [clearTerminalScreen, closeSocket]);
+  }, [cancelReconnectWait, clearTerminalScreen, closeSocket]);
 
   useEffect(() => {
     if (
       !autoConnect ||
       suppressAutoConnectRef.current ||
+      isWaitingToReconnect ||
       !isInitialized ||
       isConnecting ||
       isConnected
@@ -325,7 +378,7 @@ export function useShellConnection({
     }
 
     connectToShell();
-  }, [autoConnect, connectToShell, isConnected, isConnecting, isInitialized]);
+  }, [autoConnect, connectToShell, isConnected, isConnecting, isInitialized, isWaitingToReconnect]);
 
   return {
     isConnected,
