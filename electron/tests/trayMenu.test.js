@@ -62,6 +62,11 @@ describe('buildTrayMenuTemplate', () => {
     assert.equal(find(buildTrayMenuTemplate(baseState, makeActions().actions), 'Riavvia server').enabled, true);
   });
 
+  it('restartDisabledWhileStartingOrRestarting', () => {
+    const template = buildTrayMenuTemplate({ ...baseState, serverStatus: 'restarting' }, makeActions().actions);
+    assert.equal(find(template, 'Riavvia server').enabled, false);
+  });
+
   it('copyLanDisabledWithoutLanUrl', () => {
     const template = buildTrayMenuTemplate({ ...baseState, lanUrl: null }, makeActions().actions);
     assert.equal(find(template, 'Copia indirizzo LAN').enabled, false);

@@ -11,6 +11,9 @@ const DEFAULT_PORT = 3001;
 const HOST = '127.0.0.1';
 const DISPLAY_HOST = 'localhost';
 const HEALTH_TIMEOUT_MS = 1000;
+// Pauses between /health retries before a server of ours counts as unhealthy (about 6 s with
+// the request timeouts): one slow answer while it is busy must not orphan it.
+const HEALTH_RETRY_DELAYS_MS = [250, 500, 1000, 2000];
 const SERVER_START_TIMEOUT_MS = 30000;
 const MAX_STARTUP_LOG_LINES = 300;
 const CLOUDCLI_DIR = path.join(os.homedir(), '.cloudcli');
@@ -253,12 +256,15 @@ async function getExistingServerCandidateUrls(defaultUrl, markerPath) {
   return urls;
 }
 
-async function waitForCloudCliServer(baseUrl, timeoutMs, request) {
+async function waitForCloudCliServer(baseUrl, timeoutMs, request, hasGivenUp = () => false) {
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < timeoutMs) {
     if (await isCloudCliServer(baseUrl, request)) {
       return true;
+    }
+    if (hasGivenUp()) {
+      return false;
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
@@ -299,8 +305,12 @@ export class LocalServerController {
       killPid,
       isPortAvailable,
       getFreePort,
+      healthRetryDelaysMs: HEALTH_RETRY_DELAYS_MS,
       ...deps,
     };
+    // The start or restart under way: a second caller (tray click, "Riavvia server") waits for
+    // it instead of launching another server on the same database.
+    this.inFlight = null;
     this.startupLogs = [];
     this.desktopSettings = { keepLocalServerRunning: false };
   }
@@ -498,7 +508,12 @@ export class LocalServerController {
     if (!record) return null;
 
     const baseUrl = `http://${HOST}:${record.port}`;
-    if (this.deps.isPidAlive(record.pid) && await isCloudCliServer(baseUrl, this.deps.requestJson)) {
+    if (!this.deps.isPidAlive(record.pid)) {
+      await fs.rm(this.ownedServerPath, { force: true });
+      return null;
+    }
+
+    if (await this.isHealthyWithRetries(baseUrl, record.pid)) {
       this.ownsServer = true;
       this.adoptedPid = record.pid;
       this.localServerPort = record.port;
@@ -507,22 +522,46 @@ export class LocalServerController {
       return displayUrl;
     }
 
-    await fs.rm(this.ownedServerPath, { force: true });
-    return null;
+    // Ours, alive, but not answering: stop it before starting another one, so two servers never
+    // share the same database. The new one takes its port back.
+    this.appendStartupLog(`Local CloudCLI started by the app (pid ${record.pid}) does not answer: stopping it`);
+    this.adoptedPid = record.pid;
+    await this.stopOwnedProcess();
+    return { relaunchPort: record.port };
+  }
+
+  /** /health with a few retries; gives up early once the process is gone. */
+  async isHealthyWithRetries(baseUrl, pid) {
+    const delays = this.deps.healthRetryDelaysMs || [];
+    for (let attempt = 0; ; attempt += 1) {
+      if (await isCloudCliServer(baseUrl, this.deps.requestJson)) return true;
+      if (attempt >= delays.length || !this.deps.isPidAlive(pid)) return false;
+      await sleep(delays[attempt]);
+    }
   }
 
   /** Starts a new server owned by the app and waits until it is healthy. */
-  async launchOwnedServer() {
+  async launchOwnedServer({ preferredPort = null } = {}) {
     const serverEntry = await this.resolveServerEntry();
 
-    const port = await chooseServerPort(this.getServerBindHost(), this.deps.isPortAvailable, this.deps.getFreePort);
+    const port = preferredPort && await this.deps.isPortAvailable(preferredPort, this.getServerBindHost())
+      ? preferredPort
+      : await chooseServerPort(this.getServerBindHost(), this.deps.isPortAvailable, this.deps.getFreePort);
     const serverUrl = `http://${HOST}:${port}`;
     const displayUrl = `http://${DISPLAY_HOST}:${port}`;
     this.localServerPort = port;
     const child = this.startBundledServer(port, serverEntry);
+    // A child that exits during the start fails it at once instead of after the whole timeout.
+    let childExited = false;
+    child.once('exit', () => { childExited = true; });
     await this.writeOwnedRecord(child.pid, port);
 
-    const ready = await waitForCloudCliServer(serverUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
+    const ready = await waitForCloudCliServer(
+      serverUrl,
+      SERVER_START_TIMEOUT_MS,
+      this.deps.requestJson,
+      () => childExited,
+    );
     if (!ready) {
       const recentLogs = this.getStartupLogs().slice(-20).join('\n');
       await this.stopOwnedProcess();
@@ -552,10 +591,11 @@ export class LocalServerController {
       return devUrl;
     }
 
-    const adoptedUrl = await this.adoptOwnedServer();
-    if (adoptedUrl) return adoptedUrl;
+    const adopted = await this.adoptOwnedServer();
+    if (typeof adopted === 'string') return adopted;
+    const preferredPort = adopted?.relaunchPort ?? null;
 
-    if (!forceOwnServer) {
+    if (!forceOwnServer && preferredPort === null) {
       const candidateUrls = await getExistingServerCandidateUrls(defaultUrl, this.serverMarkerPath);
       for (const candidateUrl of candidateUrls) {
         if (await isCloudCliServer(candidateUrl, this.deps.requestJson)) {
@@ -568,18 +608,36 @@ export class LocalServerController {
     }
 
     try {
-      return await this.launchOwnedServer();
+      return await this.launchOwnedServer({ preferredPort });
     } catch (error) {
       this.ownsServer = false;
       throw error;
     }
   }
 
-  async ensureLocalServer() {
-    if (!this.localServerUrl) {
-      this.localServerUrl = await this.resolveLocalServerUrl();
+  /** Runs one start or restart at a time; a call made meanwhile gets the same result. */
+  runExclusive(task) {
+    if (!this.inFlight) {
+      this.inFlight = Promise.resolve()
+        .then(task)
+        .finally(() => { this.inFlight = null; });
     }
-    return this.localServerUrl;
+    return this.inFlight;
+  }
+
+  async ensureLocalServer() {
+    if (this.localServerUrl) return this.localServerUrl;
+    return this.runExclusive(async () => {
+      if (!this.localServerUrl) {
+        this.localServerUrl = await this.resolveLocalServerUrl();
+      }
+      return this.localServerUrl;
+    });
+  }
+
+  /** True while a start or restart is under way. */
+  isStarting() {
+    return this.inFlight !== null;
   }
 
   async getResolvedTarget() {
@@ -653,15 +711,19 @@ export class LocalServerController {
 
   /** Stops and restarts the server the app owns; returns the new URL. */
   async restartOwnedServer() {
+    // A restart asked while the server is starting (or restarting) waits for that one.
+    if (this.inFlight) return this.inFlight;
     if (!this.ownsServer) {
       throw new Error('not-owned');
     }
 
-    await this.stopOwnedProcess();
-    this.localServerUrl = null;
-    this.localServerPort = null;
-    this.localServerUrl = await this.launchOwnedServer();
-    return this.localServerUrl;
+    return this.runExclusive(async () => {
+      await this.stopOwnedProcess();
+      this.localServerUrl = null;
+      this.localServerPort = null;
+      this.localServerUrl = await this.launchOwnedServer();
+      return this.localServerUrl;
+    });
   }
 }
 

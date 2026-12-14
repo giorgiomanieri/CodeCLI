@@ -25,6 +25,7 @@ let isQuitting = false;
 let quitRequested = false;
 let supervisor = null;
 let startupError = null;
+let startupInProgress = false;
 // Stato mostrato nel tray: parte da 'restarting' finché il server non è pronto.
 let serverStatus = 'restarting';
 const HEALTH_TIMEOUT_MS = 2000;
@@ -131,6 +132,16 @@ async function showStartupError(error) {
 }
 
 async function startServer() {
+  if (startupInProgress) return;
+  startupInProgress = true;
+  try {
+    await runServerStartup();
+  } finally {
+    startupInProgress = false;
+  }
+}
+
+async function runServerStartup() {
   supervisor?.stop();
   supervisor = null;
   startupError = null;
@@ -163,7 +174,8 @@ async function retryStartup() {
 }
 
 async function restartServer() {
-  if (supervisor?.busy) return;
+  // Durante l'avvio (o un altro riavvio) non si fa nulla: si avrebbero due server.
+  if (supervisor?.busy || localServer.isStarting() || startupInProgress) return;
   supervisor?.stop();
   setServerStatus('restarting');
   try {

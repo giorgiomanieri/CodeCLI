@@ -181,3 +181,110 @@ test('shutdownOwnedServerRemovesOwnershipFile', async (t) => {
   assert.equal(state.alive.size, 0);
   await assert.rejects(() => fs.access(ownedServerPath));
 });
+
+test('aSlowHealthAtStartupDoesNotOrphanTheAdoptedServer', async (t) => {
+  let slowAnswers = 2;
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0, 0, 0] },
+  });
+  const answer = state.healthy[4555];
+  controller.deps.requestJson = async (url) => {
+    const port = Number(new URL(url).port);
+    if (port === 4555 && slowAnswers > 0) {
+      slowAnswers -= 1;
+      return DOWN;
+    }
+    return port === 4555 ? answer : (state.healthy[port] ?? DOWN);
+  };
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  const url = await controller.ensureLocalServer();
+
+  assert.equal(url, 'http://localhost:4555');
+  assert.equal(state.spawns.length, 0);
+  assert.deepEqual(state.killed, []);
+  assert.equal(controller.isOwnedServer(), true);
+});
+
+test('anAdoptedServerThatStaysUnhealthyIsStoppedAndRelaunchedOnItsPort', async (t) => {
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0, 0] },
+  });
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  const url = await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, [1234], 'the old server is ours: it is stopped, never left running');
+  assert.equal(state.spawns.length, 1);
+  assert.equal(state.spawns[0].options.env.SERVER_PORT, '4555');
+  assert.equal(url, 'http://localhost:4555');
+  const record = JSON.parse(await fs.readFile(ownedServerPath, 'utf8'));
+  assert.equal(record.pid, state.spawns[0].child.pid);
+});
+
+test('concurrentStartsLaunchOneServer', async (t) => {
+  const { state, controller } = await makeHarness(t);
+
+  const [first, second] = await Promise.all([controller.ensureLocalServer(), controller.ensureLocalServer()]);
+
+  assert.equal(state.spawns.length, 1);
+  assert.equal(first, second);
+});
+
+test('aRestartAskedDuringStartupDoesNotLaunchASecondServer', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  const starting = controller.ensureLocalServer();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const [startedUrl, restartedUrl] = await Promise.all([starting, controller.restartOwnedServer()]);
+
+  assert.equal(state.spawns.length, 1);
+  assert.equal(startedUrl, restartedUrl);
+});
+
+test('concurrentRestartsRunOnce', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  await controller.ensureLocalServer();
+
+  await Promise.all([controller.restartOwnedServer(), controller.restartOwnedServer()]);
+
+  assert.equal(state.spawns.length, 2);
+});
+
+test('restartAfterTheChildDiedStartsANewOne', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  await controller.ensureLocalServer();
+  state.spawns[0].child.kill();
+
+  const url = await controller.restartOwnedServer();
+
+  assert.equal(state.spawns.length, 2);
+  assert.equal(url, 'http://localhost:3001');
+});
+
+test('aServerThatExitsAtLaunchFailsAtOnceAndCanBeRetried', async (t) => {
+  let crash = true;
+  const { state, controller } = await makeHarness(t);
+  const spawnHealthy = controller.deps.spawnServer;
+  controller.deps.spawnServer = (command, args, options) => {
+    const child = spawnHealthy(command, args, options);
+    if (crash) {
+      delete state.healthy[Number(options.env.SERVER_PORT)];
+      state.alive.delete(child.pid);
+      setImmediate(() => child.emit('exit', 1, null));
+    }
+    return child;
+  };
+  const startedAt = Date.now();
+
+  await assert.rejects(() => controller.ensureLocalServer(), /did not become ready/);
+  assert.ok(Date.now() - startedAt < 5000, 'no wait for the full start timeout');
+  assert.equal(controller.getLocalServerUrl(), null);
+
+  crash = false;
+  const url = await controller.ensureLocalServer();
+  assert.equal(url, 'http://localhost:3001');
+});

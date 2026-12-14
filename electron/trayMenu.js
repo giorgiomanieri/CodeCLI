@@ -21,7 +21,12 @@ export function buildTrayMenuTemplate(state, actions) {
     { label: 'Apri nel browser', click: () => actions.openInBrowser() },
     { label: 'Copia indirizzo LAN', enabled: Boolean(state.lanUrl), click: () => actions.copyLanUrl() },
     { type: 'separator' },
-    { label: 'Riavvia server', enabled: Boolean(state.owned), click: () => actions.restartServer() },
+    // Spento durante l'avvio o un riavvio: un secondo avvio lancerebbe un altro server.
+    {
+      label: 'Riavvia server',
+      enabled: Boolean(state.owned) && state.serverStatus !== 'restarting',
+      click: () => actions.restartServer(),
+    },
     { label: 'Mostra log', click: () => actions.showLogs() },
     { type: 'separator' },
     {
