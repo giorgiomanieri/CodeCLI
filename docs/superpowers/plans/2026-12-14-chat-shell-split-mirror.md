@@ -113,6 +113,8 @@ Nessun codice: è la verifica prevista dal design.
 
 ### Task 5: Aggiornamento della chat a ogni modifica della sessione
 
+> **Annullato in esecuzione:** il percorso esiste già (`useProjectsState` incrementa `externalMessageUpdate` quando la trascrizione della sessione aperta cambia su disco e la chat ricarica gli ultimi messaggi). Basta che in split la chat resti attiva. Il commit del Task 5 è stato annullato con `git revert`.
+
 **Files:**
 - Modify: `src/modules/chat/hooks/useChatRealtimeHandlers.ts` (nuovo argomento `mirrorActive: boolean`; il ramo `case 'session_upserted'` oggi esce senza fare nulla)
 - Modify: `src/modules/chat/ChatInterface.tsx` (prop `mirrorActive`, passata al hook)
@@ -154,6 +156,8 @@ Nessun codice: è la verifica prevista dal design.
 - [ ] **Step 6:** Commit: `git add src && git commit -m "workspace: add chat and shell split view"`
 
 ### Task 7: Aggancio della chat a una sessione nuova creata dal terminale
+
+> **Scartato in esecuzione:** il server identifica il terminale con `progetto_idSessione`. Cambiare la sessione selezionata fa ripartire la Shell con `claude --resume <id>` mentre il processo avviato senza sessione resta vivo: due CLI sulla stessa sessione, contro l'anti-obiettivo della spec.
 
 Separato per poterlo togliere senza toccare il resto.
 

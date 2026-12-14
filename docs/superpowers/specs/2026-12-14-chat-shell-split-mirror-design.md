@@ -26,7 +26,7 @@ Due scrittori sulla stessa sessione. In modalità affiancata il compositore non 
 ## Come funziona oggi (verificato nel codice)
 
 - Il server osserva `~/.claude/projects/**/*.jsonl` con chokidar (`sessions-watcher.service.ts`) e trasmette `session_upserted`, raggruppato in 0,5–2 s. L'evento porta solo i dati della barra laterale, non i messaggi.
-- La chat ricarica gli ultimi messaggi (`requestLatestMessages`) solo al ritorno sulla scheda se la sessione è "vecchia" (`useChatSessionState.ts`), non a ogni evento.
+- Correzione emersa in esecuzione: la chat ricarica già gli ultimi messaggi quando la trascrizione della sessione aperta cambia su disco (`useProjectsState` → `externalMessageUpdate` → `requestLatestMessages`), purché la chat sia attiva. In split basta tenerla attiva.
 - Chat e Shell sono schede esclusive (`WorkspaceMain.tsx`).
 - La Shell accetta `{type:'input', data}` e fa `shellProcess.write(data)` sul PTY (`shell-websocket.service.ts`).
 
@@ -39,7 +39,7 @@ Due scrittori sulla stessa sessione. In modalità affiancata il compositore non 
 ## Design
 
 1. **Layout**: un'opzione "affianca" nell'area di lavoro mostra Chat e Shell nello stesso momento, con divisore ridimensionabile. Le schede restano com'erano.
-2. **Specchio**: con la chat visibile e la sessione aperta, ogni `session_upserted` di quella sessione fa partire `requestLatestMessages` (con debounce). Ritardo atteso 0,5–2 s.
+2. **Specchio**: in split la chat resta attiva, quindi il percorso esistente la ricarica a ogni modifica della trascrizione. Ritardo atteso 0,5–2 s.
 3. **Scrittura**: in modalità affiancata il compositore invia al PTY della sessione il testo seguito da Invio. Il testo su più righe va come incolla "bracketed paste" prima dell'Invio. Un interruttore "Invia al terminale", attivo per default in questa modalità, permette di disattivare la scrittura e lasciare lo specchio in sola lettura.
 4. **Allegati e immagini incollate**: il compositore li carica come oggi (`~/.cloudcli/assets`, già verificati dal server) e li invia al terminale come percorsi assoluti in coda al testo: percorso semplice per le immagini, `@percorso` per gli altri file. Primo passo del piano: una prova che la TUI carichi davvero l'immagine dal percorso.
 5. **Gating**: il compositore è disabilitato se per la sessione non esiste un terminale attivo, con messaggio che invita ad avviarlo.
@@ -55,5 +55,5 @@ Due scrittori sulla stessa sessione. In modalità affiancata il compositore non 
 ## Rischi e punti aperti per chi costruisce
 
 - Se la TUI è su un menu o un permesso, il testo inviato finisce lì: la chat non può saperlo. Accettato, il terminale è sempre visibile accanto.
-- Sessione nuova senza id: il terminale parte prima che esista il file di sessione. La chat deve agganciarsi quando arriva il primo `session_upserted`. Da definire nel piano.
+- Sessione nuova senza id: non si aggancia in automatico. Il terminale è identificato da progetto + id sessione, quindi selezionare la sessione dopo farebbe ripartire la Shell con `claude --resume` lasciando acceso il processo originale (comportamento già presente nella scheda Shell). Per lo split conviene partire da una sessione esistente.
 - Come il frontend trova il PTY giusto per una sessione (mappa per progetto e sessione lato server) non è stato verificato a fondo.

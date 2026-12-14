@@ -7,12 +7,14 @@ import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBrid
 
 /**
  * Split view puts the chat and the Shell side by side on the same session: the
- * chat mirrors the transcript and its composer writes to the terminal. It is
+ * chat stays live (so it reloads whenever the terminal writes to the session's
+ * transcript, through the existing external-update path) and its composer
+ * writes to the terminal. It is
  * a Claude-only, desktop-only layout of the chat and shell tabs; everywhere
  * else the workspace renders exactly as before.
  */
 
-type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null; mirrorActive?: boolean };
+type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null };
 type ShellProps = { isActive?: boolean; inputBridge?: ShellInputBridge | null };
 type HeaderProps = {
   canSplitView?: boolean;
@@ -140,7 +142,6 @@ test('split view is ignored on mobile', () => {
 
   assert.equal(screen.queryByTestId('shell'), null);
   assert.equal(captured.chat?.terminalInput ?? null, null);
-  assert.equal(captured.chat?.mirrorActive ?? false, false);
   assert.equal(captured.header?.canSplitView, false);
 });
 
@@ -149,13 +150,12 @@ test('split view is ignored on other tabs', () => {
 
   assert.equal(screen.queryByTestId('shell'), null);
   assert.equal(captured.chat?.isActive, false);
-  assert.equal(captured.chat?.mirrorActive ?? false, false);
+  assert.equal(captured.chat?.terminalInput ?? null, null);
 });
 
-test('split view passes terminalInput enabled and mirrorActive to the chat', () => {
+test('split view passes terminalInput enabled to the chat and the same bridge to the shell', () => {
   renderWorkspace({ activeTab: 'chat' });
 
-  assert.equal(captured.chat?.mirrorActive, true);
   assert.equal(captured.chat?.terminalInput?.enabled, true);
   assert.ok(captured.shell?.inputBridge, 'the shell lends its input');
   assert.equal(captured.chat?.terminalInput?.bridge, captured.shell?.inputBridge, 'chat and shell share one bridge');
@@ -194,6 +194,7 @@ test('turning off send to terminal leaves the chat mirroring with its usual comp
   act(() => { captured.header?.onToggleSendsToTerminal?.(); });
 
   assert.equal(captured.chat?.terminalInput?.enabled, false);
-  assert.equal(captured.chat?.mirrorActive, true);
+  // Still live, so its transcript keeps reloading when the terminal writes to it.
+  assert.equal(captured.chat?.isActive, true);
   assert.equal(captured.header?.sendsToTerminal, false);
 });

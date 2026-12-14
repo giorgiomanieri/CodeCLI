@@ -232,7 +232,6 @@ function WorkspaceMain({
               <ChatInterface
                 isActive={activeTab === 'chat' || isSplitView}
                 terminalInput={chatTerminalInput}
-                mirrorActive={isSplitView}
                 selectedProject={selectedProject}
                 selectedSession={selectedSession}
                 routeSessionId={routeSessionId}
