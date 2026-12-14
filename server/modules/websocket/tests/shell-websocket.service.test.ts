@@ -1446,3 +1446,33 @@ test('with the idle close set to 2 hours a detached idle pty is ended after 2 ho
   shell.tick(MINUTE_MS);
   assert.equal(shell.pty.killed, true);
 });
+
+test('a dead pty gets one exit notice, not one per input', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const [pty] = shell.spawned;
+  pty.emitExit();
+  bridge.frames.length = 0;
+
+  for (const id of ['a', 'b', 'c']) bridge.emit('message', JSON.stringify({ type: 'input', data: 'x', id }));
+
+  const frames = bridge.frames.map((frame) => JSON.parse(frame));
+  assert.equal(frames.filter((frame) => /Process exited/.test(frame.data ?? '')).length, 1);
+  assert.deepEqual(frames.filter((frame) => frame.type === 'input_error').map((frame) => frame.id), ['a', 'b', 'c']);
+});
+
+test('output from a pty killed by a restart never reaches the new session', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const restartedPanel = shell.attach('panel', { forceRestart: true });
+  const [oldPty] = shell.spawned;
+  bridge.frames.length = 0;
+  restartedPanel.frames.length = 0;
+
+  oldPty.emitData('late output of the killed pty');
+
+  assert.ok(!bridge.frames.some((frame) => frame.includes('late output')));
+  assert.ok(!restartedPanel.frames.some((frame) => frame.includes('late output')));
+  const reattached = shell.attach('panel');
+  assert.ok(!reattached.frames.some((frame) => frame.includes('late output')), 'not kept in the replay buffer either');
+});

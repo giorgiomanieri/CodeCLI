@@ -697,6 +697,16 @@ export function listLivePtySessionIds(): string[] {
   return [...ptySessionsMap.values()].map((session) => session.sessionId).filter((id): id is string => Boolean(id));
 }
 
+// The pty each socket was last attached to, and the dead pty whose end it
+// was already told about: a dead pty is announced once, not on every input.
+const lastPtyOf = new WeakMap<WebSocket, IPty>();
+const endNoticedFor = new WeakMap<WebSocket, IPty | 'none'>();
+
+function rememberAttachedPty(client: WebSocket, attachedPty: IPty): void {
+  lastPtyOf.set(client, attachedPty);
+  endNoticedFor.delete(client);
+}
+
 /** The pty a socket is attached to right now, if one runs. */
 function livePtyOf(ptySessionKey: string | null, ws: WebSocket): IPty | null {
   const session = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
@@ -825,6 +835,7 @@ export function handleShellConnection(
           }
 
           existingSession.clients.add(ws);
+          rememberAttachedPty(ws, existingSession.pty);
           sendClaudeColorScheme(ws, existingSession.claudeColorScheme);
           return;
         }
@@ -906,13 +917,18 @@ export function handleShellConnection(
           claudeColorScheme,
         });
 
+        rememberAttachedPty(ws, spawnedPty);
+        carriedClients.forEach((client) => rememberAttachedPty(client, spawnedPty));
+
         spawnedPty.onData((chunk) => {
           if (!ptySessionKey) {
             return;
           }
 
+          // A pty killed by a restart may still flush output: it is not this
+          // session's any more, so none of it is shown or kept for replay.
           const session = ptySessionsMap.get(ptySessionKey);
-          if (!session) {
+          if (!session || session.pty !== spawnedPty) {
             return;
           }
 
@@ -1077,8 +1093,12 @@ export function handleShellConnection(
             ws.send(JSON.stringify({ type: 'input_error', id: inputId }));
           }
           // Never drop input silently: the client marks the pty as ended and
-          // brings the session back before its next write.
-          sendPtyEndedNotice(ws, 1);
+          // brings the session back before its next write. Once per dead pty.
+          const deadPty = lastPtyOf.get(ws) ?? 'none';
+          if (endNoticedFor.get(ws) !== deadPty) {
+            endNoticedFor.set(ws, deadPty);
+            sendPtyEndedNotice(ws, 1);
+          }
         }
         return;
       }
