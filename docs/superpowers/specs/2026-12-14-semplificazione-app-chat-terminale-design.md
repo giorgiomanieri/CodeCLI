@@ -38,6 +38,8 @@ L'app companion di CloudCLI è troppo complicata: launcher con "ambienti" (local
 
 9. **Zoom sulle immagini** (richiesta dell'utente): un'immagine della chat aperta a schermo intero si può ingrandire (rotellina, pinch, doppio clic/tap, pulsanti) e spostare.
 
+10. **Player audio e video** (richiesta dell'utente): se l'agente cita o produce file audio o video, la chat mostra un player nativo (senza riproduzione automatica), come oggi fa con le immagini.
+
 ## Non obiettivi
 
 - cloudcli.ai, account cloud, ambienti remoti, SSH/IDE, schede multiple, deep link `cloudcli://`: rimossi dall'app desktop.
