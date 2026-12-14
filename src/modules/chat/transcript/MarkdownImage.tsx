@@ -4,7 +4,7 @@ import { ImageOff } from 'lucide-react';
 
 import { api } from '@/shared/api';
 import { useMarkdownWorkspaceProjectId } from '@/modules/chat/context/MarkdownWorkspaceContext';
-import { ImageLightbox } from '@/modules/chat/transcript/ChatMessageImages';
+import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 
 type MarkdownImageProps = {
   node?: unknown;
@@ -147,7 +147,7 @@ export function MarkdownImage({ node: _node, src, alt, title }: MarkdownImagePro
           className="block max-h-96 max-w-full cursor-zoom-in object-contain"
         />
       </button>
-      {expanded && <ImageLightbox src={resolved} alt={label} onClose={() => setExpanded(false)} />}
+      <ImageZoomViewer open={expanded} src={resolved} alt={label} onClose={() => setExpanded(false)} />
     </>
   );
 }

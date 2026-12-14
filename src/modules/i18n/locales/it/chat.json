@@ -1,4 +1,9 @@
 {
+  "imageZoom": {
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "fit": "Adatta"
+  },
   "imagePreviews": {
     "label": "Anteprime immagini",
     "unavailable": "immagine non disponibile",

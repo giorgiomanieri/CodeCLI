@@ -1,4 +1,9 @@
 {
+  "imageZoom": {
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen"
+  },
   "imagePreviews": {
     "label": "Image previews",
     "unavailable": "Image unavailable",

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react';
+import { ImageOff } from 'lucide-react';
 
 import { api } from '@/shared/api';
+import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 import { useOptionalUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
 
@@ -61,94 +61,6 @@ function useSessionImageSources(sessionId: string, paths: string[]): Record<stri
   return loaded.key === requestKey ? loaded.sources : {};
 }
 
-/** Fullscreen view of one image of the strip, stepping to its neighbours with the arrows or the arrow keys. */
-function ImageGalleryLightbox({ images, index, onIndexChange, onClose }: {
-  images: LoadedImage[];
-  index: number;
-  onIndexChange: (index: number) => void;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation('chat');
-  const count = images.length;
-  const step = useCallback(
-    (delta: number) => onIndexChange((index + delta + count) % count),
-    [count, index, onIndexChange],
-  );
-
-  useEffect(() => {
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      } else if (event.key === 'ArrowRight' && count > 1) {
-        event.stopPropagation();
-        step(1);
-      } else if (event.key === 'ArrowLeft' && count > 1) {
-        event.stopPropagation();
-        step(-1);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [count, onClose, step]);
-
-  const image = images[index];
-  if (!image) {
-    return null;
-  }
-  const arrowClass = 'absolute top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20';
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={image.path}
-    >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={t('misc.closeImagePreview')}
-        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-      >
-        <X className="h-5 w-5" />
-      </button>
-      {count > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={(event) => { event.stopPropagation(); step(-1); }}
-            aria-label={t('imagePreviews.previous')}
-            className={`${arrowClass} left-4`}
-          >
-            <ChevronLeft className="h-6 w-6" />
-          </button>
-          <button
-            type="button"
-            onClick={(event) => { event.stopPropagation(); step(1); }}
-            aria-label={t('imagePreviews.next')}
-            className={`${arrowClass} right-4`}
-          >
-            <ChevronRight className="h-6 w-6" />
-          </button>
-        </>
-      )}
-      <img
-        src={image.url}
-        alt={image.path}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[84vh] max-w-[88vw] rounded-lg object-contain shadow-2xl"
-      />
-      <div className="max-w-[88vw] truncate text-xs text-white/80" onClick={(event) => event.stopPropagation()}>
-        {count > 1 && <span className="mr-2 font-medium">{t('imagePreviews.counter', { current: index + 1, total: count })}</span>}
-        <span title={image.path}>{image.path}</span>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 /** The strip itself; mounted only when there is a session to fetch from and the preference is on. */
 function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: string[] }) {
   const { t } = useTranslation('chat');
@@ -161,6 +73,9 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
     const url = sources[imagePath]?.url;
     return url ? [{ path: imagePath, url }] : [];
   });
+  const count = loadedImages.length;
+  const currentIndex = Math.min(openIndex ?? 0, Math.max(count - 1, 0));
+  const current = loadedImages[currentIndex];
 
   return (
     <>
@@ -203,14 +118,20 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
           );
         })}
       </div>
-      {openIndex !== null && loadedImages.length > 0 && (
-        <ImageGalleryLightbox
-          images={loadedImages}
-          index={Math.min(openIndex, loadedImages.length - 1)}
-          onIndexChange={setOpenIndex}
-          onClose={closeLightbox}
-        />
-      )}
+      <ImageZoomViewer
+        open={openIndex !== null && count > 0}
+        src={current?.url ?? ''}
+        alt={current?.path}
+        onClose={closeLightbox}
+        onPrevious={count > 1 ? () => setOpenIndex((currentIndex + count - 1) % count) : undefined}
+        onNext={count > 1 ? () => setOpenIndex((currentIndex + 1) % count) : undefined}
+        caption={current && (
+          <>
+            {count > 1 && <span className="mr-2 font-medium">{t('imagePreviews.counter', { current: currentIndex + 1, total: count })}</span>}
+            <span title={current.path}>{current.path}</span>
+          </>
+        )}
+      />
     </>
   );
 }

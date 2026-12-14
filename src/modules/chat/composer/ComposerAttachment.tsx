@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FileIcon, XIcon } from 'lucide-react';
 
-import { ImageLightbox } from '@/modules/chat/transcript/ChatMessageImages';
+import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 
 type ComposerAttachmentProps = {
   file: File;
@@ -65,8 +65,8 @@ const ComposerAttachment = ({ file, onRemove }: ComposerAttachmentProps) => {
       >
         <XIcon className="h-3 w-3" aria-hidden />
       </button>
-      {expanded && preview && (
-        <ImageLightbox src={preview} alt={file.name} onClose={() => setExpanded(false)} />
+      {preview && (
+        <ImageZoomViewer open={expanded} src={preview} alt={file.name} onClose={() => setExpanded(false)} />
       )}
     </div>
   );
