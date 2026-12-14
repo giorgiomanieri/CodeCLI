@@ -329,5 +329,23 @@
     "deny": "Nega",
     "answerInTerminal": "Rispondi nel terminale",
     "viewInput": "Mostra l'input dello strumento"
+  },
+  "sideQuestion": {
+    "label": "Domanda a parte · non fa parte della sessione",
+    "pending": "Risposta a parte in corso",
+    "failed": "La domanda a parte non è riuscita.",
+    "dismiss": "Chiudi",
+    "unsupported": "Questo provider non risponde alle domande a parte.",
+    "noSession": "Le domande a parte richiedono una chat già avviata; questa non è ancora iniziata.",
+    "panel": {
+      "title": "Domande a parte",
+      "hide": "Nascondi le domande a parte",
+      "resize": "Ridimensiona il pannello delle domande a parte",
+      "closeThread": "Chiudi il filo",
+      "continueLabel": "Continua questa domanda a parte",
+      "continuePlaceholder": "Chiedi ancora su questa domanda…",
+      "send": "Invia",
+      "unavailable": "Il filo non è più disponibile (il server è stato riavviato): non si può continuare."
+    }
   }
 }

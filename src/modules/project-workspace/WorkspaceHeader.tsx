@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Columns2, PanelRightClose, PanelRightOpen, SquareTerminal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, MessageCircleQuestion, PanelRightClose, PanelRightOpen, SquareTerminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +31,10 @@ type WorkspaceHeaderProps = {
   /** Whether the Shell is hidden in the split view (it stays connected). */
   isShellHidden?: boolean;
   onToggleShellHidden?: () => void;
+  /** Open side-question threads of the session; the panel button shows only when there is one. */
+  sideQuestionThreadCount?: number;
+  isSideQuestionsPanelOpen?: boolean;
+  onToggleSideQuestionsPanel?: () => void;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -51,6 +55,9 @@ export default function WorkspaceHeader({
   onToggleSendsToTerminal,
   isShellHidden = false,
   onToggleShellHidden,
+  sideQuestionThreadCount = 0,
+  isSideQuestionsPanelOpen = false,
+  onToggleSideQuestionsPanel,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -126,6 +133,24 @@ export default function WorkspaceHeader({
             onRenameSession={onRenameSession}
           />
           <WorkspaceConnectionStatus />
+          {sideQuestionThreadCount > 0 && (
+            <button
+              type="button"
+              onClick={onToggleSideQuestionsPanel}
+              aria-pressed={isSideQuestionsPanelOpen}
+              title={t('sideQuestions.toggleHint', { count: sideQuestionThreadCount })}
+              className={cn(
+                'flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors',
+                isSideQuestionsPanelOpen ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
+            >
+              <MessageCircleQuestion className="h-3.5 w-3.5" />
+              <span>{t('sideQuestions.toggle')}</span>
+              <span className="rounded-full bg-muted px-1.5 text-[10px] font-medium tabular-nums text-foreground">
+                {sideQuestionThreadCount}
+              </span>
+            </button>
+          )}
           {canSplitView && (
             <div className="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
               <button

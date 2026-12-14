@@ -66,6 +66,8 @@ type ChatInterfaceProps = {
   onShowAllTasks?: (() => void) | null;
   /** Brings a hidden Shell back in the split view; used by the terminal alerts. */
   onShowShell?: () => void;
+  /** The side questions panel beside the chat shows the asides (desktop), so the transcript leaves them out. */
+  sideQuestionsInPanel?: boolean;
 };
 
 /**
@@ -94,6 +96,7 @@ function ChatInterface({
   newSessionTrigger,
   onShowAllTasks,
   onShowShell,
+  sideQuestionsInPanel = false,
 }: ChatInterfaceProps) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
@@ -697,6 +700,7 @@ function ChatInterface({
               onQuoteInReply={handleQuoteInReply}
               onQuoteInNewSession={onStartNewSession ? handleQuoteInNewSession : undefined}
               onOpenQuoteSource={handleOpenQuoteSource}
+              hideSideQuestions={sideQuestionsInPanel}
             />
           </TranscriptSessionContext.Provider>
         </MarkdownWorkspaceContext.Provider>

@@ -35,6 +35,11 @@ vi.mock('@/modules/chat', () => ({
     captured.chat = props;
     return <div data-testid="chat" />;
   },
+  // The side questions panel has its own tests; here it is never on screen.
+  SideQuestionsPanel: () => null,
+  resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
+  useOnSideQuestionThreadStarted: () => undefined,
+  useSideQuestionThreadCount: () => 0,
 }));
 vi.mock('@/modules/standalone-shell', () => ({
   StandaloneShell: (props: ShellProps) => {

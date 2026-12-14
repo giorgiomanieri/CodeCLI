@@ -1296,6 +1296,25 @@ export function useChatComposerState({
         return;
       }
 
+      // `/btw <question>` never becomes a turn: checked before the in-flight
+      // queue below, since that branch runs before slash-command
+      // interception ever would, and before the split-view terminal branch,
+      // since a side question goes to the side questions panel, never into
+      // the terminal. Recognised in every state, including a
+      // brand-new chat that has no session yet — there is nothing to ask it
+      // on the side of, so `askSideQuestionAndClear` refuses it with an error
+      // instead of falling through to the normal send path below, which
+      // would otherwise allocate a session and send the raw `/btw ...` text
+      // as a turn. A queued re-dispatch never carries this prefix, so it is
+      // skipped.
+      if (!queuedSubmission && !submitOptions?.skipCommandInterception) {
+        const btwMatch = currentInput.trim().match(/^\/btw(?:\s+([\s\S]*))?$/i);
+        if (btwMatch) {
+          askSideQuestionAndClear(sessionKey, btwMatch[1] ?? '');
+          return;
+        }
+      }
+
       // A new Claude Code session starting in the terminal: until its first
       // message is in the terminal, every other submit is dropped, so a double
       // Enter cannot create a second session or type the message twice.
@@ -1380,7 +1399,7 @@ export function useChatComposerState({
 
       // Split view: the Claude CLI beside the chat owns the session, so the
       // composer only ever writes to its terminal (plan mode, permissions and
-      // every slash command, `/btw` included, keep working there). It never
+      // every other slash command keep working there; `/btw` was taken above). It never
       // starts a chat turn or allocates a session: two writers on one session
       // would collide. With "send to terminal" off the chat is a read-only mirror.
       if (terminalInput && !queuedSubmission) {
@@ -1449,23 +1468,6 @@ export function useChatComposerState({
           textareaRef.current.style.height = 'auto';
         }
         return;
-      }
-
-      // `/btw <question>` never becomes a turn: checked before the in-flight
-      // queue below, since that branch runs before slash-command
-      // interception ever would. Recognised in every state, including a
-      // brand-new chat that has no session yet — there is nothing to ask it
-      // on the side of, so `askSideQuestionAndClear` refuses it with an error
-      // instead of falling through to the normal send path below, which
-      // would otherwise allocate a session and send the raw `/btw ...` text
-      // as a turn. A queued re-dispatch never carries this prefix, so it is
-      // skipped.
-      if (!queuedSubmission && !submitOptions?.skipCommandInterception) {
-        const btwMatch = currentInput.trim().match(/^\/btw(?:\s+([\s\S]*))?$/i);
-        if (btwMatch) {
-          askSideQuestionAndClear(sessionKey, btwMatch[1] ?? '');
-          return;
-        }
       }
 
       // A turn is already in flight: stash this message instead of sending it.

@@ -18,6 +18,9 @@ const EMPTY: SideQuestion[] = [];
 
 const sessions = new Map<string, SideQuestion[]>();
 const listeners = new Set<Listener>();
+// Told the session id each time this tab starts a new thread, so the side
+// questions panel can open itself on a fresh `/btw`.
+const threadStartedListeners = new Set<(sessionId: string) => void>();
 
 function notify(): void {
   for (const listener of listeners) listener();
@@ -64,15 +67,19 @@ export const sideQuestionStore = {
     sessionId,
     question,
     createdAt,
+    threadId,
   }: {
     id: string;
     sessionId: string;
     question: string;
     createdAt: string;
+    /** The thread it continues; absent starts a new thread named after `id`. */
+    threadId?: string;
   }): void {
     upsert(sessionId, {
       id,
       sessionId,
+      threadId: threadId ?? id,
       question,
       answer: '',
       status: 'running',
@@ -81,6 +88,15 @@ export const sideQuestionStore = {
       createdAt,
       finishedAt: null,
     });
+    if (!threadId) {
+      for (const listener of threadStartedListeners) listener(sessionId);
+    }
+  },
+
+  /** Calls `listener` with the session id whenever this tab starts a new thread. */
+  onThreadStarted(listener: (sessionId: string) => void): () => void {
+    threadStartedListeners.add(listener);
+    return () => threadStartedListeners.delete(listener);
   },
 
   /** Folds one `side_question` wire event into the store. */
@@ -176,14 +192,14 @@ export function useAskSideQuestion(
 ): (
   sessionId: string | null,
   question: string,
-  options?: { model?: string },
+  options?: { model?: string; threadId?: string },
   isConnected?: boolean,
 ) => boolean {
   return useCallback(
     (
       sessionId: string | null,
       question: string,
-      options?: { model?: string },
+      options?: { model?: string; threadId?: string },
       isConnected = true,
     ): boolean => {
       const trimmed = question.trim();
@@ -191,7 +207,7 @@ export function useAskSideQuestion(
 
       const sideQuestionId = newSideQuestionId();
       const createdAt = new Date().toISOString();
-      sideQuestionStore.begin({ id: sideQuestionId, sessionId, question: trimmed, createdAt });
+      sideQuestionStore.begin({ id: sideQuestionId, sessionId, question: trimmed, createdAt, threadId: options?.threadId });
 
       const frame: Record<string, unknown> = {
         type: 'chat.side_question',
@@ -199,6 +215,7 @@ export function useAskSideQuestion(
         sideQuestionId,
         question: trimmed,
       };
+      if (options?.threadId) frame.threadId = options.threadId;
       if (options?.model) frame.options = { model: options.model };
       sendMessage(frame);
       return true;

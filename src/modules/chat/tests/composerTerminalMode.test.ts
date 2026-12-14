@@ -39,7 +39,12 @@ const createFakeBridge = (ready: boolean): FakeBridge => {
   };
 };
 
-const renderComposer = (options: { session?: ProjectSession | null; terminalInput: ChatTerminalInput | null; isLoading?: boolean }) => {
+const renderComposer = (options: {
+  session?: ProjectSession | null;
+  terminalInput: ChatTerminalInput | null;
+  isLoading?: boolean;
+  supportsSideQuestions?: boolean;
+}) => {
   const sent: Array<{ type: string }> = [];
   const messages: Array<{ type: string; content: unknown }> = [];
   const view = renderHook(({ session }: { session: ProjectSession | null }) =>
@@ -57,6 +62,7 @@ const renderComposer = (options: { session?: ProjectSession | null; terminalInpu
       canAbortSession: false,
       tokenBudget: null,
       isConnected: true,
+      supportsSideQuestions: options.supportsSideQuestions ?? false,
       terminalInput: options.terminalInput,
       sendMessage: (message) => { sent.push(message as { type: string }); },
       onSessionEstablished: () => undefined,
@@ -210,16 +216,18 @@ test('a chat run in flight blocks terminal sends', async () => {
   assert.ok(messages.some((message) => message.type === 'error'));
 });
 
-test('/btw goes to the terminal like any other slash command', async () => {
+test('/btw goes to the side questions panel, never to the terminal', async () => {
   const bridge = createFakeBridge(true);
-  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true } });
+  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true }, supportsSideQuestions: true });
   await act(async () => { view.result.current.setInput('/btw che ore sono?'); });
 
   await submit(view);
   await flushEnter();
 
-  assert.deepEqual(bridge.written, ['/btw che ore sono?', '\r']);
-  assert.deepEqual(sent, []);
+  assert.deepEqual(bridge.written, [], 'a side question never writes to the terminal');
+  const frames = sent.filter((message) => message.type === 'chat.side_question');
+  assert.equal(frames.length, 1, 'it is asked on the side instead');
+  assert.equal(sent.filter((message) => message.type === 'chat.send').length, 0);
 });
 
 test('switching chat during the upload sends nothing to the terminal', async () => {

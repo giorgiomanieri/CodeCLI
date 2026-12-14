@@ -121,3 +121,14 @@ export function mergeSideQuestions(
   }
   return result;
 }
+
+/**
+ * The transcript rows to draw: with the side questions panel on (desktop),
+ * the asides live in the panel, so their rows leave the chat's own flow; on
+ * mobile, where there is no panel, they stay where they were asked.
+ */
+export function withoutSideQuestionRows(messages: ChatMessage[], hideSideQuestions: boolean): ChatMessage[] {
+  if (!hideSideQuestions) return messages;
+  const kept = messages.filter((message) => !message.sideQuestion);
+  return kept.length === messages.length ? messages : kept;
+}

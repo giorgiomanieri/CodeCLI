@@ -42,6 +42,7 @@ test('a fresh install gets the documented defaults', () => {
     chatShellSplit: false,
     chatShellSplitHideShell: false,
     newSessionsInTerminal: true,
+    sideQuestionsPanelOpen: true,
   });
 });
 

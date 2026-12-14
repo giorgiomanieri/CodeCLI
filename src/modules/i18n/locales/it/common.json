@@ -33,6 +33,10 @@
     "hideShell": "Nascondi il terminale",
     "showShell": "Mostra il terminale"
   },
+  "sideQuestions": {
+    "toggle": "Domande a parte",
+    "toggleHint": "Mostra o nascondi il pannello delle domande a parte ({{count}} aperte)"
+  },
   "status": {
     "loading": "Caricamento...",
     "success": "Completato",

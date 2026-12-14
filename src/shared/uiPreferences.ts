@@ -24,6 +24,8 @@ export type UiPreferences = {
   chatShellSplitHideShell: boolean;
   /** Starts every new Claude Code session as `claude` in the terminal beside the chat (desktop only). */
   newSessionsInTerminal: boolean;
+  /** Shows the side questions panel beside the chat (desktop only); it also opens on each new `/btw`. */
+  sideQuestionsPanelOpen: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -43,6 +45,7 @@ const DEFAULTS: UiPreferences = {
   chatShellSplit: false,
   chatShellSplitHideShell: false,
   newSessionsInTerminal: true,
+  sideQuestionsPanelOpen: true,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

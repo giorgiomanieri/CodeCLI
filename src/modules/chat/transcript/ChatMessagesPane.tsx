@@ -11,6 +11,7 @@ import type { BackgroundTaskSummary,
   ProviderModelsDefinition,
   QuoteReference } from '@/shared/types';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
+import { withoutSideQuestionRows } from '@/modules/chat/utils/sideQuestions';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
@@ -76,6 +77,8 @@ type ChatMessagesPaneProps = {
   onGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   showRawParameters?: boolean;
   showThinking?: boolean;
+  /** The side questions panel shows the asides (desktop), so their rows leave the transcript. */
+  hideSideQuestions?: boolean;
   selectedProject: Project;
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
   onEditMessage?: (message: ChatMessage) => void;
@@ -155,13 +158,14 @@ function ChatMessagesPane({
   onGrantToolPermission,
   showRawParameters,
   showThinking,
+  hideSideQuestions = false,
   selectedProject,
 }: ChatMessagesPaneProps) {
   const { t } = useTranslation('chat');
   const lazyRows = useLazyRowObserver(scrollContainerRef);
   const groupedVisibleMessages = useMemo(
-    () => groupConsecutiveTools(visibleMessages, Boolean(showThinking)),
-    [visibleMessages, showThinking],
+    () => groupConsecutiveTools(withoutSideQuestionRows(visibleMessages, hideSideQuestions), Boolean(showThinking)),
+    [visibleMessages, hideSideQuestions, showThinking],
   );
 
   // Stable, deterministic keys for the messages rendered this pass.

@@ -43,6 +43,11 @@ vi.mock('@/modules/chat', () => ({
     captured.chat = props;
     return <div data-testid="chat" />;
   },
+  // The side questions panel has its own tests; here it is never on screen.
+  SideQuestionsPanel: () => null,
+  resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
+  useOnSideQuestionThreadStarted: () => undefined,
+  useSideQuestionThreadCount: () => 0,
 }));
 vi.mock('@/modules/standalone-shell', () => ({
   StandaloneShell: (props: ShellProps) => {
@@ -214,7 +219,8 @@ test('hiding the shell keeps it mounted and connected but out of the layout', ()
   assert.ok(shell.closest('.hidden'), 'the shell sits in a hidden container');
   assert.equal(captured.shell?.isVisible, false);
   assert.equal(screen.queryByRole('separator'), null, 'no divider while the shell is hidden');
-  assert.equal(screen.getByTestId('chat').parentElement?.style.width, '100%');
+  // The chat pane holds the chat and, beside it, the side questions panel.
+  assert.equal((screen.getByTestId('chat').closest('[style]') as HTMLElement | null)?.style.width, '100%');
   assert.equal(captured.chat?.terminalInput?.bridge.isReady(), true, 'the composer can still write to the hidden terminal');
   assert.equal(captured.header?.isShellHidden, true);
 });

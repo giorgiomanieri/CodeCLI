@@ -528,6 +528,8 @@ export type SideQuestion = {
   id: string;
   /** App session id the question was asked beside. */
   sessionId: string;
+  /** The thread it belongs to: the id of the thread's first question. Absent on rows from before threads existed, which read as threads of their own. */
+  threadId?: string;
   question: string;
   /** '' until text arrives; partial while `running`. */
   answer: string;
@@ -545,6 +547,8 @@ export type SideQuestionEvent = {
   kind: 'side_question';
   sessionId: string;
   sideQuestionId: string;
+  /** The question's thread, whenever the server knows it. */
+  threadId?: string;
   phase: 'started' | 'delta' | 'done' | 'error' | 'dismissed';
   /** Delta only: the next piece of the answer. */
   text?: string;

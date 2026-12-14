@@ -288,7 +288,17 @@
     "failed": "The side question failed.",
     "dismiss": "Dismiss",
     "unsupported": "This provider cannot answer side questions.",
-    "noSession": "Side questions need an existing chat; this one has not started yet."
+    "noSession": "Side questions need an existing chat; this one has not started yet.",
+    "panel": {
+      "title": "Side questions",
+      "hide": "Hide side questions",
+      "resize": "Resize the side questions panel",
+      "closeThread": "Close thread",
+      "continueLabel": "Continue this side question",
+      "continuePlaceholder": "Ask more on this side question…",
+      "send": "Send",
+      "unavailable": "This thread is no longer available (the server restarted), so it cannot be continued."
+    }
   },
   "sendMenu": {
     "trigger": "Send options",

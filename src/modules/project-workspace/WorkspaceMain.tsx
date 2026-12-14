@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction, useState } from 'react';
 
-import { ChatInterface } from '@/modules/chat';
+import {
+  ChatInterface,
+  resolveSideQuestionsPanel,
+  SideQuestionsPanel,
+  useOnSideQuestionThreadStarted,
+  useSideQuestionThreadCount,
+} from '@/modules/chat';
 import { FileTree } from '@/modules/file-tree';
 import { StandaloneShell } from '@/modules/standalone-shell';
 import { GitPanel } from '@/modules/git-panel';
@@ -70,7 +76,7 @@ function WorkspaceMain({
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell, newSessionsInTerminal } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell, newSessionsInTerminal, sideQuestionsPanelOpen } = preferences;
   const setPreference = useSetUiPreference();
 
   // Split view: the chat beside the Shell on one session. Only Claude Code
@@ -116,6 +122,27 @@ function WorkspaceMain({
       sendMessage({ type: 'terminal-hooks.watch', sessionId: null });
     };
   }, [isConnected, sendMessage, watchedSessionId]);
+
+  // Side questions panel: the open session's `/btw` threads to the right of
+  // the chat (split view included), desktop only. It opens on each new `/btw`.
+  const sideQuestionSessionId = selectedSession?.id ?? null;
+  const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
+  const sideQuestionsPanel = resolveSideQuestionsPanel({
+    isMobile,
+    isChatVisible: activeTab === 'chat' || isSplitView,
+    isOpen: sideQuestionsPanelOpen,
+    threadCount: sideQuestionThreadCount,
+  });
+  const openSideQuestionsPanel = useCallback(() => {
+    setPreference('sideQuestionsPanelOpen', true);
+  }, [setPreference]);
+  const closeSideQuestionsPanel = useCallback(() => {
+    setPreference('sideQuestionsPanelOpen', false);
+  }, [setPreference]);
+  const toggleSideQuestionsPanel = useCallback(() => {
+    setPreference('sideQuestionsPanelOpen', !sideQuestionsPanelOpen);
+  }, [setPreference, sideQuestionsPanelOpen]);
+  useOnSideQuestionThreadStarted(sideQuestionSessionId, sideQuestionsPanel.inPanel, openSideQuestionsPanel);
 
   const toggleSplitView = useCallback(() => {
     setPreference('chatShellSplit', !chatShellSplit);
@@ -254,6 +281,9 @@ function WorkspaceMain({
         isShellHidden={isShellHidden}
         onToggleShellHidden={toggleShellHidden}
         onToggleSendsToTerminal={toggleSendsToTerminal}
+        sideQuestionThreadCount={sideQuestionsPanel.inPanel && (activeTab === 'chat' || isSplitView) ? sideQuestionThreadCount : 0}
+        isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
+        onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
       />
 
       {isSplitView && <TerminalHooksPrompt />}
@@ -265,9 +295,10 @@ function WorkspaceMain({
               wrapper is always rendered so toggling split never remounts either. */}
           <div ref={splitContainerRef} className={isSplitView ? 'flex h-full min-h-0' : 'contents'}>
           <div
-            className={`h-full ${activeTab === 'chat' || isSplitView ? 'block' : 'hidden'} ${isSplitView ? 'min-w-0 shrink-0' : ''}`}
+            className={`h-full ${activeTab === 'chat' || isSplitView ? 'flex' : 'hidden'} ${isSplitView ? 'min-w-0 shrink-0' : ''}`}
             style={isSplitView ? { width: `${isShellHidden ? 100 : chatPanePercent}%` } : undefined}
           >
+            <div className="h-full min-w-0 flex-1">
             <WorkspaceErrorBoundary showDetails>
               <ChatInterface
                 isActive={activeTab === 'chat' || isSplitView}
@@ -290,8 +321,18 @@ function WorkspaceMain({
                 newSessionTrigger={newSessionTrigger}
                 onShowAllTasks={tasksEnabled ? showAllTasks : null}
                 onShowShell={showShell}
+                sideQuestionsInPanel={sideQuestionsPanel.inPanel}
               />
             </WorkspaceErrorBoundary>
+            </div>
+            {sideQuestionsPanel.visible && (
+              <SideQuestionsPanel
+                sessionId={sideQuestionSessionId}
+                sendMessage={sendMessage}
+                isConnected={isConnected}
+                onClose={closeSideQuestionsPanel}
+              />
+            )}
           </div>
 
           {isSplitView && !isShellHidden && (

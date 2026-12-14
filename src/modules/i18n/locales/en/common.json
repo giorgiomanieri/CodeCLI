@@ -34,6 +34,10 @@
     "hideShell": "Hide terminal",
     "showShell": "Show terminal"
   },
+  "sideQuestions": {
+    "toggle": "Side questions",
+    "toggleHint": "Show or hide the side questions panel ({{count}} open)"
+  },
   "status": {
     "loading": "Loading...",
     "success": "Success",
