@@ -12,7 +12,9 @@ import cors from 'cors';
 import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, terminalTextStyles } from '@/shared/utils.js';
 import {
     closeSessionsWatcher,
+    closeSubagentsWatcher,
     initializeSessionsWatcher,
+    initializeSubagentsWatcher,
     providerRuntimeService,
     reapOrphanedOpenCodeServers,
 } from '@/modules/providers/index.js';
@@ -445,6 +447,8 @@ async function startServer() {
 
             // Start watching the projects folder for changes
             await initializeSessionsWatcher();
+            // Separate watcher: the sessions watcher deliberately ignores subagents/.
+            await initializeSubagentsWatcher();
             // Sends anything that came due while the server was not running,
             // then keeps polling.
             initializeScheduledMessageDispatcher(providerRuntimeService);
@@ -456,6 +460,7 @@ async function startServer() {
         });
 
         await closeSessionsWatcher();
+        await closeSubagentsWatcher();
         closeScheduledMessageDispatcher();
         // Clean up plugin processes on shutdown
         const shutdownRuntimeServices = async () => {
