@@ -795,7 +795,7 @@ const MINUTE_MS = 60 * 1000;
  * Starts a plain shell on a fake pty with the clock and timers mocked, so a
  * test can detach it and step through the 30 minute timeout.
  */
-function startShellWithMockedClock(t: TestContext) {
+function startShellWithMockedClock(t: TestContext, extraDependencies: Record<string, unknown> = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const log = t.mock.method(console, 'log', () => undefined);
 
@@ -803,6 +803,7 @@ function startShellWithMockedClock(t: TestContext) {
   const dependencies = {
     resolveProviderSessionId: () => null,
     spawnPty: () => pty as never,
+    ...extraDependencies,
   };
   // The mocked clock starts at 0 in every test, so a time-based id would repeat.
   const initMessage = JSON.stringify({
@@ -1389,4 +1390,59 @@ test('a resume with a fallback tells the server which new claude id the fallback
   }));
 
   assert.deepEqual(planned, [[appSessionId, FRESH_SESSION_ID]]);
+});
+
+test('a detached pty whose agent is still at work is not ended: the countdown starts once it is idle', (t) => {
+  let busy = true;
+  const checked: Array<string | null> = [];
+  const shell = startShellWithMockedClock(t, {
+    isSessionBusy: (sessionId: string | null) => { checked.push(sessionId); return busy; },
+  });
+
+  shell.socket.emit('close');
+  for (let minute = 0; minute < 3 * 60; minute += 1) shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, false, 'three hours of work, never ended');
+  assert.ok(checked.length >= 170, 'checked about once a minute');
+  assert.match(String(checked[0]), /^detached-/);
+
+  busy = false;
+  for (let minute = 0; minute < 29; minute += 1) shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, false, 'the 30 minutes count from the moment it went idle');
+  shell.tick(MINUTE_MS);
+  shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, true);
+});
+
+test('work that starts again during the countdown restarts it', (t) => {
+  let busy = false;
+  const shell = startShellWithMockedClock(t, { isSessionBusy: () => busy });
+
+  const minutes = (count: number) => { for (let minute = 0; minute < count; minute += 1) shell.tick(MINUTE_MS); };
+  shell.socket.emit('close');
+  minutes(20);
+  busy = true;
+  minutes(2);
+  busy = false;
+  minutes(25);
+  assert.equal(shell.pty.killed, false);
+  minutes(6);
+  assert.equal(shell.pty.killed, true);
+});
+
+test('with the idle close set to never a detached idle pty is never ended', (t) => {
+  const shell = startShellWithMockedClock(t, { getIdleCloseMs: () => null });
+
+  shell.socket.emit('close');
+  for (let minute = 0; minute < 10 * 60; minute += 1) shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, false);
+});
+
+test('with the idle close set to 2 hours a detached idle pty is ended after 2 hours, not 30 minutes', (t) => {
+  const shell = startShellWithMockedClock(t, { getIdleCloseMs: () => 2 * 60 * MINUTE_MS });
+
+  shell.socket.emit('close');
+  for (let minute = 0; minute < 119; minute += 1) shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, false);
+  shell.tick(MINUTE_MS);
+  assert.equal(shell.pty.killed, true);
 });

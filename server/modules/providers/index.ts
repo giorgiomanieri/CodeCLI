@@ -21,7 +21,7 @@ export { resolveCodexCommandLine } from './list/codex/codex-cli.js';
 
 export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
 export { closeSessionsWatcher } from './services/sessions-watcher.service.js';
-export { initializeSubagentsWatcher, closeSubagentsWatcher } from './services/subagents-watcher.service.js';
+export { initializeSubagentsWatcher, closeSubagentsWatcher, hasRecentSubagentWrite } from './services/subagents-watcher.service.js';
 
 // sideQuestionsService: used by the websocket module's `chat.side_question` handler and
 // the provider routes' side-question endpoints. State is in memory; a new

@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   closeSubagentsWatcher,
   findRecentSubagentDirs,
+  hasRecentSubagentWrite,
   initializeSubagentsWatcher,
 } from '@/modules/providers/services/subagents-watcher.service.js';
 
@@ -186,6 +187,25 @@ test('the first subagent of a recent session, which creates its folder, is repor
     assert.equal(events[0].agentId, 'first');
   } finally {
     await closeSubagentsWatcher();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('hasRecentSubagentWrite sees a subagent transcript of that session written in the last two minutes', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-busy-'));
+  try {
+    const dir = path.join(root, 'proj', 'session-1', 'subagents');
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'agent-a.jsonl');
+    await writeFile(file, '{}\n');
+    const now = Date.now();
+    assert.equal(hasRecentSubagentWrite(root, 'session-1', { withinMs: 120_000, now }), true);
+    assert.equal(hasRecentSubagentWrite(root, 'other-session', { withinMs: 120_000, now }), false);
+    const old = new Date(now - 5 * 60_000);
+    await utimes(file, old, old);
+    assert.equal(hasRecentSubagentWrite(root, 'session-1', { withinMs: 120_000, now }), false);
+    assert.equal(hasRecentSubagentWrite(path.join(root, 'missing'), 'session-1', { withinMs: 120_000, now }), false);
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

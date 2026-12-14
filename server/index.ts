@@ -15,10 +15,11 @@ import {
     closeSubagentsWatcher,
     initializeSessionsWatcher,
     initializeSubagentsWatcher,
+    hasRecentSubagentWrite,
     providerRuntimeService,
     reapOrphanedOpenCodeServers,
 } from '@/modules/providers/index.js';
-import { chatRunRegistry, claudeTranscriptExists, createWebSocketServer } from '@/modules/websocket/index.js';
+import { chatRunRegistry, claudeTranscriptExists, createWebSocketServer, listLivePtySessionIds } from '@/modules/websocket/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 
@@ -56,9 +57,9 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
-import { claudeHooksRegistry, createAppSessionResolver, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
+import { claudeHooksRegistry, createAgentsBusyRouter, createAppSessionResolver, createSessionBusyCheck, idleCloseMsFor, isLoopbackAddress, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
-import { initializeDatabase, sessionsDb, userDb } from './modules/database/index.js';
+import { initializeDatabase, sessionsDb, userDb, userPreferencesDb } from './modules/database/index.js';
 import { configureWebPush, createNotificationEvent, notifyUserIfEnabled } from './modules/notifications/index.js';
 
 const __dirname = getModuleDirectory(import.meta.url);
@@ -95,6 +96,24 @@ const queryOpenCode = providerRuntimeService.getRunner('opencode');
 // Maps the Claude ids in hook input to app sessions; the shell tells it which
 // new ids to expect (a resume's fallback), the hooks which /clear happened.
 const appSessionResolver = createAppSessionResolver(sessionsDb);
+// Whether a session's Claude is at work (a turn open, a subagent running or
+// writing): its terminal is then never ended on its own.
+const CLAUDE_PROJECTS_ROOT = path.join(os.homedir(), '.claude', 'projects');
+const isSessionBusy = createSessionBusyCheck({
+    isActivityBusy: (appSessionId) => sessionActivityTracker.isBusy(appSessionId),
+    providerSessionIdOf: (appSessionId) => sessionsDb.getSessionById(appSessionId)?.provider_session_id ?? null,
+    hasRecentSubagentWrite: (providerSessionId, withinMs) =>
+        hasRecentSubagentWrite(CLAUDE_PROJECTS_ROOT, providerSessionId, { withinMs }),
+});
+// "Chiudi le sessioni inattive dopo": never (the default) or after 2 hours.
+const readIdleCloseMs = (): number | null => {
+    try {
+        const userId = userDb.getFirstUser()?.id;
+        return userId ? idleCloseMsFor(userPreferencesDb.getPreferences(userId).idleSessionClose) : null;
+    } catch {
+        return null;
+    }
+};
 const gitRoutes = createGitModule({
     queryClaude,
     queryCursor,
@@ -130,6 +149,8 @@ createWebSocketServer(server, {
         },
         transcriptExists: (providerSessionId, projectPath) =>
             claudeTranscriptExists(providerSessionId, projectPath),
+        getIdleCloseMs: readIdleCloseMs,
+        isSessionBusy: (appSessionId) => isSessionBusy(appSessionId),
         onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
             appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
         // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
@@ -223,6 +244,18 @@ app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
 
 // What each session's agent is doing, for the sidebar and chat (protected). Before the hook bridge, which owns the rest of the path.
 app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivityRouter());
+
+// Which live terminals have agents at work: the chat asks before restarting
+// one (protected), the desktop app before quitting with its server (loopback only).
+const agentsBusyRouter = createAgentsBusyRouter({ listLiveSessionIds: listLivePtySessionIds, isSessionBusy });
+app.use('/api/agents-busy', authenticateToken, agentsBusyRouter);
+app.use('/api/local/agents-busy', (req, res, next) => {
+    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+        res.status(403).json({ error: 'Loopback only' });
+        return;
+    }
+    next();
+}, agentsBusyRouter);
 
 // Claude Code hook bridge (loopback + local token protected)
 app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({

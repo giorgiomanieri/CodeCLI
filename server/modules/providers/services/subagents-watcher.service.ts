@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { promises as fsPromises } from 'node:fs';
+import fs, { promises as fsPromises } from 'node:fs';
 
 import chokidar, { type FSWatcher } from 'chokidar';
 
@@ -83,6 +83,44 @@ export async function findRecentSubagentDirs(
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
     .slice(0, maxSessions)
     .map((session) => session.dir);
+}
+
+/**
+ * Whether a subagent of the Claude session `providerSessionId` wrote its
+ * transcript in the last `withinMs`: a background subagent can run long
+ * after the main turn's Stop. Synchronous, for the once-a-minute check of a
+ * detached terminal; a missing folder is simply false.
+ */
+export function hasRecentSubagentWrite(
+  rootPath: string,
+  providerSessionId: string,
+  { withinMs, now = Date.now() }: { withinMs: number; now?: number },
+): boolean {
+  if (!providerSessionId) return false;
+  let projects: string[] = [];
+  try {
+    projects = fs.readdirSync(rootPath);
+  } catch {
+    return false;
+  }
+  for (const project of projects) {
+    const dir = path.join(rootPath, project, providerSessionId, 'subagents');
+    let entries: string[] = [];
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!SUBAGENT_FILE_PATTERN.test(entry)) continue;
+      try {
+        if (now - fs.statSync(path.join(dir, entry)).mtimeMs <= withinMs) return true;
+      } catch {
+        // Gone between readdir and stat.
+      }
+    }
+  }
+  return false;
 }
 
 /**

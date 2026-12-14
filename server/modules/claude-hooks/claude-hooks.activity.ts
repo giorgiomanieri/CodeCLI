@@ -113,6 +113,9 @@ export function sessionActivityEvent(sessionId: string, state: SessionActivitySt
   };
 }
 
+/** The tools that run a subagent. */
+const AGENT_TOOL_NAMES = new Set(['Task', 'Agent']);
+
 export function createActivityTracker(deps: {
   broadcast: (payload: string) => void;
   timers?: ActivityTimers;
@@ -122,6 +125,11 @@ export function createActivityTracker(deps: {
   const quietTimers = new Map<string, unknown>();
   /** Tools started and not ended, so parallel tools do not end each other's state. */
   const openTools = new Map<string, Map<string, string>>();
+  /**
+   * Subagents (Task / Agent tools) started and not ended. Kept apart from
+   * `openTools`: Stop ends the main turn, not the subagents it left running.
+   */
+  const runningAgents = new Map<string, Set<string>>();
 
   function clearQuietTimer(sessionId: string): void {
     const handle = quietTimers.get(sessionId);
@@ -169,6 +177,11 @@ export function createActivityTracker(deps: {
     prompt: (sessionId: string) => apply(sessionId, { kind: 'prompt' }),
     transcriptWritten: (sessionId: string) => apply(sessionId, { kind: 'transcript-write' }),
     toolStarted(sessionId: string, toolUseId: string, toolName: string): void {
+      if (AGENT_TOOL_NAMES.has(toolName)) {
+        const agents = runningAgents.get(sessionId) ?? new Set<string>();
+        agents.add(toolUseId);
+        runningAgents.set(sessionId, agents);
+      }
       let tools = openTools.get(sessionId);
       if (!tools) {
         tools = new Map();
@@ -178,6 +191,8 @@ export function createActivityTracker(deps: {
       apply(sessionId, { kind: 'tool-start', toolName });
     },
     toolFinished(sessionId: string, toolUseId: string): void {
+      const agents = runningAgents.get(sessionId);
+      if (agents?.delete(toolUseId) && agents.size === 0) runningAgents.delete(sessionId);
       const tools = openTools.get(sessionId);
       tools?.delete(toolUseId);
       if (tools && tools.size > 0) {
@@ -193,7 +208,12 @@ export function createActivityTracker(deps: {
     permissionClosed: (sessionId: string) => apply(sessionId, { kind: 'permission-closed' }),
     notified: (sessionId: string) => apply(sessionId, { kind: 'notification' }),
     stopped: (sessionId: string) => apply(sessionId, { kind: 'stop' }),
-    sessionEnded: (sessionId: string) => apply(sessionId, { kind: 'session-end' }),
+    sessionEnded: (sessionId: string) => {
+      runningAgents.delete(sessionId);
+      apply(sessionId, { kind: 'session-end' });
+    },
+    /** Whether the session's agent is at work: a turn open (no Stop since the prompt), or a subagent it started still running. */
+    isBusy: (sessionId: string): boolean => states.has(sessionId) || (runningAgents.get(sessionId)?.size ?? 0) > 0,
     /** Every session that is not idle, for a client that connects later. */
     snapshot(): Record<string, SessionActivityState> {
       const out: Record<string, SessionActivityState> = {};

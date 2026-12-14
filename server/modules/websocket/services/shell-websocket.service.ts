@@ -151,6 +151,10 @@ type ShellWebSocketDependencies = {
   onPtyExit?: (sessionId: string | null) => void;
   /** The id of the new session a failed resume falls back to; tests fix it. */
   createSessionId?: () => string;
+  /** How long a detached, idle pty lives on; null keeps it until the person ends it. Default PTY_SESSION_TIMEOUT. */
+  getIdleCloseMs?: () => number | null;
+  /** Whether the session's agent, a subagent or a background task is still at work: its pty is then never ended on its own. */
+  isSessionBusy?: (appSessionId: string | null, projectPath: string) => boolean;
   /** Called when a terminal of `appSessionId` resumes with a fallback to `fallbackSessionId`. */
   onResumeFallbackPlanned?: (appSessionId: string, fallbackSessionId: string) => void;
 };
@@ -629,17 +633,24 @@ function prioritizeUserNpmGlobalBin(env: NodeJS.ProcessEnv): { key: string; valu
   return { key: pathKey, value };
 }
 
+/** How often a detached pty is looked at: its agent may start or stop working at any time. */
+const PTY_IDLE_CHECK_MS = 60 * 1000;
+
 /**
- * Arms the timer that ends a detached pty once it has been quiet for
- * PTY_SESSION_TIMEOUT. Output does not touch the timer: it only moves
- * `lastActivityAt`, and the timer re-arms itself for the time still left when
- * it finds the pty was active in the meantime. That keeps the per-chunk cost of
- * a busy pty at a single timestamp write.
+ * Arms the timer that ends a detached pty once it has been quiet for the idle
+ * close time (`getIdleCloseMs`, PTY_SESSION_TIMEOUT when the caller gives
+ * none; null never ends it). It ends only when every condition holds: no
+ * client on any device, no output, and the session's agent idle with no
+ * subagent or background task running (`isSessionBusy`). Any of them broken
+ * restarts the countdown. Output does not touch the timer: it only moves
+ * `lastActivityAt`, which keeps the per-chunk cost of a busy pty at a single
+ * timestamp write; the timer looks again at least once a minute.
  */
 function scheduleDetachedPtyCleanup(
   ptySessionKey: string,
   session: PtySessionEntry,
-  delayMs: number
+  delayMs: number,
+  dependencies: ShellWebSocketDependencies,
 ): void {
   session.timeoutId = setTimeout(() => {
     // A reconnect may win just as this timer becomes runnable. Re-check the
@@ -647,24 +658,43 @@ function scheduleDetachedPtyCleanup(
     if (ptySessionsMap.get(ptySessionKey) !== session || session.clients.size > 0) {
       return;
     }
+    const rearm = (ms: number) => scheduleDetachedPtyCleanup(ptySessionKey, session, Math.max(1, ms), dependencies);
+
+    const timeoutMs = dependencies.getIdleCloseMs ? dependencies.getIdleCloseMs() : PTY_SESSION_TIMEOUT;
+    let busy = false;
+    try {
+      busy = dependencies.isSessionBusy?.(session.sessionId, session.projectPath) ?? false;
+    } catch (error) {
+      // Unknown counts as busy: a pty is never ended on a guess.
+      console.error('[shell] could not tell whether the session is at work:', error instanceof Error ? error.message : error);
+      busy = true;
+    }
+    if (timeoutMs === null || busy) {
+      // Never closed, or at work: the countdown starts again from now.
+      session.lastActivityAt = Date.now();
+      rearm(PTY_IDLE_CHECK_MS);
+      return;
+    }
 
     // Capped at the full timeout so a clock that jumped backwards cannot keep
     // the pty alive for longer than one extra timeout.
-    const remainingMs = Math.min(
-      PTY_SESSION_TIMEOUT - (Date.now() - session.lastActivityAt),
-      PTY_SESSION_TIMEOUT
-    );
+    const remainingMs = Math.min(timeoutMs - (Date.now() - session.lastActivityAt), timeoutMs);
     if (remainingMs > 0) {
-      scheduleDetachedPtyCleanup(ptySessionKey, session, remainingMs);
+      rearm(Math.min(remainingMs, PTY_IDLE_CHECK_MS));
       return;
     }
 
     console.log(
-      `[INFO] Ending detached shell session after ${PTY_SESSION_TIMEOUT / 60000} minutes without a client or output: project=${session.projectPath} session=${session.sessionId ?? 'default'}`
+      `[INFO] Ending detached shell session after ${Math.round(timeoutMs / 60000)} minutes without a client or output: project=${session.projectPath} session=${session.sessionId ?? 'default'}`
     );
     session.pty.kill();
     ptySessionsMap.delete(ptySessionKey);
   }, delayMs);
+}
+
+/** The app session ids of the terminals that run right now, for the "agents at work" checks. */
+export function listLivePtySessionIds(): string[] {
+  return [...ptySessionsMap.values()].map((session) => session.sessionId).filter((id): id is string => Boolean(id));
 }
 
 /** The pty a socket is attached to right now, if one runs. */
@@ -1109,7 +1139,7 @@ export function handleShellConnection(
     // The quiet period starts at the detach: output from before it does not
     // shorten the time a client has to come back.
     session.lastActivityAt = Date.now();
-    scheduleDetachedPtyCleanup(ptySessionKey, session, PTY_SESSION_TIMEOUT);
+    scheduleDetachedPtyCleanup(ptySessionKey, session, PTY_IDLE_CHECK_MS, dependencies);
   });
 
   ws.on('error', (error) => {

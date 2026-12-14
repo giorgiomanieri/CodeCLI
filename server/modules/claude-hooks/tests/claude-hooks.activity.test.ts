@@ -158,6 +158,27 @@ test('activity tracker: parallel tools keep the session in tool until the last o
   assert.equal(sent.at(-1).sessionId, 's1');
 });
 
+test('activity tracker: isBusy while a turn is open, and while a subagent it started still runs after Stop', () => {
+  const clock = fakeTimers();
+  const tracker = createActivityTracker({ broadcast: () => {}, timers: clock.timers });
+  assert.equal(tracker.isBusy('s1'), false);
+
+  tracker.prompt('s1');
+  assert.equal(tracker.isBusy('s1'), true, 'a prompt with no Stop yet');
+  tracker.toolStarted('s1', 'agent-1', 'Task');
+  tracker.toolStarted('s1', 'agent-2', 'Agent');
+  tracker.stopped('s1');
+  assert.equal(tracker.isBusy('s1'), true, 'two subagents still run after the main turn stopped');
+  tracker.toolFinished('s1', 'agent-1');
+  assert.equal(tracker.isBusy('s1'), true);
+  tracker.toolFinished('s1', 'agent-2');
+  assert.equal(tracker.isBusy('s1'), false);
+
+  tracker.toolStarted('s1', 'agent-3', 'Task');
+  tracker.sessionEnded('s1');
+  assert.equal(tracker.isBusy('s1'), false, 'the session ended: nothing of it runs any more');
+});
+
 test('activityBroadcastToAllClients: every connected client gets session_activity, watching the session or not', () => {
   const received: Array<{ name: string; data: any }> = [];
   const makeClient = (name: string, readyState = 1) => ({
