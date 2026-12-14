@@ -506,7 +506,7 @@ test('a question without a threadId starts a thread named after its own id', { t
     const started = sideQuestionFrames(asker, 'sq-1')[0];
     assert.equal(started?.phase, 'started');
     assert.equal(started?.threadId, 'sq-1');
-    assert.equal((started?.sideQuestion as Record<string, unknown>).threadId, 'sq-1');
+    assert.equal((started?.sideQuestion as Record<string, unknown> | undefined)?.threadId, 'sq-1');
   });
 });
 
