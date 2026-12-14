@@ -36,6 +36,7 @@ import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
+import { publishSessionCache } from '@/shared/sessionCache';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import {
   useProcessingSessions,
@@ -629,6 +630,26 @@ function ChatInterface({
   useEffect(() => {
     if (!tokenTotalSessionId) return undefined;
     return () => publishSessionTokens(tokenTotalSessionId, null);
+  }, [tokenTotalSessionId]);
+
+  // The header and the sidebar show how long the session's prompt cache lasts.
+  // The server reads it from the transcript and sends it with every history
+  // page, so a new response (read again as the transcript changes) restarts it.
+  // While the agent works every request renews the cache, so the ring stays full.
+  const sessionCache = tokenTotalSessionId ? sessionStore.getSessionSlot(tokenTotalSessionId)?.cache : undefined;
+  const cacheLastRequestAt = sessionCache?.lastRequestAt;
+  const cacheTtlMs = sessionCache?.ttlMs;
+  const agentIsWorking = agentActivity.activity === 'thinking' || agentActivity.activity === 'writing' || agentActivity.activity === 'tool';
+  useEffect(() => {
+    if (tokenTotalSessionId && cacheLastRequestAt !== undefined && cacheTtlMs !== undefined) {
+      publishSessionCache(tokenTotalSessionId, { lastRequestAt: cacheLastRequestAt, ttlMs: cacheTtlMs, working: agentIsWorking });
+    } else if (tokenTotalSessionId) {
+      publishSessionCache(tokenTotalSessionId, null);
+    }
+  }, [agentIsWorking, cacheLastRequestAt, cacheTtlMs, tokenTotalSessionId]);
+  useEffect(() => {
+    if (!tokenTotalSessionId) return undefined;
+    return () => publishSessionCache(tokenTotalSessionId, null);
   }, [tokenTotalSessionId]);
 
   // The header also names the model the session is on: the latest assistant

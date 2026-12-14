@@ -102,7 +102,8 @@
           "src/shared/modelLabel.ts",
           "src/shared/chatDrafts.ts",
           "src/shared/syntaxHighlighter.ts",
-          "src/shared/spokenSessionNames.ts"
+          "src/shared/spokenSessionNames.ts",
+          "src/shared/sessionCache.ts"
         ],
         "mode": "file"
       },

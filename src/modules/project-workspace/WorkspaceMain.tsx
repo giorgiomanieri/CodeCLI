@@ -17,6 +17,7 @@ import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, Project, Projec
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
+import { useSessionCache } from '@/shared/sessionCache';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { useCopyPathNotice } from '@/modules/project-workspace/hooks/useCopyPathNotice';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
@@ -136,6 +137,7 @@ function WorkspaceMain({
   // counts are under its replies, and the header total is the parent session's.
   const sessionTokens = useSessionTokenTotal(routeAgentId ? null : selectedSession?.id ?? null);
   const sessionModel = useSessionModel(routeAgentId ? null : selectedSession?.id ?? null);
+  const sessionCache = useSessionCache(routeAgentId ? null : selectedSession?.id ?? null);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
     isMobile,
     isChatVisible: activeTab === 'chat',
@@ -242,6 +244,7 @@ function WorkspaceMain({
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
         sessionTokens={sessionTokens}
         sessionModel={sessionModel}
+        sessionCache={sessionCache}
       />
 
       {isClaude && <TerminalHooksPrompt />}

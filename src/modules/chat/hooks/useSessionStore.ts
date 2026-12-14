@@ -11,6 +11,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
 import type { LLMProvider, NormalizedMessage, ResponseUsage } from '@/shared/types';
+import type { SessionCacheInfo } from '@/shared/sessionCache';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
 import { parseSubagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
@@ -51,9 +52,19 @@ export type SessionSlot = {
   tokenUsage: unknown;
   /** What the whole session has used, as the server summed it over the full transcript; undefined until a page reports it. */
   sessionTokens: ResponseUsage | undefined;
+  /** When the model last answered and how long the prompt cache lasts, as the server read it from the transcript; undefined until a page reports it. */
+  cache: SessionCacheInfo | undefined;
 };
 
 const EMPTY: NormalizedMessage[] = [];
+
+const isCacheInfo = (value: unknown): value is SessionCacheInfo =>
+  typeof value === 'object' && value !== null
+  && typeof (value as SessionCacheInfo).lastRequestAt === 'string'
+  && typeof (value as SessionCacheInfo).ttlMs === 'number';
+
+const sameCacheInfo = (a: SessionCacheInfo | undefined, b: SessionCacheInfo | undefined): boolean =>
+  a?.lastRequestAt === b?.lastRequestAt && a?.ttlMs === b?.ttlMs;
 const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
 
 function createEmptySlot(): SessionSlot {
@@ -76,6 +87,7 @@ function createEmptySlot(): SessionSlot {
     // endpoint with it.
     tokenUsage: undefined,
     sessionTokens: undefined,
+    cache: undefined,
     _historyMutationQueue: Promise.resolve(),
   };
 }
@@ -86,6 +98,8 @@ type SessionHistoryPage = {
   hasMore: boolean;
   tokenUsage?: unknown;
   sessionTokens?: ResponseUsage;
+  /** `null` is the server saying no response has run yet. */
+  cache?: SessionCacheInfo | null;
 };
 
 function enqueueHistoryMutation<T>(
@@ -130,6 +144,7 @@ async function requestSessionHistoryPage(
     total: typeof data.total === 'number' ? data.total : messages.length,
     hasMore: Boolean(data.hasMore),
     ...(data?.sessionTokens && typeof data.sessionTokens === 'object' ? { sessionTokens: data.sessionTokens as ResponseUsage } : {}),
+    ...(data?.cache === null || isCacheInfo(data?.cache) ? { cache: data.cache as SessionCacheInfo | null } : {}),
     ...(
       data && typeof data === 'object' && 'tokenUsage' in data
         ? { tokenUsage: data.tokenUsage }
@@ -546,6 +561,11 @@ async function refreshLatestSlotFromServer(
     slot.sessionTokens = latestPage.sessionTokens;
     changed = true;
   }
+  // A refresh after the transcript changed carries the new last response, which restarts the timer.
+  if (latestPage.cache !== undefined && !sameCacheInfo(latestPage.cache ?? undefined, slot.cache)) {
+    slot.cache = latestPage.cache ?? undefined;
+    changed = true;
+  }
 
   if (!nextServerMessages) {
     console.warn(`[SessionStore] Could not bridge latest history for ${sessionId}; retaining cached suffix.`);
@@ -643,6 +663,7 @@ export function useSessionStore() {
           slot.tokenUsage = data.tokenUsage;
         }
         slot.sessionTokens = data.sessionTokens;
+        slot.cache = data.cache ?? undefined;
 
         notify(sessionId);
         return slot;

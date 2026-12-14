@@ -350,6 +350,10 @@
     "builtInModelsHidden": "Nascosti nei selettori di modello finché «Usa solo i miei modelli» è attivo.",
     "customModelsOnlyFailed": "Impossibile modificare questa impostazione."
   },
+  "cacheTimer": {
+    "valid": "Cache valida ancora {{time}}",
+    "expired": "Cache scaduta"
+  },
   "agentActivity": {
     "thinking": "Sta pensando",
     "writing": "Sta scrivendo",

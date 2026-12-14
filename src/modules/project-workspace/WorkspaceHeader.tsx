@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { useTranslation } from 'react-i18next';
 
 import { SessionTokenTotal, type TokenCounts } from '@/modules/chat';
+import CacheTimerRing from '@/shared/components/CacheTimerRing';
 import ModelBadge from '@/shared/components/ModelBadge';
+import type { SessionCacheTimer } from '@/shared/sessionCache';
 import type { AppTab, Project, ProjectSession } from '@/shared/types';
 import { cn } from '@/shared/utils';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
@@ -32,6 +34,8 @@ type WorkspaceHeaderProps = {
   sessionTokens?: TokenCounts | null;
   /** The model the open session last ran on; no badge while it is unknown. */
   sessionModel?: string | null;
+  /** When the open session's prompt cache runs out; no ring while it is unknown. */
+  sessionCache?: SessionCacheTimer | null;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -51,6 +55,7 @@ export default function WorkspaceHeader({
   onToggleSideQuestionsPanel,
   sessionTokens = null,
   sessionModel = null,
+  sessionCache = null,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -127,6 +132,9 @@ export default function WorkspaceHeader({
           <WorkspaceConnectionStatus />
           <ModelBadge model={sessionModel} data-session-model="" />
           {sessionTokens && <SessionTokenTotal counts={sessionTokens} />}
+          {sessionCache && (
+            <CacheTimerRing lastRequestAt={sessionCache.lastRequestAt} ttlMs={sessionCache.ttlMs} working={sessionCache.working} />
+          )}
           {sideQuestionThreadCount > 0 && (
             <button
               type="button"

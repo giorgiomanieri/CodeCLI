@@ -563,6 +563,10 @@
     "bedrockRefreshFailed": "Unable to refresh the model list.",
     "bedrockModelsHint": "Listed from Amazon Bedrock and read-only"
   },
+  "cacheTimer": {
+    "valid": "Cache still valid for {{time}}",
+    "expired": "Cache expired"
+  },
   "agentActivity": {
     "thinking": "Thinking",
     "writing": "Writing",

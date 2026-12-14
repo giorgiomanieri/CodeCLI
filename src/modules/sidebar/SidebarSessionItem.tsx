@@ -8,7 +8,9 @@ import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
+import CacheTimerRing from '@/shared/components/CacheTimerRing';
 import ModelBadge from '@/shared/components/ModelBadge';
+import { useSessionCache } from '@/shared/sessionCache';
 import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
@@ -58,6 +60,22 @@ type SidebarSessionItemProps = {
 };
 
 /** Rendered by SidebarProjectSessions for one session row, including its rename, copy, fork, archive and delete controls. */
+/**
+ * The row's prompt-cache ring, only while the cache is still valid. It reads
+ * the timer the open session's chat publishes, so a session whose history is
+ * not loaded shows none (the session list carries no cache data).
+ */
+function SessionCacheRing({ sessionId, activity }: { sessionId: string; activity?: SessionActivityState }) {
+  const cache = useSessionCache(sessionId);
+  if (!cache) return null;
+  const working = activity?.activity === 'thinking' || activity?.activity === 'writing' || activity?.activity === 'tool';
+  return (
+    <span data-session-cache="" className="flex-shrink-0">
+      <CacheTimerRing lastRequestAt={cache.lastRequestAt} ttlMs={cache.ttlMs} working={working} size={12} hideWhenExpired />
+    </span>
+  );
+}
+
 function SidebarSessionItem({
   project,
   session,
@@ -315,6 +333,7 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
+                <SessionCacheRing sessionId={session.id} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
@@ -593,6 +612,7 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
+                <SessionCacheRing sessionId={session.id} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />

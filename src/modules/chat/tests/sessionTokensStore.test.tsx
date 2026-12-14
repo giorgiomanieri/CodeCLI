@@ -48,6 +48,30 @@ beforeEach(() => {
   });
 });
 
+it('keeps the cache timer the server sent, and replaces it when the history is read again', async () => {
+  const cache = { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 300_000 };
+  sessionMessages.mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: { messages: lastPageOnly, total: 40, hasMore: true, cache } }),
+  });
+  const { useSessionStore } = await import('@/modules/chat/hooks/useSessionStore');
+  const { result } = renderHook(() => useSessionStore());
+  await act(async () => {
+    await result.current.fetchFromServer('session-cache', { limit: 1, offset: 0 });
+  });
+  assert.deepEqual(result.current.getSessionSlot('session-cache')?.cache, cache);
+
+  const renewed = { lastRequestAt: '2026-12-14T10:04:00.000Z', ttlMs: 3_600_000 };
+  sessionMessages.mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: { messages: lastPageOnly, total: 40, hasMore: true, cache: renewed } }),
+  });
+  await act(async () => {
+    await result.current.fetchFromServer('session-cache', { limit: 1, offset: 0 });
+  });
+  assert.deepEqual(result.current.getSessionSlot('session-cache')?.cache, renewed);
+});
+
 it('keeps the whole-session total the server sent with a partial page', async () => {
   const { useSessionStore } = await import('@/modules/chat/hooks/useSessionStore');
   const { result } = renderHook(() => useSessionStore());

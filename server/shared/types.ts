@@ -1024,6 +1024,12 @@ export type FetchHistoryResult = {
    * Providers that report no usage omit it.
    */
   sessionTokens?: ResponseUsage;
+  /**
+   * When the model last answered and how long the prompt cache lasts (5 min or
+   * 1 h), so the UI can show the time left to answer cheaply. Null when no
+   * response has run yet; omitted by providers without a prompt cache.
+   */
+  cache?: { lastRequestAt: string; ttlMs: number } | null;
 };
 
 // ---------------------------
