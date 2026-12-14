@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import {
   closeSubagentsWatcher,
+  findRecentSubagentDirs,
   initializeSubagentsWatcher,
 } from '@/modules/providers/services/subagents-watcher.service.js';
 
@@ -21,6 +22,8 @@ async function withWatcher(
   const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-watcher-'));
   const subagentsDir = path.join(root, 'encoded-project', PROVIDER_SESSION_ID, 'subagents');
   await mkdir(subagentsDir, { recursive: true });
+  // The session's own transcript, written just now: a recent session.
+  await writeFile(path.join(root, 'encoded-project', `${PROVIDER_SESSION_ID}.jsonl`), '{}\n');
   const events: Event[] = [];
   await initializeSubagentsWatcher(root, {
     broadcast: (payload) => events.push(JSON.parse(payload)),
@@ -77,4 +80,112 @@ test('ignoresNonAgentFiles', async () => {
     await sleep(600);
     assert.deepEqual(events, []);
   });
+});
+
+const OLD_SESSION_ID = 'bbbbbbbb-1111-2222-3333-444444444444';
+const NEW_SESSION_ID = 'cccccccc-1111-2222-3333-444444444444';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function writeSession(root: string, sessionId: string, ageMs = 0): Promise<string> {
+  const transcript = path.join(root, 'encoded-project', `${sessionId}.jsonl`);
+  await mkdir(path.dirname(transcript), { recursive: true });
+  await writeFile(transcript, '{}\n');
+  if (ageMs > 0) {
+    const when = new Date(Date.now() - ageMs);
+    await utimes(transcript, when, when);
+  }
+  const subagentsDir = path.join(root, 'encoded-project', sessionId, 'subagents');
+  await mkdir(subagentsDir, { recursive: true });
+  return subagentsDir;
+}
+
+test('findRecentSubagentDirs keeps the most recent sessions only, newest first', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-recent-'));
+  try {
+    await writeSession(root, PROVIDER_SESSION_ID, 1000);
+    await writeSession(root, NEW_SESSION_ID);
+    await writeSession(root, OLD_SESSION_ID, 3 * DAY_MS);
+    const dirs = await findRecentSubagentDirs(root, { maxAgeMs: DAY_MS, maxSessions: 10 });
+    assert.deepEqual(dirs, [
+      path.join(root, 'encoded-project', NEW_SESSION_ID, 'subagents'),
+      path.join(root, 'encoded-project', PROVIDER_SESSION_ID, 'subagents'),
+    ]);
+    assert.deepEqual(await findRecentSubagentDirs(root, { maxAgeMs: DAY_MS, maxSessions: 1 }), [
+      path.join(root, 'encoded-project', NEW_SESSION_ID, 'subagents'),
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a session not written to for long is not watched', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-old-'));
+  const oldDir = await writeSession(root, OLD_SESSION_ID, 3 * DAY_MS);
+  const events: Event[] = [];
+  await initializeSubagentsWatcher(root, {
+    broadcast: (payload) => events.push(JSON.parse(payload)),
+    resolveSessionId: () => undefined,
+    throttleMs: 50,
+    pollIntervalMs: POLL_MS,
+    recentSessionMaxAgeMs: DAY_MS,
+  });
+  try {
+    await sleep(300);
+    await writeFile(path.join(oldDir, 'agent-old.jsonl'), '{}\n');
+    await sleep(600);
+    assert.deepEqual(events, []);
+  } finally {
+    await closeSubagentsWatcher();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a session that becomes active is watched from the next rescan', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-rescan-'));
+  const events: Event[] = [];
+  await initializeSubagentsWatcher(root, {
+    broadcast: (payload) => events.push(JSON.parse(payload)),
+    resolveSessionId: () => undefined,
+    throttleMs: 50,
+    pollIntervalMs: POLL_MS,
+    rescanIntervalMs: 100,
+  });
+  try {
+    const newDir = await writeSession(root, NEW_SESSION_ID);
+    await sleep(500);
+    await writeFile(path.join(newDir, 'agent-fresh.jsonl'), '{}\n');
+    await sleep(600);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].agentId, 'fresh');
+    assert.equal(events[0].providerSessionId, NEW_SESSION_ID);
+  } finally {
+    await closeSubagentsWatcher();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the first subagent of a recent session, which creates its folder, is reported', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'subagents-first-'));
+  await mkdir(path.join(root, 'encoded-project'), { recursive: true });
+  await writeFile(path.join(root, 'encoded-project', `${NEW_SESSION_ID}.jsonl`), '{}\n');
+  const events: Event[] = [];
+  await initializeSubagentsWatcher(root, {
+    broadcast: (payload) => events.push(JSON.parse(payload)),
+    resolveSessionId: () => undefined,
+    throttleMs: 50,
+    pollIntervalMs: POLL_MS,
+  });
+  try {
+    await sleep(300);
+    const dir = path.join(root, 'encoded-project', NEW_SESSION_ID, 'subagents');
+    await mkdir(dir, { recursive: true });
+    await sleep(300);
+    await writeFile(path.join(dir, 'agent-first.jsonl'), '{}\n');
+    await sleep(800);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].agentId, 'first');
+  } finally {
+    await closeSubagentsWatcher();
+    await rm(root, { recursive: true, force: true });
+  }
 });
