@@ -13,7 +13,11 @@ const DISPLAY_HOST = 'localhost';
 const HEALTH_TIMEOUT_MS = 1000;
 const SERVER_START_TIMEOUT_MS = 30000;
 const MAX_STARTUP_LOG_LINES = 300;
-const SERVER_MARKER_PATH = path.join(os.homedir(), '.cloudcli', 'local-server.json');
+const CLOUDCLI_DIR = path.join(os.homedir(), '.cloudcli');
+const SERVER_MARKER_PATH = path.join(CLOUDCLI_DIR, 'local-server.json');
+const OWNED_SERVER_PATH = path.join(CLOUDCLI_DIR, 'desktop-owned-server.json');
+const BIND_HOST = '0.0.0.0';
+const STOP_TIMEOUT_MS = 3000;
 const LOCAL_SERVER_URL_ENV_KEYS = [
   'CLOUDCLI_DESKTOP_LOCAL_SERVER_URL',
   'CLOUDCLI_LOCAL_SERVER_URL',
@@ -55,8 +59,8 @@ function requestJson(url, timeoutMs = HEALTH_TIMEOUT_MS) {
   });
 }
 
-async function isCloudCliServer(baseUrl) {
-  const response = await requestJson(`${baseUrl}/health`);
+async function isCloudCliServer(baseUrl, request = requestJson) {
+  const response = await request(`${baseUrl}/health`);
   return response.ok
     && response.json?.status === 'ok'
     && typeof response.json?.installMode === 'string';
@@ -88,12 +92,29 @@ function getFreePort() {
   });
 }
 
-async function chooseServerPort(host) {
-  if (await isPortAvailable(DEFAULT_PORT, host)) {
+async function chooseServerPort(host, probe = isPortAvailable, freePort = getFreePort) {
+  if (await probe(DEFAULT_PORT, host)) {
     return DEFAULT_PORT;
   }
 
-  return getFreePort();
+  return freePort();
+}
+
+function isPidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function killPid(pid) {
+  process.kill(pid, 'SIGTERM');
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function getDesktopPath() {
@@ -205,9 +226,9 @@ function getServerCwd(appRoot, serverEntry) {
   return path.resolve(path.dirname(normalizedEntry), '..', '..');
 }
 
-async function readServerMarkerUrl() {
+async function readServerMarkerUrl(markerPath) {
   try {
-    const raw = await fs.readFile(SERVER_MARKER_PATH, 'utf8');
+    const raw = await fs.readFile(markerPath, 'utf8');
     const marker = JSON.parse(raw);
     return marker.url || (marker.port ? `http://${marker.host || HOST}:${marker.port}` : null);
   } catch {
@@ -215,14 +236,14 @@ async function readServerMarkerUrl() {
   }
 }
 
-async function getExistingServerCandidateUrls(defaultUrl) {
+async function getExistingServerCandidateUrls(defaultUrl, markerPath) {
   const urls = [];
 
   for (const key of LOCAL_SERVER_URL_ENV_KEYS) {
     addCandidateUrl(urls, process.env[key]);
   }
 
-  addCandidateUrl(urls, await readServerMarkerUrl());
+  addCandidateUrl(urls, await readServerMarkerUrl(markerPath));
 
   for (const key of LOCAL_SERVER_PORT_ENV_KEYS) {
     addCandidatePort(urls, process.env[key]);
@@ -232,11 +253,11 @@ async function getExistingServerCandidateUrls(defaultUrl) {
   return urls;
 }
 
-async function waitForCloudCliServer(baseUrl, timeoutMs) {
+async function waitForCloudCliServer(baseUrl, timeoutMs, request) {
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < timeoutMs) {
-    if (await isCloudCliServer(baseUrl)) {
+    if (await isCloudCliServer(baseUrl, request)) {
       return true;
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -246,7 +267,16 @@ async function waitForCloudCliServer(baseUrl, timeoutMs) {
 }
 
 export class LocalServerController {
-  constructor({ appRoot, settingsPath, isPackaged = false, appVersion, onChange }) {
+  constructor({
+    appRoot,
+    settingsPath,
+    isPackaged = false,
+    appVersion,
+    onChange,
+    serverMarkerPath = SERVER_MARKER_PATH,
+    ownedServerPath = OWNED_SERVER_PATH,
+    deps = {},
+  }) {
     this.appRoot = appRoot;
     this.settingsPath = settingsPath;
     this.isPackaged = isPackaged;
@@ -255,12 +285,24 @@ export class LocalServerController {
     this.localServerUrl = null;
     this.localServerPort = null;
     this.ownedServerProcess = null;
-    this.startupLogs = [];
-    this.desktopSettings = {
-      keepLocalServerRunning: false,
-      exposeLocalServerOnNetwork: false,
-      themeMode: 'system',
+    // True once the app started (or adopted) the server in use; stays true if the process dies,
+    // so the supervisor can still restart it.
+    this.ownsServer = false;
+    // Pid of a server started by a previous app run and adopted via the ownership file.
+    this.adoptedPid = null;
+    this.serverMarkerPath = serverMarkerPath;
+    this.ownedServerPath = ownedServerPath;
+    this.deps = {
+      requestJson,
+      spawnServer: spawn,
+      isPidAlive,
+      killPid,
+      isPortAvailable,
+      getFreePort,
+      ...deps,
     };
+    this.startupLogs = [];
+    this.desktopSettings = { keepLocalServerRunning: false };
   }
 
   getSettings() {
@@ -313,43 +355,29 @@ export class LocalServerController {
 
   getShareableWebUrl() {
     if (!this.localServerUrl || !this.localServerPort) return null;
-    if (this.desktopSettings.exposeLocalServerOnNetwork) {
-      const lanAddress = this.getLanAddress();
-      if (lanAddress) {
-        return `http://${lanAddress}:${this.localServerPort}`;
-      }
+    const lanAddress = this.getLanAddress();
+    if (lanAddress) {
+      return `http://${lanAddress}:${this.localServerPort}`;
     }
     return this.getLocalServerUrl();
   }
 
   getServerBindHost() {
-    return this.desktopSettings.exposeLocalServerOnNetwork ? '0.0.0.0' : HOST;
+    return BIND_HOST;
   }
 
   async loadDesktopSettings() {
     try {
       const raw = await fs.readFile(this.settingsPath, 'utf8');
       const stored = JSON.parse(raw);
-      this.desktopSettings = {
-        keepLocalServerRunning: Boolean(stored.keepLocalServerRunning),
-        exposeLocalServerOnNetwork: Boolean(stored.exposeLocalServerOnNetwork),
-        themeMode: stored.themeMode === 'light' || stored.themeMode === 'dark' ? stored.themeMode : 'system',
-      };
+      this.desktopSettings = { keepLocalServerRunning: Boolean(stored.keepLocalServerRunning) };
     } catch {
-      this.desktopSettings = {
-        keepLocalServerRunning: false,
-        exposeLocalServerOnNetwork: false,
-        themeMode: 'system',
-      };
+      this.desktopSettings = { keepLocalServerRunning: false };
     }
   }
 
   async saveDesktopSettings(nextSettings = this.desktopSettings) {
-    this.desktopSettings = {
-      keepLocalServerRunning: Boolean(nextSettings.keepLocalServerRunning),
-      exposeLocalServerOnNetwork: Boolean(nextSettings.exposeLocalServerOnNetwork),
-      themeMode: nextSettings.themeMode === 'light' || nextSettings.themeMode === 'dark' ? nextSettings.themeMode : 'system',
-    };
+    this.desktopSettings = { keepLocalServerRunning: Boolean(nextSettings.keepLocalServerRunning) };
     await fs.mkdir(path.dirname(this.settingsPath), { recursive: true });
     await fs.writeFile(this.settingsPath, JSON.stringify(this.desktopSettings, null, 2), 'utf8');
     this.onChange?.();
@@ -360,15 +388,9 @@ export class LocalServerController {
       throw new Error(`Unknown desktop setting: ${key}`);
     }
 
-    const wasExposeSetting = key === 'exposeLocalServerOnNetwork';
-    const wasLocalRunning = Boolean(this.localServerUrl);
-    const nextValue = key === 'themeMode' ? value : Boolean(value);
-    await this.saveDesktopSettings({ ...this.desktopSettings, [key]: nextValue });
+    await this.saveDesktopSettings({ ...this.desktopSettings, [key]: Boolean(value) });
 
-    return {
-      desktopSettings: this.desktopSettings,
-      requiresRestartNotice: wasExposeSetting && wasLocalRunning,
-    };
+    return { desktopSettings: this.desktopSettings };
   }
 
   /** Resolves the local server entry, installing the matching runtime if needed. */
@@ -405,7 +427,8 @@ export class LocalServerController {
     this.appendStartupLog(`cwd: ${serverCwd}`);
     this.appendStartupLog(`HOST=${bindHost} SERVER_PORT=${port}`);
 
-    this.ownedServerProcess = spawn(runtime.command, [serverEntry], {
+    this.ownsServer = true;
+    this.ownedServerProcess = this.deps.spawnServer(runtime.command, [serverEntry], {
       cwd: serverCwd,
       detached: true,
       env: {
@@ -419,9 +442,11 @@ export class LocalServerController {
       windowsHide: true,
     });
 
-    this.ownedServerProcess.once('error', (error) => {
+    const child = this.ownedServerProcess;
+
+    child.once('error', (error) => {
       this.appendStartupLog(`failed to start process: ${error.message}`);
-      this.ownedServerProcess = null;
+      if (this.ownedServerProcess === child) this.ownedServerProcess = null;
     });
 
     this.ownedServerProcess.stdout?.on('data', (chunk) => {
@@ -436,13 +461,80 @@ export class LocalServerController {
       }
     });
 
-    this.ownedServerProcess.once('exit', (code, signal) => {
+    child.once('exit', (code, signal) => {
       this.appendStartupLog(`process exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
-      if (this.ownedServerProcess) {
+      if (this.ownedServerProcess === child) {
         console.error(`CloudCLI desktop server exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
+        this.ownedServerProcess = null;
       }
-      this.ownedServerProcess = null;
     });
+
+    return child;
+  }
+
+  async readOwnedRecord() {
+    try {
+      const record = JSON.parse(await fs.readFile(this.ownedServerPath, 'utf8'));
+      if (Number.isInteger(record?.pid) && Number.isInteger(record?.port)) return record;
+    } catch {
+      // Missing or unreadable ownership file: no owned server.
+    }
+    return null;
+  }
+
+  async writeOwnedRecord(pid, port) {
+    if (!Number.isInteger(pid)) return;
+    await fs.mkdir(path.dirname(this.ownedServerPath), { recursive: true });
+    await fs.writeFile(
+      this.ownedServerPath,
+      JSON.stringify({ pid, port, startedAt: new Date().toISOString() }, null, 2),
+      'utf8',
+    );
+  }
+
+  /** Re-adopts a server this app started in a previous run and that is still alive and healthy. */
+  async adoptOwnedServer() {
+    const record = await this.readOwnedRecord();
+    if (!record) return null;
+
+    const baseUrl = `http://${HOST}:${record.port}`;
+    if (this.deps.isPidAlive(record.pid) && await isCloudCliServer(baseUrl, this.deps.requestJson)) {
+      this.ownsServer = true;
+      this.adoptedPid = record.pid;
+      this.localServerPort = record.port;
+      const displayUrl = getDisplayUrl(baseUrl);
+      this.appendStartupLog(`Adopted Local CloudCLI started by the app at ${displayUrl}`);
+      return displayUrl;
+    }
+
+    await fs.rm(this.ownedServerPath, { force: true });
+    return null;
+  }
+
+  /** Starts a new server owned by the app and waits until it is healthy. */
+  async launchOwnedServer() {
+    const serverEntry = await this.resolveServerEntry();
+
+    const port = await chooseServerPort(this.getServerBindHost(), this.deps.isPortAvailable, this.deps.getFreePort);
+    const serverUrl = `http://${HOST}:${port}`;
+    const displayUrl = `http://${DISPLAY_HOST}:${port}`;
+    this.localServerPort = port;
+    const child = this.startBundledServer(port, serverEntry);
+    await this.writeOwnedRecord(child.pid, port);
+
+    const ready = await waitForCloudCliServer(serverUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
+    if (!ready) {
+      const recentLogs = this.getStartupLogs().slice(-20).join('\n');
+      await this.stopOwnedProcess();
+      this.localServerPort = null;
+      throw new Error([
+        `Bundled backend did not become ready at ${displayUrl}.`,
+        recentLogs ? `Recent startup output:\n${recentLogs}` : 'No startup output was captured.',
+      ].join('\n\n'));
+    }
+
+    this.appendStartupLog(`Local CloudCLI ready at ${displayUrl}`);
+    return displayUrl;
   }
 
   async resolveLocalServerUrl() {
@@ -452,7 +544,7 @@ export class LocalServerController {
     const forceOwnServer = process.env.ELECTRON_FORCE_OWN_SERVER === '1';
 
     if (devUrl) {
-      const ready = await waitForCloudCliServer(defaultUrl, SERVER_START_TIMEOUT_MS);
+      const ready = await waitForCloudCliServer(defaultUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
       if (!ready) {
         throw new Error(`Development backend did not become ready at ${defaultDisplayUrl}`);
       }
@@ -460,10 +552,13 @@ export class LocalServerController {
       return devUrl;
     }
 
+    const adoptedUrl = await this.adoptOwnedServer();
+    if (adoptedUrl) return adoptedUrl;
+
     if (!forceOwnServer) {
-      const candidateUrls = await getExistingServerCandidateUrls(defaultUrl);
+      const candidateUrls = await getExistingServerCandidateUrls(defaultUrl, this.serverMarkerPath);
       for (const candidateUrl of candidateUrls) {
-        if (await isCloudCliServer(candidateUrl)) {
+        if (await isCloudCliServer(candidateUrl, this.deps.requestJson)) {
           const displayUrl = getDisplayUrl(candidateUrl);
           this.localServerPort = getPortFromUrl(candidateUrl);
           this.appendStartupLog(`Using existing Local CloudCLI at ${displayUrl}`);
@@ -472,28 +567,12 @@ export class LocalServerController {
       }
     }
 
-    const serverEntry = await this.resolveServerEntry();
-
-    const port = await chooseServerPort(this.getServerBindHost());
-    const serverUrl = `http://${HOST}:${port}`;
-    const displayUrl = `http://${DISPLAY_HOST}:${port}`;
-    this.localServerPort = port;
-    this.startBundledServer(port, serverEntry);
-
-    const ready = await waitForCloudCliServer(serverUrl, SERVER_START_TIMEOUT_MS);
-    if (!ready) {
-      const recentLogs = this.getStartupLogs().slice(-20).join('\n');
-      await this.shutdownOwnedServer();
-      this.localServerPort = null;
-      throw new Error([
-        `Bundled backend did not become ready at ${displayUrl}.`,
-        recentLogs ? `Recent startup output:\n${recentLogs}` : 'No startup output was captured.',
-      ].join('\n\n'));
+    try {
+      return await this.launchOwnedServer();
+    } catch (error) {
+      this.ownsServer = false;
+      throw error;
     }
-
-    this.appendStartupLog(`Local CloudCLI ready at ${displayUrl}`);
-    this.localServerUrl = displayUrl;
-    return displayUrl;
   }
 
   async ensureLocalServer() {
@@ -519,8 +598,13 @@ export class LocalServerController {
     };
   }
 
+  /** True when the server in use was started by the app, in this run or a previous one. */
+  isOwnedServer() {
+    return this.ownsServer;
+  }
+
   hasOwnedServer() {
-    return Boolean(this.ownedServerProcess);
+    return this.isOwnedServer();
   }
 
   detachOwnedServer() {
@@ -529,20 +613,55 @@ export class LocalServerController {
     this.ownedServerProcess = null;
   }
 
-  async shutdownOwnedServer() {
-    if (!this.ownedServerProcess) return;
-
+  /** Stops the owned process (spawned or adopted) and removes the ownership file. */
+  async stopOwnedProcess() {
     const child = this.ownedServerProcess;
+    const adoptedPid = this.adoptedPid;
     this.ownedServerProcess = null;
-    child.kill('SIGTERM');
+    this.adoptedPid = null;
 
-    await new Promise((resolve) => {
-      const timeout = setTimeout(resolve, 3000);
-      child.once('exit', () => {
-        clearTimeout(timeout);
-        resolve();
+    if (child) {
+      const exited = new Promise((resolve) => {
+        const timeout = setTimeout(resolve, STOP_TIMEOUT_MS);
+        child.once('exit', () => {
+          clearTimeout(timeout);
+          resolve();
+        });
       });
-    });
+      child.kill('SIGTERM');
+      await exited;
+    } else if (adoptedPid !== null) {
+      try {
+        this.deps.killPid(adoptedPid);
+      } catch {
+        // Already gone.
+      }
+      const deadline = Date.now() + STOP_TIMEOUT_MS;
+      while (this.deps.isPidAlive(adoptedPid) && Date.now() < deadline) {
+        await sleep(100);
+      }
+    }
+
+    await fs.rm(this.ownedServerPath, { force: true });
+  }
+
+  async shutdownOwnedServer() {
+    if (!this.ownsServer) return;
+    this.ownsServer = false;
+    await this.stopOwnedProcess();
+  }
+
+  /** Stops and restarts the server the app owns; returns the new URL. */
+  async restartOwnedServer() {
+    if (!this.ownsServer) {
+      throw new Error('not-owned');
+    }
+
+    await this.stopOwnedProcess();
+    this.localServerUrl = null;
+    this.localServerPort = null;
+    this.localServerUrl = await this.launchOwnedServer();
+    return this.localServerUrl;
   }
 }
 
