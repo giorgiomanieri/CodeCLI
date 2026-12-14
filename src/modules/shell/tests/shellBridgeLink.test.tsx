@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useShellBridgeLink } from '@/modules/shell/hooks/useShellBridgeLink';
 import { useShellConnection } from '@/modules/shell/hooks/useShellConnection';
-import { createShellInputBridge as createRealShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
+import { createShellInputBridge as createRealShellInputBridge } from '@/modules/project-workspace';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 

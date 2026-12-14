@@ -103,7 +103,9 @@
           "src/shared/chatDrafts.ts",
           "src/shared/syntaxHighlighter.ts",
           "src/shared/spokenSessionNames.ts",
-          "src/shared/sessionCache.ts"
+          "src/shared/sessionCache.ts",
+          "src/shared/socketOutbox.ts",
+          "src/shared/secondTicker.ts"
         ],
         "mode": "file"
       },
