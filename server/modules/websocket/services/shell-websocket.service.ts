@@ -59,6 +59,9 @@ type PtySessionEntry = {
   claudeColorScheme: ShellColorScheme | null;
   // Whether the TUI shows a selection dialog, read from its output: see tui-dialog.ts.
   tuiDialog: TuiDialogTracker;
+  // Whether the program in this pty was launched with --dangerously-skip-permissions: the mode
+  // it runs in, whatever a client that attaches later would launch with.
+  bypassPermissions: boolean;
 };
 
 const ptySessionsMap = new Map<string, PtySessionEntry>();
@@ -124,6 +127,17 @@ function extractUrlsFromText(value: string): string[] {
 function sendClaudeColorScheme(ws: WebSocket, colorScheme: ShellColorScheme | null): void {
   if (colorScheme && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'claude_theme', colorScheme }));
+  }
+}
+
+/**
+ * Tells the client how the program in its pty runs: whether it was launched with
+ * --dangerously-skip-permissions. Sent on every attach, since a reattach finds a pty that may have
+ * been launched by another client with another wish.
+ */
+function sendShellState(ws: WebSocket, bypassPermissions: boolean): void {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'shell_state', bypassPermissions }));
   }
 }
 
@@ -703,6 +717,17 @@ export function listLivePtySessionIds(): string[] {
   return [...ptySessionsMap.values()].map((session) => session.sessionId).filter((id): id is string => Boolean(id));
 }
 
+/**
+ * A hook event of `appSessionId` (a tool started or ended, a prompt, a stop, a permission answered):
+ * its terminal is at work or back at its prompt, so no selection dialog waits there any more.
+ */
+export function noteClaudeHookEvent(appSessionId: string | null): void {
+  if (!appSessionId) return;
+  for (const session of ptySessionsMap.values()) {
+    if (session.sessionId === appSessionId) session.tuiDialog.close();
+  }
+}
+
 // The pty each socket was last attached to, and the dead pty whose end it
 // was already told about: a dead pty is announced once, not on every input.
 const lastPtyOf = new WeakMap<WebSocket, IPty>();
@@ -843,6 +868,7 @@ export function handleShellConnection(
           existingSession.clients.add(ws);
           rememberAttachedPty(ws, existingSession.pty);
           sendClaudeColorScheme(ws, existingSession.claudeColorScheme);
+          sendShellState(ws, existingSession.bypassPermissions);
           return;
         }
 
@@ -911,6 +937,7 @@ export function handleShellConnection(
         });
 
         shellProcess = spawnedPty;
+        const launchedBypassPermissions = shellCommand.includes('--dangerously-skip-permissions');
         ptySessionsMap.set(ptySessionKey, {
           pty: spawnedPty,
           clients: new Set([ws, ...carriedClients]),
@@ -922,6 +949,7 @@ export function handleShellConnection(
           sessionId,
           claudeColorScheme,
           tuiDialog: createTuiDialogTracker(),
+          bypassPermissions: launchedBypassPermissions,
         });
 
         rememberAttachedPty(ws, spawnedPty);
@@ -1071,6 +1099,7 @@ export function handleShellConnection(
         });
         ws.send(welcomeFrame);
         sendClaudeColorScheme(ws, claudeColorScheme);
+        sendShellState(ws, launchedBypassPermissions);
         carriedClients.forEach((client) => {
           client.send(
             JSON.stringify({
@@ -1080,6 +1109,7 @@ export function handleShellConnection(
           );
           client.send(welcomeFrame);
           sendClaudeColorScheme(client, claudeColorScheme);
+          sendShellState(client, launchedBypassPermissions);
         });
         return;
       }
@@ -1092,17 +1122,21 @@ export function handleShellConnection(
         // reached a live pty, or refused, so the chat keeps the message until then.
         const inputId = readString(data.id);
         const ptySession = livePty && ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
-        if (livePty && inputId && clientRole === 'bridge' && ptySession?.tuiDialog.isOpen()
+        const inputData = readString(data.data);
+        if (livePty && inputId && clientRole === 'bridge' && ptySession?.tuiDialog.isOpenFor(inputData)
           && !dependencies.hasOpenHookRequest?.(ptySession.sessionId)) {
           // The TUI asks for a choice the chat has no card for: this write (and its Enter)
           // would answer it unseen. Refused; the chat keeps the draft and offers the terminal.
+          // The Enter that ends a message is judged on the screen before that message's echo.
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'input_error', id: inputId, reason: 'tui-dialog' }));
           }
           return;
         }
         if (livePty) {
-          livePty.write(readString(data.data));
+          livePty.write(inputData);
+          // The chat's own text comes back as echo: never read as the TUI's dialog.
+          if (clientRole === 'bridge') ptySession?.tuiDialog.noteWrite(inputData);
           if (inputId && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'input_ack', id: inputId }));
           }

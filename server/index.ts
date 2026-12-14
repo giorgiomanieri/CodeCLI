@@ -20,7 +20,13 @@ import {
     providerRuntimeService,
     reapOrphanedOpenCodeServers,
 } from '@/modules/providers/index.js';
-import { chatRunRegistry, claudeTranscriptExists, createWebSocketServer, listLivePtySessionIds } from '@/modules/websocket/index.js';
+import {
+    chatRunRegistry,
+    claudeTranscriptExists,
+    createWebSocketServer,
+    listLivePtySessionIds,
+    noteClaudeHookEvent,
+} from '@/modules/websocket/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 
@@ -268,6 +274,8 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
     getToken: getOrCreateClaudeHooksToken,
     registry: claudeHooksRegistry,
     resolveAppSessionId: appSessionResolver,
+    // The terminal of a session whose hooks speak is not waiting in a selection dialog.
+    onHookEvent: (sessionId) => noteClaudeHookEvent(sessionId),
     noteSessionEnd: (claudeSessionId, reason) => appSessionResolver.noteSessionEnd(claudeSessionId, reason),
     noteSessionStart: (claudeSessionId, source, appSessionId) => {
       appSessionResolver.noteSessionStart(claudeSessionId, source, appSessionId);

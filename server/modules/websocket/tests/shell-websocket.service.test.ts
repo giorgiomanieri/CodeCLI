@@ -475,7 +475,7 @@ test('an unreadable or unparsable Claude config counts as unset and never blocks
       assert.equal(calls[0].command, `claude${themeFlag('light')}`);
     }
     const frames = socket.frames.map((frame) => JSON.parse(frame) as { type: string });
-    assert.deepEqual(frames.map((frame) => frame.type), ['output', 'claude_theme']);
+    assert.deepEqual(frames.map((frame) => frame.type), ['output', 'claude_theme', 'shell_state']);
   });
 });
 
@@ -509,7 +509,7 @@ test('a Claude config that is not a regular file is skipped without being opened
       assert.ok(Date.now() - startedAt < 1000, 'the launch did not wait for the FIFO');
       assert.deepEqual(calls.map((call) => call.command), [`claude${themeFlag('light')}`]);
       const frames = socket.frames.map((frame) => JSON.parse(frame) as { type: string });
-      assert.deepEqual(frames.map((frame) => frame.type), ['output', 'claude_theme']);
+      assert.deepEqual(frames.map((frame) => frame.type), ['output', 'claude_theme', 'shell_state']);
     } finally {
       writer.kill();
     }
@@ -687,7 +687,7 @@ test('a settings file that cannot be written drops the flag, logs once and still
     // The CLI paints its dark default in either app theme, so no restart hint.
     for (const socket of [firstSocket, secondSocket]) {
       const frames = socket.frames.map((frame) => JSON.parse(frame) as { type: string });
-      assert.deepEqual(frames.map((frame) => frame.type), ['output']);
+      assert.deepEqual(frames.map((frame) => frame.type), ['output', 'shell_state']);
     }
     assert.equal(warn.mock.callCount(), 1);
     assert.match(String(warn.mock.calls[0].arguments[0]), /Claude theme settings file/);

@@ -270,3 +270,31 @@ test('claude-hooks routes: a question for a session watched only from a subagent
     await pending;
   }, { notifyUnwatched: (sessionId) => notified.push(sessionId) });
 });
+
+const waitUntil = async (check: () => boolean, ms = 2000) => {
+  const deadline = Date.now() + ms;
+  while (!check() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+};
+
+test('claude-hooks routes: every hook event of a session and every answered or closed permission is reported for its terminal', { timeout: 5000 }, async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  const events: string[] = [];
+  await withServer(registry, async (url) => {
+    for (const hook_event_name of ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']) {
+      await post(`${url}/tool-activity`, { hook_event_name, session_id: 'claude-1', tool_use_id: 't1', tool_name: 'Bash' });
+    }
+    await waitUntil(() => events.length === 4);
+    // An event of a session the app does not know names no terminal.
+    await post(`${url}/tool-activity`, { hook_event_name: 'Stop', session_id: 'unknown' });
+
+    const pending = post(`${url}/permission-request`, permissionBody);
+    const request = () => client.sent.find((event) => event.kind === 'permission_request');
+    await waitUntil(() => Boolean(request()));
+    assert.equal(events.length, 4, 'an open request leaves the dialog to its card');
+    registry.resolvePermission(request().requestId, { behavior: 'allow' });
+    await (await pending).json();
+    assert.deepEqual(events, ['app-1', 'app-1', 'app-1', 'app-1', 'app-1']);
+  }, { onHookEvent: (sessionId) => events.push(sessionId) });
+});

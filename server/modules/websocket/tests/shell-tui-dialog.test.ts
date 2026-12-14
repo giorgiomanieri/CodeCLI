@@ -5,9 +5,9 @@ import test, { type TestContext } from 'node:test';
 
 import { WebSocket } from 'ws';
 
-import { handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
+import { handleShellConnection, noteClaudeHookEvent } from '@/modules/websocket/services/shell-websocket.service.js';
 
-import { IDLE_PROMPT, PERMISSION_DIALOG } from './tui-output.fixture.js';
+import { echoInInputBox, IDLE_PROMPT, PERMISSION_DIALOG } from './tui-output.fixture.js';
 
 /**
  * The chat writes blindly into the hidden terminal. While the TUI shows a selection dialog that
@@ -40,7 +40,7 @@ function createFakePty() {
   };
 }
 
-function startClaudeShell(t: TestContext, hookOpen: { value: boolean }) {
+function startClaudeShell(t: TestContext, hookOpen: { value: boolean }, launch: { bypassPermissions?: boolean } = {}) {
   t.mock.method(console, 'log', () => undefined);
   const pty = createFakePty();
   const sessionId = `tui-${randomUUID()}`;
@@ -53,13 +53,14 @@ function startClaudeShell(t: TestContext, hookOpen: { value: boolean }) {
       return hookOpen.value;
     },
   };
-  const attach = (role: 'bridge' | 'panel') => {
+  const attach = (role: 'bridge' | 'panel', options: { keepFrames?: boolean } = {}) => {
     const socket = createFakeSocket();
     handleShellConnection(socket as never, dependencies);
     socket.emit('message', JSON.stringify({
       type: 'init', projectPath: process.cwd(), sessionId, hasSession: false, provider: 'claude', role,
+      bypassPermissions: launch.bypassPermissions,
     }));
-    socket.frames.length = 0;
+    if (!options.keepFrames) socket.frames.length = 0;
     return socket;
   };
   t.after(() => pty.emitExit());
@@ -114,4 +115,72 @@ test('once the prompt is back, chat writes go through again', (t) => {
 
   assert.deepEqual(shell.pty.writes, ['hello']);
   assert.deepEqual(framesOf(bridge), [{ type: 'input_ack', id: 'in-3' }]);
+});
+test("a message that reads like a dialog is the person's own text: its echo never blocks its Enter", (t) => {
+  const shell = startClaudeShell(t, { value: false });
+  const bridge = shell.attach('bridge');
+  shell.pty.emitData(IDLE_PROMPT);
+  const text = "Do you want to proceed? 1. Yes 2. No, and tell Claude what to do differently";
+
+  bridge.emit('message', JSON.stringify({ type: 'input', data: text, id: 'in-4' }));
+  shell.pty.emitData(echoInInputBox(text));
+  bridge.emit('message', JSON.stringify({ type: 'input', data: '\r', id: 'in-5' }));
+
+  assert.deepEqual(shell.pty.writes, [text, '\r']);
+  assert.deepEqual(framesOf(bridge).filter((frame) => frame.type !== 'output'), [
+    { type: 'input_ack', id: 'in-4' }, { type: 'input_ack', id: 'in-5' },
+  ]);
+});
+
+test("the Enter that ends a message is judged on the screen before the message's echo", (t) => {
+  const shell = startClaudeShell(t, { value: false });
+  const bridge = shell.attach('bridge');
+  shell.pty.emitData(IDLE_PROMPT);
+
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'ciao', id: 'in-6' }));
+  shell.pty.emitData(PERMISSION_DIALOG);
+  bridge.emit('message', JSON.stringify({ type: 'input', data: '\r', id: 'in-7' }));
+
+  assert.deepEqual(shell.pty.writes, ['ciao', '\r']);
+});
+
+test('any hook event of the session closes the dialog for the chat', (t) => {
+  const shell = startClaudeShell(t, { value: false });
+  const bridge = shell.attach('bridge');
+  shell.pty.emitData(PERMISSION_DIALOG);
+
+  noteClaudeHookEvent(shell.sessionId);
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'hello', id: 'in-8' }));
+
+  assert.deepEqual(shell.pty.writes, ['hello']);
+});
+
+test('a hook event of another session leaves the dialog open', (t) => {
+  const shell = startClaudeShell(t, { value: false });
+  const bridge = shell.attach('bridge');
+  shell.pty.emitData(PERMISSION_DIALOG);
+
+  noteClaudeHookEvent('another-session');
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'hello', id: 'in-9' }));
+
+  assert.deepEqual(shell.pty.writes, []);
+});
+
+const shellStateOf = (socket: { frames: string[] }) =>
+  framesOf(socket).filter((frame) => frame.type === 'shell_state');
+
+test('the shell state tells every client whether the running claude skips permissions', (t) => {
+  const shell = startClaudeShell(t, { value: false }, { bypassPermissions: true });
+  const bridge = shell.attach('bridge', { keepFrames: true });
+  assert.deepEqual(shellStateOf(bridge), [{ type: 'shell_state', bypassPermissions: true }]);
+
+  // A panel that reattaches learns the mode of the pty already running, not its own wish.
+  const panel = shell.attach('panel', { keepFrames: true });
+  assert.deepEqual(shellStateOf(panel), [{ type: 'shell_state', bypassPermissions: true }]);
+});
+
+test('a claude launched without the flag reports it', (t) => {
+  const shell = startClaudeShell(t, { value: false });
+  const bridge = shell.attach('bridge', { keepFrames: true });
+  assert.deepEqual(shellStateOf(bridge), [{ type: 'shell_state', bypassPermissions: false }]);
 });

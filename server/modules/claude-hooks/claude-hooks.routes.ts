@@ -32,6 +32,11 @@ export type ClaudeHooksRouterDependencies = {
   noteSessionStart?: (claudeSessionId: string, source: string, appSessionId?: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
+  /**
+   * A hook event of the session (a prompt, a tool started or ended, a stop) or a permission request
+   * answered or closed: its terminal is not in a selection dialog any more.
+   */
+  onHookEvent?: (sessionId: string) => void;
   /** Tests shorten it. */
   pendingTimeoutMs?: number;
   /** What each session's agent is doing; the server's own tracker unless a test brings one. */
@@ -120,6 +125,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     }
     const sessionId = resolveSession(body);
     if (!sessionId) return;
+    deps.onHookEvent?.(sessionId);
     const toolUseId = str(body.tool_use_id);
     if (event === 'UserPromptSubmit') {
       activity.prompt(sessionId);
@@ -168,6 +174,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
       if (!deps.registry.isHookRequest(requestId)) return;
       deps.registry.cancelPermission(requestId);
       activity.permissionClosed(sessionId);
+      deps.onHookEvent?.(sessionId);
       deps.registry.sendToWatchers(sessionId, { kind: 'permission_cancelled', sessionId, requestId, reason });
     };
     const expiry = setTimeout(() => closeUnanswered('timeout'), pendingTimeoutMs);
@@ -193,7 +200,10 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
 
     const result = await decision;
     clearTimeout(expiry);
-    if (result) activity.permissionClosed(sessionId);
+    if (result) {
+      activity.permissionClosed(sessionId);
+      deps.onHookEvent?.(sessionId);
+    }
     if (!res.writableEnded && !res.destroyed) res.json({ decision: result });
   });
 
