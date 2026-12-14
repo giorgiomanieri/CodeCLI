@@ -247,3 +247,54 @@ test('an Enter that is not acknowledged keeps the draft, as a refused text does'
   assert.equal(view.result.current.input, 'ciao');
   assert.equal(messages.filter((message) => message.type === 'error').length, 1);
 });
+
+test('a resume still pending in a chat left behind does not block the next chat', async () => {
+  const left = createFakeBridge(false);
+  const next = createFakeBridge(false);
+  const messages: unknown[] = [];
+  const view = renderHook(({ session, bridge }: { session: ProjectSession; bridge: FakeBridge }) =>
+    useChatComposerState({
+      selectedProject: PROJECT,
+      selectedSession: session,
+      currentSessionId: session.id,
+      provider: 'claude',
+      permissionMode: 'default',
+      cyclePermissionMode: () => undefined,
+      resolvePermissionModeForProvider: () => 'default' as PermissionMode,
+      currentProviderModel: 'test-model',
+      currentProviderEffort: 'medium',
+      isLoading: false,
+      canAbortSession: false,
+      tokenBudget: null,
+      isConnected: true,
+      supportsSideQuestions: false,
+      terminalInput: { bridge, enabled: true },
+      sendMessage: () => undefined,
+      onSessionEstablished: () => undefined,
+      scrollToBottom: () => undefined,
+      addMessage: (message) => { messages.push(message); },
+      setIsUserScrolledUp: () => undefined,
+      setPendingPermissionRequests: () => undefined,
+    }), { initialProps: { session: SESSION, bridge: left } });
+
+  await act(async () => { view.result.current.setInput('prima'); });
+  await act(async () => {
+    void view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    await Promise.resolve();
+  });
+  assert.equal(left.ensureReadyCalls, 1, 'the first chat is resuming');
+
+  view.rerender({ session: { id: 'session-2' } as ProjectSession, bridge: next });
+  await act(async () => { view.result.current.setInput('seconda'); });
+  await act(async () => {
+    void view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    await Promise.resolve();
+  });
+  assert.equal(next.ensureReadyCalls, 1, 'the second chat resumes its own terminal');
+
+  await act(async () => { next.finishResume(true); });
+  await waitFor(() => assert.equal(next.written.length, 2));
+  assert.match(next.written[0], /seconda/);
+
+  await act(async () => { left.finishResume(false); });
+});

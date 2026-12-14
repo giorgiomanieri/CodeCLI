@@ -432,11 +432,14 @@ export function useChatComposerState({
   // a dialog in the TUI, or a write whose arrival is unknown.
   const [terminalNotice, setTerminalNotice] = useState<'tui-dialog' | 'delivery-unknown' | null>(null);
   const dismissTerminalNotice = useCallback(() => setTerminalNotice(null), []);
-  const resumingRef = useRef(false);
+  // The chat whose terminal is being resumed: a second submit there is ignored, while a
+  // resume left pending in another chat never blocks this one.
+  const resumingRef = useRef<{ scope: string | null } | null>(null);
   const dismissResumeFailed = useCallback(() => setResumeState('idle'), []);
   // A resume notice belongs to the chat it was shown in.
   useEffect(() => {
     setResumeState('idle');
+    resumingRef.current = null;
   }, [draftScope]);
   // Edits made while a submit is in progress are counted per draft scope.
   const inputRevisionRef = useRef(new Map<string | null, number>());
@@ -1472,10 +1475,11 @@ export function useChatComposerState({
         // it answers. On failure the draft stays where it is. A second submit
         // while resuming is ignored so the message is written only once.
         if (!terminalInput.bridge.isReady()) {
-          if (resumingRef.current) {
+          if (resumingRef.current?.scope === submittedScope) {
             return;
           }
-          resumingRef.current = true;
+          const resume = { scope: submittedScope };
+          resumingRef.current = resume;
           setResumeState('resuming');
           let resumed = false;
           try {
@@ -1483,7 +1487,7 @@ export function useChatComposerState({
           } catch {
             resumed = false;
           } finally {
-            resumingRef.current = false;
+            if (resumingRef.current === resume) resumingRef.current = null;
           }
           if (draftScopeRef.current !== submittedScope) {
             setResumeState('idle');
@@ -1530,8 +1534,9 @@ export function useChatComposerState({
         const deliverOnce = () => deliverTerminalMessage(bridge, terminalPayload);
         setTerminalNotice(null);
         let delivery = await deliverOnce();
-        if (delivery === 'resend' && draftScopeRef.current === submittedScope && !resumingRef.current) {
-          resumingRef.current = true;
+        if (delivery === 'resend' && draftScopeRef.current === submittedScope && resumingRef.current?.scope !== submittedScope) {
+          const resume = { scope: submittedScope };
+          resumingRef.current = resume;
           setResumeState('resuming');
           let resumed = false;
           try {
@@ -1539,7 +1544,7 @@ export function useChatComposerState({
           } catch {
             resumed = false;
           } finally {
-            resumingRef.current = false;
+            if (resumingRef.current === resume) resumingRef.current = null;
           }
           setResumeState('idle');
           if (resumed && draftScopeRef.current === submittedScope) {
