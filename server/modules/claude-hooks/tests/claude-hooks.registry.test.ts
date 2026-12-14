@@ -74,7 +74,7 @@ async function settledWithin<T>(promise: Promise<T>, ms = 50): Promise<{ value: 
   ]);
 }
 
-test('claude-hooks registry: the last watcher leaving (null, other session, removeClient) settles its open requests with null', async () => {
+test('claude-hooks registry: the last watcher leaving (null, other session, removeClient) keeps its open requests pending', async () => {
   const leave: Array<(registry: ReturnType<typeof createClaudeHooksRegistry>, client: WatcherClient) => void> = [
     (registry, client) => registry.watchSession(client, null),
     (registry, client) => registry.watchSession(client, 'other'),
@@ -86,8 +86,13 @@ test('claude-hooks registry: the last watcher leaving (null, other session, remo
     registry.watchSession(client, 's1');
     const { requestId, decision } = registry.openPermission({ sessionId: 's1', toolName: 'Bash', input: {} });
     go(registry, client);
-    assert.deepEqual(await settledWithin(decision), { value: null });
-    assert.equal(registry.isHookRequest(requestId), false);
+    // A phone that sleeps or a switch to another session must not drop the
+    // question: it waits for the next watcher until the hook's own timeout.
+    assert.equal(await settledWithin(decision), 'pending');
+    assert.equal(registry.isHookRequest(requestId), true);
+    const back = fakeClient();
+    registry.watchSession(back, 's1');
+    assert.equal((back.sent[0] as { requestId?: string }).requestId, requestId);
   }
 });
 

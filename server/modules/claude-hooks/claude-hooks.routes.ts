@@ -4,12 +4,32 @@ import { secretsMatch } from '@/shared/utils.js';
 
 import { sessionActivityTracker, type ActivityTracker } from './claude-hooks.activity.js';
 import { permissionRequestEvent, type ClaudeHooksRegistry } from './claude-hooks.registry.js';
+import { PERMISSION_TIMEOUT_MS } from './hook-cli.js';
+
+/**
+ * How long the server keeps a hook request open: a little longer than the hook
+ * waits for it (hook-cli PERMISSION_TIMEOUT_MS), so normally the hook gives up
+ * first and the request closes as expired.
+ */
+export const PERMISSION_PENDING_TIMEOUT_MS = PERMISSION_TIMEOUT_MS + 5000;
+// A hook that closes this close to its timeout gave up waiting: the question expired.
+const EXPIRY_MARGIN_MS = 15000;
 
 export type ClaudeHooksRouterDependencies = {
   getToken: () => string;
   registry: ClaudeHooksRegistry;
-  /** Maps the session id Claude Code puts in hook input to the app's session id, or null when unknown. */
-  resolveAppSessionId: (claudeSessionId: string) => string | null;
+  /**
+   * Maps the session id Claude Code puts in hook input to the app's session id,
+   * or null when unknown. `appSessionId` is the id the app gave the terminal
+   * (CLOUDCLI_APP_SESSION_ID, sent by the hook): it names the session when
+   * Claude runs under an id the app does not know yet (after /clear, or a
+   * resume that fell back to a new session).
+   */
+  resolveAppSessionId: (claudeSessionId: string, appSessionId?: string) => string | null;
+  /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
+  notifyUnwatched?: (sessionId: string, toolName: string) => void;
+  /** Tests shorten it. */
+  pendingTimeoutMs?: number;
   /** What each session's agent is doing; the server's own tracker unless a test brings one. */
   activity?: ActivityTracker;
 };
@@ -40,6 +60,9 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   const router = express.Router();
   const activity = deps.activity ?? sessionActivityTracker;
+  const pendingTimeoutMs = deps.pendingTimeoutMs ?? PERMISSION_PENDING_TIMEOUT_MS;
+  const resolveSession = (body: Record<string, unknown>) =>
+    deps.resolveAppSessionId(str(body.session_id), str(body.app_session_id) || undefined);
 
   router.use((req, res, next) => {
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
@@ -56,7 +79,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
 
   router.post('/notification', (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const sessionId = deps.resolveAppSessionId(str(body.session_id));
+    const sessionId = resolveSession(body);
     if (sessionId) activity.notified(sessionId);
     if (sessionId && deps.registry.hasWatcher(sessionId)) {
       deps.registry.sendToWatchers(sessionId, {
@@ -76,7 +99,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   router.post('/tool-activity', (req, res) => {
     res.status(204).end();
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const sessionId = deps.resolveAppSessionId(str(body.session_id));
+    const sessionId = resolveSession(body);
     if (!sessionId) return;
     const event = str(body.hook_event_name);
     const toolUseId = str(body.tool_use_id);
@@ -103,29 +126,53 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
 
   router.post('/permission-request', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const sessionId = deps.resolveAppSessionId(str(body.session_id));
-    if (sessionId) activity.permissionOpened(sessionId);
-    if (!sessionId || !deps.registry.hasWatcher(sessionId)) {
-      // The prompt stays in the terminal: the agent keeps waiting until the next tool, stop or prompt.
+    const sessionId = resolveSession(body);
+    if (!sessionId) {
+      // Not a session of the app: the prompt stays in the terminal.
       res.json({ decision: null });
       return;
     }
+    activity.permissionOpened(sessionId);
 
+    // Held whether or not someone watches now: a client that starts watching
+    // (back from another session, a phone that wakes) gets it replayed.
     const toolName = str(body.tool_name) || 'UnknownTool';
-    const { requestId, decision } = deps.registry.openPermission({ sessionId, toolName, input: body.tool_input });
+    const { requestId, decision } = deps.registry.openPermission({
+      sessionId,
+      toolName,
+      input: body.tool_input,
+      permissionSuggestions: Array.isArray(body.permission_suggestions) ? body.permission_suggestions : undefined,
+    });
+    const openedAt = Date.now();
 
-    // The hook was killed (Esc in the TUI, its timeout) before anyone answered.
+    // Ended without an answer from the chat: the chat says so and offers the terminal.
+    const closeUnanswered = (reason: 'timeout' | 'cancelled') => {
+      if (!deps.registry.isHookRequest(requestId)) return;
+      deps.registry.cancelPermission(requestId);
+      activity.permissionClosed(sessionId);
+      deps.registry.sendToWatchers(sessionId, { kind: 'permission_cancelled', sessionId, requestId, reason });
+    };
+    const expiry = setTimeout(() => closeUnanswered('timeout'), pendingTimeoutMs);
+    expiry.unref?.();
+
+    // The hook was killed (Esc in the TUI) or gave up at its timeout before anyone answered.
     res.on('close', () => {
-      if (!res.writableEnded && deps.registry.isHookRequest(requestId)) {
-        deps.registry.cancelPermission(requestId);
-        activity.permissionClosed(sessionId);
-        deps.registry.sendToWatchers(sessionId, { kind: 'permission_cancelled', sessionId, requestId });
+      if (!res.writableEnded) {
+        closeUnanswered(Date.now() - openedAt >= PERMISSION_TIMEOUT_MS - EXPIRY_MARGIN_MS ? 'timeout' : 'cancelled');
       }
     });
 
     deps.registry.sendToWatchers(sessionId, permissionRequestEvent(requestId, { sessionId, toolName, input: body.tool_input }));
+    if (!deps.registry.hasWatcher(sessionId)) {
+      try {
+        deps.notifyUnwatched?.(sessionId, toolName);
+      } catch (error) {
+        console.error('[claude-hooks] notification failed:', error instanceof Error ? error.message : error);
+      }
+    }
 
     const result = await decision;
+    clearTimeout(expiry);
     if (result) activity.permissionClosed(sessionId);
     if (!res.writableEnded && !res.destroyed) res.json({ decision: result });
   });

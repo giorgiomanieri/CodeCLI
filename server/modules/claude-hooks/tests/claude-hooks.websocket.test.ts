@@ -86,3 +86,36 @@ test('claude-hooks ws: secondAnswerIsIgnored (resolvePermission is false, no sec
     assert.deepEqual(client.sent, [{ kind: 'permission_resolved', sessionId: 'app-1', requestId }]);
   }
 });
+
+test('claude-hooks ws: "Consenti sempre" allows and adds the rules Claude Code suggested, kept in the project', async () => {
+  const registry = createClaudeHooksRegistry();
+  const suggestions = [
+    { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' },
+    // Never the user's own settings file: the rule goes to the project's local settings.
+    { type: 'addRules', rules: [{ toolName: 'Read' }], behavior: 'allow', destination: 'userSettings' },
+  ];
+  const { requestId, decision } = registry.openPermission({
+    sessionId: 'app-1', toolName: 'Bash', input: { command: 'npm test' }, permissionSuggestions: suggestions,
+  });
+  assert.equal(handleHookPermissionResponse(registry, { requestId, allow: true, alwaysAllow: true }), true);
+  assert.deepEqual(await decision, {
+    behavior: 'allow',
+    updatedPermissions: [
+      suggestions[0],
+      { ...suggestions[1], destination: 'localSettings' },
+    ],
+  });
+});
+
+test('claude-hooks ws: "Consenti sempre" without suggestions adds a rule for the tool, or for the exact command', async () => {
+  const registry = createClaudeHooksRegistry();
+  const cases: Array<[string, unknown, unknown]> = [
+    ['Write', { file_path: 'a.txt' }, [{ type: 'addRules', rules: [{ toolName: 'Write' }], behavior: 'allow', destination: 'localSettings' }]],
+    ['Bash', { command: 'git status' }, [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'git status' }], behavior: 'allow', destination: 'localSettings' }]],
+  ];
+  for (const [toolName, input, rules] of cases) {
+    const { requestId, decision } = registry.openPermission({ sessionId: 'app-1', toolName, input });
+    handleHookPermissionResponse(registry, { requestId, allow: true, alwaysAllow: true });
+    assert.deepEqual(await decision, { behavior: 'allow', updatedPermissions: rules });
+  }
+});

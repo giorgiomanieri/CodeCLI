@@ -56,10 +56,10 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
-import { claudeHooksRegistry, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
+import { claudeHooksRegistry, createAppSessionResolver, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
-import { initializeDatabase, sessionsDb } from './modules/database/index.js';
-import { configureWebPush } from './modules/notifications/index.js';
+import { initializeDatabase, sessionsDb, userDb } from './modules/database/index.js';
+import { configureWebPush, createNotificationEvent, notifyUserIfEnabled } from './modules/notifications/index.js';
 
 const __dirname = getModuleDirectory(import.meta.url);
 // The server source runs from /server, while the compiled output runs from /dist-server/server.
@@ -223,9 +223,25 @@ app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivi
 app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
     getToken: getOrCreateClaudeHooksToken,
     registry: claudeHooksRegistry,
-    resolveAppSessionId: (claudeSessionId) => (claudeSessionId
-        ? (sessionsDb.getSessionByProviderSessionId(claudeSessionId) ?? sessionsDb.getSessionById(claudeSessionId))?.session_id ?? null
-        : null),
+    resolveAppSessionId: createAppSessionResolver(sessionsDb),
+    // A question or a permission for a session no chat shows: the person learns
+    // of it from the usual notification (desktop app, push), then opens the chat.
+    notifyUnwatched: (sessionId, toolName) => {
+        notifyUserIfEnabled({
+            userId: userDb.getFirstUser()?.id ?? null,
+            // The notifications module is JavaScript: its defaults (`sessionId = null`) type the params.
+            event: (createNotificationEvent as unknown as (event: Record<string, unknown>) => unknown)({
+                provider: 'claude',
+                sessionId,
+                kind: 'action_required',
+                code: 'permission.required',
+                meta: { toolName },
+                severity: 'warning',
+                requiresUserAction: true,
+                dedupeKey: `claude:hook:permission:${sessionId}:${toolName}`,
+            }),
+        });
+    },
 }));
 
 // Claude Code hook installation in ~/.claude/settings.json (protected)

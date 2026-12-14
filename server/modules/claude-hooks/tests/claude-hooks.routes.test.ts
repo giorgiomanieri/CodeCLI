@@ -14,9 +14,12 @@ function fakeClient(): WatcherClient & { sent: any[] } {
   return { sent, readyState: 1, send(data: string) { sent.push(JSON.parse(data)); } };
 }
 
+type RouterOverrides = Partial<Parameters<typeof createClaudeHooksRouter>[0]>;
+
 async function withServer(
   registry = createClaudeHooksRegistry(),
   run: (url: string) => Promise<void>,
+  overrides: RouterOverrides = {},
 ) {
   const app = express();
   app.use(express.json());
@@ -25,6 +28,7 @@ async function withServer(
     registry,
     // Claude's id 'claude-1' belongs to app session 'app-1'.
     resolveAppSessionId: (id) => (id === 'claude-1' ? 'app-1' : null),
+    ...overrides,
   }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
@@ -60,12 +64,71 @@ test('claude-hooks routes: missing or wrong token is 401', async () => {
   });
 });
 
-test('claude-hooks routes: permission-request with no watcher answers null at once', async () => {
-  await withServer(undefined, async (url) => {
-    const res = await post(`${url}/permission-request`, permissionBody);
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { decision: null });
+const waitFor = async (check: () => boolean) => {
+  while (!check()) await new Promise((r) => setTimeout(r, 10));
+};
+
+test('claude-hooks routes: a request that arrives with no watcher stays pending, notifies, and a later watcher answers it', async () => {
+  const registry = createClaudeHooksRegistry();
+  const notified: Array<{ sessionId: string; toolName: string }> = [];
+  await withServer(registry, async (url) => {
+    const pending = post(`${url}/permission-request`, permissionBody);
+    await waitFor(() => notified.length > 0);
+    assert.deepEqual(notified, [{ sessionId: 'app-1', toolName: 'Bash' }]);
+    const client = fakeClient();
+    registry.watchSession(client, 'app-1');
+    assert.equal(client.sent[0].kind, 'permission_request');
+    registry.resolvePermission(client.sent[0].requestId, { behavior: 'allow' });
+    assert.deepEqual(await (await pending).json(), { decision: { behavior: 'allow' } });
+  }, { notifyUnwatched: (sessionId, toolName) => notified.push({ sessionId, toolName }) });
+});
+
+test('claude-hooks routes: a watched request sends no notification', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  const notified: string[] = [];
+  await withServer(registry, async (url) => {
+    const pending = post(`${url}/permission-request`, permissionBody);
+    await waitFor(() => client.sent.length > 0);
+    registry.resolvePermission(client.sent[0].requestId, { behavior: 'allow' });
+    await pending;
+    assert.deepEqual(notified, []);
+  }, { notifyUnwatched: (sessionId) => notified.push(sessionId) });
+});
+
+test('claude-hooks routes: the app session id sent by the hook maps a Claude id the app does not know', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  const seen: Array<[string, string | undefined]> = [];
+  await withServer(registry, async (url) => {
+    const pending = post(`${url}/permission-request`, { ...permissionBody, session_id: 'after-clear', app_session_id: 'app-1' });
+    await waitFor(() => client.sent.length > 0);
+    assert.equal(client.sent[0].sessionId, 'app-1');
+    registry.resolvePermission(client.sent[0].requestId, { behavior: 'allow' });
+    await pending;
+  }, {
+    resolveAppSessionId: (id, appSessionId) => {
+      seen.push([id, appSessionId]);
+      return id === 'claude-1' || appSessionId === 'app-1' ? 'app-1' : null;
+    },
   });
+  assert.deepEqual(seen, [['after-clear', 'app-1']]);
+});
+
+test('claude-hooks routes: a request nobody answers expires on the server and the watchers are told', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  await withServer(registry, async (url) => {
+    const res = await post(`${url}/permission-request`, permissionBody);
+    assert.deepEqual(await res.json(), { decision: null });
+    await waitFor(() => client.sent.length > 1);
+    assert.equal(client.sent[1].kind, 'permission_cancelled');
+    assert.equal(client.sent[1].reason, 'timeout');
+    assert.equal(registry.isHookRequest(client.sent[0].requestId), false);
+  }, { pendingTimeoutMs: 50 });
 });
 
 test('claude-hooks routes: unknown Claude session id counts as no watcher', async () => {
@@ -107,7 +170,7 @@ test('claude-hooks routes: closing the hook request cancels it and tells the wat
     controller.abort();
     await pending;
     while (client.sent.length < 2) await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(client.sent[1], { kind: 'permission_cancelled', sessionId: 'app-1', requestId });
+    assert.deepEqual(client.sent[1], { kind: 'permission_cancelled', sessionId: 'app-1', requestId, reason: 'cancelled' });
     assert.equal(registry.isHookRequest(requestId), false);
   });
 });

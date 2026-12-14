@@ -11,13 +11,15 @@ export type WatcherClient = { readyState: number; send(data: string): void };
  * ExitPlanMode must get back to be approved.
  */
 export type HookDecision =
-  | { behavior: 'allow'; updatedInput?: Record<string, unknown> }
+  | { behavior: 'allow'; updatedInput?: Record<string, unknown>; updatedPermissions?: unknown[] }
   | { behavior: 'deny'; message: string };
 
 type PendingPermission = {
   sessionId: string;
   toolName: string;
   input: unknown;
+  /** The hook input's `permission_suggestions`: what Claude Code's own "don't ask again" would add. */
+  permissionSuggestions?: unknown[];
   settle: (decision: HookDecision | null) => void;
 };
 
@@ -61,14 +63,12 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     return false;
   }
 
-  // No one can answer them any more: settle with null, so each hook exits with
-  // no output and Claude Code shows its usual prompt in the terminal.
+  // The last watcher left: its status line stops. Open permission requests
+  // stay pending (a phone that sleeps, a switch to another session): the next
+  // watcher gets them again, and the hook's own timeout ends them otherwise.
   function releaseIfUnwatched(sessionId: string | undefined): void {
     if (!sessionId || hasWatcher(sessionId)) return;
     tools.endSession(sessionId, { notify: false });
-    for (const entry of [...pending.values()]) {
-      if (entry.sessionId === sessionId) entry.settle(null);
-    }
   }
 
   return {
@@ -105,7 +105,7 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     },
     openToolCount: tools.openToolCount,
     hasToolTicker: tools.hasTicker,
-    openPermission(req: { sessionId: string; toolName: string; input: unknown }): {
+    openPermission(req: { sessionId: string; toolName: string; input: unknown; permissionSuggestions?: unknown[] }): {
       requestId: string;
       decision: Promise<HookDecision | null>;
     } {
@@ -115,6 +115,7 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
           sessionId: req.sessionId,
           toolName: req.toolName,
           input: req.input,
+          permissionSuggestions: req.permissionSuggestions,
           settle: (d) => {
             pending.delete(requestId);
             resolve(d);
@@ -138,6 +139,11 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     },
     getRequestSession(requestId: string): string | null {
       return pending.get(requestId)?.sessionId ?? null;
+    },
+    /** What an open request asks for, or null once it is settled. */
+    getRequest(requestId: string): { toolName: string; input: unknown; permissionSuggestions?: unknown[] } | null {
+      const entry = pending.get(requestId);
+      return entry ? { toolName: entry.toolName, input: entry.input, permissionSuggestions: entry.permissionSuggestions } : null;
     },
   };
 }

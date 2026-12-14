@@ -25,7 +25,7 @@ test('claude-hooks installer: install on a missing file creates both hook entrie
     assert.deepEqual(await getHookStatus(settingsPath), { installed: false });
     await installHooks(settingsPath);
     const json = await readJson(settingsPath);
-    for (const [event, timeout] of [['Notification', 10], ['PermissionRequest', 600]] as const) {
+    for (const [event, timeout] of [['Notification', 10], ['PermissionRequest', 3600]] as const) {
       assert.equal(json.hooks[event].length, 1);
       const entry = json.hooks[event][0];
       assert.equal(entry.matcher, '*');
@@ -193,5 +193,18 @@ test('installerAddsUserPromptSubmit: install registers it, and an older install 
     assert.equal(await upgradeInstalledHooks(settingsPath), true);
     assert.equal((await readJson(settingsPath)).hooks.UserPromptSubmit.length, 1);
     assert.deepEqual(await getHookStatus(settingsPath), { installed: true });
+  });
+});
+
+test('claude-hooks installer: upgrade rewrites an installation whose PermissionRequest still waits only 600 s', async () => {
+  await withTemp(async (settingsPath) => {
+    await installHooks(settingsPath);
+    const json = await readJson(settingsPath);
+    json.hooks.PermissionRequest[0].hooks[0].timeout = 600;
+    await writeFile(settingsPath, JSON.stringify(json, null, 2));
+
+    assert.equal(await upgradeInstalledHooks(settingsPath), true);
+    assert.equal((await readJson(settingsPath)).hooks.PermissionRequest[0].hooks[0].timeout, 3600);
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
   });
 });

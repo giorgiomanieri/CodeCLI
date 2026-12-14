@@ -34,7 +34,11 @@ export function isProcessAlive(pid: number): boolean {
 }
 
 export const NOTIFICATION_TIMEOUT_MS = 2000;
-export const PERMISSION_TIMEOUT_MS = 590000;
+// Ten seconds under the installed hook timeout (3600 s, claude-hooks.installer.ts), so
+// the hook gives up and prints nothing before Claude Code kills it.
+export const PERMISSION_TIMEOUT_MS = 3590000;
+/** Set by the app on the terminal it starts for a session (shell-websocket.service.ts). */
+export const APP_SESSION_ID_ENV = 'CLOUDCLI_APP_SESSION_ID';
 /** Tool-activity hooks only report: a slow server must never hold the tool. */
 export const TOOL_ACTIVITY_TIMEOUT_MS = 1000;
 
@@ -53,10 +57,11 @@ function decisionOutput(answer: unknown): string {
   const decision = (answer as { decision?: unknown } | null)?.decision as Record<string, unknown> | null | undefined;
   if (!decision) return '';
   if (decision.behavior === 'allow') {
-    const { updatedInput } = decision;
-    const allow = updatedInput && typeof updatedInput === 'object' && !Array.isArray(updatedInput)
-      ? { behavior: 'allow', updatedInput }
-      : { behavior: 'allow' };
+    const { updatedInput, updatedPermissions } = decision;
+    const allow: Record<string, unknown> = { behavior: 'allow' };
+    if (updatedInput && typeof updatedInput === 'object' && !Array.isArray(updatedInput)) allow.updatedInput = updatedInput;
+    // "Consenti sempre": the rules Claude Code adds, as its own "don't ask again" does.
+    if (Array.isArray(updatedPermissions) && updatedPermissions.length > 0) allow.updatedPermissions = updatedPermissions;
     return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: allow } });
   }
   if (decision.behavior === 'deny' && typeof decision.message === 'string') {
@@ -90,6 +95,11 @@ export async function runHook(
     // process that never answers, so do not call it.
     if (typeof descriptor.pid === 'number' && deps.isProcessAlive && !deps.isProcessAlive(descriptor.pid)) return '';
     const base = `http://127.0.0.1:${descriptor.port}/api/claude-hooks`;
+    // The app's own id for the session whose terminal runs this Claude: it
+    // names the session even when Claude's id is one the app does not know.
+    const appSessionId = env[APP_SESSION_ID_ENV];
+    const withAppSession = (body: Record<string, unknown>) =>
+      (appSessionId ? { ...body, app_session_id: appSessionId } : body);
 
     if (isToolActivity) {
       // Only what the status line needs: tool_input and tool_response can be large.
@@ -99,14 +109,14 @@ export async function runHook(
         tool_name: input.tool_name,
         tool_use_id: input.tool_use_id,
       };
-      await deps.post(`${base}/tool-activity`, body, descriptor.token, TOOL_ACTIVITY_TIMEOUT_MS);
+      await deps.post(`${base}/tool-activity`, withAppSession(body), descriptor.token, TOOL_ACTIVITY_TIMEOUT_MS);
       return '';
     }
     if (event === 'Notification') {
-      await deps.post(`${base}/notification`, input, descriptor.token, NOTIFICATION_TIMEOUT_MS);
+      await deps.post(`${base}/notification`, withAppSession(input), descriptor.token, NOTIFICATION_TIMEOUT_MS);
       return '';
     }
-    const answer = await deps.post(`${base}/permission-request`, input, descriptor.token, PERMISSION_TIMEOUT_MS);
+    const answer = await deps.post(`${base}/permission-request`, withAppSession(input), descriptor.token, PERMISSION_TIMEOUT_MS);
     return decisionOutput(answer);
   } catch {
     return '';

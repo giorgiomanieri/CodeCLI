@@ -225,11 +225,20 @@ test('hook routes drive the activity, with no one watching, and GET /activity hy
     await hook(base, 'tool-activity', { hook_event_name: 'PreToolUse', session_id: 'claude-1', tool_name: 'Bash', tool_use_id: 'u1' });
     assert.equal(tracker.snapshot()['app-1'].toolName, 'Bash');
 
-    // No watcher: the prompt stays in the terminal and the agent is waiting.
-    const permission = await hook(base, 'permission-request', { hook_event_name: 'PermissionRequest', session_id: 'claude-1', tool_name: 'Bash', tool_input: {} });
-    assert.deepEqual(await permission.json(), { decision: null });
+    // No watcher: the request is held for the next one, and the agent is waiting.
+    const held = new AbortController();
+    const permission = fetch(`${base}/permission-request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cloudcli-hook-token': TOKEN },
+      body: JSON.stringify({ hook_event_name: 'PermissionRequest', session_id: 'claude-1', tool_name: 'Bash', tool_input: {} }),
+      signal: held.signal,
+    }).catch(() => null);
+    while (tracker.snapshot()['app-1']?.activity !== 'waiting') await new Promise((r) => setTimeout(r, 10));
     const hydrated = await (await fetch(`${base}/activity`)).json() as Record<string, SessionActivityState>;
     assert.equal(hydrated['app-1'].activity, 'waiting');
+    // Answered in the terminal: the hook is ended.
+    held.abort();
+    await permission;
 
     await hook(base, 'tool-activity', { hook_event_name: 'PostToolUse', session_id: 'claude-1', tool_name: 'Bash', tool_use_id: 'u1' });
     assert.equal(tracker.snapshot()['app-1'].activity, 'thinking');

@@ -12,7 +12,9 @@ export const HOOK_MARKER = 'cloudcli-claude-hook';
 // hold the tool or the turn (hook-cli also gives up after 1 s).
 const HOOK_EVENTS: ReadonlyArray<{ event: string; timeout: number; async?: true }> = [
   { event: 'Notification', timeout: 10 },
-  { event: 'PermissionRequest', timeout: 600 },
+  // An hour: a question asked while the person is away still waits for the chat
+  // (hook-cli gives up 10 s earlier and the chat says the question expired).
+  { event: 'PermissionRequest', timeout: 3600 },
   { event: 'UserPromptSubmit', timeout: 5, async: true },
   { event: 'PreToolUse', timeout: 5, async: true },
   { event: 'PostToolUse', timeout: 5, async: true },
@@ -169,7 +171,11 @@ export async function upgradeInstalledHooks(settingsPath: string = resolveClaude
   }
   const hooks = hooksOf(settings);
   const hasOurs = ({ event }: { event: string }) => Array.isArray(hooks[event]) && (hooks[event] as unknown[]).some(isOurEntry);
-  if (!HOOK_EVENTS.some(hasOurs) || HOOK_EVENTS.every(hasOurs)) {
+  // An older install whose timeout differs (PermissionRequest used to wait 600 s).
+  const hasCurrentTimeout = ({ event, timeout }: { event: string; timeout: number }) =>
+    (hooks[event] as unknown[]).filter(isOurEntry).every((entry) =>
+      isObject(entry) && Array.isArray(entry.hooks) && entry.hooks.every((hook) => !isObject(hook) || hook.timeout === timeout));
+  if (!HOOK_EVENTS.some(hasOurs) || (HOOK_EVENTS.every(hasOurs) && HOOK_EVENTS.every(hasCurrentTimeout))) {
     return false;
   }
   await installHooks(settingsPath);
