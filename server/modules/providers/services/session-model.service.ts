@@ -1,28 +1,33 @@
 import fsp from 'node:fs/promises';
 
+import { deriveCacheTimer, type ClaudeCacheTimer } from '@/modules/providers/list/claude/claude-cache-timer.js';
 import { readLatestModel } from '@/modules/providers/list/claude/claude-subagents.service.js';
 
-/** A model is named on every assistant row, so the end of the transcript is enough to know it. */
+/** A model is named on every assistant row, and every response carries its time and usage, so the end of the transcript is enough to know both. */
 const TAIL_BYTES = 64 * 1024;
 
-const modelByTranscript = new Map<string, { mtimeMs: number; model: string | null }>();
+export type SessionTranscriptTail = { model: string | null; cache: ClaudeCacheTimer | null };
+
+const NOTHING: SessionTranscriptTail = { model: null, cache: null };
+const tailByTranscript = new Map<string, { mtimeMs: number; tail: SessionTranscriptTail }>();
 
 /**
- * The model a session last ran on, read from the last 64 KB of its transcript
- * (a session's model is not stored in the database). The answer is cached per
- * file until the file's mtime changes, so listing the sidebar again costs one
- * stat per session. Null when the file is missing, unreadable or names no model.
+ * What the last 64 KB of a session's transcript says: the model the session
+ * last ran on (not stored in the database) and when its prompt cache runs out
+ * (see `deriveCacheTimer`), from one read and one parse. The answer is cached
+ * per file until the file's mtime changes, so listing the sidebar again costs
+ * one stat per session. Nothing known when the file is missing or unreadable.
  */
-export async function readSessionModelFromTranscriptTail(transcriptPath: string | null | undefined): Promise<string | null> {
+export async function readSessionTranscriptTail(transcriptPath: string | null | undefined): Promise<SessionTranscriptTail> {
   if (!transcriptPath) {
-    return null;
+    return NOTHING;
   }
 
   try {
     const stats = await fsp.stat(transcriptPath);
-    const cached = modelByTranscript.get(transcriptPath);
+    const cached = tailByTranscript.get(transcriptPath);
     if (cached && cached.mtimeMs === stats.mtimeMs) {
-      return cached.model;
+      return cached.tail;
     }
 
     const length = Math.min(stats.size, TAIL_BYTES);
@@ -53,10 +58,20 @@ export async function readSessionModelFromTranscriptTail(transcriptPath: string 
       }
     }
 
-    const model = readLatestModel(rows);
-    modelByTranscript.set(transcriptPath, { mtimeMs: stats.mtimeMs, model });
-    return model;
+    const tail: SessionTranscriptTail = { model: readLatestModel(rows), cache: deriveCacheTimer(rows) };
+    tailByTranscript.set(transcriptPath, { mtimeMs: stats.mtimeMs, tail });
+    return tail;
   } catch {
-    return null;
+    return NOTHING;
   }
+}
+
+/** The model a session last ran on, from the tail of its transcript. Null when unknown. */
+export async function readSessionModelFromTranscriptTail(transcriptPath: string | null | undefined): Promise<string | null> {
+  return (await readSessionTranscriptTail(transcriptPath)).model;
+}
+
+/** When a session's prompt cache runs out, from the tail of its transcript. Null when unknown. */
+export async function readSessionCacheFromTranscriptTail(transcriptPath: string | null | undefined): Promise<ClaudeCacheTimer | null> {
+  return (await readSessionTranscriptTail(transcriptPath)).cache;
 }

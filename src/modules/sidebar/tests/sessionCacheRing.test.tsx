@@ -20,10 +20,10 @@ const t = ((key: string) => key) as unknown as SidebarProjectListProps['t'];
 const noop = () => {};
 const PROJECT = { projectId: 'project-1', name: 'project-1', displayName: 'project one', fullPath: '/tmp/project-1', sessions: [] } as unknown as Project;
 
-const renderRow = (activity?: { activity: 'thinking' | 'idle'; since: number }) => render(
+const renderRow = (activity?: { activity: 'thinking' | 'idle'; since: number }, extra: Record<string, unknown> = {}) => render(
   React.createElement(SidebarSessionItem, {
     project: PROJECT,
-    session: { id: 's1', summary: 'session one', lastActivity: '2026-08-21T09:59:00.000Z', __provider: 'claude' } as unknown as SessionWithProvider,
+    session: { id: 's1', summary: 'session one', lastActivity: '2026-08-21T09:59:00.000Z', __provider: 'claude', ...extra } as unknown as SessionWithProvider,
     selectedSession: null,
     isProcessing: false,
     hasBackgroundWork: false,
@@ -73,6 +73,25 @@ test('a session with no published cache shows no ring, and an already expired on
   cleanup();
   act(() => publishSessionCache('s1', { lastRequestAt: '2020-01-01T00:00:00.000Z', ttlMs: 300_000, working: false }));
   assert.equal(renderRow().container.querySelector('[data-cache-timer]'), null);
+});
+
+test('a row that is not open shows the ring from the session list, and hides it when it has expired', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-14T10:00:00.000Z'));
+  const { container } = renderRow(undefined, { cache: { lastRequestAt: '2026-12-14T09:58:00.000Z', ttlMs: 300_000 } });
+  assert.ok(container.querySelector('[data-session-cache] [data-cache-timer]'));
+  cleanup();
+  assert.equal(renderRow(undefined, { cache: { lastRequestAt: '2026-12-14T09:50:00.000Z', ttlMs: 300_000 } }).container.querySelector('[data-cache-timer]'), null);
+  cleanup();
+  assert.equal(renderRow(undefined, { cache: null }).container.querySelector('[data-cache-timer]'), null);
+});
+
+test('the live value of the open session wins over the list', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-14T10:00:00.000Z'));
+  act(() => publishSessionCache('s1', { lastRequestAt: '2026-12-14T09:59:00.000Z', ttlMs: 300_000, working: false }));
+  const { container } = renderRow(undefined, { cache: { lastRequestAt: '2026-12-14T09:00:00.000Z', ttlMs: 300_000 } });
+  assert.equal(container.querySelector('[data-cache-timer]')?.getAttribute('data-cache-fraction'), '0.800');
 });
 
 test('while the agent works the row ring stays full', () => {

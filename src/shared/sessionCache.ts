@@ -20,6 +20,30 @@ export type SessionCacheTimer = SessionCacheInfo & {
   working: boolean;
 };
 
+// The server's clock can differ from this device's (a phone on the LAN), and
+// the timer is a difference of the two, so the gap seen on the latest server
+// message is kept and applied: `serverMs - offset` is the same instant here.
+let serverClockOffsetMs = 0;
+
+/** Notes the server's clock (ms since the epoch) as read just now, from any message that carries it. */
+export function noteServerTime(serverNowMs: number | string | null | undefined): void {
+  const parsed = typeof serverNowMs === 'string' ? Date.parse(serverNowMs) : serverNowMs;
+  if (typeof parsed === 'number' && Number.isFinite(parsed)) {
+    serverClockOffsetMs = parsed - Date.now();
+  }
+}
+
+/** An instant of the server's clock (ms) as this device's clock reads it. */
+export const serverToLocalMs = (serverMs: number): number => serverMs - serverClockOffsetMs;
+
+/** Now on the server's clock (ms): what to store as a request time that happened here. */
+export const localToServerMs = (localMs: number): number => localMs + serverClockOffsetMs;
+
+/** Test hook: forget the noted clock gap. */
+export const resetServerClockOffset = (): void => {
+  serverClockOffsetMs = 0;
+};
+
 const timers = new Map<string, SessionCacheTimer>();
 const listeners = new Set<() => void>();
 

@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { generateDisplayName } from '@/modules/projects/index.js';
+import { readSessionCacheFromTranscriptTail } from '@/modules/providers/index.js';
 import { broadcastToConnectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type { SessionUpsertedEvent } from '@/shared/types.js';
 
@@ -52,6 +53,8 @@ async function buildSessionUpsertedEvent(
       forkedFromSessionId: row.forked_from_session_id ?? null,
       forkAncestors: row.forked_from_session_id ? sessionsDb.getForkAncestors(row.session_id) : [],
       launchedBySessionId: row.launched_by_session_id ?? null,
+      // Read again on every announcement, so a row that is not open updates its ring when its transcript changes.
+      ...(row.provider === 'claude' ? { cache: await readSessionCacheFromTranscriptTail(row.jsonl_path) } : {}),
     },
     project: project
       ? {

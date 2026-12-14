@@ -59,14 +59,14 @@ type SidebarSessionItemProps = {
   t: TFunction;
 };
 
-/** Rendered by SidebarProjectSessions for one session row, including its rename, copy, fork, archive and delete controls. */
 /**
- * The row's prompt-cache ring, only while the cache is still valid. It reads
- * the timer the open session's chat publishes, so a session whose history is
- * not loaded shows none (the session list carries no cache data).
+ * The row's prompt-cache ring, only while the cache is still valid. The open
+ * session uses the live timer its chat publishes; any other row uses the one
+ * the session list carries (read from the end of its transcript).
  */
-function SessionCacheRing({ sessionId, activity }: { sessionId: string; activity?: SessionActivityState }) {
-  const cache = useSessionCache(sessionId);
+function SessionCacheRing({ sessionId, listed, activity }: { sessionId: string; listed?: ProjectSession['cache']; activity?: SessionActivityState }) {
+  const published = useSessionCache(sessionId);
+  const cache = published ?? listed;
   if (!cache) return null;
   const working = activity?.activity === 'thinking' || activity?.activity === 'writing' || activity?.activity === 'tool';
   return (
@@ -76,6 +76,7 @@ function SessionCacheRing({ sessionId, activity }: { sessionId: string; activity
   );
 }
 
+/** Rendered by SidebarProjectSessions for one session row, including its rename, copy, fork, archive and delete controls. */
 function SidebarSessionItem({
   project,
   session,
@@ -333,7 +334,7 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
-                <SessionCacheRing sessionId={session.id} activity={activity} />
+                <SessionCacheRing sessionId={session.id} listed={session.cache} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
@@ -612,7 +613,7 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
-                <SessionCacheRing sessionId={session.id} activity={activity} />
+                <SessionCacheRing sessionId={session.id} listed={session.cache} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />

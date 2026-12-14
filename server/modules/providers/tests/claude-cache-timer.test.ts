@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { deriveCacheTimer } from '@/modules/providers/list/claude/claude-sessions.provider.js';
+import { deriveCacheTimer } from '@/modules/providers/list/claude/claude-cache-timer.js';
 
-const row = (timestamp: string, usage: Record<string, unknown> | undefined, model = 'claude-opus-5') => ({
+const row = (timestamp: string, usage: Record<string, unknown> | undefined, model = 'claude-opus-5', isSidechain = false) => ({
   type: 'assistant',
+  isSidechain,
   timestamp,
   message: { role: 'assistant', model, ...(usage ? { usage } : {}) },
 });
@@ -40,6 +41,14 @@ test('synthetic rows, rows without usage and non-assistant rows do not restart t
     { type: 'user', timestamp: '2026-07-10T10:50:00.000Z', message: { role: 'user', content: 'hi' } },
   ];
   assert.deepEqual(deriveCacheTimer(rows), { lastRequestAt: '2026-07-10T10:00:00.000Z', ttlMs: 300_000 });
+});
+
+test("a subagent's sidechain rows do not restart the session's timer", () => {
+  const rows = [
+    row('2026-07-10T10:00:00.000Z', fiveMinute),
+    row('2026-07-10T10:03:00.000Z', fiveMinute, 'claude-opus-5', true),
+  ];
+  assert.equal(deriveCacheTimer(rows)?.lastRequestAt, '2026-07-10T10:00:00.000Z');
 });
 
 test('a session with no response yet has no cache timer', () => {

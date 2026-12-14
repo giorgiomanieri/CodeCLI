@@ -59,6 +59,18 @@ test('accentForegroundMeetsContrast: text on the accent is dark or light, whiche
   }
 });
 
+test('every palette has an amber warning token, applied as --warning, lighter on dark', () => {
+  for (const id of PALETTE_IDS) {
+    const prefs = withPrefs({ palette: id });
+    const light = buildCssVariables(prefs, false, 1);
+    const dark = buildCssVariables(prefs, true, 1);
+    assert.match(light['--warning'], /^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/, id);
+    assert.equal(light['--warning'], PALETTES[id].light.warning);
+    assert.equal(dark['--warning'], PALETTES[id].dark.warning);
+    assert.ok(parseFloat(dark['--warning'].split(' ')[2]) > parseFloat(light['--warning'].split(' ')[2]), id);
+  }
+});
+
 test('fonts become variables, sizes are multiplied by the device scale, terminal size is not', () => {
   const vars = buildCssVariables(DEFAULT_APPEARANCE, false, 1.25);
 

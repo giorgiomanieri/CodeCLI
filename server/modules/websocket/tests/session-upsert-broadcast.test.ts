@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, getConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import {
   broadcastSessionUpserted,
   broadcastSessionUpsertedBatch,
@@ -41,6 +41,34 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
     await rm(tempDirectory, { recursive: true, force: true });
   }
 }
+
+test('a Claude session upsert carries when its cache runs out, read from its transcript', async () => {
+  await withIsolatedDatabase(async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'session-upsert-cache-'));
+    try {
+      const transcript = path.join(directory, 'claude-1.jsonl');
+      await writeFile(transcript, JSON.stringify({
+        type: 'assistant',
+        timestamp: '2026-12-14T10:00:00.000Z',
+        message: { role: 'assistant', model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 5 }, content: [] },
+      }) + '\n');
+      sessionsDb.createAppSession('claude-1', 'claude', '/workspace/demo');
+      getConnection().prepare('UPDATE sessions SET jsonl_path = ? WHERE session_id = ?').run(transcript, 'claude-1');
+      sessionsDb.createAppSession('other-1', 'opencode', '/workspace/demo');
+
+      const connection = new FakeConnection();
+      connectedClients.add(connection as never);
+      await broadcastSessionUpserted('claude-1');
+      await broadcastSessionUpserted('other-1');
+
+      const [claude, other] = connection.frames as Array<{ session: Record<string, unknown> }>;
+      assert.deepEqual(claude.session.cache, { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 300_000 });
+      assert.equal('cache' in other.session, false);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
 
 test('an upsert always carries the provider session id', async () => {
   await withIsolatedDatabase(async () => {

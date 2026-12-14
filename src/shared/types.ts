@@ -115,6 +115,8 @@ export type ProjectSession = {
   launchedBySessionId?: string | null;
   /** The model a delegated sub-session last ran on, read by the server from its transcript; absent for other sessions. */
   model?: string | null;
+  /** When the session's prompt cache runs out, read by the server from the end of its transcript; absent or null when unknown. */
+  cache?: { lastRequestAt: string; ttlMs: number } | null;
   provider?: LLMProvider;
   __provider?: LLMProvider;
   // Tags the session with the owning project's DB `projectId` so UI handlers

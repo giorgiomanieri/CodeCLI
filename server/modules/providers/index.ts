@@ -13,7 +13,7 @@ export { sessionsService } from './services/sessions.service.js';
 
 // readSessionModelFromTranscriptTail: used by the projects module to tell the sidebar
 // which model a delegated sub-session runs on.
-export { readSessionModelFromTranscriptTail } from './services/session-model.service.js';
+export { readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail } from './services/session-model.service.js';
 
 // reapOrphanedOpenCodeServers: used by the server entrypoint at startup to stop
 // OpenCode turn servers a killed CloudCLI process left running.

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
-import { readSessionModelFromTranscriptTail, sessionSynchronizerService } from '@/modules/providers/index.js';
+import { readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail, sessionSynchronizerService } from '@/modules/providers/index.js';
 import { WS_OPEN_STATE, connectedClients } from '@/modules/websocket/index.js';
 import type { RealtimeClientConnection, SessionForkAncestor } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
@@ -19,6 +19,8 @@ type SessionSummary = {
   launchedBySessionId: string | null;
   /** The model a delegated sub-session last ran on (from its transcript); present only when launchedBySessionId is set. */
   model?: string | null;
+  /** When the session's prompt cache runs out (from its transcript); Claude sessions only. */
+  cache?: { lastRequestAt: string; ttlMs: number } | null;
 };
 
 type SessionRepositoryRow = {
@@ -139,6 +141,9 @@ async function mapSessionRowToSummary(row: SessionRepositoryRow): Promise<Sessio
   };
   if (row.launched_by_session_id) {
     summary.model = await readSessionModelFromTranscriptTail(row.jsonl_path);
+  }
+  if (row.provider === 'claude') {
+    summary.cache = await readSessionCacheFromTranscriptTail(row.jsonl_path);
   }
   return summary;
 }

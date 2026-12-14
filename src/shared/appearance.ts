@@ -29,6 +29,7 @@ export type CssToken =
   | 'muted' | 'muted-foreground'
   | 'accent' | 'accent-foreground'
   | 'destructive' | 'destructive-foreground'
+  | 'warning'
   | 'border' | 'input' | 'ring';
 
 export const PALETTE_IDS: PaletteId[] = ['avorio', 'grafite', 'salvia', 'notte'];
@@ -99,6 +100,7 @@ type SchemeInput = {
   primaryForeground: string;
   destructive: string;
   destructiveForeground: string;
+  warning: string;
 };
 
 /** Fills the tokens that always mirror another one (popover = card, accent = muted, ring = primary). */
@@ -119,13 +121,15 @@ const scheme = (s: SchemeInput): Record<CssToken, string> => ({
   'accent-foreground': s.foreground,
   destructive: s.destructive,
   'destructive-foreground': s.destructiveForeground,
+  warning: s.warning,
   border: s.border,
   input: s.input,
   ring: s.primary,
 });
 
-const LIGHT_DESTRUCTIVE = { destructive: '0 84.2% 60.2%', destructiveForeground: '210 40% 98%' };
-const DARK_DESTRUCTIVE = { destructive: '0 62.8% 30.6%', destructiveForeground: '40 8% 93%' };
+// The warning (amber) shares the destructive pair's place in every palette: it must read on the palette's background.
+const LIGHT_DESTRUCTIVE = { destructive: '0 84.2% 60.2%', destructiveForeground: '210 40% 98%', warning: '32 95% 40%' };
+const DARK_DESTRUCTIVE = { destructive: '0 62.8% 30.6%', destructiveForeground: '40 8% 93%', warning: '38 92% 55%' };
 
 export const PALETTES: Record<PaletteId, { light: Record<CssToken, string>; dark: Record<CssToken, string> }> = {
   // The original cream and blue.

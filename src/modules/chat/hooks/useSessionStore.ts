@@ -11,7 +11,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
 import type { LLMProvider, NormalizedMessage, ResponseUsage } from '@/shared/types';
-import type { SessionCacheInfo } from '@/shared/sessionCache';
+import { noteServerTime, type SessionCacheInfo } from '@/shared/sessionCache';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
 import { parseSubagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
@@ -131,6 +131,8 @@ async function requestSessionHistoryPage(
   const body = await response.json();
   const data = body?.data ?? body;
   const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
+  // The cache timer compares the server's request times with this device's clock.
+  noteServerTime(data?.serverNow);
 
   // The server sends the session's whole side-question list on every page
   // (not just the page's own rows), so the store is replaced here rather

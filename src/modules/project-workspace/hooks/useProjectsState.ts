@@ -11,6 +11,7 @@ import type { ServerEvent,
   ProjectSession,IsSessionProcessing } from '@/shared/types';
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
 import { readSelectedProvider } from '@/shared/selectedProvider';
+import { noteServerTime } from '@/shared/sessionCache';
 
 type UseProjectsStateArgs = {
   sessionId?: string;
@@ -810,6 +811,8 @@ export function useProjectsState({
       if (!upsert.sessionId || !upsert.session) {
         return;
       }
+      // The cache rings on the rows compare the server's times with this device's clock.
+      noteServerTime(upsert.timestamp as string | undefined);
 
       // The transcript of the currently viewed session changed on disk while
       // no run is active here (e.g. edited from another client or the CLI):

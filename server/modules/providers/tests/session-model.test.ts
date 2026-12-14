@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { readSessionModelFromTranscriptTail } from '@/modules/providers/services/session-model.service.js';
+import { readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail, readSessionTranscriptTail } from '@/modules/providers/services/session-model.service.js';
 
 const assistant = (model: string) => JSON.stringify({ message: { role: 'assistant', model, content: [] } });
 
@@ -52,6 +52,23 @@ test('answers from the cache until the file changes', async () => {
     const later = new Date('2026-12-14T10:05:00Z');
     await utimes(file, later, later);
     assert.equal(await readSessionModelFromTranscriptTail(file), 'claude-haiku-5-5', 'new mtime: read again');
+  });
+});
+
+test('one tail read gives the model and when the cache runs out', async () => {
+  await withTranscript(async (file) => {
+    const row = JSON.stringify({
+      type: 'assistant',
+      timestamp: '2026-12-14T10:00:00.000Z',
+      message: { role: 'assistant', model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 9, cache_creation: { ephemeral_1h_input_tokens: 9 } }, content: [] },
+    });
+    await writeFile(file, row + '\n');
+    assert.deepEqual(await readSessionTranscriptTail(file), {
+      model: 'claude-opus-5-5',
+      cache: { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 },
+    });
+    assert.deepEqual(await readSessionCacheFromTranscriptTail(file), { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 });
+    assert.equal(await readSessionCacheFromTranscriptTail(null), null);
   });
 });
 

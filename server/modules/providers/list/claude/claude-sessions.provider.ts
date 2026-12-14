@@ -32,6 +32,7 @@ import {
   truncateSubagentActivity,
 } from '@/shared/utils.js';
 import { sessionsDb } from '@/modules/database/index.js';
+import { deriveCacheTimer } from '@/modules/providers/list/claude/claude-cache-timer.js';
 import { getClaudeSDKSessionStartTime } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import {
   getReportedClaudeContextWindow,
@@ -1136,53 +1137,6 @@ const sumSessionUsage = (rawMessages: AnyRecord[]): ResponseUsage => {
   return total;
 };
 
-const CACHE_TTL_5_MINUTES_MS = 300_000;
-const CACHE_TTL_1_HOUR_MS = 3_600_000;
-
-/**
- * When the model last answered and how long the prompt cache it left behind
- * lasts: the newest non-`<synthetic>` assistant row with usage gives the time,
- * and the lifetime is 1 h when that response wrote a 1 h cache entry, or only
- * read the cache and the last entry written before it was a 1 h one. Otherwise
- * it is the default 5 minutes. Null for a session with no such row.
- */
-export const deriveCacheTimer = (rawMessages: AnyRecord[]): { lastRequestAt: string; ttlMs: number } | null => {
-  let lastRequestAt: string | null = null;
-  let lastWriteWasOneHour = false;
-  let ttlMs = CACHE_TTL_5_MINUTES_MS;
-
-  for (const raw of rawMessages) {
-    const message = readObjectRecord(raw?.message);
-    if (message?.role !== 'assistant' || !readAssistantModel(message.model)) {
-      continue;
-    }
-    const usage = readObjectRecord(message.usage);
-    const timestamp = readOptionalString(raw?.timestamp);
-    if (!usage || !timestamp || Number.isNaN(Date.parse(timestamp))) {
-      continue;
-    }
-
-    const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
-    const creation = readObjectRecord(usage.cache_creation);
-    const oneHourWritten = count(creation?.ephemeral_1h_input_tokens);
-    const fiveMinutesWritten = count(creation?.ephemeral_5m_input_tokens);
-    const written = count(usage.cache_creation_input_tokens);
-
-    if (oneHourWritten > 0) {
-      lastWriteWasOneHour = true;
-    } else if (fiveMinutesWritten > 0 || written > 0) {
-      lastWriteWasOneHour = false;
-    }
-
-    lastRequestAt = timestamp;
-    ttlMs = oneHourWritten > 0 || (written === 0 && count(usage.cache_read_input_tokens) > 0 && lastWriteWasOneHour)
-      ? CACHE_TTL_1_HOUR_MS
-      : CACHE_TTL_5_MINUTES_MS;
-  }
-
-  return lastRequestAt ? { lastRequestAt, ttlMs } : null;
-};
-
 /**
  * Leaves each API response's usage on exactly one message. A response is
  * several rows with the same `message.id` and the last row holds the final
@@ -2033,6 +1987,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       limit: normalizedLimit,
       sessionTokens: sumSessionUsage(rawMessages),
       cache: deriveCacheTimer(rawMessages),
+      serverNow: Date.now(),
       // Carried on every page, like the Codex and OpenCode readers do, so the
       // composer's counter tracks the conversation instead of being frozen at
       // whatever it was when the session was opened.

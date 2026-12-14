@@ -5,6 +5,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
 import CacheTimerRing from '@/shared/components/CacheTimerRing';
+import { noteServerTime, resetServerClockOffset } from '@/shared/sessionCache';
 
 /**
  * The cache-expiry ring: the arc left is the time left, the label says it in
@@ -32,6 +33,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  resetServerClockOffset();
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -45,6 +47,13 @@ test('the arc is half full after 150 s of 300 s', () => {
   const arc = container.querySelector('circle[stroke-dasharray]');
   const [shown, total] = (arc?.getAttribute('stroke-dasharray') ?? '').split(' ').map(Number);
   assert.ok(Math.abs(shown / total - 0.5) < 0.001);
+});
+
+test("a device clock that differs from the server's does not change the countdown", () => {
+  // The server's clock is 10 minutes ahead of this device: its last request, 150 s ago by its clock, is 150 s ago here too.
+  noteServerTime(START.getTime() + 600_000);
+  const { container } = render(<CacheTimerRing lastRequestAt={iso(600_000 - 150_000)} ttlMs={300_000} />);
+  assert.equal(ring(container)?.getAttribute('data-cache-fraction'), '0.500');
 });
 
 test('the label counts down to expiry, then reads expired', () => {
@@ -63,7 +72,7 @@ test('the label counts down to expiry, then reads expired', () => {
 test('the colour is accent above half, warning under a fifth, grey when expired', () => {
   const cls = (offset: number) => ring(render(<CacheTimerRing lastRequestAt={iso(offset)} ttlMs={300_000} />).container)?.getAttribute('class') ?? '';
   assert.match(cls(-60_000), /text-primary/);
-  assert.match(cls(-270_000), /text-destructive/);
+  assert.match(cls(-270_000), /text-warning/);
   assert.match(cls(-400_000), /text-muted-foreground/);
 });
 

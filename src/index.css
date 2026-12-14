@@ -30,6 +30,7 @@
     --accent-foreground: 36 15% 18%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
+    --warning: 32 95% 40%;
     --border: 44 14% 87%;
     --input: 44 14% 87%;
     --ring: 221.2 83.2% 53.3%;
@@ -99,6 +100,7 @@
     --accent-foreground: 40 8% 93%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 40 8% 93%;
+    --warning: 38 92% 55%;
     --border: 0 0% 17%;
     --input: 0 0% 23%;
     --ring: 217.2 91.2% 59.8%;

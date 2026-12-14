@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { serverToLocalMs } from '@/shared/sessionCache';
 import { cn } from '@/shared/utils';
 
 type CacheTimerRingProps = {
@@ -67,7 +68,7 @@ const formatRemaining = (ms: number): string => {
 /**
  * A small circle whose arc is the time left before the session's prompt cache
  * expires (answering before then is cheaper and faster): it empties clockwise,
- * is accent-coloured above half, warning-coloured below a fifth, and grey once
+ * is accent-coloured above half, warning-coloured (amber) below a fifth, and grey once
  * the cache has expired. It counts every second while the page is visible.
  */
 export default function CacheTimerRing({
@@ -80,7 +81,8 @@ export default function CacheTimerRing({
 }: CacheTimerRingProps) {
   const { t } = useTranslation('chat');
   const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => false);
-  const expiresAt = Date.parse(lastRequestAt) + ttlMs;
+  // lastRequestAt is on the server's clock; the countdown runs on this device's.
+  const expiresAt = serverToLocalMs(Date.parse(lastRequestAt)) + ttlMs;
   const hasExpiry = Number.isFinite(expiresAt) && ttlMs > 0;
   const now = useNow(hasExpiry && !working);
 
@@ -91,7 +93,7 @@ export default function CacheTimerRing({
 
   const fraction = remainingMs / ttlMs;
   const label = expired ? t('cacheTimer.expired') : t('cacheTimer.valid', { time: formatRemaining(remainingMs) });
-  const tone = expired ? 'text-muted-foreground/40' : fraction < 0.2 ? 'text-destructive' : 'text-primary';
+  const tone = expired ? 'text-muted-foreground/40' : fraction < 0.2 ? 'text-warning' : 'text-primary';
 
   return (
     <span

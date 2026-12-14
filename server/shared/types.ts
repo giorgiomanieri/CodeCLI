@@ -520,6 +520,8 @@ export type SessionUpsertedEvent = {
     forkAncestors?: SessionForkAncestor[];
     /** App-facing id of the session that started this one with `start_session`; null when none. */
     launchedBySessionId?: string | null;
+    /** When the session's prompt cache runs out, from the tail of its transcript; Claude sessions only. */
+    cache?: { lastRequestAt: string; ttlMs: number } | null;
   };
   project: SessionUpsertedProject | null;
   timestamp: string;
@@ -1030,6 +1032,8 @@ export type FetchHistoryResult = {
    * response has run yet; omitted by providers without a prompt cache.
    */
   cache?: { lastRequestAt: string; ttlMs: number } | null;
+  /** The server's clock (ms since the epoch) when the page was read, so a client can correct for a skewed clock of its own. */
+  serverNow?: number;
 };
 
 // ---------------------------
