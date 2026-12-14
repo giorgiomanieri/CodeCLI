@@ -256,7 +256,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             {q.question}
           </p>
           {multi && (
-            <span className="text-[10px] text-muted-foreground">Select all that apply</span>
+            <span className="text-[10px] text-muted-foreground">{t('chat:questionCard.selectAll')}</span>
           )}
         </div>
 
@@ -337,7 +337,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                     ? 'font-medium text-foreground'
                     : 'text-muted-foreground'
                 }`}>
-                  Other...
+                  {t('chat:questionCard.other')}
                 </span>
                 {isOtherOn && (
                   <svg className="ml-auto h-4 w-4 flex-shrink-0 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
@@ -411,7 +411,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
-                Back
+                {t('chat:questionCard.back')}
               </button>
             )}
 
@@ -422,7 +422,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 disabled={!hasCurrentSelection && !Object.keys(buildAnswers()).length}
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
               >
-                Submit
+                {t('chat:questionCard.submit')}
                 <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
               </button>
             ) : (
@@ -431,7 +431,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 onClick={() => setCurrentStep(s => s + 1)}
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90"
               >
-                Next
+                {t('chat:questionCard.next')}
                 <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
               </button>
             )}

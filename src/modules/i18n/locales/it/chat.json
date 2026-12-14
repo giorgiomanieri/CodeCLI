@@ -154,6 +154,13 @@
     "parentQuestion": "Domanda in attesa nella sessione principale",
     "openParent": "Vai alla sessione principale"
   },
+  "questionCard": {
+    "selectAll": "Seleziona tutte quelle valide",
+    "other": "Altro...",
+    "back": "Indietro",
+    "next": "Avanti",
+    "submit": "Invia"
+  },
   "input": {
     "placeholder": "Digita / per i comandi, @ per i file, o chiedi qualcosa a {{provider}}...",
     "placeholderDefault": "Scrivi il tuo messaggio...",
@@ -178,6 +185,11 @@
     "routeSessionUnresolved": "Questa conversazione è ancora in caricamento. Attendi un momento o riaprila dalla barra laterale, poi invia di nuovo.",
     "terminalNotReady": "Il terminale non è attivo. Avvia la sessione nella scheda Shell, poi invia di nuovo.",
     "terminalNotDelivered": "Il messaggio non è stato consegnato: il terminale non è ripartito. È ancora qui, invialo di nuovo.",
+    "sessionStartFailed": "Impossibile avviare una nuova sessione: {{reason}}",
+    "uploadFailed": "Impossibile caricare i file: {{reason}}",
+    "noSessionId": "il server non ha restituito l'id della sessione.",
+    "unknownError": "errore sconosciuto",
+    "serverStatus": "il server ha risposto {{status}}",
     "terminalReadOnly": "Invia al terminale è spento: la chat mostra solo ciò che accade nel terminale. Accendilo per inviare da qui.",
     "terminalBusy": "In questa sessione è ancora in corso una risposta della chat. Attendi che finisca, poi invia al terminale."
   },

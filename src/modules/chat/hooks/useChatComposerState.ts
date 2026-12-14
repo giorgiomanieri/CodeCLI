@@ -732,7 +732,7 @@ export function useChatComposerState({
           await handleCustomCommand(result, isCurrentTarget);
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
+        const message = error instanceof Error ? error.message : t('input.unknownError');
         console.error('Error executing command:', error);
         addMessage({
           type: 'assistant',
@@ -1116,7 +1116,7 @@ export function useChatComposerState({
             options: queuedMessage.options,
           };
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
+          const message = error instanceof Error ? error.message : t('input.unknownError');
           console.error('Failed to queue message:', error);
           addMessage({
             type: 'error',
@@ -1387,17 +1387,17 @@ export function useChatComposerState({
             terminalAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
             const response = await api.providers.createTerminalSession({ projectPath });
             if (!response.ok) {
-              throw new Error(`Failed to create session (${response.status})`);
+              throw new Error(t('input.serverStatus', { status: response.status }));
             }
             const body = await response.json();
             newSessionId = typeof body?.data?.sessionId === 'string' ? body.data.sessionId : null;
             if (!newSessionId) {
-              throw new Error('no session id returned.');
+              throw new Error(t('input.noSessionId'));
             }
           } catch (error) {
-            const message = error instanceof Error ? error.message : 'Unknown error';
+            const message = error instanceof Error ? error.message : t('input.unknownError');
             console.error('Terminal session creation failed:', error);
-            addMessage({ type: 'error', content: `Failed to start a new session: ${message}`, timestamp: new Date() });
+            addMessage({ type: 'error', content: t('input.sessionStartFailed', { reason: message }), timestamp: new Date() });
             return;
           }
 
@@ -1499,11 +1499,11 @@ export function useChatComposerState({
         try {
           terminalAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
+          const message = error instanceof Error ? error.message : t('input.unknownError');
           console.error('File upload failed:', error);
           addMessage({
             type: 'error',
-            content: `Failed to upload files: ${message}`,
+            content: t('input.uploadFailed', { reason: message }),
             timestamp: new Date(),
           });
           return;
@@ -1599,11 +1599,11 @@ export function useChatComposerState({
         try {
           uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
+          const message = error instanceof Error ? error.message : t('input.unknownError');
           console.error('Queued file upload failed:', error);
           addMessage({
             type: 'error',
-            content: `Failed to upload files: ${message}`,
+            content: t('input.uploadFailed', { reason: message }),
             timestamp: new Date(),
           });
           return;
@@ -1671,11 +1671,11 @@ export function useChatComposerState({
         try {
           uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
+          const message = error instanceof Error ? error.message : t('input.unknownError');
           console.error('File upload failed:', error);
           addMessage({
             type: 'error',
-            content: `Failed to upload files: ${message}`,
+            content: t('input.uploadFailed', { reason: message }),
             timestamp: new Date(),
           });
           return;
@@ -1704,7 +1704,7 @@ export function useChatComposerState({
             permissionMode: sendOptions.permissionMode,
           });
           if (!response.ok) {
-            throw new Error(`Failed to create session (${response.status})`);
+            throw new Error(t('input.serverStatus', { status: response.status }));
           }
           const body = await response.json();
           targetSessionId = body?.data?.sessionId || null;
@@ -1717,11 +1717,11 @@ export function useChatComposerState({
             createdSessionName = returnedSessionName;
           }
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
+          const message = error instanceof Error ? error.message : t('input.unknownError');
           console.error('Session creation failed:', error);
           addMessage({
             type: 'error',
-            content: `Failed to start a new session: ${message}`,
+            content: t('input.sessionStartFailed', { reason: message }),
             timestamp: new Date(),
           });
           return;
@@ -1730,7 +1730,7 @@ export function useChatComposerState({
         if (!targetSessionId) {
           addMessage({
             type: 'error',
-            content: 'Failed to start a new session: no session id returned.',
+            content: t('input.sessionStartFailed', { reason: t('input.noSessionId') }),
             timestamp: new Date(),
           });
           return;
