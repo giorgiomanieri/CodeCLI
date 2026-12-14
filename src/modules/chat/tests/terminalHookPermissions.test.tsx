@@ -341,3 +341,92 @@ test('the composer sends chat.permission-response with allow, deny and deferToTe
     ['hook_3', false, true],
   ]);
 });
+
+test('a hook card for a tool offers "Always allow", which allows and asks to keep the rule', () => {
+  const { decisions } = renderBanner(HOOK_REQUEST);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Always allow' }));
+
+  assert.deepEqual(decisions.map((entry) => [entry.ids, entry.decision.allow, entry.decision.alwaysAllow]), [['hook_1', true, true]]);
+});
+
+test('the Italian "Consenti sempre" on a hook card', async () => {
+  await i18n.changeLanguage('it');
+  renderBanner(HOOK_REQUEST);
+  screen.getByRole('button', { name: 'Consenti sempre' });
+});
+
+test('the composer forwards alwaysAllow with the answer', () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { status: 200 }))));
+  const sent: Array<Record<string, unknown>> = [];
+  const view = renderHook(() => useChatComposerState({
+    selectedProject: PROJECT,
+    selectedSession: { id: 'viewed-session' } as ProjectSession,
+    currentSessionId: 'viewed-session',
+    provider: 'claude',
+    permissionMode: 'default',
+    cyclePermissionMode: () => undefined,
+    resolvePermissionModeForProvider: () => 'default' as PermissionMode,
+    currentProviderModel: 'test-model',
+    currentProviderEffort: 'medium',
+    isLoading: false,
+    canAbortSession: false,
+    tokenBudget: null,
+    isConnected: true,
+    sendMessage: (message) => { sent.push(message as Record<string, unknown>); },
+    onSessionEstablished: () => undefined,
+    scrollToBottom: () => undefined,
+    addMessage: () => undefined,
+    setIsUserScrolledUp: () => undefined,
+    setPendingPermissionRequests: () => undefined,
+  }));
+
+  act(() => {
+    view.result.current.handlePermissionDecision('hook_4', { allow: true, alwaysAllow: true });
+    view.result.current.handlePermissionDecision('hook_5', { allow: true });
+  });
+
+  const responses = sent.filter((message) => message.type === 'chat.permission-response');
+  assert.deepEqual(responses.map((message) => [message.requestId, message.alwaysAllow]), [['hook_4', true], ['hook_5', undefined]]);
+});
+
+test('a hook request that expired or was closed without the chat leaves a notice that opens the terminal', () => {
+  const { dispatch, getPending, attentions } = renderHandlers();
+
+  dispatch(hookRequest('hook_1'));
+  dispatch(hookRequest('hook_2'));
+  dispatch({ kind: 'permission_cancelled', sessionId: 'viewed-session', requestId: 'hook_1', reason: 'timeout' });
+  dispatch({ kind: 'permission_cancelled', sessionId: 'viewed-session', requestId: 'hook_2', reason: 'cancelled' });
+  // A chat run's own cancellation carries no reason: no notice.
+  dispatch({ kind: 'permission_cancelled', sessionId: 'viewed-session', requestId: 'perm_1' });
+  // Another session's request: not this chat's notice.
+  dispatch({ kind: 'permission_cancelled', sessionId: 'other-session', requestId: 'hook_9', reason: 'timeout' });
+
+  assert.deepEqual(getPending(), []);
+  assert.deepEqual(
+    attentions.map((attention) => (attention as { notificationType: string }).notificationType),
+    ['permission_expired', 'permission_cancelled'],
+  );
+});
+
+test('the notice for an expired or closed question, in English and Italian', async () => {
+  const { rerender } = render(
+    <TerminalAttentionNotice attention={{ sessionId: 's', notificationType: 'permission_expired', message: '' }} onDismiss={() => {}} />,
+  );
+  screen.getByText('Question expired: answer in the terminal');
+  rerender(
+    <TerminalAttentionNotice attention={{ sessionId: 's', notificationType: 'permission_cancelled', message: '' }} onDismiss={() => {}} />,
+  );
+  screen.getByText('The question was closed without an answer from the chat');
+
+  await act(async () => { await i18n.changeLanguage('it'); });
+  rerender(
+    <TerminalAttentionNotice attention={{ sessionId: 's', notificationType: 'permission_expired', message: '' }} onDismiss={() => {}} />,
+  );
+  screen.getByText('Domanda scaduta: rispondi nel terminale');
+  rerender(
+    <TerminalAttentionNotice attention={{ sessionId: 's', notificationType: 'permission_cancelled', message: '' }} onDismiss={() => {}} />,
+  );
+  screen.getByText('La domanda è stata chiusa senza una risposta dalla chat');
+  screen.getByRole('button', { name: 'Apri terminale' });
+});

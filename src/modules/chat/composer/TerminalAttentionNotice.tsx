@@ -16,8 +16,15 @@ type TerminalAttentionNoticeProps = {
  * (the prompt stays in the terminal): "Il terminale aspetta un input" and a
  * button that opens the terminal panel.
  */
-export default function TerminalAttentionNotice({ onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
+export default function TerminalAttentionNotice({ attention, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
   const { t } = useTranslation('chat');
+  // A question held for the chat that ended without its answer (expired, or
+  // closed in the terminal) says so; any other alert says the terminal waits.
+  const text = attention.notificationType === 'permission_expired'
+    ? t('terminalHooks.attention.questionExpired')
+    : attention.notificationType === 'permission_cancelled'
+      ? t('terminalHooks.attention.questionClosed')
+      : t('terminalHooks.attention.waitingForInput');
 
   return (
     <div
@@ -25,7 +32,7 @@ export default function TerminalAttentionNotice({ onShowShell, onDismiss }: Term
       className="mb-3 flex items-center gap-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
     >
       <BellRingIcon className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{t('terminalHooks.attention.waitingForInput')}</span>
+      <span className="min-w-0 flex-1">{text}</span>
       <button
         type="button"
         onClick={() => {

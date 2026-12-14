@@ -647,6 +647,9 @@ function ChatInterface({
           again = false;
           await sessionStore.fetchFromServer(subagentKey, { offset: 0 });
         } while (again && !cancelled);
+      } catch (error) {
+        // A failed re-read keeps what is shown; the next update reads again.
+        console.error('[ChatInterface] subagent transcript reload failed:', error);
       } finally {
         reading = false;
       }

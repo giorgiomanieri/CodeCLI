@@ -355,12 +355,15 @@
   },
   "terminalHooks": {
     "attention": {
-      "waitingForInput": "Il terminale aspetta un input"
+      "waitingForInput": "Il terminale aspetta un input",
+      "questionExpired": "Domanda scaduta: rispondi nel terminale",
+      "questionClosed": "La domanda è stata chiusa senza una risposta dalla chat"
     },
     "showTerminal": "Apri terminale",
     "dismiss": "Chiudi",
     "permissionTitle": "Claude chiede di usare {{tool}}",
     "allow": "Consenti",
+    "alwaysAllow": "Consenti sempre",
     "deny": "Nega",
     "answerInTerminal": "Rispondi nel terminale",
     "viewInput": "Mostra l'input dello strumento"

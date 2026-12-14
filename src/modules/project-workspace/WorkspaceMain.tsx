@@ -79,7 +79,8 @@ function WorkspaceMain({
   // so the composer can write to it, and the terminal panel is an optional
   // second view of the same pty. Other providers keep the chat as it was.
   const sessionProvider = selectedSession?.__provider || readSelectedProvider();
-  // A subagent is only ever read: it gets no terminal, bridge Shell or hooks watch.
+  // A subagent is only ever read: it gets no terminal or bridge Shell (its
+  // parent stays watched for hooks, see below).
   const isClaude = sessionProvider === 'claude' && !routeAgentId;
   const readOnly = useMemo(() => (routeAgentId ? { agentId: routeAgentId } : null), [routeAgentId]);
   const isTerminalPanelOpen = terminalPanelOpen && isClaude && activeTab === 'chat';
@@ -106,15 +107,19 @@ function WorkspaceMain({
   // terminal's permission prompts and alerts reach this chat. Sent again after
   // a reconnect (the server forgets a closed socket), and withdrawn when
   // switching session.
+  // A subagent view keeps watching its parent session: the terminal is the
+  // parent's, and its questions stay held for it. Each change of view sends a
+  // fresh watch, so back on the parent the server replays its open questions.
   const { isConnected } = useWebSocket();
-  const watchedSessionId = isClaude ? selectedSession?.id ?? null : null;
+  const watchedSessionId = sessionProvider === 'claude' ? selectedSession?.id ?? null : null;
+  const watchViewKey = routeAgentId ?? '';
   useEffect(() => {
     if (!watchedSessionId || !isConnected) return undefined;
     sendMessage({ type: 'terminal-hooks.watch', sessionId: watchedSessionId });
     return () => {
       sendMessage({ type: 'terminal-hooks.watch', sessionId: null });
     };
-  }, [isConnected, sendMessage, watchedSessionId]);
+  }, [isConnected, sendMessage, watchedSessionId, watchViewKey]);
 
   // Side questions panel: the open session's `/btw` threads to the right of
   // the chat (split view included), desktop only. It opens on each new `/btw`.

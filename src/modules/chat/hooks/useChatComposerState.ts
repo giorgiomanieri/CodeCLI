@@ -2173,7 +2173,7 @@ export function useChatComposerState({
   const handlePermissionDecision = useCallback(
     (
       requestIds: string | string[],
-      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; deferToTerminal?: boolean },
+      decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; deferToTerminal?: boolean; alwaysAllow?: boolean },
     ) => {
       const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
       const validIds = ids.filter(Boolean);
@@ -2191,6 +2191,8 @@ export function useChatComposerState({
           rememberEntry: decision?.rememberEntry,
           // A terminal hook request: leave the answer to the terminal's own prompt.
           ...(decision?.deferToTerminal ? { deferToTerminal: true } : {}),
+          // A terminal hook request: allow and keep the rule ("Consenti sempre").
+          ...(decision?.alwaysAllow ? { alwaysAllow: true } : {}),
         });
       });
 

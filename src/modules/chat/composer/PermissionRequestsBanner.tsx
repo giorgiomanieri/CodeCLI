@@ -29,7 +29,7 @@ type PermissionRequestsBannerProps = {
   providerLabel?: string;
   handlePermissionDecision: (
     requestIds: string | string[],
-    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; deferToTerminal?: boolean },
+    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; deferToTerminal?: boolean; alwaysAllow?: boolean },
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   /** Split view: brings the hidden terminal back when a hook request is left to the terminal. */
@@ -107,7 +107,8 @@ export default function PermissionRequestsBanner({
               />
             );
           }
-          // Any other tool: allow or deny only, no rule to remember.
+          // Any other tool: allow, deny, or allow and keep the rule ("Consenti
+          // sempre": the server adds the rule Claude Code would add itself).
           const hookInput = formatToolInputForDisplay(request.input);
           return (
             <Confirmation key={request.requestId} approval="pending">
@@ -143,6 +144,12 @@ export default function PermissionRequestsBanner({
                   onClick={deferToTerminal}
                 >
                   {t('chat:terminalHooks.answerInTerminal')}
+                </ConfirmationAction>
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => handlePermissionDecision(request.requestId, { allow: true, alwaysAllow: true })}
+                >
+                  {t('chat:terminalHooks.alwaysAllow')}
                 </ConfirmationAction>
                 <ConfirmationAction
                   variant="default"

@@ -568,12 +568,15 @@
   },
   "terminalHooks": {
     "attention": {
-      "waitingForInput": "The terminal is waiting for input"
+      "waitingForInput": "The terminal is waiting for input",
+      "questionExpired": "Question expired: answer in the terminal",
+      "questionClosed": "The question was closed without an answer from the chat"
     },
     "showTerminal": "Open terminal",
     "dismiss": "Dismiss",
     "permissionTitle": "Claude wants to use {{tool}}",
     "allow": "Allow",
+    "alwaysAllow": "Always allow",
     "deny": "Deny",
     "answerInTerminal": "Answer in terminal",
     "viewInput": "View tool input"

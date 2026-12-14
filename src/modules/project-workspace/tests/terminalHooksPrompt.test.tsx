@@ -75,7 +75,7 @@ const PROJECT: Project = { projectId: 'project-1', displayName: 'Project One', f
 const SESSION = { id: 'session-1', __provider: 'claude' } as ProjectSession;
 const OTHER_SESSION = { id: 'session-2', __provider: 'claude' } as ProjectSession;
 
-type Options = { activeTab: AppTab; session?: ProjectSession | null; sendMessage: (message: unknown) => void };
+type Options = { activeTab: AppTab; session?: ProjectSession | null; sendMessage: (message: unknown) => void; agentId?: string | null };
 
 const workspace = (options: Options) => (
   <WorkspaceMain
@@ -95,6 +95,7 @@ const workspace = (options: Options) => (
     externalMessageUpdate={0}
     newSessionTrigger={0}
     onRenameSession={async () => true}
+    routeAgentId={options.agentId ?? null}
   />
 );
 
@@ -211,4 +212,18 @@ test('the Italian prompt texts', async () => {
   await screen.findByText('Abilita gli avvisi dei permessi del terminale');
   screen.getByRole('button', { name: 'Abilita' });
   screen.getByRole('button', { name: 'Non ora' });
+});
+
+test('a subagent view keeps watching its parent session, and going back watches it again so its questions come back', () => {
+  const sendMessage = vi.fn();
+  const view = render(workspace({ activeTab: 'chat', sendMessage }));
+  assert.deepEqual(watchMessages(sendMessage), ['session-1']);
+
+  view.rerender(workspace({ activeTab: 'chat', sendMessage, agentId: 'agent-1' }));
+  assert.equal(watchMessages(sendMessage).at(-1), 'session-1', 'the parent stays watched in the subagent view');
+
+  view.rerender(workspace({ activeTab: 'chat', sendMessage }));
+  // A fresh watch on return: the server replays the parent's open questions.
+  const watches = watchMessages(sendMessage);
+  assert.deepEqual(watches.slice(-2), [null, 'session-1']);
 });

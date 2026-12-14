@@ -470,6 +470,17 @@ export function useChatRealtimeHandlers({
 
             pendingPermissionRequestsRef.current = nextPendingPermissionRequests;
             setPendingPermissionRequests(nextPendingPermissionRequests);
+            // A terminal hook request ended without an answer from the chat (it
+            // expired, or was closed in the terminal): the question may still
+            // wait there, so the chat says so and offers the terminal.
+            const reason = (msg as { reason?: unknown }).reason;
+            if (msg.kind === 'permission_cancelled' && (reason === 'timeout' || reason === 'cancelled') && sid) {
+              onTerminalAttention?.({
+                sessionId: sid,
+                notificationType: reason === 'timeout' ? 'permission_expired' : 'permission_cancelled',
+                message: '',
+              });
+            }
           }
           break;
         }
