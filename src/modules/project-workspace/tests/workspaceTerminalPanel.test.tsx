@@ -58,32 +58,9 @@ vi.mock('@/modules/project-workspace/WorkspaceHeader', () => ({
     return null;
   },
 }));
-vi.mock('@/modules/file-tree', () => ({ FileTree: () => null }));
-vi.mock('@/modules/git-panel', () => ({ GitPanel: () => null }));
 vi.mock('@/modules/plugins', () => ({ PluginTabContent: () => null, usePlugins: () => ({ plugins: [] }), PluginIcon: () => null }));
 vi.mock('@/modules/browser-use', () => ({ BrowserUsePanel: () => null, useBrowserUseEnabled: () => false }));
 vi.mock('@/modules/command-palette', () => ({ usePaletteOpsRegister: () => undefined }));
-vi.mock('@/modules/task-master', () => ({
-  TaskMasterPanel: () => null,
-  useTaskMasterProjectSync: () => undefined,
-  useTasksSettings: () => ({ tasksEnabled: false, isTaskMasterInstalled: false }),
-}));
-vi.mock('@/modules/code-editor', () => ({
-  EditorSidebar: () => null,
-  useEditorSidebar: () => ({
-    editingFile: null,
-    editorWidth: 0,
-    editorExpanded: false,
-    hasManualWidth: false,
-    resizeHandleRef: { current: null },
-    handleFileOpen: () => false,
-    handleCloseEditor: () => undefined,
-    handleToggleEditorExpand: () => undefined,
-    handleResizeStart: () => undefined,
-    handleUnsavedChangesChange: () => undefined,
-  }),
-}));
-vi.mock('@/modules/project-workspace/hooks/useFileOpenResolver', () => ({ useFileOpenResolver: () => () => undefined }));
 vi.mock('@/shared/context/UiPreferencesContext', () => ({
   useUiPreferences: () => state.preferences,
   useSetUiPreference: () => state.setPreference,
@@ -114,8 +91,6 @@ const renderWorkspace = (options: { activeTab: AppTab; isMobile?: boolean; sessi
     onShowSettings={() => undefined}
     externalMessageUpdate={0}
     newSessionTrigger={0}
-    onProjectSelect={() => undefined}
-    onProjectsRefresh={() => undefined}
     onRenameSession={async () => true}
   />,
 );
@@ -151,12 +126,12 @@ test('the chat always renders, on desktop, on mobile and for other providers', (
   assert.equal(captured.chat?.isActive, true);
 });
 
-test('there is no shell tab: the tab list has chat, files and git only', async () => {
+test('there is no shell tab: the tab list has the chat only', async () => {
   const { default: WorkspaceTabs } = await import('@/modules/project-workspace/WorkspaceTabs');
-  render(<WorkspaceTabs activeTab="chat" setActiveTab={() => undefined} shouldShowTasksTab={false} shouldShowBrowserTab={false} />);
+  render(<WorkspaceTabs activeTab="chat" setActiveTab={() => undefined} shouldShowBrowserTab={false} />);
 
   const labels = screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'));
-  assert.deepEqual(labels, ['Chat', 'Files', 'Source Control']);
+  assert.deepEqual(labels, ['Chat']);
 });
 
 test('the terminal button toggles the panel preference', () => {
@@ -196,7 +171,7 @@ test('the bridge shell is also there on mobile and on other tabs', () => {
   mobile.unmount();
 
   captured.shells = {};
-  renderWorkspace({ activeTab: 'files' });
+  renderWorkspace({ activeTab: 'browser' });
   assert.equal(captured.shells.bridge?.role, 'bridge');
 });
 
@@ -249,7 +224,7 @@ test('the chat can open the panel', () => {
 
 test('the panel is only shown on the chat tab', () => {
   state.preferences = { ...state.preferences, terminalPanelOpen: true };
-  renderWorkspace({ activeTab: 'files' });
+  renderWorkspace({ activeTab: 'browser' });
 
   assert.equal(captured.shells.panel, undefined);
   assert.equal(captured.chat?.isActive, false);

@@ -55,32 +55,9 @@ vi.mock('@/modules/project-workspace/WorkspaceHeader', () => ({
     return null;
   },
 }));
-vi.mock('@/modules/file-tree', () => ({ FileTree: () => null }));
-vi.mock('@/modules/git-panel', () => ({ GitPanel: () => null }));
 vi.mock('@/modules/plugins', () => ({ PluginTabContent: () => null }));
 vi.mock('@/modules/browser-use', () => ({ BrowserUsePanel: () => null, useBrowserUseEnabled: () => false }));
 vi.mock('@/modules/command-palette', () => ({ usePaletteOpsRegister: () => undefined }));
-vi.mock('@/modules/task-master', () => ({
-  TaskMasterPanel: () => null,
-  useTaskMasterProjectSync: () => undefined,
-  useTasksSettings: () => ({ tasksEnabled: false, isTaskMasterInstalled: false }),
-}));
-vi.mock('@/modules/code-editor', () => ({
-  EditorSidebar: () => null,
-  useEditorSidebar: () => ({
-    editingFile: null,
-    editorWidth: 0,
-    editorExpanded: false,
-    hasManualWidth: false,
-    resizeHandleRef: { current: null },
-    handleFileOpen: () => false,
-    handleCloseEditor: () => undefined,
-    handleToggleEditorExpand: () => undefined,
-    handleResizeStart: () => undefined,
-    handleUnsavedChangesChange: () => undefined,
-  }),
-}));
-vi.mock('@/modules/project-workspace/hooks/useFileOpenResolver', () => ({ useFileOpenResolver: () => () => undefined }));
 vi.mock('@/shared/context/UiPreferencesContext', () => ({
   useUiPreferences: () => state.preferences,
   useSetUiPreference: () => state.setPreference,
@@ -116,8 +93,6 @@ const workspace = (options: Options) => (
     onShowSettings={() => undefined}
     externalMessageUpdate={0}
     newSessionTrigger={0}
-    onProjectSelect={() => undefined}
-    onProjectsRefresh={() => undefined}
     onRenameSession={async () => true}
   />
 );

@@ -81,7 +81,6 @@ const header = (activeTab: AppTab) => (
       setActiveTab={() => undefined}
       selectedProject={PROJECT}
       selectedSession={null}
-      shouldShowTasksTab={false}
       shouldShowBrowserTab={false}
       isMobile={false}
       onMenuClick={() => undefined}
@@ -139,7 +138,7 @@ test('the header says it is reconnecting while the chat socket is down, and clea
 
   // Still down while the retry handshakes, and on another tab too.
   act(() => { vi.advanceTimersByTime(3000); });
-  view.rerender(header('files'));
+  view.rerender(header('browser'));
   assert.equal(isIndicatorShown(), true);
 
   act(() => latestSocket().serverOpens());

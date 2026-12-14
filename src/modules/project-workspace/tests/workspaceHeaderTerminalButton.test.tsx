@@ -25,7 +25,6 @@ const header = (props: { onToggleTerminalPanel?: () => void; isTerminalPanelOpen
     setActiveTab={() => undefined}
     selectedProject={PROJECT}
     selectedSession={null}
-    shouldShowTasksTab={false}
     shouldShowBrowserTab={false}
     isMobile={false}
     onMenuClick={() => undefined}

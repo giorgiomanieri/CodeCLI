@@ -22,9 +22,7 @@ function ProjectMainRegion({
     externalMessageUpdate,
     newSessionTrigger,
     registerOptimisticSession,
-    handleProjectSelect,
     handleNewSession,
-    refreshProjectsSilently,
     renameSession,
     routeSessionId,
     routeAgentId,
@@ -48,10 +46,6 @@ function ProjectMainRegion({
     registerOptimisticSession({ sessionId: targetSessionId, ...context });
   }, [registerOptimisticSession]);
 
-  const handleProjectsRefresh = useCallback(() => {
-    void refreshProjectsSilently();
-  }, [refreshProjectsSilently]);
-
   return (
     <WorkspaceMain
       selectedProject={selectedProject}
@@ -71,8 +65,6 @@ function ProjectMainRegion({
       onShowSettings={openSettings}
       externalMessageUpdate={externalMessageUpdate}
       newSessionTrigger={newSessionTrigger}
-      onProjectSelect={handleProjectSelect}
-      onProjectsRefresh={handleProjectsRefresh}
       onRenameSession={renameSession}
     />
   );

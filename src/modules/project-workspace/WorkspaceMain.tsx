@@ -7,20 +7,16 @@ import {
   useOnSideQuestionThreadStarted,
   useSideQuestionThreadCount,
 } from '@/modules/chat';
-import { FileTree } from '@/modules/file-tree';
 import { StandaloneShell } from '@/modules/standalone-shell';
-import { GitPanel } from '@/modules/git-panel';
 import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
-import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
-import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
+import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
+import { copyTextToClipboard } from '@/shared/utils';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
-import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
-import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
@@ -48,15 +44,11 @@ type WorkspaceMainProps = {
   onShowSettings: (tab?: SettingsMainTab) => void;
   externalMessageUpdate: number;
   newSessionTrigger: number;
-  /** Switches the app to another project — used by the git panel's Worktrees view. */
-  onProjectSelect: (project: Project) => void;
-  /** Silently re-syncs the sidebar project list after worktree projects change. */
-  onProjectsRefresh: () => void;
   /** Persists a new title for a session; resolves false when the backend refuses it. Used by the header's inline rename. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
 };
 
-/** Rendered by ProjectMainRegion to show the selected project's active tab: chat, files, git, tasks, browser or a plugin. */
+/** Rendered by ProjectMainRegion to show the selected project's active tab: chat, browser or a plugin. */
 function WorkspaceMain({
   selectedProject,
   selectedSession,
@@ -75,8 +67,6 @@ function WorkspaceMain({
   onShowSettings,
   externalMessageUpdate,
   newSessionTrigger,
-  onProjectSelect,
-  onProjectsRefresh,
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
@@ -181,42 +171,9 @@ function WorkspaceMain({
     window.addEventListener('pointerup', handleUp);
   }, []);
 
-  const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const browserUseEnabled = useBrowserUseEnabled();
 
-  useTaskMasterProjectSync(selectedProject);
-  // The folder an in-chat `path/` reference asked to reveal. Held as an object
-  // so that re-clicking the same folder is a new request the tree acts on.
-  const [revealDirectory, setRevealDirectory] = useState<DirectoryRevealRequest | null>(null);
-
-  const shouldShowTasksTab = Boolean(tasksEnabled && isTaskMasterInstalled);
   const shouldShowBrowserTab = browserUseEnabled;
-
-  const {
-    editingFile,
-    editorWidth,
-    editorExpanded,
-    hasManualWidth,
-    resizeHandleRef,
-    handleFileOpen,
-    handleCloseEditor,
-    handleToggleEditorExpand,
-    handleResizeStart,
-    handleUnsavedChangesChange,
-  } = useEditorSidebar({
-    selectedProject,
-    isMobile,
-  });
-
-  // Resolves bare/partial file references (e.g. links inside chat messages) to
-  // real project files before opening them in the in-app editor.
-  const resolvedFileOpen = useFileOpenResolver(selectedProject, handleFileOpen);
-
-  useEffect(() => {
-    if (!shouldShowTasksTab && activeTab === 'tasks') {
-      setActiveTab('chat');
-    }
-  }, [shouldShowTasksTab, activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!shouldShowBrowserTab && activeTab === 'browser') {
@@ -224,33 +181,15 @@ function WorkspaceMain({
     }
   }, [shouldShowBrowserTab, activeTab, setActiveTab]);
 
-  // Stable so React.memo(ChatInterface) can bail out: an inline arrow here made
-  // every WorkspaceMain render re-render the whole chat tree, including during
-  // an editor-divider drag.
-  const showAllTasks = useCallback(() => {
-    setActiveTab('tasks');
-  }, [setActiveTab]);
-
-  const openFile = useCallback((filePath: string) => {
-    if (handleFileOpen(filePath)) {
-      setActiveTab('files');
-    }
-  }, [handleFileOpen, setActiveTab]);
-
-  // Opens the editor side panel in place, keeping the current tab (e.g. chat).
-  const openFileInEditor = useCallback((filePath: string, line?: number | null) => {
-    resolvedFileOpen(filePath, undefined, line);
-  }, [resolvedFileOpen]);
-
-  // Directories cannot be read as text: reveal them in the file tree instead.
-  const openDirectory = useCallback((directoryPath: string) => {
-    setActiveTab('files');
-    setRevealDirectory({ path: directoryPath });
-  }, [setActiveTab]);
+  // The app has no file editor or file tree any more: a file or folder
+  // reference clicked in a chat message copies its path instead of opening it.
+  const copyPath = useCallback((path: string) => {
+    void copyTextToClipboard(path);
+  }, []);
 
   // Stable arguments keep usePaletteOpsRegister's effect from tearing down and
   // rewriting the whole palette registry on every render.
-  usePaletteOpsRegister({ openFile, openFileInEditor, openDirectory });
+  usePaletteOpsRegister({ openFileInEditor: copyPath, openDirectory: copyPath });
 
   if (isLoading) {
     return <WorkspaceStateView mode="loading" isMobile={isMobile} onMenuClick={onMenuClick} />;
@@ -267,7 +206,6 @@ function WorkspaceMain({
         setActiveTab={setActiveTab}
         selectedProject={selectedProject}
         selectedSession={selectedSession}
-        shouldShowTasksTab={shouldShowTasksTab}
         shouldShowBrowserTab={shouldShowBrowserTab}
         isMobile={isMobile}
         onMenuClick={onMenuClick}
@@ -282,7 +220,7 @@ function WorkspaceMain({
       {isClaude && <TerminalHooksPrompt />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
+        <div className="flex min-h-0 min-w-[200px] flex-1 flex-col overflow-hidden">
           {/* On the chat tab this wrapper lays the chat and the terminal panel
               out in a row (and anchors the full-screen panel on mobile); on the
               other tabs it is `contents`. It is always rendered so opening the
@@ -305,7 +243,6 @@ function WorkspaceMain({
                 // Nothing is subscribed over the socket for a subagent: its transcript is read from disk.
                 ws={routeAgentId ? null : ws}
                 sendMessage={sendMessage}
-                onFileOpen={handleFileOpen}
                 onNavigateToSession={onNavigateToSession}
                 onStartNewSession={onNewSession}
                 onSessionEstablished={onSessionEstablished}
@@ -315,7 +252,6 @@ function WorkspaceMain({
                 sendByCtrlEnter={sendByCtrlEnter}
                 externalMessageUpdate={externalMessageUpdate}
                 newSessionTrigger={newSessionTrigger}
-                onShowAllTasks={tasksEnabled ? showAllTasks : null}
                 onShowShell={openTerminalPanel}
                 sideQuestionsInPanel={sideQuestionsPanel.inPanel}
               />
@@ -352,30 +288,6 @@ function WorkspaceMain({
           )}
           </div>
 
-          {activeTab === 'files' && (
-            <div className="h-full overflow-hidden">
-              <FileTree
-                selectedProject={selectedProject}
-                onFileOpen={handleFileOpen}
-                revealDirectory={revealDirectory}
-              />
-            </div>
-          )}
-
-          {activeTab === 'git' && (
-            <div className="h-full overflow-hidden">
-              <GitPanel
-                selectedProject={selectedProject}
-                isMobile={isMobile}
-                onFileOpen={handleFileOpen}
-                onProjectSelect={onProjectSelect}
-                onProjectsRefresh={onProjectsRefresh}
-              />
-            </div>
-          )}
-
-          {shouldShowTasksTab && <TaskMasterPanel isVisible={activeTab === 'tasks'} />}
-
           {shouldShowBrowserTab && activeTab === 'browser' && (
             <div className="h-full overflow-hidden">
               <BrowserUsePanel isVisible={activeTab === 'browser'} onShowSettings={onShowSettings} />
@@ -407,21 +319,6 @@ function WorkspaceMain({
             />
           </div>
         )}
-
-        <EditorSidebar
-          editingFile={editingFile}
-          isMobile={isMobile}
-          editorExpanded={editorExpanded}
-          editorWidth={editorWidth}
-          hasManualWidth={hasManualWidth}
-          resizeHandleRef={resizeHandleRef}
-          onResizeStart={handleResizeStart}
-          onCloseEditor={handleCloseEditor}
-          onToggleEditorExpand={handleToggleEditorExpand}
-          onUnsavedChangesChange={handleUnsavedChangesChange}
-          projectPath={selectedProject.path}
-          fillSpace={activeTab === 'files'}
-        />
       </div>
     </div>
   );
