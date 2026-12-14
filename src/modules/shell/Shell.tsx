@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import '@xterm/xterm/css/xterm.css';
-import type { Project, ProjectSession } from '@/shared/types';
+import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 import { useShellRuntime } from '@/modules/shell/hooks/useShellRuntime';
 import { sendSocketMessage } from '@/modules/shell/utils/socket';
 import { getSessionTitle } from '@/shared/utils';
@@ -34,6 +34,8 @@ type ShellProps = {
   minimal?: boolean;
   autoConnect?: boolean;
   isActive?: boolean;
+  /** Lent to the chat composer in split view so it can write to this terminal. */
+  inputBridge?: ShellInputBridge | null;
 };
 
 /** Exported through the shell barrel: the standalone-shell module renders it as a full-page terminal and the task-master module embeds it in its setup modal to run TaskMaster's init command. */
@@ -46,6 +48,7 @@ export default function Shell({
   minimal = false,
   autoConnect = false,
   isActive = true,
+  inputBridge = null,
 }: ShellProps) {
   const { t } = useTranslation('chat');
   const [isRestarting, setIsRestarting] = useState(false);
@@ -82,6 +85,16 @@ export default function Shell({
     onProcessComplete,
     onOutputRef,
   });
+
+  // While the socket is open, let the chat composer write to this terminal. The
+  // sender reads the socket at send time, so a reconnect needs no re-attach.
+  useEffect(() => {
+    if (!inputBridge || !isConnected) {
+      return undefined;
+    }
+
+    return inputBridge.attach((data) => sendSocketMessage(wsRef.current, { type: 'input', data }));
+  }, [inputBridge, isConnected, wsRef]);
 
   // Check xterm.js buffer for CLI prompt patterns (❯ N. label)
   const checkBufferForPrompt = useCallback(() => {

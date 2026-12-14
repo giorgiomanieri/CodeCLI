@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+
+import { test } from 'vitest';
+
+import { createShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
+
+/**
+ * The bridge is how the Shell tab's terminal connection lends its input to the
+ * chat composer: the Shell attaches a sender while its socket is open, the
+ * composer sends through it, and anything watching is told when it appears or
+ * goes away.
+ */
+
+test('send returns false when nothing is attached', () => {
+  const bridge = createShellInputBridge();
+
+  assert.equal(bridge.send('x'), false);
+  assert.equal(bridge.isReady(), false);
+});
+
+test('send forwards data to the attached sender and returns true', () => {
+  const bridge = createShellInputBridge();
+  const received: string[] = [];
+  bridge.attach((data) => received.push(data));
+
+  assert.equal(bridge.send('ciao\r'), true);
+  assert.deepEqual(received, ['ciao\r']);
+  assert.equal(bridge.isReady(), true);
+});
+
+test('detach makes the bridge not ready again', () => {
+  const bridge = createShellInputBridge();
+  const detach = bridge.attach(() => {});
+
+  detach();
+
+  assert.equal(bridge.isReady(), false);
+  assert.equal(bridge.send('x'), false);
+});
+
+test('subscribe listeners are notified on attach and detach', () => {
+  const bridge = createShellInputBridge();
+  let notifications = 0;
+  const unsubscribe = bridge.subscribe(() => { notifications += 1; });
+
+  const detach = bridge.attach(() => {});
+  detach();
+  assert.equal(notifications, 2);
+
+  unsubscribe();
+  bridge.attach(() => {});
+  assert.equal(notifications, 2);
+});
+
+test('a second attach replaces the first sender', () => {
+  const bridge = createShellInputBridge();
+  const first: string[] = [];
+  const second: string[] = [];
+  const detachFirst = bridge.attach((data) => first.push(data));
+  bridge.attach((data) => second.push(data));
+
+  bridge.send('x');
+  // A stale detach from the replaced sender must not unplug the new one.
+  detachFirst();
+
+  assert.deepEqual(first, []);
+  assert.deepEqual(second, ['x']);
+  assert.equal(bridge.isReady(), true);
+});

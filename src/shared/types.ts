@@ -2045,3 +2045,20 @@ type TaskStatus =
 
 /** A TaskMaster task's priority; high, medium and low are the known values and the string fallback tolerates anything else TaskMaster emits. */
 type TaskPriority = 'high' | 'medium' | 'low' | string;
+
+// ---------------------------
+
+//----------------- SHELL INPUT BRIDGE ------------
+
+/** Lets the chat composer write to the terminal of the Shell tab: the Shell attaches a sender while its socket is open, the composer calls `send`, and watchers (via `subscribe`) learn when the terminal becomes available or goes away. */
+export type ShellInputBridge = {
+  /** Registers the function that writes to the terminal and returns a function that removes it again. A later attach replaces an earlier sender. */
+  attach: (sender: (data: string) => void) => () => void;
+  /** Writes data to the terminal; returns false, writing nothing, when no terminal is attached. */
+  send: (data: string) => boolean;
+  /** Whether a terminal is attached right now; stable between changes so it can back `useSyncExternalStore`. */
+  isReady: () => boolean;
+  /** Calls the listener whenever a terminal is attached or detached; returns the unsubscribe function. */
+  subscribe: (listener: () => void) => () => void;
+};
+

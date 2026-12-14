@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import type { Project, ProjectSession } from '@/shared/types';
+import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 import { Shell } from '@/modules/shell';
 import StandaloneShellEmptyState from '@/modules/standalone-shell/StandaloneShellEmptyState';
 import StandaloneShellHeader from '@/modules/standalone-shell/StandaloneShellHeader';
@@ -19,6 +19,8 @@ type StandaloneShellProps = {
   showHeader?: boolean;
   compact?: boolean;
   minimal?: boolean;
+  /** Passed to the shell so the chat composer can write to this terminal in split view. */
+  inputBridge?: ShellInputBridge | null;
 };
 
 /** This module's only public export: used by the project-workspace module for its shell tab and by provider-auth to run an interactive login command. */
@@ -36,6 +38,7 @@ export default function StandaloneShell({
   showHeader = true,
   compact = false,
   minimal = false,
+  inputBridge = null,
 }: StandaloneShellProps) {
   const [isCompleted, setIsCompleted] = useState(false);
 
@@ -72,6 +75,7 @@ export default function StandaloneShell({
           onProcessComplete={handleProcessComplete}
           minimal={minimal}
           autoConnect={minimal ? true : autoConnect}
+          inputBridge={inputBridge}
         />
       </div>
     </div>
