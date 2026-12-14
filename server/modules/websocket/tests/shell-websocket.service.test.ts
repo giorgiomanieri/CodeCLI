@@ -1204,3 +1204,107 @@ test('inputFromBothClientsReachesPty', (t) => {
 
   assert.deepEqual(shell.pty.writes, ['message from the pc', 'message from the phone', '\r']);
 });
+
+function startRestartableShell(t: TestContext) {
+  t.mock.method(console, 'log', () => undefined);
+  const ptys = [createSharedPty(), createSharedPty()];
+  const spawned: Array<ReturnType<typeof createSharedPty>> = [];
+  const ptyExits: Array<string | null> = [];
+  const dependencies = {
+    resolveProviderSessionId: () => null,
+    spawnPty: (() => {
+      const next = ptys.shift();
+      assert.ok(next, 'no fake pty left');
+      spawned.push(next);
+      return next;
+    }) as never,
+    onPtyExit: (sessionId: string | null) => {
+      ptyExits.push(sessionId);
+    },
+  };
+  const sessionId = `restart-${randomUUID()}`;
+  const attach = (role: 'bridge' | 'panel', extra: Record<string, unknown> = {}) => {
+    const socket = createFakeSocket();
+    handleShellConnection(socket as never, dependencies);
+    socket.emit(
+      'message',
+      JSON.stringify({
+        type: 'init',
+        projectPath: process.cwd(),
+        sessionId,
+        hasSession: false,
+        provider: 'plain-shell',
+        isPlainShell: true,
+        initialCommand: 'test-command',
+        role,
+        ...extra,
+      })
+    );
+    return socket;
+  };
+  t.after(() => {
+    spawned.forEach((pty) => pty.emitExit());
+  });
+  return { spawned, ptyExits, attach, sessionId };
+}
+
+test('a forced restart moves the chat bridge to the new pty, so its next message is written there', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const panel = shell.attach('panel');
+  panel.emit('close');
+  const restartedPanel = shell.attach('panel', { forceRestart: true });
+  const [oldPty, newPty] = shell.spawned;
+  assert.equal(oldPty.killed, true);
+  oldPty.emitExit();
+  bridge.frames.length = 0;
+
+  newPty.emitData('new-pty-output');
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'hello from chat' }));
+
+  assert.deepEqual(oldPty.writes, []);
+  assert.deepEqual(newPty.writes, ['hello from chat']);
+  assert.ok(bridge.frames.some((frame) => frame.includes('new-pty-output')));
+  assert.ok(restartedPanel.frames.some((frame) => frame.includes('new-pty-output')));
+});
+
+test('a forced restart reports the killed pty as ended, so the session activity is reset', (t) => {
+  const shell = startRestartableShell(t);
+  shell.attach('bridge');
+  shell.attach('panel', { forceRestart: true });
+
+  assert.deepEqual(shell.ptyExits, [shell.sessionId]);
+});
+
+test('input with no live pty behind it is answered with an exit notice, never dropped silently', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const [pty] = shell.spawned;
+  pty.emitExit();
+  bridge.frames.length = 0;
+
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'lost message' }));
+
+  assert.deepEqual(pty.writes, []);
+  assert.ok(
+    bridge.frames.some((frame) => /Process exited/.test(JSON.parse(frame).data ?? '')),
+    'the client is told that no process reads its input'
+  );
+});
+
+test('a socket left behind by a respawn writes to nothing and is told so', (t) => {
+  const shell = startRestartableShell(t);
+  const phone = shell.attach('bridge');
+  const [firstPty] = shell.spawned;
+  firstPty.emitExit();
+  // Another device opens the session again: a new pty under the same key.
+  shell.attach('panel');
+  const [, secondPty] = shell.spawned;
+  phone.frames.length = 0;
+
+  phone.emit('message', JSON.stringify({ type: 'input', data: 'from the stale phone' }));
+
+  assert.deepEqual(firstPty.writes, []);
+  assert.deepEqual(secondPty.writes, []);
+  assert.ok(phone.frames.some((frame) => /Process exited/.test(JSON.parse(frame).data ?? '')));
+});

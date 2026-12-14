@@ -647,6 +647,28 @@ function scheduleDetachedPtyCleanup(
   }, delayMs);
 }
 
+/** The pty a socket is attached to right now, if one runs. */
+function livePtyOf(ptySessionKey: string | null, ws: WebSocket): IPty | null {
+  const session = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
+  return session && session.clients.has(ws) ? session.pty : null;
+}
+
+/**
+ * Tells a client that no process reads its input any more, in the same words
+ * as a real exit, so the client's liveness check (useShellConnection) sees it.
+ */
+function sendPtyEndedNotice(client: WebSocket, exitCode: number): void {
+  if (client.readyState !== WebSocket.OPEN) {
+    return;
+  }
+  client.send(
+    JSON.stringify({
+      type: 'output',
+      data: `\r\n\x1b[33mProcess exited with code ${exitCode}\x1b[0m\r\n`,
+    })
+  );
+}
+
 /**
  * Used by this module's websocket gateway to connect the standalone Shell UI
  * to a retained PTY while keeping process lifecycle ownership on the server.
@@ -699,16 +721,31 @@ export function handleShellConnection(
             : '';
         ptySessionKey = `${projectPath}_${sessionId ?? 'default'}${commandSuffix}`;
 
+        // Clients of a pty killed for a restart (the chat bridge, another
+        // device's panel) move to the new pty, so what they write next reaches
+        // it instead of the dead one.
+        const carriedClients = new Set<WebSocket>();
         if (isLoginCommand || forceRestart) {
           const oldSession = ptySessionsMap.get(ptySessionKey);
           if (oldSession) {
             if (oldSession.timeoutId) {
               clearTimeout(oldSession.timeoutId);
             }
-            oldSession.pty.kill();
             ptySessionsMap.delete(ptySessionKey);
+            oldSession.pty.kill();
+            oldSession.clients.forEach((client) => {
+              if (client !== ws && client.readyState === WebSocket.OPEN) {
+                carriedClients.add(client);
+              }
+            });
+            // Its own exit handler skips a pty that is no longer in the map.
+            dependencies.onPtyExit?.(oldSession.sessionId);
           }
         }
+        const releaseCarriedClients = () => {
+          carriedClients.forEach((client) => sendPtyEndedNotice(client, 1));
+          carriedClients.clear();
+        };
 
         const existingSession =
           isLoginCommand || forceRestart ? null : ptySessionsMap.get(ptySessionKey);
@@ -749,12 +786,14 @@ export function handleShellConnection(
             throw new Error('Not a directory');
           }
         } catch {
+          releaseCarriedClients();
           ws.send(JSON.stringify({ type: 'error', message: 'Invalid project path' }));
           return;
         }
 
         const safeSessionIdPattern = /^[a-zA-Z0-9_.\-:]+$/;
         if (sessionId && !safeSessionIdPattern.test(sessionId)) {
+          releaseCarriedClients();
           ws.send(JSON.stringify({ type: 'error', message: 'Invalid session ID' }));
           return;
         }
@@ -775,7 +814,7 @@ export function handleShellConnection(
           clientRole === 'bridge' ? BRIDGE_DEFAULT_ROWS : readNumber(data.rows, 24);
         const prioritizedPath = prioritizeUserNpmGlobalBin(process.env);
 
-        shellProcess = (dependencies.spawnPty ?? pty.spawn)(shell, shellArgs, {
+        const spawnedPty = (dependencies.spawnPty ?? pty.spawn)(shell, shellArgs, {
           name: 'xterm-256color',
           cols: termCols,
           rows: termRows,
@@ -793,9 +832,10 @@ export function handleShellConnection(
           },
         });
 
+        shellProcess = spawnedPty;
         ptySessionsMap.set(ptySessionKey, {
-          pty: shellProcess,
-          clients: new Set([ws]),
+          pty: spawnedPty,
+          clients: new Set([ws, ...carriedClients]),
           sizeOwner: clientRole === 'panel' ? ws : null,
           buffer: [],
           timeoutId: null,
@@ -805,7 +845,7 @@ export function handleShellConnection(
           claudeColorScheme,
         });
 
-        shellProcess.onData((chunk) => {
+        spawnedPty.onData((chunk) => {
           if (!ptySessionKey) {
             return;
           }
@@ -886,13 +926,15 @@ export function handleShellConnection(
           }
         });
 
-        shellProcess.onExit((exitCode) => {
+        spawnedPty.onExit((exitCode) => {
           if (!ptySessionKey) {
             return;
           }
 
           const session = ptySessionsMap.get(ptySessionKey);
-          if (session && session.pty !== shellProcess) {
+          if (session && session.pty !== spawnedPty) {
+            // Killed for a restart or replaced by a respawn: that path already
+            // told the clients and reset the session activity.
             return;
           }
 
@@ -918,7 +960,9 @@ export function handleShellConnection(
 
           dependencies.onPtyExit?.(sessionId);
           ptySessionsMap.delete(ptySessionKey);
-          shellProcess = null;
+          if (shellProcess === spawnedPty) {
+            shellProcess = null;
+          }
         });
 
         let welcomeMsg = `\x1b[36mStarting terminal in: ${projectPath}\x1b[0m\r\n`;
@@ -936,19 +980,35 @@ export function handleShellConnection(
             : `\x1b[36mStarting new ${providerName} session in: ${projectPath}\x1b[0m\r\n`;
         }
 
-        ws.send(
-          JSON.stringify({
-            type: 'output',
-            data: welcomeMsg,
-          })
-        );
+        const welcomeFrame = JSON.stringify({
+          type: 'output',
+          data: welcomeMsg,
+        });
+        ws.send(welcomeFrame);
         sendClaudeColorScheme(ws, claudeColorScheme);
+        carriedClients.forEach((client) => {
+          client.send(
+            JSON.stringify({
+              type: 'output',
+              data: '\r\n\x1b[36m[Session restarted]\x1b[0m\r\n',
+            })
+          );
+          client.send(welcomeFrame);
+          sendClaudeColorScheme(client, claudeColorScheme);
+        });
         return;
       }
 
       if (data.type === 'input') {
-        if (shellProcess) {
-          shellProcess.write(readString(data.data));
+        // The map is the only truth about which pty a socket feeds: a restart
+        // or a respawn replaces the entry, and a pty that ended has none.
+        const livePty = livePtyOf(ptySessionKey, ws);
+        if (livePty) {
+          livePty.write(readString(data.data));
+        } else {
+          // Never drop input silently: the client marks the pty as ended and
+          // brings the session back before its next write.
+          sendPtyEndedNotice(ws, 1);
         }
         return;
       }
@@ -956,10 +1016,11 @@ export function handleShellConnection(
       if (data.type === 'resize') {
         // A bridge (hidden Shell) never changes the pty size: another device may
         // be showing the terminal panel at its own size.
-        if (shellProcess && readClientRole(data.role, clientRole) === 'panel') {
-          shellProcess.resize(readNumber(data.cols, 80), readNumber(data.rows, 24));
+        const livePty = livePtyOf(ptySessionKey, ws);
+        if (livePty && readClientRole(data.role, clientRole) === 'panel') {
+          livePty.resize(readNumber(data.cols, 80), readNumber(data.rows, 24));
           const resizedSession = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
-          if (resizedSession?.pty === shellProcess) {
+          if (resizedSession) {
             resizedSession.sizeOwner = ws;
           }
         }
