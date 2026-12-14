@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 
+import { AppearanceProvider } from '@/shared/context/AppearanceContext';
 import { ThemeProvider } from '@/shared/context/ThemeContext';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import { AuthProvider, ProtectedRoute } from '@/modules/auth';
@@ -112,6 +113,7 @@ export default function App() {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
+        <AppearanceProvider>
         <UiPreferencesProvider>
         <AuthProvider>
           <WebSocketProvider>
@@ -133,6 +135,7 @@ export default function App() {
           </WebSocketProvider>
         </AuthProvider>
         </UiPreferencesProvider>
+        </AppearanceProvider>
       </ThemeProvider>
     </I18nextProvider>
   );

@@ -1,4 +1,5 @@
 import { api } from '@/shared/api';
+import type { AppearancePreferences } from '@/shared/appearance';
 import { CODE_EDITOR_STORAGE_KEYS } from '@/shared/constants';
 
 /**
@@ -30,6 +31,8 @@ export type UserPreferences = {
   selectedProvider: string;
   /** Width in px of the side questions panel beside the chat. */
   sideQuestionsPanelWidth: number;
+  /** Palette, accent colour and fonts; the per-device font scale is deliberately not part of it. */
+  appearance: AppearancePreferences;
 };
 
 export type UserPreferenceKey = keyof UserPreferences;
@@ -71,6 +74,7 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   selectedProvider: 'selected-provider',
   // Born after the migration: no legacy location (an empty key reads as unset).
   sideQuestionsPanelWidth: '',
+  appearance: '',
 };
 
 const PREFERENCE_KEYS = Object.keys(LEGACY_STORAGE_KEYS) as UserPreferenceKey[];
