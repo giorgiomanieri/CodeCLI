@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import '@/modules/i18n';
@@ -129,7 +129,7 @@ test('sendOnClosedPtyResumesThenSendsOnce', async () => {
     await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
   });
   await act(async () => { bridge.finishResume(true); await pending; });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+  await waitFor(() => assert.equal(bridge.written.filter((chunk) => chunk === '\r').length, 1));
 
   assert.equal(bridge.ensureReadyCalls, 1);
   assert.equal(bridge.written.filter((chunk) => chunk.includes('ciao')).length, 1);
@@ -152,6 +152,20 @@ test('showsResumingWhileWaiting', async () => {
 
   await act(async () => { bridge.finishResume(true); await pending; });
   assert.equal(view.result.current.resuming, false);
+});
+
+test('keepsDraftWhenEnsureReadyRejects', async () => {
+  const bridge = createFakeBridge(false);
+  bridge.ensureReady = () => Promise.reject(new Error('socket exploded'));
+  const { view } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  await submit(view);
+
+  assert.equal(view.result.current.input, 'ciao');
+  assert.equal(view.result.current.resuming, false);
+  assert.equal(view.result.current.resumeFailed, true);
+  assert.deepEqual(bridge.written, []);
 });
 
 test('keepsDraftWhenResumeFails', async () => {

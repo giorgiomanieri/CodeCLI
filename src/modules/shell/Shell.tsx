@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import '@xterm/xterm/css/xterm.css';
 import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
+import { useShellBridgeLink } from '@/modules/shell/hooks/useShellBridgeLink';
 import { useShellRuntime } from '@/modules/shell/hooks/useShellRuntime';
 import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
 import { getSessionTitle } from '@/shared/utils';
@@ -95,46 +96,16 @@ export default function Shell({
     onOutputRef,
   });
 
-  // While a process runs in the pty, let the chat composer write to it. The
-  // sender reads the socket at send time and reports a write it could not make,
-  // so the composer keeps the message instead of clearing it.
-  useEffect(() => {
-    if (!inputBridge || !isConnected || !isPtyLive) {
-      return undefined;
-    }
-
-    return inputBridge.attach((data) => {
-      const socket = wsRef.current;
-      if (!socket || socket.readyState !== WebSocket.OPEN) {
-        return false;
-      }
-      sendSocketMessage(socket, { type: 'input', data });
-      return true;
-    });
-  }, [inputBridge, isConnected, isPtyLive, wsRef]);
-
-  // Lets the chat composer bring the terminal back when it is gone: reconnect a
-  // closed socket, or drop one whose pty ended so the auto-connect starts a new
-  // one (the server runs `claude --resume` for a session that exists). Read
-  // through a ref so the handler registered once always sees current state.
-  const resumeStateRef = useRef({ isConnected, isConnecting, isPtyLive, connectToShell, disconnectFromShell });
-  resumeStateRef.current = { isConnected, isConnecting, isPtyLive, connectToShell, disconnectFromShell };
-  useEffect(() => {
-    if (!inputBridge) {
-      return undefined;
-    }
-    return inputBridge.setResumeHandler(() => {
-      const state = resumeStateRef.current;
-      if (state.isConnecting) {
-        return;
-      }
-      if (!state.isConnected) {
-        state.connectToShell();
-      } else if (!state.isPtyLive) {
-        state.disconnectFromShell();
-      }
-    });
-  }, [inputBridge]);
+  // Lets the chat composer write to the pty and bring it back when it is gone.
+  useShellBridgeLink({
+    inputBridge,
+    wsRef,
+    isConnected,
+    isConnecting,
+    isPtyLive,
+    connectToShell,
+    disconnectFromShell,
+  });
 
   // Check xterm.js buffer for CLI prompt patterns (❯ N. label)
   const checkBufferForPrompt = useCallback(() => {

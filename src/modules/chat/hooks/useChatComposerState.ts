@@ -393,6 +393,10 @@ export function useChatComposerState({
   const [resumeState, setResumeState] = useState<'idle' | 'resuming' | 'failed'>('idle');
   const resumingRef = useRef(false);
   const dismissResumeFailed = useCallback(() => setResumeState('idle'), []);
+  // A resume notice belongs to the chat it was shown in.
+  useEffect(() => {
+    setResumeState('idle');
+  }, [draftScope]);
   // Edits made while a submit is in progress are counted per draft scope.
   const inputRevisionRef = useRef(new Map<string | null, number>());
   const readInputRevision = useCallback((scope = draftScopeRef.current) => inputRevisionRef.current.get(scope) ?? 0, []);
@@ -1429,6 +1433,8 @@ export function useChatComposerState({
           let resumed = false;
           try {
             resumed = await terminalInput.bridge.ensureReady();
+          } catch {
+            resumed = false;
           } finally {
             resumingRef.current = false;
           }
