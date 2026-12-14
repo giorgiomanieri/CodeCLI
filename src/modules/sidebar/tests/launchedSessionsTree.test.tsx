@@ -10,6 +10,8 @@ import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionTree';
 import type { SessionWithProvider } from '@/shared/types';
 
+// The sidebar reads every session's activity; the websocket behind it is not under test here.
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => false }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude']) }));
 vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));

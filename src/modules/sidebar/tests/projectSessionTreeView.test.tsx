@@ -10,6 +10,8 @@ import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversat
 import type { SessionWithProvider } from '@/shared/types';
 
 const compact = vi.hoisted(() => ({ value: false }));
+// The sidebar reads every session's activity; the websocket behind it is not under test here.
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => compact.value }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude', 'codex']) }));
 vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));

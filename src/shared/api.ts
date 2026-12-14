@@ -293,6 +293,12 @@ export const api = {
   // visible; `cleared` is false when there was no context to clear.
   clearSessionContext: (sessionId: string) =>
     post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/clear-context`),
+  // The subagents a Claude session has launched, newest activity first, and one
+  // subagent's transcript. Both are read from disk when asked for.
+  sessionSubagents: (sessionId: string) =>
+    get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/subagents`),
+  subagentMessages: (sessionId: string, agentId: string) =>
+    get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/subagents/${encodeURIComponent(agentId)}/messages`),
   renameSession: (sessionId: string, summary: string) =>
     put(`/api/providers/sessions/${sessionId}`, { summary }),
   // What one agent of a workflow run did, read from its transcript on demand

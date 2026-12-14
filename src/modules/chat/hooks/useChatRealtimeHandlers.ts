@@ -297,6 +297,8 @@ export function useChatRealtimeHandlers({
         case 'loading_progress':
         // Every session's activity, for the icons: owned by useSessionActivity.
         case 'session_activity':
+        // The sidebar's subagent list: owned by useSessionSubagents.
+        case 'subagents_updated':
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
         case 'scheduled_messages_changed':

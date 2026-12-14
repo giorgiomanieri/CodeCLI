@@ -19,6 +19,8 @@ const getArchivedSessions = vi.fn();
 const recentConversations = vi.fn();
 const alertMock = vi.fn();
 
+// The sidebar reads every session's activity; the websocket behind it is not under test here.
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/shared/api', () => ({
   api: {
     deleteSession: (sessionId: string, hardDelete?: boolean) => deleteSession(sessionId, hardDelete),

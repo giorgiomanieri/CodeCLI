@@ -49,7 +49,11 @@
     "collapseForks": "Collapse forks of {{session}}",
     "launchedSessions_one": "{{count}} launched session",
     "launchedSessions_other": "{{count}} launched sessions",
-    "launchedLabel": "launched"
+    "launchedLabel": "launched",
+    "expandSubagents": "Expand subagents of {{session}}",
+    "collapseSubagents": "Collapse subagents of {{session}}",
+    "noSubagents": "No subagents",
+    "loadingSubagents": "Loading subagents..."
   },
   "tooltips": {
     "viewEnvironments": "View Environments",

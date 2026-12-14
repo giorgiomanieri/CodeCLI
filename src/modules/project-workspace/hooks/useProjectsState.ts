@@ -789,6 +789,8 @@ export function useProjectsState({
         && event.kind !== 'session_upserted'
         // What the agent is doing is not new content in the session.
         && event.kind !== 'session_activity'
+        // A subagent's file changing is not new content in the session itself.
+        && event.kind !== 'subagents_updated'
         // A change to the session's scheduled messages is not new activity in it.
         && event.kind !== 'scheduled_messages_changed'
         && event.kind !== 'status'

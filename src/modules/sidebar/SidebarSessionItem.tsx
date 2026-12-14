@@ -1,11 +1,12 @@
 import { memo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, Square, Trash2, X } from 'lucide-react';
+import { Archive, Check, CheckSquare, ChevronRight, Edit2, GitBranch, Loader2, MoreHorizontal, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
 import { cn } from '@/shared/utils';
-import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
+import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
+import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
@@ -42,6 +43,12 @@ type SidebarSessionItemProps = {
   isChecked: boolean;
   /** Started by another session with `start_session`; shows a small "launched" label. */
   isLaunched?: boolean;
+  /** What the session's agent is doing; absent when idle. Shown as the animated icon on the row. */
+  activity?: SessionActivityState;
+  /** The subagent list under this row is open. */
+  subagentsOpen?: boolean;
+  /** Opens or closes the subagent list; the toggle shows only for sessions that can have subagents. */
+  onToggleSubagents?: (sessionId: string) => void;
   /** Takes the owning projectId so this memoized row binds itself without the list making a closure per row. */
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
   t: TFunction;
@@ -70,6 +77,9 @@ function SidebarSessionItem({
   isSelecting,
   isChecked,
   isLaunched = false,
+  activity,
+  subagentsOpen = false,
+  onToggleSubagents,
   onToggleSessionSelected,
   t,
 }: SidebarSessionItemProps) {
@@ -90,6 +100,27 @@ function SidebarSessionItem({
       ? t('tooltips.backgroundWorkIndicator', { defaultValue: 'Background work running' })
       : t('tooltips.activeSessionIndicator');
   const providerLabel = PROVIDER_LABELS[session.__provider];
+  // Only Claude sessions keep subagent transcripts. Whether a session has any is
+  // known once its list is loaded, so the toggle is offered up front.
+  const sessionTitle = session.summary || session.name || t('projects.newSession');
+  const subagentToggle = onToggleSubagents && session.__provider === 'claude' ? (
+    <button
+      type="button"
+      data-subagent-toggle=""
+      aria-expanded={subagentsOpen}
+      aria-label={subagentsOpen
+        ? t('sessions.collapseSubagents', { session: sessionTitle, defaultValue: 'Collapse subagents of {{session}}' })
+        : t('sessions.expandSubagents', { session: sessionTitle, defaultValue: 'Expand subagents of {{session}}' })}
+      className="ml-auto flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onToggleSubagents(session.id);
+      }}
+    >
+      <ChevronRight className={cn('h-3 w-3 transition-transform', subagentsOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
+    </button>
+  ) : null;
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
   // its outside-click dismissal. The mobile rename sits inside the bottom sheet,
@@ -221,6 +252,11 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+{activity && activity.activity !== 'idle' && (
+                  <span data-session-activity="" className="flex-shrink-0">
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />
+                  </span>
+                )}
                 {isProcessing ? (
                   <span className="ml-auto flex-shrink-0">
                     <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
@@ -244,6 +280,7 @@ function SidebarSessionItem({
                     {t('sessions.launchedLabel', { defaultValue: 'launched' })}
                   </span>
                 )}
+                {subagentToggle}
               </div>
             </div>
 
@@ -493,6 +530,11 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+{activity && activity.activity !== 'idle' && (
+                  <span data-session-activity="" className="flex-shrink-0">
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />
+                  </span>
+                )}
                 {isProcessing ? (
                   <span
                     className={cn(
@@ -524,6 +566,7 @@ function SidebarSessionItem({
                     {t('sessions.launchedLabel', { defaultValue: 'launched' })}
                   </span>
                 )}
+                {subagentToggle}
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CheckSquare, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
@@ -6,6 +6,8 @@ import { Button } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
+import SidebarSubagentList from '@/modules/sidebar/SidebarSubagentList';
+import { useAllSessionActivity } from '@/shared/hooks/useSessionActivity';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionTree';
@@ -134,6 +136,13 @@ export default function SidebarProjectSessions({
 }: SidebarProjectSessionsProps) {
   const isCompact = useCompactSidebar();
   const pins = useSessionPins();
+  const sessionActivity = useAllSessionActivity();
+  // Per session, in memory only: absent = never opened (its subagents are not
+  // read yet), true/false = open/closed. A closed list stays loaded.
+  const [subagentsOpen, setSubagentsOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const toggleSubagents = useCallback((sessionId: string) => {
+    setSubagentsOpen((previous) => new Map(previous).set(sessionId, !previous.get(sessionId)));
+  }, []);
   const treeRows = useMemo(() => {
     const projectPins = pins?.sessions.filter((pin) => pin.projectId === project.projectId) ?? [];
     const loadedIds = new Set(sessions.map((session) => session.id));
@@ -383,6 +392,9 @@ export default function SidebarProjectSessions({
           selectedSession={selectedSession}
           isProcessing={isSessionRunning(session)}
           hasBackgroundWork={backgroundSessionIds.has(session.id)}
+          activity={sessionActivity.get(session.id)}
+          subagentsOpen={subagentsOpen.get(session.id) === true}
+          onToggleSubagents={toggleSubagents}
           needsAttention={attentionSessionIds.has(session.id)}
           currentTime={currentTime}
           onRenameDraftChange={onRenameDraftChange}
@@ -401,6 +413,14 @@ export default function SidebarProjectSessions({
           onToggleSessionSelected={onToggleSessionSelected}
           t={t}
         />
+        {subagentsOpen.has(session.id) && (
+          <SidebarSubagentList
+            sessionId={session.id}
+            open={subagentsOpen.get(session.id) === true}
+            parentActivity={sessionActivity.get(session.id)}
+            t={t}
+          />
+        )}
       </div>
     </div>
   );

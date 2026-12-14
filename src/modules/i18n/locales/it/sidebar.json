@@ -43,7 +43,11 @@
     "collapseForks": "Comprimi le diramazioni di {{session}}",
     "launchedSessions_one": "{{count}} sessione avviata",
     "launchedSessions_other": "{{count}} sessioni avviate",
-    "launchedLabel": "avviata"
+    "launchedLabel": "avviata",
+    "expandSubagents": "Espandi i subagenti di {{session}}",
+    "collapseSubagents": "Comprimi i subagenti di {{session}}",
+    "noSubagents": "Nessun subagente",
+    "loadingSubagents": "Caricamento dei subagenti..."
   },
   "tooltips": {
     "viewEnvironments": "Visualizza ambienti",

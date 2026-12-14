@@ -17,6 +17,8 @@ import type { ActiveSidebarRename, Project, SidebarProjectListProps, SidebarSess
 const recordedProjectRowProps: Record<string, unknown>[] = [];
 const recordedSessionRowProps: Record<string, unknown>[] = [];
 
+// The sidebar reads every session's activity; the websocket behind it is not under test here.
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/SidebarProjectItem', () => ({
   default: (props: Record<string, unknown>) => {
     recordedProjectRowProps.push(props);

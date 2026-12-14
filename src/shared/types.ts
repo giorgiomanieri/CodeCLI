@@ -2088,6 +2088,16 @@ export type ChatNewSessionTerminal = {
 
 //----------------- AGENT ACTIVITY ------------
 
+/** One subagent of a Claude session, as listed by `GET /api/providers/sessions/:id/subagents`. */
+export type SubagentSummary = {
+  agentId: string;
+  description: string | null;
+  subagentType: string | null;
+  startedAt: string | null;
+  lastActivityAt: string;
+  messageCount: number;
+};
+
 /** What the agent of a session is doing right now; see `session_activity` on the server. */
 export type AgentActivity = 'idle' | 'thinking' | 'writing' | 'tool' | 'waiting';
 

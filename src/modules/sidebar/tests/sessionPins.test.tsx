@@ -15,6 +15,8 @@ import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversat
 const mocks = vi.hoisted(() => ({
   load: vi.fn(), save: vi.fn(), compact: false,
 }));
+// The sidebar reads every session's activity; the websocket behind it is not under test here.
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/shared/api', () => ({
   api: { pinnedSessions: mocks.load, setSessionPinned: mocks.save },
 }));
