@@ -12,11 +12,11 @@ import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
-import { copyTextToClipboard } from '@/shared/utils';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
+import { useCopyPathNotice } from '@/modules/project-workspace/hooks/useCopyPathNotice';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
@@ -181,11 +181,9 @@ function WorkspaceMain({
     }
   }, [shouldShowBrowserTab, activeTab, setActiveTab]);
 
-  // The app has no file editor or file tree any more: a file or folder
-  // reference clicked in a chat message copies its path instead of opening it.
-  const copyPath = useCallback((path: string) => {
-    void copyTextToClipboard(path);
-  }, []);
+  // The app has no file editor or file tree any more: every file or folder
+  // reference in the chat (message links, tool cards) copies its path instead.
+  const { notice: copyPathNotice, copyPath } = useCopyPathNotice();
 
   // Stable arguments keep usePaletteOpsRegister's effect from tearing down and
   // rewriting the whole palette registry on every render.
@@ -201,6 +199,14 @@ function WorkspaceMain({
 
   return (
     <div className="flex h-full flex-col">
+      {copyPathNotice && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 break-all rounded-lg border border-border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg"
+        >
+          {copyPathNotice}
+        </div>
+      )}
       <WorkspaceHeader
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -243,6 +249,7 @@ function WorkspaceMain({
                 // Nothing is subscribed over the socket for a subagent: its transcript is read from disk.
                 ws={routeAgentId ? null : ws}
                 sendMessage={sendMessage}
+                onFileOpen={copyPath}
                 onNavigateToSession={onNavigateToSession}
                 onStartNewSession={onNewSession}
                 onSessionEstablished={onSessionEstablished}

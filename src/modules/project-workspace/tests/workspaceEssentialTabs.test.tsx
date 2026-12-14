@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
@@ -13,9 +13,13 @@ import type { AppTab, Project, ProjectSession } from '@/shared/types';
  */
 
 const state = { browserUse: false };
+const captured: { onFileOpen?: (path: string) => void } = {};
 
 vi.mock('@/modules/chat', () => ({
-  ChatInterface: () => <div data-testid="chat" />,
+  ChatInterface: (props: { onFileOpen?: (path: string) => void }) => {
+    captured.onFileOpen = props.onFileOpen;
+    return <div data-testid="chat" />;
+  },
   SideQuestionsPanel: () => null,
   resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
   useOnSideQuestionThreadStarted: () => undefined,
@@ -162,4 +166,27 @@ test('savedFilesTabFallsBackToChat', async () => {
   }
   assert.equal(await activeTabFor('browser'), 'browser');
   assert.equal(await activeTabFor('plugin:demo'), 'plugin:demo');
+});
+
+test('fileClickCopiesPathAndShowsToast', async () => {
+  await i18n.changeLanguage('it');
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  renderWorkspace('chat');
+
+  await act(async () => { captured.onFileOpen?.('/repo/src/a.ts'); });
+
+  assert.deepEqual(writeText.mock.calls, [['/repo/src/a.ts']]);
+  assert.equal(screen.getByRole('status').textContent, 'Percorso copiato');
+});
+
+test('clipboardFailureShowsThePath', async () => {
+  await i18n.changeLanguage('it');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+  renderWorkspace('chat');
+
+  await act(async () => { captured.onFileOpen?.('/repo/src/a.ts'); });
+
+  assert.equal(screen.getByRole('status').textContent, 'Percorso: /repo/src/a.ts');
 });

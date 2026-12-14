@@ -105,6 +105,8 @@
   },
   "mainContent": {
     "loading": "Loading CloudCLI",
+    "pathCopied": "Path copied",
+    "pathFallback": "Path: {{path}}",
     "settingUpWorkspace": "Setting up your workspace...",
     "chooseProject": "Choose Your Project",
     "selectProjectDescription": "Select a project from the sidebar to start coding with Claude. Each project contains your chat sessions and file history.",

@@ -99,6 +99,8 @@
   },
   "mainContent": {
     "loading": "Caricamento CloudCLI",
+    "pathCopied": "Percorso copiato",
+    "pathFallback": "Percorso: {{path}}",
     "settingUpWorkspace": "Preparazione dell'area di lavoro...",
     "chooseProject": "Scegli il tuo progetto",
     "selectProjectDescription": "Seleziona un progetto dalla barra laterale per iniziare a programmare con Claude. Ogni progetto contiene le tue sessioni di chat e la cronologia dei file.",
