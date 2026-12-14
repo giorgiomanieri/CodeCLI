@@ -20,7 +20,7 @@ import {
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
 import { isImageAttachment } from '@/shared/utils';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
 import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
@@ -169,6 +169,27 @@ const createSteerMessageId = (): string => {
 
 // Pause between the message and its Enter in split view; see the terminal branch of `submitMessage`.
 const TERMINAL_ENTER_DELAY_MS = 80;
+
+/** One write to the terminal, acknowledged by the server when the bridge can (`deliver`), else a plain send. */
+async function deliverToTerminal(bridge: ShellInputBridge, data: string): Promise<boolean> {
+  try {
+    return bridge.deliver ? await bridge.deliver(data) : bridge.send(data);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Types a message into the terminal: the text, then Enter as a write of its
+ * own a moment later, so the CLI reads it as a key press rather than as the
+ * end of the text or of the paste. True only when both arrived; otherwise the
+ * caller keeps the draft.
+ */
+async function deliverTerminalMessage(bridge: ShellInputBridge, text: string): Promise<boolean> {
+  if (!(await deliverToTerminal(bridge, text))) return false;
+  await new Promise((resolve) => { window.setTimeout(resolve, TERMINAL_ENTER_DELAY_MS); });
+  return deliverToTerminal(bridge, '\r');
+}
 
 // How long a new terminal session's first message waits for its Shell to attach.
 const NEW_TERMINAL_SESSION_ATTACH_TIMEOUT_MS = 60_000;
@@ -1369,19 +1390,20 @@ export function useChatComposerState({
           });
 
           const attached = await waitForFreshTerminal(newSessionTerminal.bridge, NEW_TERMINAL_SESSION_ATTACH_TIMEOUT_MS);
-          const wasWritten = attached && newSessionTerminal.bridge.send(buildTerminalInput({
+          if (!attached) {
+            addMessage({ type: 'error', content: t('input.terminalNotReady'), timestamp: new Date() });
+            return;
+          }
+          // The text and its Enter, each acknowledged, as in split view below.
+          const wasDelivered = await deliverTerminalMessage(newSessionTerminal.bridge, buildTerminalInput({
             text: currentInput,
             attachments: terminalAttachments as ChatAttachment[],
             projectPath,
           }));
-          if (!wasWritten) {
-            addMessage({ type: 'error', content: t('input.terminalNotReady'), timestamp: new Date() });
+          if (!wasDelivered) {
+            addMessage({ type: 'error', content: t('input.terminalNotDelivered'), timestamp: new Date() });
             return;
           }
-          // Enter as a write of its own, as in split view below.
-          window.setTimeout(() => {
-            newSessionTerminal.bridge.send('\r');
-          }, TERMINAL_ENTER_DELAY_MS);
 
           recordSentMessage(currentInput, newSessionId);
           if (submittedScope && readDraftText(submittedScope) === currentInput) {
@@ -1478,13 +1500,7 @@ export function useChatComposerState({
         // exit notice still on the way) resumes the session and tries once more;
         // if that fails too the draft stays in the composer with an error.
         const bridge = terminalInput.bridge;
-        const deliverOnce = async () => {
-          try {
-            return bridge.deliver ? await bridge.deliver(terminalPayload) : bridge.send(terminalPayload);
-          } catch {
-            return false;
-          }
-        };
+        const deliverOnce = () => deliverTerminalMessage(bridge, terminalPayload);
         let delivered = await deliverOnce();
         if (!delivered && draftScopeRef.current === submittedScope && !resumingRef.current) {
           resumingRef.current = true;
@@ -1509,12 +1525,6 @@ export function useChatComposerState({
           refuse('input.terminalNotDelivered');
           return;
         }
-        // Enter as a write of its own, a moment later, so the CLI reads it as a
-        // key press rather than as the end of the text or of the paste.
-        window.setTimeout(() => {
-          terminalInput.bridge.send('\r');
-        }, TERMINAL_ENTER_DELAY_MS);
-
         recordSentMessage(currentInput);
         // Clear only if nothing was typed during the upload.
         if (readInputRevision(submittedScope) === submittedRevision) {

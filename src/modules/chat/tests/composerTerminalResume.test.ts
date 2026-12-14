@@ -112,8 +112,10 @@ test('readyBridgeSendsImmediately', async () => {
 
   assert.equal(bridge.ensureReadyCalls, 0);
   assert.equal(view.result.current.resuming, false);
-  assert.equal(bridge.written.length, 1);
+  // The text, then its Enter, before the submit counts as done.
+  assert.equal(bridge.written.length, 2);
   assert.match(bridge.written[0], /ciao/);
+  assert.equal(bridge.written[1], '\r');
 });
 
 test('sendOnClosedPtyResumesThenSendsOnce', async () => {
@@ -205,13 +207,14 @@ const createAckBridge = (outcomes: boolean[]) => {
 };
 
 test('a write refused because the terminal ended just before (no exit notice yet) resumes and is delivered once', async () => {
-  const bridge = createAckBridge([false, true]);
+  const bridge = createAckBridge([false, true, true]);
   const { view, messages } = renderComposer({ bridge, enabled: true });
   await type(view, 'ciao');
 
   await submit(view);
 
-  assert.equal(bridge.deliverCalls, 2);
+  assert.equal(bridge.deliverCalls, 3, 'the refused text, the text again, then its Enter');
+  assert.deepEqual(bridge.delivered.slice(-1), ['\r'], 'the Enter is an acknowledged write too');
   assert.equal(bridge.ensureReadyCalls, 1, 'the session is resumed before the second try');
   assert.equal(bridge.delivered.filter((chunk) => chunk.includes('ciao')).length, 1);
   assert.equal(view.result.current.input, '');
@@ -230,4 +233,17 @@ test('a write still refused after the resume keeps the draft and says so', async
   const errors = messages.filter((message) => message.type === 'error');
   assert.equal(errors.length, 1);
   assert.match(String(errors[0].content), /not delivered|non è stato consegnato/);
+});
+
+test('an Enter that is not acknowledged keeps the draft, as a refused text does', async () => {
+  // Text written, Enter refused (the terminal ended right then); after the resume the text is refused too.
+  const bridge = createAckBridge([true, false, false]);
+  const { view, messages } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  await submit(view);
+
+  assert.equal(bridge.ensureReadyCalls, 1);
+  assert.equal(view.result.current.input, 'ciao');
+  assert.equal(messages.filter((message) => message.type === 'error').length, 1);
 });

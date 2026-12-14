@@ -200,6 +200,26 @@ test('the first message of a new Claude chat creates a terminal session and is t
   assert.equal(view.result.current.input, '');
 });
 
+test('the first message and its Enter go through acknowledged writes, and a refused Enter keeps the draft', async () => {
+  const terminal = createTerminal();
+  const outcomes = [true, false];
+  const delivered: string[] = [];
+  terminal.bridge.deliver = async (data: string) => {
+    delivered.push(data);
+    return outcomes.shift() ?? false;
+  };
+  const { view } = renderComposer({ newSessionTerminal: terminal.newSessionTerminal });
+
+  await typeAndSubmit(view, 'hello terminal');
+  await releaseTerminalCreate();
+  await act(async () => { terminal.attach(); });
+  await flushEnter();
+
+  assert.deepEqual(delivered, ['hello terminal', '\r']);
+  assert.deepEqual(terminal.written, [], 'nothing goes through the unacknowledged send');
+  assert.equal(view.result.current.input, 'hello terminal', 'the draft stays when the Enter did not arrive');
+});
+
 test('a terminal still attached from before is not mistaken for the new session\'s one', async () => {
   const terminal = createTerminal();
   const detachOld = terminal.attach();
