@@ -53,6 +53,66 @@ function getLocalState() {
   };
 }
 
+const LOGIN_ITEM_ARGS = ['--hidden'];
+
+// Overrides the server status derived from the URL while a restart runs or after it failed.
+// The supervisor (Task 5) will take over this role.
+let serverStatusOverride = null;
+
+function getOpenAtLogin() {
+  return app.getLoginItemSettings({ args: LOGIN_ITEM_ARGS }).openAtLogin;
+}
+
+function getTrayState() {
+  const hasLanAddress = Boolean(localServer.getLanAddress());
+  return {
+    lanUrl: hasLanAddress ? localServer.getShareableWebUrl() : null,
+    owned: localServer.isOwnedServer(),
+    serverStatus: serverStatusOverride || (localServer.getLocalServerUrl() ? 'ok' : 'down'),
+    openAtLogin: getOpenAtLogin(),
+    keepServerRunning: Boolean(localServer.getSettings().keepLocalServerRunning),
+  };
+}
+
+function guarded(title, action) {
+  return () => void Promise.resolve().then(action).catch((error) => showError(title, error));
+}
+
+async function restartServer() {
+  serverStatusOverride = 'restarting';
+  syncDesktopState();
+  try {
+    await localServer.restartOwnedServer();
+    serverStatusOverride = null;
+  } catch (error) {
+    serverStatusOverride = 'failed';
+    throw error;
+  } finally {
+    syncDesktopState();
+  }
+  await openLocalInDesktop();
+}
+
+function showLogs() {
+  const logs = localServer.getStartupLogs();
+  desktopWindow.showLogsWindow(logs.length ? logs.join('\n') : 'Nessun log disponibile.');
+}
+
+function toggleOpenAtLogin() {
+  app.setLoginItemSettings({ openAtLogin: !getOpenAtLogin(), args: LOGIN_ITEM_ARGS });
+  desktopWindow.buildTrayMenu();
+}
+
+async function showMainWindow() {
+  if (!desktopWindow.getMainWindow()) {
+    await desktopWindow.createWindow();
+  }
+  const window = desktopWindow.getMainWindow();
+  if (window?.isMinimized()) window.restore();
+  window?.show();
+  window?.focus();
+}
+
 function getDesktopState() {
   const localState = getLocalState();
   return {
@@ -265,7 +325,24 @@ async function createDesktopWindow() {
     openExternalUrl,
     getDesktopState,
     getLocalState,
+    getTrayState,
     actions: {
+      tray: {
+        open: guarded('Impossibile aprire CloudCLI', async () => {
+          await showMainWindow();
+          await openLocalInDesktop();
+        }),
+        openInBrowser: guarded('Impossibile aprire l\'interfaccia web', openLocalWebUi),
+        copyLanUrl: guarded('Impossibile copiare l\'indirizzo LAN', copyLocalWebUrl),
+        restartServer: guarded('Impossibile riavviare il server', restartServer),
+        showLogs: guarded('Impossibile mostrare i log', showLogs),
+        toggleOpenAtLogin: guarded('Impossibile cambiare l\'avvio con Windows', toggleOpenAtLogin),
+        toggleKeepServerRunning: guarded('Impossibile cambiare l\'impostazione', () => updateDesktopSetting(
+          'keepLocalServerRunning',
+          !localServer.getSettings().keepLocalServerRunning,
+        )),
+        quit: () => app.quit(),
+      },
       copyDiagnostics,
       getActiveTarget: () => activeTarget,
       openLocalInDesktop,

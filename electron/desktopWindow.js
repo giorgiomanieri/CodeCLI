@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
+import { buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
 
 const LOCAL_VIEW_ID = 'local';
@@ -29,6 +30,7 @@ export class DesktopWindowManager {
     openExternalUrl,
     getDesktopState,
     getLocalState,
+    getTrayState,
     actions,
   }) {
     this.appName = appName;
@@ -37,10 +39,12 @@ export class DesktopWindowManager {
     this.openExternalUrl = openExternalUrl;
     this.getDesktopState = getDesktopState;
     this.getLocalState = getLocalState;
+    this.getTrayState = getTrayState;
     this.actions = actions;
 
     this.mainWindow = null;
     this.tray = null;
+    this.logsWindow = null;
     this.viewHost = new ViewHost({
       appName: this.appName,
       getMainWindow: () => this.mainWindow,
@@ -217,30 +221,32 @@ export class DesktopWindowManager {
 
   buildTrayMenu() {
     if (!this.tray) return;
-    const localState = this.getLocalState();
-
-    const template = [
-      {
-        label: localState.localServerRunning ? 'Apri CloudCLI' : 'Avvia CloudCLI',
-        click: () => void this.actions.openLocalInDesktop().catch((error) => this.actions.showError('Impossibile aprire CloudCLI', error)),
-      },
-      {
-        label: 'Apri nel browser',
-        click: () => void this.actions.openLocalWebUi().catch((error) => this.actions.showError('Impossibile aprire l\'interfaccia web', error)),
-      },
-      {
-        label: 'Copia URL',
-        click: () => void this.actions.copyLocalWebUrl().catch((error) => this.actions.showError('Impossibile copiare l\'URL', error)),
-      },
-      { type: 'separator' },
-      {
-        label: `Esci da ${this.appName}`,
-        role: 'quit',
-      },
-    ];
+    const template = buildTrayMenuTemplate(this.getTrayState(), this.actions.tray);
 
     this.tray.setToolTip(this.appName);
     this.tray.setContextMenu(Menu.buildFromTemplate(template));
+  }
+
+  showLogsWindow(text) {
+    if (this.logsWindow && !this.logsWindow.isDestroyed()) {
+      this.logsWindow.focus();
+      return;
+    }
+    const logsWindow = new BrowserWindow({
+      width: 820,
+      height: 560,
+      title: `Log - ${this.appName}`,
+      icon: this.getWindowIconPath(),
+      autoHideMenuBar: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    const escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const html = `<!doctype html><meta charset="utf-8"><title>Log</title><body style="margin:0;background:#111;color:#ddd"><pre style="margin:0;padding:12px;font:12px/1.4 Consolas,monospace;white-space:pre-wrap">${escaped}</pre></body>`;
+    void logsWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    logsWindow.on('closed', () => {
+      if (this.logsWindow === logsWindow) this.logsWindow = null;
+    });
+    this.logsWindow = logsWindow;
   }
 
   configurePermissions() {
