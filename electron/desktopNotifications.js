@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Notification } from 'electron';
@@ -47,8 +48,7 @@ async function requestJson(url, { method = 'POST', body = null, headers = {} } =
     }
     return payload;
   } finally {
-    clearTimeout(timeout);
-  }
+    clearTimeout(timeout);  }
 }
 
 export class DesktopNotificationsController {
@@ -56,10 +56,7 @@ export class DesktopNotificationsController {
     settingsPath,
     appVersion,
     appName,
-    getDeviceId,
-    getAccountEmail,
-    getRunningEnvironmentUrls,
-    getApiKey,
+    getTargetUrl,
     getAuthToken,
     getIconPath,
     openNotificationTarget,
@@ -68,15 +65,12 @@ export class DesktopNotificationsController {
     this.settingsPath = settingsPath;
     this.appVersion = appVersion;
     this.appName = appName;
-    this.getDeviceId = getDeviceId;
-    this.getAccountEmail = getAccountEmail;
-    this.getRunningEnvironmentUrls = getRunningEnvironmentUrls;
-    this.getApiKey = getApiKey;
+    this.getTargetUrl = getTargetUrl;
     this.getAuthToken = getAuthToken;
     this.getIconPath = getIconPath;
     this.openNotificationTarget = openNotificationTarget;
     this.onChange = onChange;
-    this.settings = { enabled: false };
+    this.settings = { enabled: false, deviceId: randomUUID() };
     this.connections = new Map();
     this.lastEvent = null;
     this.lastError = null;
@@ -97,17 +91,19 @@ export class DesktopNotificationsController {
       connectedCount: connectedTargets.length,
       connectedTargets,
       lastEvent: this.lastEvent,
-      lastError: this.lastError,
-    };
+      lastError: this.lastError,    };
   }
 
   async loadSettings() {
     try {
       const raw = await fs.readFile(this.settingsPath, 'utf8');
       const stored = JSON.parse(raw);
-      this.settings = { enabled: Boolean(stored.enabled) };
+      this.settings = {
+        enabled: Boolean(stored.enabled),
+        deviceId: typeof stored.deviceId === 'string' && stored.deviceId ? stored.deviceId : this.settings.deviceId,
+      };
     } catch {
-      this.settings = { enabled: false };
+      this.settings = { enabled: false, deviceId: this.settings.deviceId };
     }
     return this.settings;
   }
@@ -117,7 +113,7 @@ export class DesktopNotificationsController {
     if (!enabled && this.settings.enabled) {
       await this.disableCurrentTargets();
     }
-    this.settings = { enabled };
+    this.settings = { ...this.settings, enabled };
     await fs.mkdir(path.dirname(this.settingsPath), { recursive: true });
     await fs.writeFile(this.settingsPath, JSON.stringify(this.settings, null, 2), 'utf8');
     await this.sync();
@@ -141,16 +137,7 @@ export class DesktopNotificationsController {
       return;
     }
 
-    const deviceId = this.getDeviceId?.();
-    if (!deviceId) {
-      this.stop();
-      this.lastEvent = 'missing-device';
-      this.lastError = 'Connect a CloudCLI account before enabling desktop notifications.';
-      this.onChange?.();
-      return;
-    }
-
-    const targets = (this.getRunningEnvironmentUrls?.() || [])
+    const targets = [this.getTargetUrl?.()].filter(Boolean)
       .map((httpUrl) => ({
         httpUrl,
         wsUrl: toNotificationsWsUrl(httpUrl),
@@ -197,9 +184,7 @@ export class DesktopNotificationsController {
     const headers = await this.getTargetAuthHeaders(target.httpUrl);
     if (connection.closed || this.connections.get(target.wsUrl) !== connection) {
       return;
-    }
-
-    const ws = new WebSocket(target.wsUrl, { headers: Object.keys(headers).length ? headers : undefined });
+    }    const ws = new WebSocket(target.wsUrl, { headers: Object.keys(headers).length ? headers : undefined });
     connection.ws = ws;
 
     ws.on('open', async () => {
@@ -207,8 +192,8 @@ export class DesktopNotificationsController {
         await this.registerTarget(target.httpUrl);
         ws.send(JSON.stringify({
           type: 'register',
-          deviceId: this.getDeviceId?.(),
-          label: this.getAccountEmail?.() || this.appName,
+          deviceId: this.settings.deviceId,
+          label: this.appName,
           platform: process.platform,
           appVersion: this.appVersion,
         }));
@@ -240,25 +225,22 @@ export class DesktopNotificationsController {
       headers: await this.getTargetAuthHeaders(httpUrl),
       body: {
         channel: 'desktop',
-        endpointId: this.getDeviceId?.(),
-        label: this.getAccountEmail?.() || this.appName,
+        endpointId: this.settings.deviceId,
+        label: this.appName,
         metadata: {
           platform: process.platform,
           appVersion: this.appVersion,
         },
         enabled: true,
-      },
-    });
+      },    });
   }
 
   async disableCurrentTargets() {
-    const deviceId = this.getDeviceId?.();
-    if (!deviceId) return;
-
+    const deviceId = this.settings.deviceId;
     const targets = new Set([
       ...[...this.connections.values()].map((connection) => connection.httpUrl).filter(Boolean),
-      ...(this.getRunningEnvironmentUrls?.() || []),
-    ]);
+      this.getTargetUrl?.(),
+    ].filter(Boolean));
 
     const results = await Promise.allSettled([...targets].map(async (httpUrl) => {
       const url = new URL(`/api/notifications/endpoints/desktop/${encodeURIComponent(deviceId)}`, httpUrl).toString();
@@ -278,11 +260,6 @@ export class DesktopNotificationsController {
 
   async getTargetAuthHeaders(httpUrl) {
     const headers = {};
-    const apiKey = this.getApiKey?.();
-    if (apiKey) {
-      headers['X-API-Key'] = apiKey;
-    }
-
     const authToken = await Promise.resolve(this.getAuthToken?.(httpUrl)).catch(() => null);
     if (authToken) {
       headers.Authorization = `Bearer ${authToken}`;
@@ -297,8 +274,7 @@ export class DesktopNotificationsController {
     }
 
     const shown = this.showNativeNotification(target, message.payload);
-    if (shown && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
+    if (shown && ws.readyState === WebSocket.OPEN) {      ws.send(JSON.stringify({
         type: 'notification_ack',
         id: message.id || message.payload?.data?.tag || null,
         action: 'shown',
@@ -318,7 +294,7 @@ export class DesktopNotificationsController {
 
     notification.on('click', () => {
       void this.openNotificationTarget?.({
-        environmentUrl: target.httpUrl,
+        targetUrl: target.httpUrl,
         sessionId: payload.data?.sessionId || null,
         provider: payload.data?.provider || null,
       }).catch((error) => {
@@ -347,8 +323,7 @@ export class DesktopNotificationsController {
     connection.reconnectTimer = setTimeout(() => {
       if (!this.connections.has(wsUrl) || !this.settings.enabled) return;
       void this.connect({
-        httpUrl: connection.httpUrl,
-        wsUrl: connection.wsUrl,
+        httpUrl: connection.httpUrl,        wsUrl: connection.wsUrl,
       }, attempt).catch((error) => {
         this.lastEvent = 'connect-error';
         this.lastError = error instanceof Error ? error.message : String(error);
