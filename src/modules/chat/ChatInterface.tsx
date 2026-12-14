@@ -55,6 +55,8 @@ type ChatInterfaceProps = {
   sendByCtrlEnter?: boolean;
   /** Split view: lets the composer write to the terminal beside the chat instead of starting a chat turn. */
   terminalInput?: ChatTerminalInput | null;
+  /** Split view: refresh the viewed session whenever its transcript changes on disk. */
+  mirrorActive?: boolean;
   externalMessageUpdate?: number;
   newSessionTrigger?: number;
   onTaskClick?: (...args: unknown[]) => void;
@@ -82,6 +84,7 @@ function ChatInterface({
   showThinking,
   sendByCtrlEnter,
   terminalInput = null,
+  mirrorActive = false,
   externalMessageUpdate,
   newSessionTrigger,
   onShowAllTasks,
@@ -368,6 +371,7 @@ function ChatInterface({
 
   useChatRealtimeHandlers({
     isActive,
+    mirrorActive,
     subscribe,
     provider,
     selectedSession,
