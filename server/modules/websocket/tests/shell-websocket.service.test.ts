@@ -11,6 +11,8 @@ import { WebSocket } from 'ws';
 
 import { claudeTranscriptExists, handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
 
+const FRESH_SESSION_ID = '33333333-3333-4333-8333-333333333333';
+
 function createFakeSocket() {
   const socket = new EventEmitter() as EventEmitter & {
     readyState: number;
@@ -167,6 +169,7 @@ test('bypassPermissions carries through to resumed claude sessions', () => {
   const spawnedCommands: string[] = [];
   const dependencies = {
     resolveProviderSessionId: () => 'resumed-session-id',
+    createSessionId: () => FRESH_SESSION_ID,
     spawnPty: (_shell: string, args: string | string[]) => {
       spawnedCommands.push(Array.isArray(args) ? args[args.length - 1] : args);
       return createFakePty() as never;
@@ -191,7 +194,7 @@ test('bypassPermissions carries through to resumed claude sessions', () => {
   if (os.platform() !== 'win32') {
     assert.equal(
       spawnedCommands[0],
-      'claude --resume "resumed-session-id" --dangerously-skip-permissions || claude --dangerously-skip-permissions'
+      `claude --resume "resumed-session-id" --dangerously-skip-permissions || claude --session-id "${FRESH_SESSION_ID}" --dangerously-skip-permissions`
     );
   }
 });
@@ -240,6 +243,7 @@ function spawnRecorder(resumeSessionId: string | null = null, codexCommandLine: 
   const calls: SpawnCall[] = [];
   const dependencies = {
     resolveProviderSessionId: () => resumeSessionId,
+    createSessionId: () => FRESH_SESSION_ID,
     resolveCodexCommandLine: () => codexCommandLine,
     spawnPty: (shell: string, args: string | string[], options?: { env?: Record<string, string | undefined> }) => {
       calls.push({
@@ -350,7 +354,7 @@ test('a dark Shell tab launches claude exactly as before, whatever the user them
         [
           'claude',
           'claude --dangerously-skip-permissions',
-          'claude --resume "resumed-session-id" || claude',
+          `claude --resume "resumed-session-id" || claude --session-id "${FRESH_SESSION_ID}"`,
           'claude',
           'claude',
         ]
@@ -564,7 +568,7 @@ test('the light theme rides along with bypass and resume launches', () => {
     assert.equal(calls.length, 1);
     if (os.platform() !== 'win32') {
       const flags = ` --dangerously-skip-permissions${themeFlag('light')}`;
-      assert.equal(calls[0].command, `claude --resume "resumed-session-id"${flags} || claude${flags}`);
+      assert.equal(calls[0].command, `claude --resume "resumed-session-id"${flags} || claude --session-id "${FRESH_SESSION_ID}"${flags}`);
     }
   });
 });
@@ -622,12 +626,12 @@ test('the settings file path is quoted for bash and for PowerShell', (t) => {
     assert.ok(settingsPath.includes("it's a \u2019quoted\u2019 home"), settingsPath);
     assert.deepEqual(calls.map((call) => [call.shell, ...call.args]), [
       ['bash', '-c', `claude${bashFlag}`],
-      ['bash', '-c', `claude --resume "resumed-session-id"${bashFlag} || claude${bashFlag}`],
+      ['bash', '-c', `claude --resume "resumed-session-id"${bashFlag} || claude --session-id "${FRESH_SESSION_ID}"${bashFlag}`],
       ['powershell.exe', '-Command', `claude${powerShellFlag}`],
       [
         'powershell.exe',
         '-Command',
-        `claude --resume "resumed-session-id"${powerShellFlag}; if ($LASTEXITCODE -ne 0) { claude${powerShellFlag} }`,
+        `claude --resume "resumed-session-id"${powerShellFlag}; if ($LASTEXITCODE -ne 0) { claude --session-id "${FRESH_SESSION_ID}"${powerShellFlag} }`,
       ],
     ]);
     // Spelled out once, so the escaping above is not only checked against itself.
@@ -989,7 +993,8 @@ test('reopening a Claude session whose transcript exists still resumes it', () =
     calls[0].startsWith(`claude --resume "${providerSessionId}"`),
     `expected a resume command, got: ${calls[0]}`,
   );
-  assert.ok(!calls[0].includes('--session-id'));
+  // Only the fallback after a failed resume gets an id of its own.
+  assert.ok(!calls[0].includes(`--session-id "${providerSessionId}"`));
 });
 
 test('a provider id that is not a uuid is resumed as before, never passed to --session-id', () => {
@@ -1307,4 +1312,31 @@ test('a socket left behind by a respawn writes to nothing and is told so', (t) =
   assert.deepEqual(firstPty.writes, []);
   assert.deepEqual(secondPty.writes, []);
   assert.ok(phone.frames.some((frame) => /Process exited/.test(JSON.parse(frame).data ?? '')));
+});
+
+test('a resume that fails falls back to a new Claude session under an id of its own', (t) => {
+  const { calls, dependencies } = spawnRecorder('resumed-session-id');
+  t.mock.method(os, 'platform', () => 'linux');
+  launch(dependencies, { provider: 'claude', hasSession: true });
+  t.mock.method(os, 'platform', () => 'win32');
+  launch(dependencies, { provider: 'claude', hasSession: true });
+
+  assert.equal(calls[0].command, `claude --resume "resumed-session-id" || claude --session-id "${FRESH_SESSION_ID}"`);
+  assert.equal(
+    calls[1].command,
+    `claude --resume "resumed-session-id"; if ($LASTEXITCODE -ne 0) { claude --session-id "${FRESH_SESSION_ID}" }`
+  );
+});
+
+test('a Claude terminal carries the app session id, so hooks name the session whatever id Claude runs under', () => {
+  const { calls, dependencies } = spawnRecorder('resumed-session-id');
+  const socket = createFakeSocket();
+  handleShellConnection(socket as never, dependencies);
+  socket.emit('message', JSON.stringify({
+    type: 'init', projectPath: process.cwd(), sessionId: 'app-session-7', hasSession: true, provider: 'claude',
+  }));
+  launch(dependencies, { provider: 'plain-shell', isPlainShell: true, initialCommand: 'echo hi' });
+
+  assert.equal(calls[0].env.CLOUDCLI_APP_SESSION_ID, 'app-session-7');
+  assert.equal('CLOUDCLI_APP_SESSION_ID' in calls[1].env, false);
 });

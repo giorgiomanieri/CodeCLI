@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -146,7 +147,17 @@ type ShellWebSocketDependencies = {
   transcriptExists?: (providerSessionId: string, projectPath: string) => boolean;
   /** Called with the app session id when a terminal's process exits. */
   onPtyExit?: (sessionId: string | null) => void;
+  /** The id of the new session a failed resume falls back to; tests fix it. */
+  createSessionId?: () => string;
 };
+
+/**
+ * Names the app session in the environment of the Claude terminal, so its hooks
+ * report it (hook-cli.ts APP_SESSION_ID_ENV) even when Claude runs under an id
+ * the app does not know: after `/clear`, or when a resume fell back to a new
+ * session.
+ */
+const APP_SESSION_ID_ENV = 'CLOUDCLI_APP_SESSION_ID';
 
 // `claude --session-id` takes only a UUID; any other stored id is resumed.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -345,9 +356,12 @@ function buildShellCommand(
     };
   }
   if (resumeSessionId) {
+    // The fallback gets an id of its own, chosen here, rather than one Claude picks.
+    const fallbackSessionId = (dependencies.createSessionId ?? randomUUID)();
+    const fallback = `claude --session-id "${fallbackSessionId}"${launchFlags}`;
     const command = os.platform() === 'win32'
-      ? `claude --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { claude${launchFlags} }`
-      : `claude --resume "${resumeSessionId}"${launchFlags} || claude${launchFlags}`;
+      ? `claude --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { ${fallback} }`
+      : `claude --resume "${resumeSessionId}"${launchFlags} || ${fallback}`;
     return { command, claudeFollowsAppTheme: theme.followsAppTheme };
   }
   if (initialCommand) {
@@ -813,23 +827,29 @@ export function handleShellConnection(
         const termRows =
           clientRole === 'bridge' ? BRIDGE_DEFAULT_ROWS : readNumber(data.rows, 24);
         const prioritizedPath = prioritizeUserNpmGlobalBin(process.env);
+        const ptyEnv: Record<string, string | undefined> = {
+          ...process.env,
+          [prioritizedPath.key]: prioritizedPath.value,
+          TERM: 'xterm-256color',
+          COLORTERM: 'truecolor',
+          FORCE_COLOR: '3',
+          // rxvt's "foreground;background" palette indices (15 = white, 0 = black).
+          // Programs that cannot query the terminal (vim, Claude Code's "auto"
+          // theme before its OSC 11 reply arrives) read it to pick light or dark.
+          ...(colorScheme ? { COLORFGBG: colorScheme === 'light' ? '0;15' : '15;0' } : {}),
+        };
+        if (!isPlainShell && provider === 'claude' && sessionId) {
+          ptyEnv[APP_SESSION_ID_ENV] = sessionId;
+        } else {
+          delete ptyEnv[APP_SESSION_ID_ENV];
+        }
 
         const spawnedPty = (dependencies.spawnPty ?? pty.spawn)(shell, shellArgs, {
           name: 'xterm-256color',
           cols: termCols,
           rows: termRows,
           cwd: resolvedProjectPath,
-          env: {
-            ...process.env,
-            [prioritizedPath.key]: prioritizedPath.value,
-            TERM: 'xterm-256color',
-            COLORTERM: 'truecolor',
-            FORCE_COLOR: '3',
-            // rxvt's "foreground;background" palette indices (15 = white, 0 = black).
-            // Programs that cannot query the terminal (vim, Claude Code's "auto"
-            // theme before its OSC 11 reply arrives) read it to pick light or dark.
-            ...(colorScheme ? { COLORFGBG: colorScheme === 'light' ? '0;15' : '15;0' } : {}),
-          },
+          env: ptyEnv as Record<string, string>,
         });
 
         shellProcess = spawnedPty;
