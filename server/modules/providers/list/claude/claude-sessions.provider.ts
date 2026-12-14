@@ -71,6 +71,8 @@ type ClaudeToolResult = {
   subagent?: SubagentInfo;
   workflow?: WorkflowInfo;
   toolUseResult?: unknown;
+  /** When the result row was written, so the client can show how long the call took. */
+  timestamp?: string;
 };
 
 type ClaudeHistoryResult =
@@ -1900,6 +1902,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               subagent: raw.subagent,
               workflow: raw.workflow,
               toolUseResult: raw.toolUseResult,
+              timestamp: typeof raw.timestamp === 'string' ? raw.timestamp : undefined,
             });
           }
         }
@@ -1924,6 +1927,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
             : JSON.stringify(toolResult.content),
           isError: toolResult.isError,
           toolUseResult: toolResult.toolUseResult,
+          ...(toolResult.timestamp ? { timestamp: toolResult.timestamp } : {}),
         };
         msg.subagentTools = toolResult.subagentTools;
         msg.subagent = toolResult.subagent;

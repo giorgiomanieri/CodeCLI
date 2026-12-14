@@ -683,6 +683,8 @@ export type NormalizedMessage = {
     content?: string;
     isError?: boolean;
     toolUseResult?: unknown;
+    /** When the result row was written; the client shows the call's duration from it. */
+    timestamp?: string;
   };
   isError?: boolean;
   text?: string;

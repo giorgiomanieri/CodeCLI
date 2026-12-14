@@ -16,6 +16,7 @@ import { QuestionAnswerContent } from '@/modules/chat/tools/ContentRenderers/Que
 import { PlanDisplay } from '@/modules/chat/tools/PlanDisplay';
 import { ToolStatusBadge } from '@/modules/chat/tools/ToolStatusBadge';
 import { DiffStatsBadge } from '@/modules/chat/tools/DiffStatsBadge';
+import { getToolCategory, toolDurationMs } from '@/modules/chat/tools/toolRowMeta';
 import { parseToolPayload, summarizeDiff } from '@/modules/chat/utils/messageTransforms';
 import { PluginToolRenderer, findToolRendererPlugin, useOptionalPlugins } from '@/modules/plugins';
 
@@ -34,19 +35,9 @@ type ToolRendererProps = {
   toolStatus?: string;
   /** Set on the host rendering a plugin falls back to, so it does not recurse into the plugin again. */
   disablePluginRenderer?: boolean;
+  /** When the call was made; with the result's own timestamp it gives the duration shown on the row. */
+  startedAt?: string | number | Date;
 };
-
-function getToolCategory(toolName: string): string {
-  if (['Edit', 'Write', 'ApplyPatch'].includes(toolName)) return 'edit';
-  if (['Grep', 'Glob'].includes(toolName)) return 'search';
-  if (toolName === 'Bash') return 'bash';
-  if (['TodoWrite', 'TodoRead'].includes(toolName)) return 'todo';
-  if (['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'].includes(toolName)) return 'task';
-  if (toolName === 'Task') return 'agent';
-  if (toolName === 'exit_plan_mode' || toolName === 'ExitPlanMode') return 'plan';
-  if (toolName === 'AskUserQuestion') return 'question';
-  return 'default';
-}
 
 // Exact denial messages from the Claude runtime adapter — other providers can't reliably signal denial
 const CLAUDE_DENIAL_MESSAGES = [
@@ -92,6 +83,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
   rawToolInput,
   toolStatus: reportedStatus,
   disablePluginRenderer = false,
+  startedAt,
 }) => {
   const config = getToolConfig(toolName);
   const displayConfig: any = mode === 'input' ? config.input : config.result;
@@ -109,6 +101,9 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
     () => mode === 'input' ? deriveToolStatus(toolResult, reportedStatus) : undefined,
     [mode, toolResult, reportedStatus],
   );
+
+  // Only the call's own row shows how long it took; the result row would repeat it.
+  const durationMs = mode === 'input' ? toolDurationMs(startedAt, toolResult?.timestamp) : undefined;
 
   const plugins = useOptionalPlugins();
   const rendererPlugin = useMemo(
@@ -180,6 +175,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
           output={output}
           isError={Boolean(toolResult?.isError)}
           status={toolStatus !== 'completed' ? toolStatus : undefined}
+          durationMs={durationMs}
           // Commands stay collapsed by default — including failures; the status
           // badge marks errors and the output expands via the chevron.
           defaultOpen={false}
@@ -210,9 +206,10 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
         onAction={handleAction}
         style={displayConfig.style}
         wrapText={displayConfig.wrapText}
-        colorScheme={displayConfig.colorScheme}
         resultId={mode === 'input' ? `tool-result-${toolId}` : undefined}
         status={toolStatus !== 'completed' ? toolStatus : undefined}
+        toolCategory={getToolCategory(toolName)}
+        durationMs={durationMs}
       />
     );
   }
@@ -378,6 +375,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
         showRawParameters={mode === 'input' && showRawParameters}
         rawContent={rawToolInput}
         toolCategory={getToolCategory(toolName)}
+        durationMs={durationMs}
       >
         {contentComponent}
       </CollapsibleDisplay>

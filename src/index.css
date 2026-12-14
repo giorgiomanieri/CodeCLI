@@ -2,22 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Global spinner animation - defined early to ensure it loads */
+/* Global spinner animation, used by .animate-spin and .loading-spinner below */
 @keyframes spin {
   0% {
     transform: rotate(0deg);
   }
   100% {
     transform: rotate(360deg);
-  }
-}
-
-@-webkit-keyframes spin {
-  0% {
-    -webkit-transform: rotate(0deg);
-  }
-  100% {
-    -webkit-transform: rotate(360deg);
   }
 }
 
@@ -276,13 +267,6 @@
                 opacity 300ms ease-in-out;
   }
 
-  /* Nav glass surface — uses theme tokens */
-  .nav-glass {
-    background: hsl(var(--nav-glass-bg));
-    backdrop-filter: blur(var(--nav-glass-blur)) saturate(var(--nav-glass-saturate));
-    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(var(--nav-glass-saturate));
-  }
-
   /* Nav tab active pill glow — uses theme tokens */
   .nav-tab-active {
     box-shadow: 0 1px 8px hsl(var(--nav-tab-glow)),
@@ -514,26 +498,18 @@
   }
   
   /* Custom class for chat input placeholder */
-  .chat-input-placeholder::placeholder {
-    color: rgb(156 163 175) !important;
-    opacity: 1 !important;
-  }
-
+  .chat-input-placeholder::placeholder,
   .dark .chat-input-placeholder::placeholder {
-    color: rgb(75 85 99) !important;
+    color: hsl(var(--muted-foreground) / 0.75) !important;
     opacity: 1 !important;
-    -webkit-text-fill-color: rgb(75 85 99) !important;
+    -webkit-text-fill-color: hsl(var(--muted-foreground) / 0.75) !important;
   }
 
-  .chat-input-placeholder::-webkit-input-placeholder {
-    color: rgb(156 163 175) !important;
-    opacity: 1 !important;
-  }
-
+  .chat-input-placeholder::-webkit-input-placeholder,
   .dark .chat-input-placeholder::-webkit-input-placeholder {
-    color: rgb(75 85 99) !important;
+    color: hsl(var(--muted-foreground) / 0.75) !important;
     opacity: 1 !important;
-    -webkit-text-fill-color: rgb(75 85 99) !important;
+    -webkit-text-fill-color: hsl(var(--muted-foreground) / 0.75) !important;
   }
   
   /* WebKit specific placeholder styles */
@@ -773,15 +749,11 @@
     }
   }
 
-  /* Transcript, composer, and status banners share this width cap. It never drops
-     below the old 54.25rem column, so phones and narrow panes keep using the full
-     width; on wide panes it grows to 80% of the pane to leave room at the sides.
-     The percentage resolves against the containing block, so every element using
-     this class must sit in a box of the same width (see the activity tab wrapper
-     in ChatComposer). */
+  /* Transcript, composer, and status banners share this width cap: one reading
+     column of about 760px, centred by mx-auto where it is used. */
   .chat-content-width {
     min-width: 0;
-    max-width: max(54.25rem, 80%);
+    max-width: 47.5rem;
   }
 
   /* On narrow screens, let chat content use the full width instead of leaving large side margins. */
@@ -830,17 +802,16 @@
   display: none !important;
 }
 
-/* Custom spinner animation for mobile compatibility */
 @layer utilities {
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
+  /* Message prose in the reading face and size chosen under Appearance. In the
+     utilities layer so it wins over the size that .prose-sm sets. */
+  .chat-prose {
+    font-family: var(--font-chat);
+    font-size: var(--font-size-chat);
+    line-height: 1.7;
   }
-  
+
+  /* Custom spinner animation for mobile compatibility */
   .animate-spin {
     animation: spin 1s linear infinite;
   }
@@ -859,7 +830,7 @@
   .chat-input-placeholder {
     display: block !important;
     scrollbar-width: thin;
-    scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
   }
 
   /* Ensure container fits textarea tightly */
@@ -877,34 +848,18 @@
   }
   
   .chat-input-placeholder::-webkit-scrollbar-thumb {
-    background-color: rgba(156, 163, 175, 0.3);
+    background-color: hsl(var(--muted-foreground) / 0.3);
     border-radius: 3px;
     transition: background-color 0.2s;
   }
   
   .chat-input-placeholder::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(156, 163, 175, 0.5);
+    background-color: hsl(var(--muted-foreground) / 0.5);
   }
   
-  .dark .chat-input-placeholder {
-    scrollbar-color: rgba(107, 114, 128, 0.3) transparent;
-  }
-  
-  .dark .chat-input-placeholder::-webkit-scrollbar-thumb {
-    background-color: rgba(107, 114, 128, 0.3);
-  }
-  
-  .dark .chat-input-placeholder::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(107, 114, 128, 0.5);
-  }
-  
-  /* Enhanced box shadow when textarea expands */
+  /* A soft lift when the textarea grows over the transcript */
   .chat-input-expanded {
-    box-shadow: 0 -5px 15px -3px rgba(0, 0, 0, 0.1), 0 -4px 6px -2px rgba(0, 0, 0, 0.05);
-  }
-  
-  .dark .chat-input-expanded {
-    box-shadow: 0 -5px 15px -3px rgba(0, 0, 0, 0.3), 0 -4px 6px -2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 -4px 12px -6px hsl(var(--foreground) / 0.12);
   }
   
   /* Fix focus ring offset color in dark mode */

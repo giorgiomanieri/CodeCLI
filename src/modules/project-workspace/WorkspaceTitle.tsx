@@ -73,7 +73,9 @@ export default function WorkspaceTitle({
 
       <div className="min-w-0 flex-1">
         {activeTab === 'chat' && selectedSession ? (
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="max-w-[45%] flex-shrink truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
+            <span aria-hidden="true" className="flex-shrink-0 text-xs text-muted-foreground/50">›</span>
             {isRenaming ? (
               <input
                 ref={renameInputRef}
@@ -88,30 +90,31 @@ export default function WorkspaceTitle({
                 aria-label={t('mainContent.renameSessionLabel')}
                 // Blur cancels, so a touch keyboard needs a key that commits.
                 enterKeyHint="done"
-                className="w-full max-w-md rounded border border-border bg-background px-1.5 py-0.5 text-sm font-semibold leading-tight text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="min-w-0 max-w-md flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-sm font-medium leading-tight text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             ) : (
               <h2
                 title={t('mainContent.renameSessionHint', { title: sessionTitle })}
                 onDoubleClick={startRenaming}
-                className="cursor-text truncate text-sm font-semibold leading-tight text-foreground"
+                className="min-w-0 cursor-text truncate text-sm font-medium leading-tight text-foreground"
               >
                 {sessionTitle}
               </h2>
             )}
-            <div className="truncate text-[11px] leading-tight text-muted-foreground">{selectedProject.displayName}</div>
           </div>
         ) : showChatNewSession ? (
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold leading-tight text-foreground">{t('mainContent.newSession')}</h2>
-            <div className="truncate text-xs leading-tight text-muted-foreground">{selectedProject.displayName}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="max-w-[45%] flex-shrink truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
+            <span aria-hidden="true" className="flex-shrink-0 text-xs text-muted-foreground/50">›</span>
+            <h2 className="min-w-0 truncate text-sm font-medium leading-tight text-foreground">{t('mainContent.newSession')}</h2>
           </div>
         ) : (
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold leading-tight text-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="max-w-[45%] flex-shrink truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
+            <span aria-hidden="true" className="flex-shrink-0 text-xs text-muted-foreground/50">›</span>
+            <h2 className="min-w-0 truncate text-sm font-medium leading-tight text-foreground">
               {getTabTitle(activeTab, t, pluginDisplayName)}
             </h2>
-            <div className="truncate text-[11px] leading-tight text-muted-foreground">{selectedProject.displayName}</div>
           </div>
         )}
       </div>

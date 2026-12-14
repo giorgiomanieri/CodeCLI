@@ -18,23 +18,13 @@ type CollapsibleDisplayProps = {
   rawContent?: string;
   className?: string;
   toolCategory?: string;
-};
-
-const borderColorMap: Record<string, string> = {
-  edit: 'border-l-amber-500 dark:border-l-amber-400',
-  search: 'border-l-muted-foreground/40',
-  bash: 'border-l-green-500 dark:border-l-green-400',
-  todo: 'border-l-violet-500 dark:border-l-violet-400',
-  task: 'border-l-violet-500 dark:border-l-violet-400',
-  agent: 'border-l-purple-500 dark:border-l-purple-400',
-  plan: 'border-l-indigo-500 dark:border-l-indigo-400',
-  question: 'border-l-blue-500 dark:border-l-blue-400',
-  default: 'border-l-border',
+  /** How long the call took; see CollapsibleSection. */
+  durationMs?: number;
 };
 
 /**
  * Rendered by chat's ToolRenderer for tools configured to show their input and
- * result inside an expandable, category-coloured section, and by BashEditDiff
+ * result inside an expandable row marked with the icon of its category, and by BashEditDiff
  * for each file a Bash command changed, so those read like the Edit rows.
  */
 export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
@@ -50,15 +40,16 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
   rawContent,
   className = '',
   toolCategory,
+  durationMs,
 }) => {
-  const borderColor = borderColorMap[toolCategory || 'default'] || borderColorMap.default;
-
   return (
-    <div className={`border-l-2 ${borderColor} my-1 py-0.5 pl-3 ${className}`}>
+    <div className={`my-0.5 ${className}`}>
       <CollapsibleSection
         title={title}
         titleClassName={titleClassName}
         toolName={toolName}
+        toolCategory={toolCategory}
+        durationMs={durationMs}
         open={defaultOpen}
         action={action}
         badge={badge}
@@ -80,7 +71,7 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
               raw params
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <pre className="mt-1 overflow-hidden whitespace-pre-wrap break-words rounded border border-border/40 bg-muted p-2 font-mono text-[11px] text-muted-foreground">
+              <pre className="mt-1 overflow-hidden whitespace-pre-wrap break-words rounded-md bg-muted/60 p-2 font-mono text-[11px] text-muted-foreground">
                 {rawContent}
               </pre>
             </CollapsibleContent>

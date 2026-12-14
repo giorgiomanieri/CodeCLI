@@ -203,10 +203,12 @@ function WorkspaceMain({
 
   return (
     <div className="flex h-full flex-col">
+      {/* Under the header rather than at the bottom, where it covered the
+          composer on phones. */}
       {copyPathNotice && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 break-all rounded-lg border border-border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg"
+          className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 max-w-[90vw] -translate-x-1/2 break-all rounded-lg border border-border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-md"
         >
           {copyPathNotice}
         </div>

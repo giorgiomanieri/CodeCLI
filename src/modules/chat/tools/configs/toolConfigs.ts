@@ -14,13 +14,6 @@ export type ToolDisplayConfig = {
     action?: 'copy' | 'open-file' | 'jump-to-results' | 'none';
     style?: string;
     wrapText?: boolean;
-    colorScheme?: {
-      primary?: string;
-      secondary?: string;
-      background?: string;
-      border?: string;
-      icon?: string;
-    };
     // Collapsible config
     title?: string | ((input: any) => string);
     defaultOpen?: boolean;
@@ -168,13 +161,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       action: 'copy',
       style: 'terminal',
       wrapText: true,
-      colorScheme: {
-        primary: 'text-green-400 font-mono',
-        secondary: 'text-gray-400',
-        background: '',
-        border: 'border-green-500 dark:border-green-400',
-        icon: 'text-green-500 dark:text-green-400'
-      }
     },
     result: {
       hideOnSuccess: true,
@@ -194,13 +180,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       action: 'copy',
       style: 'terminal',
       wrapText: true,
-      colorScheme: {
-        primary: 'text-green-400 font-mono',
-        secondary: 'text-gray-400',
-        background: '',
-        border: 'border-green-500 dark:border-green-400',
-        icon: 'text-green-500 dark:text-green-400'
-      }
     },
     result: {
       hideOnSuccess: true,
@@ -218,11 +197,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'Search',
       getValue: (input) => input.query || '',
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        border: 'border-sky-400 dark:border-sky-500',
-        icon: 'text-sky-500 dark:text-sky-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -239,11 +213,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'Fetch',
       getValue: (input) => input.url || '',
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        border: 'border-sky-400 dark:border-sky-500',
-        icon: 'text-sky-500 dark:text-sky-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -264,12 +233,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'Read',
       getValue: (input) => input.file_path || '',
       action: 'open-file',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        background: '',
-        border: 'border-gray-300 dark:border-gray-600',
-        icon: 'text-gray-500 dark:text-gray-400'
-      }
     },
     result: {
       hidden: true
@@ -356,13 +319,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       getValue: (input) => input.pattern,
       getSecondary: (input) => input.path ? `in ${input.path}` : undefined,
       action: 'jump-to-results',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        secondary: 'text-gray-500 dark:text-gray-400',
-        background: '',
-        border: 'border-gray-400 dark:border-gray-500',
-        icon: 'text-gray-500 dark:text-gray-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -389,13 +345,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       getValue: (input) => input.pattern,
       getSecondary: (input) => input.path ? `in ${input.path}` : undefined,
       action: 'jump-to-results',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        secondary: 'text-gray-500 dark:text-gray-400',
-        background: '',
-        border: 'border-gray-400 dark:border-gray-500',
-        icon: 'text-gray-500 dark:text-gray-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -461,10 +410,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'TodoRead',
       getValue: () => 'reading list',
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-500 dark:text-gray-400',
-        border: 'border-violet-400 dark:border-violet-500'
-      }
     },
     result: {
       type: 'collapsible',
@@ -496,11 +441,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       getValue: (input) => input.subject || 'Creating task',
       getSecondary: (input) => input.status || undefined,
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        border: 'border-violet-400 dark:border-violet-500',
-        icon: 'text-violet-500 dark:text-violet-400'
-      }
     },
     result: {
       hideOnSuccess: true
@@ -519,11 +459,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         return parts.join(' → ') || 'updating';
       },
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        border: 'border-violet-400 dark:border-violet-500',
-        icon: 'text-violet-500 dark:text-violet-400'
-      }
     },
     result: {
       hideOnSuccess: true
@@ -536,11 +471,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'Tasks',
       getValue: () => 'listing tasks',
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-500 dark:text-gray-400',
-        border: 'border-violet-400 dark:border-violet-500',
-        icon: 'text-violet-500 dark:text-violet-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -559,11 +489,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       label: 'Task',
       getValue: (input) => input.taskId ? `#${input.taskId}` : 'fetching',
       action: 'none',
-      colorScheme: {
-        primary: 'text-gray-700 dark:text-gray-300',
-        border: 'border-violet-400 dark:border-violet-500',
-        icon: 'text-violet-500 dark:text-violet-400'
-      }
     },
     result: {
       type: 'collapsible',
@@ -638,10 +563,6 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
           content: parts.join('\n\n')
         };
       },
-      colorScheme: {
-        border: 'border-purple-500 dark:border-purple-400',
-        icon: 'text-purple-500 dark:text-purple-400'
-      }
     },
     result: {
       type: 'collapsible',

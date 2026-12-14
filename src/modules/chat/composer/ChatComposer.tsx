@@ -474,8 +474,8 @@ export default function ChatComposer({
           <input {...getInputProps()} />
 
           <PromptInputBody>
-            <div ref={inputHighlightRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
-              <div className="chat-input-placeholder block w-full whitespace-pre-wrap break-words px-4 py-2 text-sm leading-6 text-transparent">
+            <div ref={inputHighlightRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+              <div className="chat-input-placeholder block w-full whitespace-pre-wrap break-words px-4 pb-1 pt-3 text-sm leading-6 text-transparent">
                 {renderInputWithMentions(input)}
               </div>
             </div>

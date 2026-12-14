@@ -4,6 +4,7 @@ import { ChevronRight, Copy, Check } from 'lucide-react';
 
 import { cn,copyTextToClipboard } from '@/shared/utils';
 import { ToolStatusBadge } from '@/modules/chat/tools/ToolStatusBadge';
+import { ToolDuration } from '@/modules/chat/tools/ToolRowParts';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import type { ToolStatus } from '@/shared/types';
 
@@ -15,6 +16,8 @@ type BashCommandDisplayProps = {
   isError?: boolean;
   status?: ToolStatus;
   defaultOpen?: boolean;
+  /** How long the command took, shown on the row once it is known. */
+  durationMs?: number;
 };
 
 /**
@@ -33,6 +36,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
   isError = false,
   status,
   defaultOpen = false,
+  durationMs,
 }) => {
   const { t } = useTranslation();
   const trimmedOutput = (output || '').replace(/\s+$/, '');
@@ -76,10 +80,10 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
   return (
     <div
       className={cn(
-        'group/cmd overflow-hidden rounded-lg border bg-muted/40 backdrop-blur-sm transition-all duration-200',
-        isError ? 'border-red-500/30' : 'border-border/60',
-        hasOutput && !open && 'hover:border-border hover:bg-muted/60',
-        open && 'bg-muted/50 shadow-sm',
+        'group/cmd my-0.5 overflow-hidden rounded-md border transition-colors duration-200',
+        isError ? 'border-destructive/30' : 'border-transparent',
+        hasOutput && !open && 'hover:bg-muted/60',
+        open && 'border-border/60 bg-muted/40',
       )}
     >
       {/* Command header — clickable when there is output to expand */}
@@ -95,7 +99,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
           }
         }}
         className={cn(
-          'flex items-center gap-2 px-2.5 py-1.5 outline-none',
+          'flex items-center gap-2 px-1.5 py-1 outline-none',
           hasOutput && 'cursor-pointer focus-visible:ring-1 focus-visible:ring-ring',
         )}
       >
@@ -106,7 +110,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
             !hasOutput && 'opacity-0',
           )}
         />
-        <span className="flex-shrink-0 select-none font-mono text-xs font-semibold text-emerald-500 dark:text-emerald-400">
+        <span className="flex-shrink-0 select-none font-mono text-xs font-semibold text-muted-foreground">
           $
         </span>
         {/* Not a <code> tag: the global `.chat-message code` rule forces
@@ -122,7 +126,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
         </span>
 
         {isRunning && (
-          <span className="h-2.5 w-2.5 flex-shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-emerald-400" />
+          <span className="h-2.5 w-2.5 flex-shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-primary" />
         )}
         {status && status !== 'running' && <ToolStatusBadge status={status} className="flex-shrink-0" />}
         {!open && hasOutput && !isRunning && (
@@ -130,6 +134,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
             {outputLineCount} {outputLineCount === 1 ? 'line' : 'lines'}
           </span>
         )}
+        <ToolDuration durationMs={durationMs} />
 
         <button
           onClick={handleCopy}
@@ -138,12 +143,12 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
           title={t('chat:misc.copyCommand')}
           aria-label={t('chat:misc.copyCommand')}
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
         </button>
       </div>
 
       {description && !open && (
-        <div className="truncate px-2.5 pb-1.5 pl-[2.4rem] text-[11px] italic text-muted-foreground/70">
+        <div className="truncate px-1.5 pb-1 pl-[2.1rem] text-[11px] italic text-muted-foreground/70">
           {description}
         </div>
       )}
@@ -157,7 +162,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
           <pre
             className={cn(
               'max-h-80 overflow-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-xs leading-relaxed',
-              isError ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground',
+              isError ? 'text-destructive' : 'text-muted-foreground',
             )}
           >
             {trimmedOutput}

@@ -1708,6 +1708,53 @@ test('parallel tool calls are not mistaken for an edit', { concurrency: false },
   }
 });
 
+test('a tool call from history keeps the time its result was written', { concurrency: false }, async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'claude-tool-duration-'));
+  const sessionId = 'claude-tool-duration-session';
+
+  try {
+    const transcriptPath = path.join(tempRoot, `${sessionId}.jsonl`);
+    // The row shows how long the call took: from the call's own timestamp to
+    // the result's, so the attached result has to carry the latter.
+    const rows = [
+      {
+        type: 'user', uuid: 'd1', parentUuid: null, sessionId,
+        timestamp: '2026-08-23T10:00:00.000Z',
+        message: { role: 'user', content: [{ type: 'text', text: 'read a' }] },
+      },
+      {
+        type: 'assistant', uuid: 'da1', parentUuid: 'd1', sessionId,
+        timestamp: '2026-08-23T10:00:01.000Z',
+        message: {
+          role: 'assistant', model: 'claude-opus-5',
+          content: [{ type: 'tool_use', id: 'tool-1', name: 'Read', input: { file_path: '/a' } }],
+        },
+      },
+      {
+        type: 'user', uuid: 'dr1', parentUuid: 'da1', sessionId,
+        timestamp: '2026-08-23T10:00:03.500Z',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'contents of a' }] },
+      },
+    ];
+    await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+
+    await withIsolatedDatabase(async () => {
+      const now = new Date().toISOString();
+      sessionsDb.createSession(sessionId, 'claude', tempRoot, 'Tool duration', now, now, transcriptPath);
+
+      const history = await new ClaudeSessionsProvider().fetchHistory(sessionId, {
+        providerSessionId: sessionId,
+      });
+
+      const toolRow = history.messages.find((message) => message.kind === 'tool_use');
+      assert.equal(toolRow?.timestamp, '2026-08-23T10:00:01.000Z');
+      assert.equal(toolRow?.toolResult?.timestamp, '2026-08-23T10:00:03.500Z');
+    });
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test('resolving an edit anchor returns the assistant turn before it', { concurrency: false }, async () => {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'claude-edit-anchor-'));
 

@@ -489,6 +489,9 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
               content: formatToolResultContent(tr.content),
               isError: Boolean(tr.isError),
               toolUseResult: tr.toolUseResult,
+              // A history load carries it on the attached result, a live
+              // session on the result row itself; the row shows the duration.
+              ...(tr.timestamp ? { timestamp: tr.timestamp } : {}),
             }
           : null;
 

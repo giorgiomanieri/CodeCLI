@@ -426,7 +426,7 @@ export default function SidebarProjectSessions({
   );
 
   return (
-    <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
+    <div className="ml-2 space-y-0.5 pl-2">
       {isCompact ? (
         <div className="px-3 pb-1 pt-1">
           <button

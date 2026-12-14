@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { copyTextToClipboard } from '@/shared/utils';
+import { cn, copyTextToClipboard } from '@/shared/utils';
 import { ToolStatusBadge } from '@/modules/chat/tools/ToolStatusBadge';
+import { ToolDuration, ToolRowIcon } from '@/modules/chat/tools/ToolRowParts';
 import type { ToolStatus } from '@/shared/types';
 
 type ActionType = 'copy' | 'open-file' | 'jump-to-results' | 'none';
@@ -17,18 +18,17 @@ type OneLineDisplayProps = {
   onAction?: () => void;
   style?: string;
   wrapText?: boolean;
-  colorScheme?: {
-    primary?: string;
-    secondary?: string;
-    background?: string;
-    border?: string;
-    icon?: string;
-  };
   resultId?: string;
   toolResult?: any;
   toolId?: string;
   status?: ToolStatus;
+  /** Picks the icon in front of the tool name. */
+  toolCategory?: string;
+  /** How long the call took, shown at the end of the row once it is known. */
+  durationMs?: number;
 };
+
+const ROW_CLASSES = 'group my-0.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] leading-5 transition-colors hover:bg-muted/60';
 
 /**
  * Unified one-line display for simple tool inputs and results
@@ -46,20 +46,16 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   onAction,
   style,
   wrapText = false,
-  colorScheme = {
-    primary: 'text-foreground',
-    secondary: 'text-muted-foreground',
-    background: '',
-    border: 'border-border',
-    icon: 'text-muted-foreground',
-  },
   toolResult,
   toolId,
   status,
+  toolCategory,
+  durationMs,
 }) => {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const isTerminal = style === 'terminal';
+  const name = label || toolName;
 
   const handleAction = async () => {
     if (action === 'copy' && value) {
@@ -75,12 +71,12 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   const renderCopyButton = () => (
     <button
       onClick={handleAction}
-      className="ml-1 flex-shrink-0 text-muted-foreground/40 opacity-0 transition-all hover:text-muted-foreground group-hover:opacity-100"
+      className="flex-shrink-0 text-muted-foreground/50 opacity-0 transition-all hover:text-muted-foreground group-hover:opacity-100"
       title={t('chat:misc.copyToClipboard')}
       aria-label={t('chat:misc.copyToClipboard')}
     >
       {copied ? (
-        <svg className="h-3 w-3 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="h-3 w-3 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
         </svg>
       ) : (
@@ -91,29 +87,33 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
     </button>
   );
 
-  // Terminal style: dark pill around the command
+  const leading = (
+    <>
+      <ToolRowIcon category={toolCategory} />
+      {name && <span className="flex-shrink-0 font-medium text-foreground/80">{name}</span>}
+    </>
+  );
+
+  // Terminal style: the command in a muted pill
   if (isTerminal) {
     return (
       <div className="group my-1">
-        <div className="flex items-start gap-2">
-          <div className="flex flex-shrink-0 items-center gap-1.5 pt-0.5">
-            <svg className="h-3 w-3 text-green-500 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-          </div>
+        <div className="flex items-start gap-2 px-1.5">
+          <ToolRowIcon category={toolCategory ?? 'bash'} className="mt-1.5" />
           <div className="flex min-w-0 flex-1 items-start gap-2">
-            <div className="min-w-0 flex-1 rounded bg-gray-900 px-2.5 py-1 dark:bg-black">
-              <code className={`font-mono text-xs text-green-400 ${wrapText ? 'whitespace-pre-wrap break-all' : 'block truncate'}`}>
-                <span className="select-none text-green-600 dark:text-green-500">$ </span>{value}
+            <div className="min-w-0 flex-1 rounded-md bg-muted/70 px-2.5 py-1">
+              <code className={`font-mono text-xs text-foreground ${wrapText ? 'whitespace-pre-wrap break-all' : 'block truncate'}`}>
+                <span className="select-none text-muted-foreground">$ </span>{value}
               </code>
             </div>
-            {status && <ToolStatusBadge status={status} className="mt-0.5" />}
-            {action === 'copy' && renderCopyButton()}
+            {status && <ToolStatusBadge status={status} className="mt-1" />}
+            <ToolDuration durationMs={durationMs} className="mt-1" />
+            {action === 'copy' && <span className="mt-1.5">{renderCopyButton()}</span>}
           </div>
         </div>
         {secondary && (
           <div className="ml-7 mt-1">
-            <span className="text-[11px] italic text-muted-foreground/60">
+            <span className="text-[11px] italic text-muted-foreground/70">
               {secondary}
             </span>
           </div>
@@ -126,17 +126,17 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   if (action === 'open-file') {
     const displayName = value.split('/').pop() || value;
     return (
-      <div className={`group flex items-center gap-1.5 border-l-2 ${colorScheme.border} my-0.5 py-0.5 pl-3`}>
-        <span className="flex-shrink-0 text-xs text-muted-foreground">{label || toolName}</span>
-        <span className="text-[10px] text-muted-foreground/40">/</span>
+      <div className={ROW_CLASSES}>
+        {leading}
         <button
           onClick={handleAction}
-          className="truncate font-mono text-xs text-primary transition-colors hover:text-primary/80 hover:underline"
+          className="min-w-0 truncate font-mono text-xs text-primary transition-colors hover:text-primary/80 hover:underline"
           title={value}
         >
           {displayName}
         </button>
         {status && <ToolStatusBadge status={status} className="ml-auto" />}
+        <ToolDuration durationMs={durationMs} className={status ? undefined : 'ml-auto'} />
       </div>
     );
   }
@@ -144,18 +144,18 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   // Search / jump-to-results style
   if (action === 'jump-to-results') {
     return (
-      <div className={`group flex items-center gap-1.5 border-l-2 ${colorScheme.border} my-0.5 py-0.5 pl-3`}>
-        <span className="flex-shrink-0 text-xs text-muted-foreground">{label || toolName}</span>
-        <span className="text-[10px] text-muted-foreground/40">/</span>
-        <span className={`min-w-0 flex-1 truncate font-mono text-xs ${colorScheme.primary}`}>
+      <div className={ROW_CLASSES}>
+        {leading}
+        <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/80">
           {value}
         </span>
         {secondary && (
-          <span className="flex-shrink-0 text-[11px] italic text-muted-foreground/60">
+          <span className="flex-shrink-0 text-[11px] italic text-muted-foreground/70">
             {secondary}
           </span>
         )}
         {status && <ToolStatusBadge status={status} />}
+        <ToolDuration durationMs={durationMs} />
         {toolResult && (
           <a
             href={`#tool-result-${toolId}`}
@@ -172,25 +172,23 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
 
   // Default one-line style
   return (
-    <div className={`group flex items-center gap-1.5 ${colorScheme.background || ''} border-l-2 ${colorScheme.border} my-0.5 py-0.5 pl-3`}>
-      {icon && icon !== 'terminal' && (
-        <span className={`${colorScheme.icon} flex-shrink-0 text-xs`}>{icon}</span>
-      )}
-      {!icon && (label || toolName) && (
-        <span className="flex-shrink-0 text-xs text-muted-foreground">{label || toolName}</span>
-      )}
-      {(icon || label || toolName) && (
-        <span className="text-[10px] text-muted-foreground/40">/</span>
-      )}
-      <span className={`font-mono text-xs ${wrapText ? 'whitespace-pre-wrap break-all' : 'truncate'} min-w-0 flex-1 ${colorScheme.primary}`}>
+    <div className={ROW_CLASSES}>
+      {icon && icon !== 'terminal' ? (
+        <>
+          <span className="flex-shrink-0 text-xs text-muted-foreground">{icon}</span>
+          {name && <span className="flex-shrink-0 font-medium text-foreground/80">{name}</span>}
+        </>
+      ) : leading}
+      <span className={cn('min-w-0 flex-1 font-mono text-xs text-foreground/80', wrapText ? 'whitespace-pre-wrap break-all' : 'truncate')}>
         {value}
       </span>
       {secondary && (
-        <span className={`text-[11px] ${colorScheme.secondary} flex-shrink-0 italic`}>
+        <span className="flex-shrink-0 text-[11px] italic text-muted-foreground/70">
           {secondary}
         </span>
       )}
       {status && <ToolStatusBadge status={status} />}
+      <ToolDuration durationMs={durationMs} />
       {action === 'copy' && renderCopyButton()}
     </div>
   );

@@ -37,9 +37,9 @@ tools/
 
 Used by: Bash, Read, Grep, Glob, TodoRead, TaskCreate, TaskUpdate, TaskGet
 
-Renders as a single line with `border-l-2` accent. Supports multiple rendering modes based on `action`:
+Renders as a compact row (category icon, tool name, value, duration). Supports multiple rendering modes based on `action`:
 
-- **terminal** (`style: 'terminal'`) — Dark pill around command text, green `$` prompt
+- **terminal** (`style: 'terminal'`) — Muted pill around command text with a `$` prompt
 - **open-file** — Shows filename only (truncated from full path), clickable to open
 - **jump-to-results** — Shows pattern with anchor link to result section
 - **copy** — Shows value with hover copy button
@@ -54,11 +54,8 @@ Renders as a single line with `border-l-2` accent. Supports multiple rendering m
   secondary="description"   // Optional secondary text (italic)
   action="open-file"        // Action type
   onAction={() => ...}      // Click handler
-  colorScheme={{             // Per-tool colors
-    primary: 'text-...',
-    border: 'border-...',
-    icon: 'text-...'
-  }}
+  toolCategory="read"       // Picks the row icon (see getToolCategory)
+  durationMs={1200}         // Shown at the end of the row once known
   resultId="tool-result-x"  // For jump-to-results anchor
   toolResult={...}          // For conditional jump arrow
   toolId="x"                // Tool use ID
@@ -69,7 +66,7 @@ Renders as a single line with `border-l-2` accent. Supports multiple rendering m
 
 Used by: Edit, Write, ApplyPatch, Grep/Glob results, TodoWrite, TaskList/TaskGet results, ExitPlanMode, Default
 
-Wraps `CollapsibleSection` (`<details>`/`<summary>`) with a `border-l-2` accent colored by tool category. Accepts **children** directly (not contentProps).
+Wraps `CollapsibleSection` (`<details>`/`<summary>`) as one compact row: category icon, tool name, title, duration and a chevron. Accepts **children** directly (not contentProps).
 
 ```tsx
 <CollapsibleDisplay
@@ -80,22 +77,27 @@ Wraps `CollapsibleSection` (`<details>`/`<summary>`) with a `border-l-2` accent 
   onTitleClick={() => ...}      // Makes title a clickable link (for edit tools)
   showRawParameters={true}      // Show raw JSON toggle
   rawContent="..."              // Raw JSON string
-  toolCategory="edit"           // Drives border color
+  toolCategory="edit"           // Picks the row icon
+  durationMs={1200}             // Shown at the end of the row once known
 >
   <ToolDiffViewer {...} />          // Content as children
 </CollapsibleDisplay>
 ```
 
-**Tool category colors** (via `border-l-2`):
-| Category | Tools | Color |
-|----------|-------|-------|
-| `edit` | Edit, Write, ApplyPatch | amber |
-| `bash` | Bash | green |
-| `search` | Grep, Glob | gray |
-| `todo` | TodoWrite, TodoRead | violet |
-| `task` | TaskCreate/Update/List/Get | violet |
-| `plan` | ExitPlanMode | indigo |
-| `default` | everything else | neutral gray |
+**Tool categories** (`getToolCategory` in `toolRowMeta.ts`, one icon each; rows use theme tokens only, so every palette applies):
+| Category | Tools |
+|----------|-------|
+| `edit` | Edit, Write, ApplyPatch |
+| `read` | Read |
+| `search` | Grep, Glob |
+| `web` | WebSearch, WebFetch |
+| `bash` | Bash, PowerShell |
+| `todo` | TodoWrite, TodoRead |
+| `task` | TaskCreate/Update/List/Get |
+| `agent` | Task, Agent |
+| `plan` | ExitPlanMode |
+| `question` | AskUserQuestion |
+| `default` | everything else |
 
 ---
 
@@ -126,10 +128,6 @@ MyTool: {
     label: 'MyTool',
     getValue: (input) => input.some_field,
     action: 'open-file',
-    colorScheme: {
-      primary: 'text-purple-600 dark:text-purple-400',
-      border: 'border-purple-400 dark:border-purple-500'
-    }
   },
   result: {
     hideOnSuccess: true            // Only show errors
@@ -137,7 +135,7 @@ MyTool: {
 }
 ```
 
-**Step 2:** If the tool needs a category color, add it to `getToolCategory()` in `ToolRenderer.tsx`.
+**Step 2:** If the tool needs its own icon, add it to `getToolCategory()` in `toolRowMeta.ts`.
 
 **That's it.** The ToolRenderer auto-routes based on config.
 
@@ -160,13 +158,6 @@ type ToolDisplayConfig = {
     action?: 'copy' | 'open-file' | 'jump-to-results' | 'none';
     style?: string;                              // 'terminal' for Bash
     wrapText?: boolean;
-    colorScheme?: {
-      primary?: string;
-      secondary?: string;
-      background?: string;
-      border?: string;
-      icon?: string;
-    };
 
     // Collapsible
     title?: string | ((input) => string);

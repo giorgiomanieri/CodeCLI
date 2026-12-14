@@ -64,6 +64,7 @@ test('rebuilds a tool-use UI message when its separately received result changes
     content: 'file contents',
     isError: false,
     toolUseResult: undefined,
+    timestamp: '2026-08-19T12:00:00.000Z',
   });
 
   const unrelatedStream = message('stream', {
@@ -131,6 +132,25 @@ for (const { label, result, answers } of [
     assert.equal(pending?.toolInput, questionCall.toolInput);
   });
 }
+
+test('a tool row keeps the time its result arrived, live or from history', () => {
+  const live = normalizedToChatMessages([
+    message('call', { kind: 'tool_use', toolId: 'tool-1', toolName: 'Read', toolInput: {}, timestamp: '2026-08-19T12:00:00.000Z' }),
+    message('result', { kind: 'tool_result', toolId: 'tool-1', content: 'ok', timestamp: '2026-08-19T12:00:02.000Z' }),
+  ]);
+  assert.equal(live[0]?.toolResult?.timestamp, '2026-08-19T12:00:02.000Z');
+
+  const history = normalizedToChatMessages([
+    message('call', {
+      kind: 'tool_use',
+      toolId: 'tool-1',
+      toolName: 'Read',
+      toolInput: {},
+      toolResult: { content: 'ok', isError: false, timestamp: '2026-08-19T12:00:05.000Z' },
+    }),
+  ]);
+  assert.equal(history[0]?.toolResult?.timestamp, '2026-08-19T12:00:05.000Z');
+});
 
 test('preserves the canonical answers already attached to a history row', () => {
   const toolInput = { ...questionToolInput, answers: { [question]: 'Text' } };

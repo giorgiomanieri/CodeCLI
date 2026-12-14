@@ -221,14 +221,10 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           tabIndex={isSelecting ? 0 : undefined}
           className={cn(
-            'relative rounded-md border bg-card p-2 transition-all duration-150 active:scale-[0.98]',
-            isSelected ? 'bg-primary/5 border-primary/20' : '',
-            !isSelected && isProcessing
-              ? 'border-border/60 bg-muted/20'
-              : !isSelected && sessionView.isActive
-                ? 'border-green-500/30 bg-green-50/5 dark:bg-green-900/5'
-                : 'border-border/30',
-            isChecked && 'border-primary/40 bg-primary/10',
+            'relative rounded-md px-2 py-1.5 transition-colors duration-150 active:bg-accent/60',
+            isSelected && 'bg-accent text-accent-foreground',
+            !isSelected && isProcessing && 'bg-muted/40',
+            isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
           )}
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
@@ -478,15 +474,14 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
             buttonVariants({ variant: 'ghost' }),
-            'h-auto w-full justify-start rounded-md border bg-card p-2 text-left font-normal transition-all duration-150',
+            'h-auto w-full justify-start rounded-md px-2 py-1.5 text-left font-normal transition-colors duration-150',
             isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
-            isSelected ? 'border-primary/20 bg-primary/5' : 'border-border/30',
-            !isSelected && isProcessing
-              ? 'border-border/60 bg-muted/20 hover:bg-muted/25'
-              : !isSelected && sessionView.isActive
-                ? 'border-green-500/30 bg-green-50/5 hover:bg-green-50/10 dark:bg-green-900/5 dark:hover:bg-green-900/10'
+            isSelected
+              ? 'bg-accent text-accent-foreground hover:bg-accent'
+              : isProcessing
+                ? 'bg-muted/40 hover:bg-muted/60'
                 : 'hover:bg-accent/50',
-            isChecked && 'border-primary/40 bg-primary/10',
+            isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
           // native right-click menu use the href to open a new tab/window.
