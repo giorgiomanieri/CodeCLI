@@ -213,7 +213,7 @@ test('the fork resumes the session read-only with every measured option', { time
   assert.deepEqual(options.allowedTools, ['Read', 'Grep', 'Glob']);
   assert.equal(options.permissionMode, 'dontAsk');
   assert.deepEqual(options.settingSources, []);
-  assert.equal(options.env?.CLOUDCLI_SDK_RUN, '1', 'the CloudCLI hook stands aside in side questions');
+  assert.equal(options.env?.CODECLI_SDK_RUN, '1', 'the CodeCLI hook stands aside in side questions');
   assert.equal(options.env?.PATH ?? options.env?.Path, process.env.PATH ?? process.env.Path, 'the host env is still forwarded');
   assert.equal(options.maxTurns, 4);
   assert.equal(options.includePartialMessages, true);

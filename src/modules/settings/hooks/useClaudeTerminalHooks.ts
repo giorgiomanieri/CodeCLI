@@ -14,7 +14,7 @@ async function readResult(response: Response): Promise<HooksResult> {
 }
 
 /**
- * Tracks whether the CloudCLI hooks are installed in Claude Code's settings.json
+ * Tracks whether the CodeCLI hooks are installed in Claude Code's settings.json
  * and installs or removes them. `busy` is true while loading or while a request runs.
  */
 export function useClaudeTerminalHooks() {

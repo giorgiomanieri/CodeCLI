@@ -1,8 +1,9 @@
 // Load environment variables from .env before other imports execute.
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+
+import { appDataDir, legacyAppDataDir } from './shared/app-identity.js';
 
 // This bootstrap cannot import shared/utils.ts: that module reads environment
 // defaults during evaluation, before this file has loaded `.env`.
@@ -40,8 +41,17 @@ try {
 
 // Keep the default database in a stable user-level location so rebuilding dist-server
 // never changes where the backend stores auth.db when DATABASE_PATH is not set explicitly.
-const DEFAULT_DATABASE_PATH = path.join(os.homedir(), '.cloudcli', 'auth.db');
+const DEFAULT_DATABASE_PATH = path.join(appDataDir(), 'auth.db');
 
 if (!process.env.DATABASE_PATH) {
   process.env.DATABASE_PATH = DEFAULT_DATABASE_PATH;
+  // First start of CodeCLI on a machine that has CloudCLI: the desktop app offers
+  // the import in a dialog, the plain server only says how to do it.
+  if (!fs.existsSync(appDataDir()) && fs.existsSync(path.join(legacyAppDataDir(), 'auth.db'))) {
+    console.log(
+      `[INFO] Found CloudCLI data in ${legacyAppDataDir()}. CodeCLI keeps its own data in ${appDataDir()}: `
+      + `to bring over login and settings, stop CodeCLI and copy ${path.join(legacyAppDataDir(), 'auth.db')} `
+      + `to ${DEFAULT_DATABASE_PATH} (copy it, CloudCLI still uses the original).`,
+    );
+  }
 }

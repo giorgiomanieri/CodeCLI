@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { buildAppQuitMenuItem, buildTrayMenuTemplate } from '../trayMenu.js';
 
 const baseState = {
-  lanUrl: 'http://192.168.1.10:3001',
+  lanUrl: 'http://192.168.1.10:3011',
   owned: true,
   serverStatus: 'ok',
   openAtLogin: false,
@@ -102,8 +102,8 @@ describe('buildTrayMenuTemplate', () => {
 describe('buildAppQuitMenuItem', () => {
   it('quitsThroughTheSameConfirmedPathAsTheTray', () => {
     const calls = [];
-    const item = buildAppQuitMenuItem('CloudCLI', () => calls.push('quit'));
-    assert.equal(item.label, 'Esci da CloudCLI');
+    const item = buildAppQuitMenuItem('CodeCLI', () => calls.push('quit'));
+    assert.equal(item.label, 'Esci da CodeCLI');
     assert.equal(item.role, undefined, "role 'quit' would end the app without asking");
     assert.equal(item.accelerator, 'CmdOrCtrl+Q');
     item.click();

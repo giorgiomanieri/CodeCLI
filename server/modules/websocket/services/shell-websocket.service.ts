@@ -7,6 +7,7 @@ import pty, { type IPty } from 'node-pty';
 import { WebSocket, type RawData } from 'ws';
 
 import { resolveCodexCommandLine } from '@/modules/providers/index.js';
+import { appDataDir } from '@/shared/app-identity.js';
 import { parseIncomingJsonObject, stripAnsiSequences } from '@/shared/utils.js';
 
 import { createTuiDialogTracker, type TuiDialogTracker } from './tui-dialog.js';
@@ -185,7 +186,7 @@ type ShellWebSocketDependencies = {
  * the app does not know: after `/clear`, or when a resume fell back to a new
  * session.
  */
-const APP_SESSION_ID_ENV = 'CLOUDCLI_APP_SESSION_ID';
+const APP_SESSION_ID_ENV = 'CODECLI_APP_SESSION_ID';
 
 // `claude --session-id` takes only a UUID; any other stored id is resumed.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -508,7 +509,7 @@ let hasLoggedThemeSettingsFileError = false;
 /**
  * Returns a settings file that holds only `{"theme": theme}`, writing it when
  * it is missing or differs. It lives in the app's own data folder
- * (`~/.cloudcli`, like the chat assets); the user's Claude config is never
+ * (`~/.codecli`, like the chat assets); the user's Claude config is never
  * written. The write goes through a temp file and a rename, so a CLI starting
  * at the same time never reads half a file. Returns null, and logs once, when
  * the file cannot be written (a read-only home, say): the launch then simply
@@ -518,7 +519,7 @@ function ensureClaudeThemeSettingsFile(theme: string): string | null {
   const contents = `${JSON.stringify({ theme })}\n`;
   let tempPath: string | null = null;
   try {
-    const filePath = path.join(os.homedir(), '.cloudcli', `claude-shell-theme-${theme}.json`);
+    const filePath = path.join(appDataDir(), `claude-shell-theme-${theme}.json`);
     // Anything but the expected regular file is replaced; the rename never
     // opens what it replaces.
     if (readRegularConfigFile(filePath) !== contents) {

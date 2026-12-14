@@ -5,7 +5,7 @@ import path from 'node:path';
 import { findApplicationRoot, getModuleDirectory, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
 
 /** Substring that identifies the hook entries this app wrote. */
-export const HOOK_MARKER = 'cloudcli-claude-hook';
+export const HOOK_MARKER = 'codecli-claude-hook';
 
 // The tool-activity events only report which tool runs to the chat's status
 // line: `async` lets Claude Code run them in the background, so they never
@@ -108,7 +108,7 @@ async function readSettings(settingsPath: string): Promise<{ settings: JsonObjec
 
 async function writeSettings(settingsPath: string, settings: JsonObject, existed: boolean): Promise<void> {
   await mkdir(path.dirname(settingsPath), { recursive: true });
-  const backupPath = `${settingsPath}.cloudcli-bak`;
+  const backupPath = `${settingsPath}.codecli-bak`;
   if (existed) {
     // First modification only: copyFile with COPYFILE_EXCL fails when the backup already exists.
     await copyFile(settingsPath, backupPath, 1).catch((error) => {
@@ -117,7 +117,7 @@ async function writeSettings(settingsPath: string, settings: JsonObject, existed
       }
     });
   }
-  const tempPath = `${settingsPath}.cloudcli-tmp-${process.pid}`;
+  const tempPath = `${settingsPath}.codecli-tmp-${process.pid}`;
   try {
     await writeFile(tempPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
     await rename(tempPath, settingsPath);
@@ -158,7 +158,7 @@ export async function installHooks(
 }
 
 /**
- * Run at server start: an installation made by an older CloudCLI has our
+ * Run at server start: an installation made by an older CodeCLI has our
  * entries for some events but not for the ones added since (the tool-activity
  * hooks). Reinstalling gives it every event. Nothing is written when the hooks
  * are complete, were never installed or were removed, or the file is not

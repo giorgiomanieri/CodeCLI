@@ -32,10 +32,16 @@ async function runCliBootstrapFixture(isPlatform: boolean): Promise<BootstrapRes
 
   try {
     await mkdir(fixtureCliDirectory, { recursive: true });
+    await mkdir(path.join(fixtureServerDirectory, 'shared'), { recursive: true });
     await Promise.all([
       copyFile(
         path.join(applicationRoot, 'server', 'load-env.ts'),
         path.join(fixtureServerDirectory, 'load-env.ts'),
+      ),
+      // load-env.ts reads the data folder from it.
+      copyFile(
+        path.join(applicationRoot, 'server', 'shared', 'app-identity.ts'),
+        path.join(fixtureServerDirectory, 'shared', 'app-identity.ts'),
       ),
       copyFile(
         path.join(applicationRoot, 'server', 'modules', 'cli', 'cli.ts'),

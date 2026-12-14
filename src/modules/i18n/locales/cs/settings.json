@@ -150,7 +150,7 @@
       "title": "Webhook",
       "description": "Odesílá události běhů na váš vlastní HTTP endpoint (například n8n, Home Assistant nebo chatový relay), i když není otevřený žádný prohlížeč.",
       "urlLabel": "Cílová URL",
-      "urlPlaceholder": "https://example.com/hooks/cloudcli",
+      "urlPlaceholder": "https://example.com/hooks/codecli",
       "allowHttp": "Povolit nešifrované HTTP (jen pro tento počítač nebo vaši místní síť)",
       "enabled": "Zapnuto",
       "save": "Uložit",
@@ -435,7 +435,7 @@
       "versionUnavailable": "Verzi se nepodařilo zjistit",
       "updateAvailable": "K dispozici je aktualizace: v{{version}}",
       "upToDate": "Aktuální",
-      "bundled": "Dodává se s CloudCLI a aktualizuje se spolu s ním.",
+      "bundled": "Dodává se s CodeCLI a aktualizuje se spolu s ním.",
       "platform": "Spravováno hostingovou platformou.",
       "updateTo": "Aktualizovat na v{{version}}",
       "runUpdater": "Spustit aktualizaci",
@@ -601,7 +601,7 @@
     },
     "managed": {
       "badge": "Spravováno",
-      "hint": "Spravuje CloudCLI."
+      "hint": "Spravuje CodeCLI."
     },
     "help": {
       "title": "O MCP pro Codex",
@@ -658,7 +658,7 @@
     "prismCloudCLI": {
       "name": "PRISM CloudCLI",
       "badge": "neoficiální",
-      "description": "Analýza relací Claude Code přímo v CloudCLI. Zjistěte, proč vaše relace spalují tokeny, aniž byste opustili prohlížeč.",
+      "description": "Analýza relací Claude Code přímo v CodeCLI. Zjistěte, proč vaše relace spalují tokeny, aniž byste opustili prohlížeč.",
       "install": "Instalovat"
     },
     "sessionManagerPlugin": {

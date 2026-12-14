@@ -189,7 +189,7 @@
       "title": "Webhook",
       "description": "Send run events to your own HTTP endpoint (for example n8n, Home Assistant or a chat relay), even while no browser is open.",
       "urlLabel": "Destination URL",
-      "urlPlaceholder": "https://example.com/hooks/cloudcli",
+      "urlPlaceholder": "https://example.com/hooks/codecli",
       "allowHttp": "Allow plain HTTP (unencrypted; only for this machine or your local network)",
       "enabled": "Enabled",
       "save": "Save",
@@ -515,7 +515,7 @@
       "versionUnavailable": "Could not read the version",
       "updateAvailable": "Update available: v{{version}}",
       "upToDate": "Up to date",
-      "bundled": "Ships with CloudCLI and is updated together with it.",
+      "bundled": "Ships with CodeCLI and is updated together with it.",
       "platform": "Managed by the hosting platform.",
       "updateTo": "Update to v{{version}}",
       "runUpdater": "Run updater",
@@ -688,7 +688,7 @@
     },
     "managed": {
       "badge": "Managed",
-      "hint": "Managed by CloudCLI."
+      "hint": "Managed by CodeCLI."
     },
     "help": {
       "title": "About Codex MCP",
@@ -745,7 +745,7 @@
     "prismCloudCLI": {
       "name": "PRISM CloudCLI",
       "badge": "unofficial",
-      "description": "Session intelligence for Claude Code, inside CloudCLI. See why your sessions are burning tokens without leaving the browser.",
+      "description": "Session intelligence for Claude Code, inside CodeCLI. See why your sessions are burning tokens without leaving the browser.",
       "install": "Install"
     },
     "sessionManagerPlugin": {

@@ -6,10 +6,10 @@ import test from 'node:test';
 
 import { getHookStatus, installHooks, uninstallHooks, upgradeInstalledHooks } from '../claude-hooks.installer.js';
 
-const MARKER = 'cloudcli-claude-hook';
+const MARKER = 'codecli-claude-hook';
 
 async function withTemp(run: (settingsPath: string) => Promise<void>) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'cloudcli-hooks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'codecli-hooks-'));
   try {
     await run(path.join(dir, 'settings.json'));
   } finally {
@@ -68,7 +68,7 @@ test('claude-hooks installer: installing twice does not duplicate entries', asyn
 
 test('claude-hooks installer: the backup is created only the first time, from the original file', async () => {
   await withTemp(async (settingsPath) => {
-    const backup = settingsPath + '.cloudcli-bak';
+    const backup = settingsPath + '.codecli-bak';
     await writeFile(settingsPath, '{"model":"opus"}');
     await installHooks(settingsPath);
     assert.equal(await readFile(backup, 'utf8'), '{"model":"opus"}');
@@ -77,7 +77,7 @@ test('claude-hooks installer: the backup is created only the first time, from th
   });
   await withTemp(async (settingsPath) => {
     await installHooks(settingsPath);
-    assert.equal(await exists(settingsPath + '.cloudcli-bak'), false);
+    assert.equal(await exists(settingsPath + '.codecli-bak'), false);
   });
 });
 
@@ -114,7 +114,7 @@ test('claude-hooks installer: invalid JSON is refused and the file is left uncha
     await assert.rejects(() => installHooks(settingsPath), /not valid JSON/i);
     await assert.rejects(() => uninstallHooks(settingsPath), /not valid JSON/i);
     assert.equal(await readFile(settingsPath, 'utf8'), bad);
-    assert.equal(await exists(settingsPath + '.cloudcli-bak'), false);
+    assert.equal(await exists(settingsPath + '.codecli-bak'), false);
   });
 });
 
@@ -151,7 +151,7 @@ test('claude-hooks installer: upgrade adds the new events to an older installati
     const other = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
     await installHooks(settingsPath);
     const json = await readJson(settingsPath);
-    // What an older CloudCLI wrote: Notification and PermissionRequest only, beside a hook of the user's.
+    // What an older CodeCLI wrote: Notification and PermissionRequest only, beside a hook of the user's.
     for (const event of TOOL_ACTIVITY_EVENTS) delete json.hooks[event];
     json.hooks.PreToolUse = [other];
     await writeFile(settingsPath, JSON.stringify(json));
@@ -166,7 +166,7 @@ test('claude-hooks installer: upgrade adds the new events to an older installati
   });
 });
 
-test('claude-hooks installer: upgrade never installs where the user has no CloudCLI hooks', async () => {
+test('claude-hooks installer: upgrade never installs where the user has no CodeCLI hooks', async () => {
   await withTemp(async (settingsPath) => {
     assert.equal(await upgradeInstalledHooks(settingsPath), false);
     assert.equal(await exists(settingsPath), false);
@@ -220,5 +220,34 @@ test('claude-hooks installer: upgrade adds SessionStart to an installation made 
     const upgraded = await readJson(settingsPath);
     assert.equal(upgraded.hooks.SessionStart.length, 1);
     assert.ok(upgraded.hooks.SessionStart[0].hooks[0].command.includes(MARKER));
+  });
+});
+
+test('claude-hooks installer: CloudCLI\'s hook entries are never counted, changed or removed', async () => {
+  await withTemp(async (settingsPath) => {
+    const events = ['Notification', 'PermissionRequest', 'PreToolUse', 'PostToolUse', 'Stop', 'SessionStart'];
+    const cloudcli = (event: string) => ({
+      matcher: '*',
+      hooks: [{ type: 'command', command: `"node" "C:\\CloudCLI\\hook-cli.js" cloudcli-claude-hook`, timeout: event === 'PermissionRequest' ? 600 : 10 }],
+    });
+    const original = { hooks: Object.fromEntries(events.map((event) => [event, [cloudcli(event)]])) };
+    await writeFile(settingsPath, JSON.stringify(original));
+
+    // Only CloudCLI's hooks: CodeCLI's are not installed, and the upgrade at start writes nothing.
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: false });
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
+    assert.deepEqual(await readJson(settingsPath), original);
+
+    await installHooks(settingsPath);
+    const installed = await readJson(settingsPath);
+    for (const event of events) {
+      assert.deepEqual(installed.hooks[event][0], cloudcli(event), event);
+      assert.equal(installed.hooks[event].length, 2, event);
+      assert.ok(installed.hooks[event][1].hooks[0].command.includes(MARKER), event);
+    }
+    assert.equal(await upgradeInstalledHooks(settingsPath), false);
+
+    await uninstallHooks(settingsPath);
+    assert.deepEqual(await readJson(settingsPath), original);
   });
 });

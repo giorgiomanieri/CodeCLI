@@ -4,7 +4,7 @@ import { getHookStatus, installHooks, uninstallHooks } from './claude-hooks.inst
 
 /**
  * `/api/claude-hooks-settings`: lets the signed-in user check, install and
- * remove the CloudCLI hook entries in Claude Code's `settings.json`. Mounted
+ * remove the CodeCLI hook entries in Claude Code's `settings.json`. Mounted
  * behind `authenticateToken`.
  */
 export function createClaudeHooksSettingsRouter(deps: { settingsPath?: string } = {}) {

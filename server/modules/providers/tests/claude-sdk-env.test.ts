@@ -19,9 +19,12 @@ test('SDK sessions are labeled claudecodeui, and a host value wins', () => {
 });
 
 // The user's global Claude Code hooks also load in these runs (settingSources
-// has 'user'); the marker makes the CloudCLI hook stand aside so the run's own
+// has 'user'); the marker makes the CodeCLI hook stand aside so the run's own
 // canUseTool answers.
-test('SDK chat runs carry the CLOUDCLI_SDK_RUN marker, and a host value cannot clear it', () => {
+test('SDK chat runs carry the CODECLI_SDK_RUN marker (and CloudCLI\'s), and a host value cannot clear it', () => {
+  assert.equal(buildClaudeSdkEnv({}).CODECLI_SDK_RUN, '1');
+  assert.equal(buildClaudeSdkEnv({ CODECLI_SDK_RUN: '' }).CODECLI_SDK_RUN, '1');
+  assert.equal(mapCliOptionsToSDK({}).env.CODECLI_SDK_RUN, '1');
   assert.equal(buildClaudeSdkEnv({}).CLOUDCLI_SDK_RUN, '1');
   assert.equal(buildClaudeSdkEnv({ CLOUDCLI_SDK_RUN: '' }).CLOUDCLI_SDK_RUN, '1');
   assert.equal(mapCliOptionsToSDK({}).env.CLOUDCLI_SDK_RUN, '1');

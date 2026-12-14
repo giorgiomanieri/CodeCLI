@@ -157,14 +157,21 @@ export function resolveClaudeCodeExecutablePath(
 }
 
 /**
- * Set in the env of every Claude Code process CloudCLI starts through the SDK
+ * Set in the env of every Claude Code process CodeCLI starts through the SDK
  * (chat runs, side questions). The user's global hooks load there too, and the
- * CloudCLI hook (hook-cli.ts) must stand aside so the run's own canUseTool
+ * CodeCLI hook (hook-cli.ts) must stand aside so the run's own canUseTool
  * answers its permission requests.
  */
-export const CLOUDCLI_SDK_RUN_ENV = 'CLOUDCLI_SDK_RUN';
+export const SDK_RUN_ENV = 'CODECLI_SDK_RUN';
+/** CloudCLI's marker: set as well, so CloudCLI's hooks, if installed, stand aside too. */
+export const LEGACY_SDK_RUN_ENV = 'CLOUDCLI_SDK_RUN';
 
-/** `env` with the CloudCLI SDK-run marker set; a host value cannot clear it. */
-export function withCloudcliSdkRunMarker(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...env, [CLOUDCLI_SDK_RUN_ENV]: '1' };
+/** `env` with the SDK-run markers set; a host value cannot clear them. */
+export function withSdkRunMarker(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, [SDK_RUN_ENV]: '1', [LEGACY_SDK_RUN_ENV]: '1' };
+}
+
+/** True inside an SDK run started by CodeCLI or by CloudCLI. */
+export function isSdkRun(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env[SDK_RUN_ENV] || env[LEGACY_SDK_RUN_ENV]);
 }

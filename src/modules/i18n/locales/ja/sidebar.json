@@ -26,7 +26,7 @@
     "runClaudeCli": "プロジェクトディレクトリでClaude CLIを実行して始めましょう"
   },
   "app": {
-    "title": "CloudCLI",
+    "title": "CodeCLI",
     "subtitle": "AIコーディングアシスタント"
   },
   "sessions": {

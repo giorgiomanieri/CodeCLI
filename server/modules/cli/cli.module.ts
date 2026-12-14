@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import spawn from 'cross-spawn';
 
+import { appDataDir } from '@/shared/app-identity.js';
 import type { CliApplication, CliPackageMetadata } from '@/shared/types.js';
 import { findApplicationRoot, getModuleDirectory } from '@/shared/utils.js';
 
@@ -62,7 +63,7 @@ export function createCliApplication(): CliApplication {
 
   return createCliService({
     applicationRoot,
-    defaultDatabasePath: path.join(homeDirectory, '.cloudcli', 'auth.db'),
+    defaultDatabasePath: path.join(appDataDir(homeDirectory), 'auth.db'),
     homeDirectory,
     packageMetadata,
     environment: process.env,

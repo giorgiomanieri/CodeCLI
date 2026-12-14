@@ -529,7 +529,7 @@ export const api = {
     execute: (payload: unknown) => post('/api/commands/execute', payload),
   },
 
-  // Chat attachments, stored globally under ~/.cloudcli/assets
+  // Chat attachments, stored globally under ~/.codecli/assets
   assets: {
     uploadFiles: (formData: FormData, requestId?: string) =>
       authenticatedFetch('/api/assets/files', {
@@ -661,7 +661,7 @@ export const api = {
     installRuntime: () => post('/api/browser-use/runtime/install'),
   },
 
-  // The CloudCLI hook entries in Claude Code's settings.json (terminal permission alerts).
+  // The CodeCLI hook entries in Claude Code's settings.json (terminal permission alerts).
   claudeHooks: {
     status: () => get('/api/claude-hooks-settings'),
     install: () => post('/api/claude-hooks-settings/install'),
@@ -690,7 +690,7 @@ export const api = {
 
 /**
  * Builds a URL against the user's own OpenAI-compatible voice endpoint. Private to the
- * voice helpers below, which bypass the CloudCLI proxy when a base URL is configured.
+ * voice helpers below, which bypass the CodeCLI proxy when a base URL is configured.
  */
 function voiceDirectUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/$/, '')}${path}`;
@@ -706,7 +706,7 @@ export function voiceConfigSignature(): string {
 
 /**
  * Transcribes recorded audio, posting directly to the user's configured OpenAI-compatible
- * endpoint when one is set and otherwise going through the CloudCLI voice proxy.
+ * endpoint when one is set and otherwise going through the CodeCLI voice proxy.
  */
 export function transcribeVoice(blob: Blob, filename: string): Promise<Response> {
   const config = readVoiceConfig();
@@ -728,7 +728,7 @@ export function transcribeVoice(blob: Blob, filename: string): Promise<Response>
 
 /**
  * Synthesizes speech for the given text, using the user's configured OpenAI-compatible
- * endpoint when one is set and otherwise the CloudCLI voice proxy.
+ * endpoint when one is set and otherwise the CodeCLI voice proxy.
  */
 export function synthesizeVoice(text: string, signal: AbortSignal): Promise<Response> {
   const config = readVoiceConfig();

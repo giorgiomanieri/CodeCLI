@@ -1,6 +1,6 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 
-import { resolveClaudeCodeExecutablePath, withCloudcliSdkRunMarker } from '@/shared/claude-cli-path.js';
+import { resolveClaudeCodeExecutablePath, withSdkRunMarker } from '@/shared/claude-cli-path.js';
 import { errorMessage, SIDE_QUESTION_ANSWER_SEPARATOR } from '@/shared/utils.js';
 import type {
   AnyRecord,
@@ -127,7 +127,7 @@ async function runSideQuestionQuery(
     abortController,
     pathToClaudeCodeExecutable: resolveClaudeCodeExecutablePath(process.env.CLAUDE_CLI_PATH),
     // The SDK replaces process.env with options.env, so the host env goes along.
-    env: withCloudcliSdkRunMarker(process.env),
+    env: withSdkRunMarker(process.env),
     systemPrompt: { type: 'preset', preset: 'claude_code', append: SIDE_QUESTION_SYSTEM_PROMPT_APPEND },
   };
 

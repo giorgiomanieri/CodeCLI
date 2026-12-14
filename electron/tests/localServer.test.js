@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { LocalServerController } from '../localServer.js';
 
-const HEALTHY = { ok: true, json: { status: 'ok', installMode: 'bundled' } };
+const HEALTHY = { ok: true, json: { status: 'ok', app: 'codecli', installMode: 'bundled' } };
 const DOWN = { ok: false, json: null };
 
 async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} } = {}) {
@@ -138,9 +138,9 @@ test('manualServerIsNotOwned', async (t) => {
 });
 
 test('foreignProcessOnPortIsSkipped', async (t) => {
-  // Something answers /health on 3001 but it is not CloudCLI (no installMode).
+  // Something answers /health on 3011 but it is not CodeCLI (no installMode).
   const { state, controller } = await makeHarness(t, {
-    healthy: { 3001: { ok: true, json: { status: 'ok' } } },
+    healthy: { 3011: { ok: true, json: { status: 'ok' } } },
   });
 
   const url = await controller.ensureLocalServer();
@@ -148,6 +148,19 @@ test('foreignProcessOnPortIsSkipped', async (t) => {
   assert.equal(state.spawns.length, 1);
   assert.equal(state.spawns[0].options.env.SERVER_PORT, '4777');
   assert.equal(state.spawns[0].options.env.HOST, '0.0.0.0');
+  assert.equal(url, 'http://localhost:4777');
+  assert.equal(controller.isOwnedServer(), true);
+});
+
+test('cloudCliServerOnPortIsNotAdopted', async (t) => {
+  // CloudCLI answers /health like CodeCLI did before the rename (installMode, no app): never adopt it.
+  const { state, controller } = await makeHarness(t, {
+    healthy: { 3011: { ok: true, json: { status: 'ok', installMode: 'npm' } } },
+  });
+
+  const url = await controller.ensureLocalServer();
+
+  assert.equal(state.spawns.length, 1);
   assert.equal(url, 'http://localhost:4777');
   assert.equal(controller.isOwnedServer(), true);
 });
@@ -162,12 +175,12 @@ test('restartOwnedServerRespawns', async (t) => {
 
   assert.equal(state.spawns.length, 2);
   assert.equal(state.alive.has(first.pid), false);
-  assert.equal(url, 'http://localhost:3001');
+  assert.equal(url, 'http://localhost:3011');
   assert.equal(controller.getLocalServerUrl(), url);
   assert.equal(controller.isOwnedServer(), true);
   const record = JSON.parse(await fs.readFile(ownedServerPath, 'utf8'));
   assert.equal(record.pid, state.spawns[1].child.pid);
-  assert.equal(record.port, 3001);
+  assert.equal(record.port, 3011);
 });
 
 test('restartOwnedServerStopsAdoptedProcess', async (t) => {
@@ -276,7 +289,7 @@ test('restartAfterTheChildDiedStartsANewOne', async (t) => {
   const url = await controller.restartOwnedServer();
 
   assert.equal(state.spawns.length, 2);
-  assert.equal(url, 'http://localhost:3001');
+  assert.equal(url, 'http://localhost:3011');
 });
 
 test('aServerThatExitsAtLaunchFailsAtOnceAndCanBeRetried', async (t) => {
@@ -300,7 +313,7 @@ test('aServerThatExitsAtLaunchFailsAtOnceAndCanBeRetried', async (t) => {
 
   crash = false;
   const url = await controller.ensureLocalServer();
-  assert.equal(url, 'http://localhost:3001');
+  assert.equal(url, 'http://localhost:3011');
 });
 
 test('anUnhealthyAdoptedServerThatOutlivesTheStopIsKilledHarderAndNeverRunsBesideANewOne', async (t) => {
@@ -372,7 +385,7 @@ test('aReusedPidWithAnotherStartTimeIsNeverKilled', async (t) => {
   assert.deepEqual(state.killed, [], 'a process that is not our server is never killed');
   assert.equal(state.alive.has(1234), true);
   assert.equal(state.spawns.length, 1);
-  assert.equal(url, 'http://localhost:3001');
+  assert.equal(url, 'http://localhost:3011');
   const record = JSON.parse(await fs.readFile(ownedServerPath, 'utf8'));
   assert.equal(record.pid, state.spawns[0].child.pid);
 });
@@ -574,5 +587,5 @@ test('canConnectToServerPortTriesATcpConnection', async (t) => {
   assert.equal(await controller.canConnectToServerPort(), false, 'no port yet');
   await controller.ensureLocalServer();
   assert.equal(await controller.canConnectToServerPort(), true);
-  assert.deepEqual(seen, [['127.0.0.1', 3001]]);
+  assert.deepEqual(seen, [['127.0.0.1', 3011]]);
 });

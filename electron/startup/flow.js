@@ -48,13 +48,23 @@ function errorMessage(error) {
  * @param {(url: string, options?: {reload?: boolean}) => Promise<void>|void} deps.showUrl
  * @param {(error: {message: string, logs: string[]}) => Promise<void>|void} deps.showError
  * @param {(handlers: {onState: Function}) => {start(): void}} deps.createSupervisor
+ * @param {() => Promise<unknown>} [deps.prepareData] prima del server: al primo avvio chiede se
+ *   importare i dati di CloudCLI (legacyImport.js). Un suo errore non ferma l'avvio.
  * @returns {Promise<{ok: boolean, supervisor?: object}>}
  */
-export async function runStartup({ localServer, showUrl, showError, createSupervisor }) {
+export async function runStartup({ localServer, showUrl, showError, createSupervisor, prepareData }) {
   const fail = (message) => showError({
     message,
     logs: localServer.getStartupLogs().slice(-ERROR_LOG_LINES),
   });
+
+  if (prepareData) {
+    try {
+      await prepareData();
+    } catch (error) {
+      console.error('[Startup] importazione dei dati di CloudCLI non riuscita:', errorMessage(error));
+    }
+  }
 
   let url;
   try {

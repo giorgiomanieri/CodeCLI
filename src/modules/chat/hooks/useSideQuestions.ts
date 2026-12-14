@@ -167,7 +167,7 @@ export function useSideQuestions(sessionId: string | null): SideQuestion[] {
 
 /**
  * A `crypto.randomUUID` id, or `local_<timestamp>_<random>` when it is
- * missing — browsers only expose it on HTTPS or localhost, and CloudCLI is
+ * missing — browsers only expose it on HTTPS or localhost, and CodeCLI is
  * reached over plain `http://` on the tailnet and LANs. Either form matches
  * the server's `[A-Za-z0-9_-]{1,100}`.
  */

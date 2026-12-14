@@ -104,7 +104,7 @@
     "openInEditor": "Open in Editor"
   },
   "mainContent": {
-    "loading": "Loading CloudCLI",
+    "loading": "Loading CodeCLI",
     "pathCopied": "Path copied",
     "pathFallback": "Path: {{path}}",
     "settingUpWorkspace": "Setting up your workspace...",

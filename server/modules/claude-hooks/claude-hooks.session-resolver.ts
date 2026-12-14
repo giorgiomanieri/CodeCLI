@@ -37,7 +37,7 @@ export type AppSessionResolver = {
  * Maps the session id Claude Code puts in hook input to the app's session.
  *
  * A known id wins. An unknown one carrying `appSessionId` (the id the app gave
- * the terminal, CLOUDCLI_APP_SESSION_ID) is mapped only when the app expects
+ * the terminal, CODECLI_APP_SESSION_ID) is mapped only when the app expects
  * that session's Claude to change id: the fallback of a failed `--resume`
  * (exactly the id it was launched with, until a hook from the known id shows
  * the resume worked), or, after a `/clear` (SessionEnd reason clear from the

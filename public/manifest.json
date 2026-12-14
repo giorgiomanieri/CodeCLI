@@ -1,7 +1,7 @@
 {
-  "name": "CloudCLI UI",
-  "short_name": "CloudCLI UI",
-  "description": "CloudCLI UI web application",
+  "name": "CodeCLI",
+  "short_name": "CodeCLI",
+  "description": "CodeCLI web application",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -40,7 +40,7 @@ type CliUpdateCommand = {
 };
 
 type CliUpdater = {
-  /** The updater, or undefined when chats run a binary that ships inside CloudCLI's dependencies. */
+  /** The updater, or undefined when chats run a binary that ships inside CodeCLI's dependencies. */
   resolveUpdate: () => CliUpdateCommand | undefined;
   /** The npm package whose `latest` dist-tag is the newest release, or null when the CLI is not on npm. */
   npmPackage: string | null;
@@ -66,9 +66,9 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
   },
   codex: {
     // The user's own Codex runs `codex update`, which knows its installer
-    // (standalone script, npm, bun, pnpm or Homebrew), also while CloudCLI
+    // (standalone script, npm, bun, pnpm or Homebrew), also while CodeCLI
     // still runs the bundled copy because that one is newer. With no Codex of
-    // the user's own, npm installs one, and CloudCLI runs it from then on: it
+    // the user's own, npm installs one, and CodeCLI runs it from then on: it
     // is the newest (see codex-cli.ts).
     resolveUpdate: () => {
       const userCodex = findUserCodexCli();
@@ -84,8 +84,8 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
     npmPackage: '@openai/codex',
     explainRun: (update, exitCode) => (
       update === CODEX_NPM_INSTALL && exitCode === 0 && !findUserCodexCli()
-        ? 'npm finished, but its codex command is not on the PATH CloudCLI started with, so CloudCLI still runs its bundled Codex. '
-          + 'Add the bin folder of `npm prefix -g` to that PATH and restart CloudCLI.'
+        ? 'npm finished, but its codex command is not on the PATH CodeCLI started with, so CodeCLI still runs its bundled Codex. '
+          + 'Add the bin folder of `npm prefix -g` to that PATH and restart CodeCLI.'
         : null
     ),
   },
@@ -100,7 +100,7 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
   },
 };
 
-/** Why the settings page offers no update: the CLI ships with CloudCLI, or the hosting platform manages the CLIs. */
+/** Why the settings page offers no update: the CLI ships with CodeCLI, or the hosting platform manages the CLIs. */
 type CliUpdateUnavailableReason = 'bundled' | 'platform';
 
 /** Why an update run went wrong, as read from its exit code and output. */
@@ -466,7 +466,7 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
       const provider = dependencies.resolveProvider(providerName);
       const update = resolveUpdateCommand(provider.id);
       if (!update) {
-        throw new AppError(`${getProviderLabel(provider.id)} ships with CloudCLI and is updated together with it.`, {
+        throw new AppError(`${getProviderLabel(provider.id)} ships with CodeCLI and is updated together with it.`, {
           code: 'PROVIDER_CLI_UPDATE_UNAVAILABLE',
           statusCode: 400,
         });

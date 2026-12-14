@@ -6,9 +6,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
+import { appDataDir, appEnvKeys, DEFAULT_PORT, readAppEnv } from './appIdentity.js';
 import { ServerInstaller } from './serverInstaller.js';
 
-const DEFAULT_PORT = 3001;
 const HOST = '127.0.0.1';
 const DISPLAY_HOST = 'localhost';
 const HEALTH_TIMEOUT_MS = 1000;
@@ -17,25 +17,26 @@ const HEALTH_TIMEOUT_MS = 1000;
 const HEALTH_RETRY_DELAYS_MS = [250, 500, 1000, 2000];
 const SERVER_START_TIMEOUT_MS = 30000;
 const MAX_STARTUP_LOG_LINES = 300;
-const CLOUDCLI_DIR = path.join(os.homedir(), '.cloudcli');
-const SERVER_MARKER_PATH = path.join(CLOUDCLI_DIR, 'local-server.json');
-const OWNED_SERVER_PATH = path.join(CLOUDCLI_DIR, 'desktop-owned-server.json');
+const APP_DATA_DIR = appDataDir();
+const SERVER_MARKER_PATH = path.join(APP_DATA_DIR, 'local-server.json');
+const OWNED_SERVER_PATH = path.join(APP_DATA_DIR, 'desktop-owned-server.json');
 // The server writes its output here, never into pipes: a pipe closes with the app (quit with the
 // server kept on, or a crash) and the next log line would end the server and every terminal.
-const SERVER_LOG_PATH = path.join(CLOUDCLI_DIR, 'desktop-server.log');
+const SERVER_LOG_PATH = path.join(APP_DATA_DIR, 'desktop-server.log');
 const LOG_FOLLOW_INTERVAL_MS = 250;
 const LOG_READ_MAX_BYTES = 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 2000;
 const BIND_HOST = '0.0.0.0';
 const STOP_TIMEOUT_MS = 3000;
+// CODECLI_* first, CLOUDCLI_* as a fallback for the old names.
 const LOCAL_SERVER_URL_ENV_KEYS = [
-  'CLOUDCLI_DESKTOP_LOCAL_SERVER_URL',
-  'CLOUDCLI_LOCAL_SERVER_URL',
+  ...appEnvKeys('DESKTOP_LOCAL_SERVER_URL'),
+  ...appEnvKeys('LOCAL_SERVER_URL'),
   'ELECTRON_LOCAL_SERVER_URL',
 ];
 const LOCAL_SERVER_PORT_ENV_KEYS = [
-  'CLOUDCLI_DESKTOP_LOCAL_SERVER_PORT',
-  'CLOUDCLI_SERVER_PORT',
+  ...appEnvKeys('DESKTOP_LOCAL_SERVER_PORT'),
+  ...appEnvKeys('SERVER_PORT'),
   'SERVER_PORT',
   'PORT',
 ];
@@ -69,11 +70,13 @@ function requestJson(url, timeoutMs = HEALTH_TIMEOUT_MS) {
   });
 }
 
-async function isCloudCliServer(baseUrl, request = requestJson) {
+async function isCodeCliServer(baseUrl, request = requestJson) {
   const response = await request(`${baseUrl}/health`);
   return response.ok
     && response.json?.status === 'ok'
-    && typeof response.json?.installMode === 'string';
+    && typeof response.json?.installMode === 'string'
+    // A CloudCLI server answers the same /health without this: never adopt it.
+    && response.json?.app === 'codecli';
 }
 
 function isPortAvailable(port, host = HOST) {
@@ -310,11 +313,11 @@ async function getExistingServerCandidateUrls(defaultUrl, markerPath) {
   return urls;
 }
 
-async function waitForCloudCliServer(baseUrl, timeoutMs, request, hasGivenUp = () => false) {
+async function waitForCodeCliServer(baseUrl, timeoutMs, request, hasGivenUp = () => false) {
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < timeoutMs) {
-    if (await isCloudCliServer(baseUrl, request)) {
+    if (await isCodeCliServer(baseUrl, request)) {
       return true;
     }
     if (hasGivenUp()) {
@@ -408,7 +411,7 @@ export class LocalServerController {
   getPendingTarget() {
     return {
       kind: 'local',
-      name: 'Local CloudCLI',
+      name: 'Local CodeCLI',
       url: this.localServerUrl || `http://${DISPLAY_HOST}:${this.localServerPort || DEFAULT_PORT}`,
     };
   }
@@ -472,7 +475,7 @@ export class LocalServerController {
     }
 
     const bundledEntry = path.join(this.appRoot, 'dist-server', 'server', 'index.js');
-    if (process.env.CLOUDCLI_USE_INSTALLED_SERVER !== '1' && await pathExists(bundledEntry)) {
+    if (readAppEnv('USE_INSTALLED_SERVER') !== '1' && await pathExists(bundledEntry)) {
       return bundledEntry;
     }
 
@@ -542,7 +545,7 @@ export class LocalServerController {
       void this.readServerLog();
       this.appendStartupLog(`process exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
       if (this.ownedServerProcess === child) {
-        console.error(`CloudCLI desktop server exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
+        console.error(`CodeCLI desktop server exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
         this.ownedServerProcess = null;
       }
     });
@@ -604,7 +607,7 @@ export class LocalServerController {
       const normalize = (text) => text.replace(/\\/g, '/').toLowerCase();
       return normalize(identity.commandLine).includes(normalize(marker)) ? 'ours' : 'foreign';
     }
-    return (await isCloudCliServer(`http://${HOST}:${record.port}`, this.deps.requestJson)) ? 'ours' : 'unknown';
+    return (await isCodeCliServer(`http://${HOST}:${record.port}`, this.deps.requestJson)) ? 'ours' : 'unknown';
   }
 
   /** The command-line marker of the server this app starts, without installing anything. */
@@ -680,13 +683,13 @@ export class LocalServerController {
     // and that process is never touched. One that may still be our server is never doubled.
     const kind = await this.classifyRecordedProcess(record);
     if (kind === 'foreign') {
-      this.appendStartupLog(`pid ${record.pid} is no longer the Local CloudCLI started by the app: record discarded`);
+      this.appendStartupLog(`pid ${record.pid} is no longer the Local CodeCLI started by the app: record discarded`);
       await fs.rm(this.ownedServerPath, { force: true });
       return null;
     }
     if (kind === 'unknown') {
       this.appendStartupLog(`pid ${record.pid} cannot be identified and does not answer on port ${record.port}: no second server is started`);
-      throw new Error(`The previous Local CloudCLI (pid ${record.pid}) may still be running and cannot be identified`);
+      throw new Error(`The previous Local CodeCLI (pid ${record.pid}) may still be running and cannot be identified`);
     }
 
     if (await this.isHealthyWithRetries(baseUrl, record.pid)) {
@@ -696,18 +699,18 @@ export class LocalServerController {
       this.localServerPort = record.port;
       this.followServerLog(await this.serverLogSize());
       const displayUrl = getDisplayUrl(baseUrl);
-      this.appendStartupLog(`Adopted Local CloudCLI started by the app at ${displayUrl}`);
+      this.appendStartupLog(`Adopted Local CodeCLI started by the app at ${displayUrl}`);
       return displayUrl;
     }
 
     // Ours, alive, but not answering: stop it before starting another one, so two servers never
     // share the same database. The new one takes its port back.
-    this.appendStartupLog(`Local CloudCLI started by the app (pid ${record.pid}) does not answer: stopping it`);
+    this.appendStartupLog(`Local CodeCLI started by the app (pid ${record.pid}) does not answer: stopping it`);
     this.adoptedPid = record.pid;
     this.adoptedRecord = record;
     if (!(await this.stopOwnedProcess())) {
       // Still alive after the hard kill: a second server must not start beside it.
-      throw new Error(`The previous Local CloudCLI (pid ${record.pid}) is still running and could not be stopped`);
+      throw new Error(`The previous Local CodeCLI (pid ${record.pid}) is still running and could not be stopped`);
     }
     return { relaunchPort: record.port };
   }
@@ -716,7 +719,7 @@ export class LocalServerController {
   async isHealthyWithRetries(baseUrl, pid) {
     const delays = this.deps.healthRetryDelaysMs || [];
     for (let attempt = 0; ; attempt += 1) {
-      if (await isCloudCliServer(baseUrl, this.deps.requestJson)) return true;
+      if (await isCodeCliServer(baseUrl, this.deps.requestJson)) return true;
       if (attempt >= delays.length || !this.deps.isPidAlive(pid)) return false;
       await sleep(delays[attempt]);
     }
@@ -740,7 +743,7 @@ export class LocalServerController {
     child.once('error', () => { childExited = true; });
     await this.writeOwnedRecord(child.pid, port, serverEntry);
 
-    const ready = await waitForCloudCliServer(
+    const ready = await waitForCodeCliServer(
       serverUrl,
       SERVER_START_TIMEOUT_MS,
       this.deps.requestJson,
@@ -756,7 +759,7 @@ export class LocalServerController {
       ].join('\n\n'));
     }
 
-    this.appendStartupLog(`Local CloudCLI ready at ${displayUrl}`);
+    this.appendStartupLog(`Local CodeCLI ready at ${displayUrl}`);
     return displayUrl;
   }
 
@@ -767,7 +770,7 @@ export class LocalServerController {
     const forceOwnServer = process.env.ELECTRON_FORCE_OWN_SERVER === '1';
 
     if (devUrl) {
-      const ready = await waitForCloudCliServer(defaultUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
+      const ready = await waitForCodeCliServer(defaultUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
       if (!ready) {
         throw new Error(`Development backend did not become ready at ${defaultDisplayUrl}`);
       }
@@ -782,10 +785,10 @@ export class LocalServerController {
     if (!forceOwnServer && preferredPort === null) {
       const candidateUrls = await getExistingServerCandidateUrls(defaultUrl, this.serverMarkerPath);
       for (const candidateUrl of candidateUrls) {
-        if (await isCloudCliServer(candidateUrl, this.deps.requestJson)) {
+        if (await isCodeCliServer(candidateUrl, this.deps.requestJson)) {
           const displayUrl = getDisplayUrl(candidateUrl);
           this.localServerPort = getPortFromUrl(candidateUrl);
-          this.appendStartupLog(`Using existing Local CloudCLI at ${displayUrl}`);
+          this.appendStartupLog(`Using existing Local CodeCLI at ${displayUrl}`);
           return displayUrl;
         }
       }
@@ -828,7 +831,7 @@ export class LocalServerController {
     await this.ensureLocalServer();
     return {
       kind: 'local',
-      name: 'Local CloudCLI',
+      name: 'Local CodeCLI',
       url: this.localServerUrl,
     };
   }
@@ -913,7 +916,7 @@ export class LocalServerController {
         await exited();
       }
       if (!childExited) {
-        this.appendStartupLog(`Local CloudCLI (pid ${child.pid}) did not stop`);
+        this.appendStartupLog(`Local CodeCLI (pid ${child.pid}) did not stop`);
         return false;
       }
     } else if (adoptedPid !== null && this.deps.isPidAlive(adoptedPid)
@@ -926,7 +929,7 @@ export class LocalServerController {
         return false;
       }
       // The pid now belongs to another process: ours is already gone, and that one is not touched.
-      this.appendStartupLog(`pid ${adoptedPid} is no longer the Local CloudCLI started by the app: not stopping it`);
+      this.appendStartupLog(`pid ${adoptedPid} is no longer the Local CodeCLI started by the app: not stopping it`);
     } else if (adoptedPid !== null) {
       for (const signal of ['SIGTERM', 'SIGKILL']) {
         if (!this.deps.isPidAlive(adoptedPid)) break;
@@ -944,7 +947,7 @@ export class LocalServerController {
         // Still ours: the ownership file stays, so the next start finds it again.
         this.adoptedPid = adoptedPid;
         this.adoptedRecord = adoptedRecord;
-        this.appendStartupLog(`Local CloudCLI (pid ${adoptedPid}) did not stop`);
+        this.appendStartupLog(`Local CodeCLI (pid ${adoptedPid}) did not stop`);
         return false;
       }
     }
@@ -969,7 +972,7 @@ export class LocalServerController {
 
     return this.runExclusive(async () => {
       if (!(await this.stopOwnedProcess())) {
-        throw new Error('The Local CloudCLI is still running and could not be stopped');
+        throw new Error('The Local CodeCLI is still running and could not be stopped');
       }
       this.localServerUrl = null;
       this.localServerPort = null;

@@ -253,7 +253,7 @@ test('a new session runs on a private, authenticated server that stops with the 
   assert.ok(turn.started?.args.includes('--hostname=127.0.0.1'));
   assert.equal(turn.started?.passwordSet, true);
   assert.equal(process.env.OPENCODE_SERVER_PASSWORD, undefined);
-  assert.equal(process.env.CLOUDCLI_OPENCODE_OWNER_PID, undefined);
+  assert.equal(process.env.CODECLI_OPENCODE_OWNER_PID, undefined);
 
   assert.ok(turn.serverPid, 'the fake server reported its pid');
   assert.ok(await waitForExit(turn.serverPid!), 'the turn\'s server process is gone');
@@ -557,7 +557,7 @@ test('turn servers a killed CloudCLI left running are stopped, and nothing else'
   await new Promise((resolve) => deadOwner.once('exit', resolve));
   const keepAlive = 'setInterval(() => {}, 1000)';
   const start = (args: string[], ownerPid: number) => spawn(process.execPath, ['-e', keepAlive, ...args], {
-    env: { ...process.env, CLOUDCLI_OPENCODE_OWNER_PID: String(ownerPid) },
+    env: { ...process.env, CODECLI_OPENCODE_OWNER_PID: String(ownerPid) },
     stdio: 'ignore',
   });
   const orphan = start(['serve', '--hostname=127.0.0.1', '--port=1'], deadOwner.pid!);
@@ -590,7 +590,7 @@ test('the leftover-server sweep only trusts owner pids from its own PID namespac
   const addProcess = async (pid: number, namespace: string) => {
     const dir = path.join(procRoot, String(pid));
     await mkdir(path.join(dir, 'ns'), { recursive: true });
-    await writeFile(path.join(dir, 'environ'), `PATH=/usr/bin\0CLOUDCLI_OPENCODE_OWNER_PID=${deadOwner.pid}\0`);
+    await writeFile(path.join(dir, 'environ'), `PATH=/usr/bin\0CODECLI_OPENCODE_OWNER_PID=${deadOwner.pid}\0`);
     await writeFile(path.join(dir, 'cmdline'), 'opencode\0serve\0--hostname=127.0.0.1\0--port=4242\0');
     await symlink(namespace, path.join(dir, 'ns', 'pid'));
   };

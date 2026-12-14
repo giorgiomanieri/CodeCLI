@@ -4,7 +4,7 @@ import { secretsMatch } from '@/shared/utils.js';
 
 import { sessionActivityTracker, type ActivityTracker } from './claude-hooks.activity.js';
 import { permissionRequestEvent, type ClaudeHooksRegistry } from './claude-hooks.registry.js';
-import { PERMISSION_TIMEOUT_MS } from './hook-cli.js';
+import { HOOK_TOKEN_HEADER, LEGACY_HOOK_TOKEN_HEADER, PERMISSION_TIMEOUT_MS } from './hook-cli.js';
 
 /**
  * How long the server keeps a hook request open: a little longer than the hook
@@ -21,7 +21,7 @@ export type ClaudeHooksRouterDependencies = {
   /**
    * Maps the session id Claude Code puts in hook input to the app's session id,
    * or null when unknown. `appSessionId` is the id the app gave the terminal
-   * (CLOUDCLI_APP_SESSION_ID, sent by the hook): it names the session when
+   * (CODECLI_APP_SESSION_ID, sent by the hook): it names the session when
    * Claude runs under an id the app does not know yet (after /clear, or a
    * resume that fell back to a new session).
    */
@@ -61,7 +61,7 @@ export function isLoopbackAddress(address: string | undefined): boolean {
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
- * `/api/claude-hooks`: called by the `cloudcli-claude-hook` script that
+ * `/api/claude-hooks`: called by the `codecli-claude-hook` script that
  * Claude Code runs for its Notification, PermissionRequest and tool-activity
  * hooks. Loopback
  * only, guarded by the local hook token rather than the user's session.
@@ -78,7 +78,8 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
       res.status(403).json({ error: 'Loopback only.' });
       return;
     }
-    const token = str(req.headers['x-cloudcli-hook-token']);
+    // The old header name too: a hook installed before the rename still sends it.
+    const token = str(req.headers[HOOK_TOKEN_HEADER]) || str(req.headers[LEGACY_HOOK_TOKEN_HEADER]);
     if (!token || !secretsMatch(token, deps.getToken())) {
       res.status(401).json({ error: 'Invalid hook token.' });
       return;

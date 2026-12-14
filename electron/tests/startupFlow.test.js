@@ -13,7 +13,7 @@ function makeHarness({ ensure, logs = [] } = {}) {
   const calls = { urls: [], errors: [], started: 0 };
   let onState = null;
   const localServer = {
-    ensureLocalServer: ensure || (async () => 'http://localhost:3001'),
+    ensureLocalServer: ensure || (async () => 'http://localhost:3011'),
     getStartupLogs: () => logs,
   };
   const deps = {
@@ -30,11 +30,26 @@ function makeHarness({ ensure, logs = [] } = {}) {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+test('prepareDataRunsBeforeTheServerAndItsErrorDoesNotStopStartup', async () => {
+  const order = [];
+  const { deps, calls } = makeHarness({ ensure: async () => { order.push('server'); return 'http://localhost:3011'; } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const result = await runStartup({ ...deps, prepareData: async () => { order.push('import'); throw new Error('disco pieno'); } });
+    assert.equal(result.ok, true);
+  } finally {
+    console.error = originalError;
+  }
+  assert.deepEqual(order, ['import', 'server']);
+  assert.equal(calls.urls.length, 1);
+});
+
 test('showsUrlWhenServerStarts', async () => {
   const { deps, calls } = makeHarness();
   const result = await runStartup(deps);
   assert.equal(result.ok, true);
-  assert.deepEqual(calls.urls, [{ url: 'http://localhost:3001', options: undefined }]);
+  assert.deepEqual(calls.urls, [{ url: 'http://localhost:3011', options: undefined }]);
   assert.deepEqual(calls.errors, []);
   assert.equal(calls.started, 1);
 });
@@ -59,7 +74,7 @@ test('retryRunsStartupAgain', async () => {
     ensure: async () => {
       attempts += 1;
       if (attempts === 1) throw new Error('non parte');
-      return 'http://localhost:3001';
+      return 'http://localhost:3011';
     },
   });
   assert.equal((await runStartup(deps)).ok, false);

@@ -22,7 +22,7 @@ import {
   readOptionalString,
 } from '@/shared/utils.js';
 
-/** Curated Codex catalog shipped as immutable CloudCLI defaults. */
+/** Curated Codex catalog shipped as immutable CodeCLI defaults. */
 export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
   // Chats run the bundled `@openai/codex` CLI (or the user's own Codex when it
   // is newer), which takes model metadata from its own bundled catalog

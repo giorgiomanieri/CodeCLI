@@ -1,13 +1,13 @@
 {
-  "name": "@cloudcli-ai/cloudcli",
+  "name": "codecli",
   "version": "1.37.13",
-  "productName": "CloudCLI",
-  "desktopName": "ai.cloudcli.desktop.desktop",
+  "productName": "CodeCLI",
+  "desktopName": "com.codecli.desktop.desktop",
   "description": "A web-based UI for Claude Code CLI",
   "type": "module",
   "main": "dist-server/server/index.js",
   "bin": {
-    "cloudcli": "dist-server/server/modules/cli/cli.js"
+    "codecli": "dist-server/server/modules/cli/cli.js"
   },
   "files": [
     "electron/",
@@ -66,10 +66,10 @@
     "update:platform": "./update-platform.sh"
   },
   "build": {
-    "appId": "ai.cloudcli.desktop",
-    "productName": "CloudCLI",
+    "appId": "com.codecli.desktop",
+    "productName": "CodeCLI",
     "asar": false,
-    "artifactName": "cloudcli-desktop-${version}-${os}-${arch}.${ext}",
+    "artifactName": "codecli-desktop-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release/desktop"
     },
@@ -94,8 +94,8 @@
         "dmg"
       ],
       "extendInfo": {
-        "CFBundleName": "CloudCLI",
-        "CFBundleDisplayName": "CloudCLI"
+        "CFBundleName": "CodeCLI",
+        "CFBundleDisplayName": "CodeCLI"
       }
     },
     "win": {
@@ -114,14 +114,14 @@
       "maintainer": "Siteboon AI B.V. <simos@siteboon.ai>",
       "vendor": "Siteboon AI B.V.",
       "synopsis": "A web-based UI for Claude Code CLI",
-      "executableName": "cloudcli-desktop",
+      "executableName": "codecli-desktop",
       "syncDesktopName": true,
       "target": [
         "deb"
       ]
     },
     "deb": {
-      "packageName": "cloudcli-desktop",
+      "packageName": "codecli-desktop",
       "depends": [
         "libgtk-3-0",
         "libnotify4",
@@ -139,7 +139,7 @@
     "claude code",
     "claude-code",
     "claude-code-ui",
-    "cloudcli",
+    "codecli",
     "codex",
     "cursor",
     "cursor-cli",

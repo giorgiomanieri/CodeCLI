@@ -70,7 +70,7 @@ function broadcastSideQuestionEvent(event: SideQuestionEvent): void {
  * it started, only an explicit `dismiss` does. Used by the websocket module's
  * `chat.side_question` handler and the provider routes' side-question endpoints.
  *
- * State is the in-memory store, never a table: a CloudCLI restart drops every
+ * State is the in-memory store, never a table: a CodeCLI restart drops every
  * question, so a new service instance starts empty and nothing can be left
  * running for a restart to recover.
  */

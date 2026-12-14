@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 
 import { appConfigDb } from '@/modules/database/index.js';
+import { appDataDir } from '@/shared/app-identity.js';
 
 const TOKEN_KEY = 'claude_hooks_token';
 
 /** The file the hook script reads to find the server: `{ port, token, pid }`. */
 export function claudeHooksDescriptorPath(): string {
-  return path.join(os.homedir(), '.cloudcli', 'claude-hooks.json');
+  return path.join(appDataDir(), 'claude-hooks.json');
 }
 
 export function getOrCreateClaudeHooksToken(): string {
@@ -40,7 +40,7 @@ export async function writeClaudeHooksDescriptor(port: number, options: ClaudeHo
 }
 
 /**
- * Removed on graceful shutdown, so hooks outside CloudCLI stop calling a port
+ * Removed on graceful shutdown, so hooks outside CodeCLI stop calling a port
  * another process may hold later. Only while it still names this port and
  * process: a server started since owns it now. True when it was removed.
  */

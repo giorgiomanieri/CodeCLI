@@ -527,7 +527,7 @@ export default function ModelLibraryPanel({
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {bedrockSource?.refreshedAt
                     ? t('chat:modelLibrary.bedrockModelsHint')
-                    : 'Maintained by CloudCLI and read-only'}
+                    : 'Maintained by CodeCLI and read-only'}
                 </p>
               </div>
               {!builtInModelsHidden && (

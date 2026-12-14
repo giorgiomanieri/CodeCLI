@@ -29,7 +29,7 @@ import {
   CLAUDE_PREDEFINED_MODELS,
   CLAUDE_ULTRACODE_EFFORT
 } from '@/modules/providers/list/claude/claude-models.provider.js';
-import { resolveClaudeCodeExecutablePath, withCloudcliSdkRunMarker } from '@/shared/claude-cli-path.js';
+import { resolveClaudeCodeExecutablePath, withSdkRunMarker } from '@/shared/claude-cli-path.js';
 import { askClaudeSideQuestion } from '@/modules/providers/list/claude/claude-side-question.provider.js';
 import {
   createNotificationEvent,
@@ -369,7 +369,7 @@ function matchesToolPermission(entry: string, toolName: string, input: unknown) 
  * @returns {NodeJS.ProcessEnv} Environment for the spawned CLI
  */
 export function buildClaudeSdkEnv(hostEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return withCloudcliSdkRunMarker({
+  return withSdkRunMarker({
     CLAUDE_CODE_ARTIFACT: '1',
     CLAUDE_CODE_ENTRYPOINT: 'claudecodeui',
     ...hostEnv,
@@ -1055,7 +1055,7 @@ export function createBackgroundWorkTracker() {
  * the turn's `result` arrives, which kills the CLI's background tasks. Plain
  * text turns carry string content; turns with image attachments carry the
  * prompt text plus one base64 `image` block per attachment (read from the
- * global `~/.cloudcli/assets` folder).
+ * global `~/.codecli/assets` folder).
  *
  * @param {string} command - User prompt
  * @param {Array} images - Image descriptors ({ path, name?, mimeType? })

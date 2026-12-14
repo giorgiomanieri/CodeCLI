@@ -10,6 +10,7 @@ import http from 'http';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 
+import { APP_ID, appDataDir, DEFAULT_SERVER_PORT } from '@/shared/app-identity.js';
 import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, terminalTextStyles } from '@/shared/utils.js';
 import {
     closeSessionsWatcher,
@@ -205,6 +206,8 @@ const parsePublicBody = createBodyParsers('1mb');
 app.get('/health', (req, res) => {
     res.json({
         status: 'ok',
+        // Tells CodeCLI's desktop app this server apart from a CloudCLI one.
+        app: APP_ID,
         timestamp: new Date().toISOString(),
         installMode,
         version: RUNNING_VERSION
@@ -223,7 +226,7 @@ app.use('/api/file-tree', authenticateToken, parseAuthenticatedBody, fileTreeRou
 // Projects API Routes (protected)
 app.use('/api/projects', authenticateToken, parseAuthenticatedBody, projectModuleRoutes);
 
-// Chat attachment upload/serving (global ~/.cloudcli/assets store, protected)
+// Chat attachment upload/serving (global ~/.codecli/assets store, protected)
 app.use('/api/assets', authenticateToken, parseAuthenticatedBody, assetsRoutes);
 
 // Git API Routes (protected)
@@ -342,7 +345,7 @@ app.use(express.static(path.join(APP_ROOT, 'dist'), {
 // Frontend now uses window.location for WebSocket URLs
 
 // Chat uploads live under /api/assets (server/modules/assets), which stores
-// images and general files in the global ~/.cloudcli/assets folder.
+// images and general files in the global ~/.codecli/assets folder.
 
 // Serve React app for all other routes (excluding static files)
 app.get('*', (req, res) => {
@@ -409,11 +412,11 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-const SERVER_PORT = Number.parseInt(process.env.SERVER_PORT || '3001', 10);
+const SERVER_PORT = Number.parseInt(process.env.SERVER_PORT || String(DEFAULT_SERVER_PORT), 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const DISPLAY_HOST = getConnectableHost(HOST);
 const VITE_PORT = process.env.VITE_PORT || 5173;
-const LOCAL_SERVER_MARKER_PATH = path.join(os.homedir(), '.cloudcli', 'local-server.json');
+const LOCAL_SERVER_MARKER_PATH = path.join(appDataDir(), 'local-server.json');
 
 function getErrorCode(error: unknown): string | undefined {
     if (typeof error !== 'object' || error === null || !('code' in error)) {
@@ -487,7 +490,7 @@ async function startServer() {
             await writeClaudeHooksDescriptor(Number(SERVER_PORT)).catch((error) => {
                 console.warn('[WARN] Could not write Claude hooks descriptor:', error.message);
             });
-            // Hooks installed by an older CloudCLI get the events added since.
+            // Hooks installed by an older CodeCLI get the events added since.
             await upgradeInstalledHooks().catch((error) => {
                 console.warn('[WARN] Could not upgrade the Claude Code hooks:', error.message);
             });
@@ -497,20 +500,20 @@ async function startServer() {
 
             console.log('');
             console.log(terminalTextStyles.dim('═'.repeat(63)));
-            console.log(`  ${terminalTextStyles.bright('CloudCLI Server - Ready')}`);
+            console.log(`  ${terminalTextStyles.bright('CodeCLI Server - Ready')}`);
             console.log(terminalTextStyles.dim('═'.repeat(63)));
             console.log('');
             console.log(`${terminalTextStyles.info('[INFO]')} Server URL:  ${terminalTextStyles.bright('http://' + DISPLAY_HOST + ':' + SERVER_PORT)}`);
             console.log(`${terminalTextStyles.info('[INFO]')} Installed at: ${terminalTextStyles.dim(appInstallPath)}`);
-            console.log(`${terminalTextStyles.tip('[TIP]')}  Run "cloudcli status" for full configuration details`);
+            console.log(`${terminalTextStyles.tip('[TIP]')}  Run "codecli status" for full configuration details`);
             console.log('');
 
-            // OpenCode turn servers a killed CloudCLI process left behind keep
+            // OpenCode turn servers a killed CodeCLI process left behind keep
             // running until stopped; this is the first chance to do so.
             void reapOrphanedOpenCodeServers()
                 .then((count) => {
                     if (count > 0) {
-                        console.log(`${terminalTextStyles.info('[INFO]')} Stopped ${count} OpenCode server(s) left running by an earlier CloudCLI process`);
+                        console.log(`${terminalTextStyles.info('[INFO]')} Stopped ${count} OpenCode server(s) left running by an earlier CodeCLI process`);
                     }
                 })
                 .catch((error) => {
@@ -551,7 +554,7 @@ async function startServer() {
             } catch (err) {
                 console.error('[Local Server] Error removing server marker during shutdown:', getErrorMessage(err));
             }
-            // Hooks outside CloudCLI must not keep calling this port once it is gone.
+            // Hooks outside CodeCLI must not keep calling this port once it is gone.
             await removeClaudeHooksDescriptor(Number(SERVER_PORT));
             process.exit(0);
         };

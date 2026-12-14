@@ -6,15 +6,15 @@ import type { CliVersionProbe } from '@/shared/types.js';
 import { isNewerVersion, probeCliVersion } from '@/shared/utils.js';
 
 /**
- * Which Codex CLI CloudCLI runs.
+ * Which Codex CLI CodeCLI runs.
  *
- * CloudCLI depends on a pinned `@openai/codex`, and a machine may also have
+ * CodeCLI depends on a pinned `@openai/codex`, and a machine may also have
  * the user's own Codex (standalone installer, npm, bun, pnpm, Homebrew). The
  * user's install is the one on the server's PATH, the same one a terminal
- * runs, and only that one can be updated without rebuilding CloudCLI. So it
+ * runs, and only that one can be updated without rebuilding CodeCLI. So it
  * wins whenever it is at least as new as the bundled one. An older install
  * loses: chats, forks and side questions are only known to work with the
- * version CloudCLI ships, so CloudCLI never runs one older than that.
+ * version CodeCLI ships, so CodeCLI never runs one older than that.
  *
  * Nothing is cached. An update replaces the binary, and the next chat, fork
  * or Shell launch must start the new one without a server restart. Resolving
@@ -35,7 +35,7 @@ const CODEX_TARGETS: Record<string, { triple: string; platformPackage: string }>
 
 /** One Codex installation and how to start it. */
 type CodexCli = {
-  /** `user`: the `codex` on the server's PATH. `bundled`: the `@openai/codex` package CloudCLI depends on. */
+  /** `user`: the `codex` on the server's PATH. `bundled`: the `@openai/codex` package CodeCLI depends on. */
   source: 'user' | 'bundled';
   /**
    * Program and leading arguments that start the CLI the way a terminal does.
@@ -161,7 +161,7 @@ function describeBundledCodexCli(): CodexCli | null {
 
 /**
  * The first `codex` on PATH, as a shell would pick it, skipping any
- * `node_modules/.bin`. `npm run` and `npx` put those first, and CloudCLI's own
+ * `node_modules/.bin`. `npm run` and `npx` put those first, and CodeCLI's own
  * holds the bundled CLI: a server started with `npm run dev` would otherwise
  * take its own dependency for the user's install.
  */

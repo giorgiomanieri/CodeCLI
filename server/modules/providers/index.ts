@@ -16,7 +16,7 @@ export { sessionsService } from './services/sessions.service.js';
 export { readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail } from './services/session-model.service.js';
 
 // reapOrphanedOpenCodeServers: used by the server entrypoint at startup to stop
-// OpenCode turn servers a killed CloudCLI process left running.
+// OpenCode turn servers a killed CodeCLI process left running.
 export { reapOrphanedOpenCodeServers } from './list/opencode/opencode-runtime.provider.js';
 
 // resolveCodexCommandLine: used by the websocket module's Shell tab to start
@@ -29,7 +29,7 @@ export { initializeSubagentsWatcher, closeSubagentsWatcher, hasRecentSubagentWri
 
 // sideQuestionsService: used by the websocket module's `chat.side_question` handler and
 // the provider routes' side-question endpoints. State is in memory; a new
-// service instance starts empty, as after a CloudCLI restart.
+// service instance starts empty, as after a CodeCLI restart.
 export {
   createSideQuestionsService,
   MAX_CONCURRENT_SIDE_QUESTIONS_PER_SESSION,

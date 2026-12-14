@@ -67,11 +67,13 @@ test('hook-cli: isProcessAlive knows this process and a process that has exited'
   assert.equal(isProcessAlive(pid), false);
 });
 
-test('hook-cli: inside a CloudCLI SDK run it prints nothing and calls no one', async () => {
-  for (const input of [permission, notification]) {
-    const calls: any[] = [];
-    assert.equal(await runHook(input, deps({ decision: { behavior: 'allow' } }, calls), { CLOUDCLI_SDK_RUN: '1' }), '');
-    assert.equal(calls.length, 0);
+test('hook-cli: inside a CodeCLI or CloudCLI SDK run it prints nothing and calls no one', async () => {
+  for (const env of [{ CODECLI_SDK_RUN: '1' }, { CLOUDCLI_SDK_RUN: '1' }]) {
+    for (const input of [permission, notification]) {
+      const calls: any[] = [];
+      assert.equal(await runHook(input, deps({ decision: { behavior: 'allow' } }, calls), env), '');
+      assert.equal(calls.length, 0);
+    }
   }
 });
 
@@ -134,7 +136,7 @@ test('hook-cli: tool-activity hooks print nothing when the server is off, slow o
   assert.equal(await runHook(preToolUse, deps(new Error('The operation was aborted due to timeout'))), '');
   assert.equal(await runHook(preToolUse, { ...deps(null), readDescriptor: async () => null }), '');
   const calls: any[] = [];
-  assert.equal(await runHook(preToolUse, deps(null, calls), { CLOUDCLI_SDK_RUN: '1' }), '');
+  assert.equal(await runHook(preToolUse, deps(null, calls), { CODECLI_SDK_RUN: '1' }), '');
   assert.equal(calls.length, 0);
 });
 
@@ -149,7 +151,7 @@ test('hook-cli: hookCliEmitsUpdatedInput (an allow with the answered tool input)
 });
 
 test('hook-cli: every hook carries the app session id of its terminal, when the app set one', async () => {
-  const env = { CLOUDCLI_APP_SESSION_ID: 'app-1' };
+  const env = { CODECLI_APP_SESSION_ID: 'app-1' };
   for (const input of [permission, notification, preToolUse]) {
     const calls: any[] = [];
     await runHook(input, deps(null, calls), env);
@@ -157,6 +159,12 @@ test('hook-cli: every hook carries the app session id of its terminal, when the 
   }
   const calls: any[] = [];
   await runHook(permission, deps(null, calls), {});
+  assert.equal('app_session_id' in calls[0].body, false);
+});
+
+test('hook-cli: CloudCLI\'s app session id is not sent: it names a CloudCLI session', async () => {
+  const calls: any[] = [];
+  await runHook(permission, deps(null, calls), { CLOUDCLI_APP_SESSION_ID: 'cloudcli-app-1' });
   assert.equal('app_session_id' in calls[0].body, false);
 });
 

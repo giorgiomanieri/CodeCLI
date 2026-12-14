@@ -1,4 +1,32 @@
 <div align="center">
+ <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
+ <h1>CodeCLI</h1>
+ <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale, dal PC (app desktop o browser) e dal telefono in LAN.</p>
+</div>
+
+> Basato su CloudCLI (siteboon/claudecodeui), licenza AGPL-3.0-or-later con i termini aggiuntivi della Sezione 7 (vedi [LICENSE](LICENSE)). CodeCLI è un progetto indipendente: non è il progetto originale e non è affiliato a Siteboon.
+
+## Avvio rapido
+
+```bash
+npm install
+npm start
+```
+
+Poi apri `http://localhost:3011` (dalla LAN: `http://<ip-del-pc>:3011`).
+
+CodeCLI convive con CloudCLI sullo stesso PC:
+
+- **Porta:** 3011 (CloudCLI usa la 3001). Si cambia con `SERVER_PORT`.
+- **Dati:** `~/.codecli` (database e login, descrittore degli hook, allegati, log). CloudCLI resta in `~/.cloudcli`. Al primo avvio l'app desktop chiede se importare login e impostazioni da `~/.cloudcli` (copia, mai spostamento); il server avviato con `npm start` scrive nel log come farlo a mano.
+- **Hook di Claude Code:** le voci di CodeCLI in `~/.claude/settings.json` hanno il marcatore `codecli-claude-hook`; quelle di CloudCLI (`cloudcli-claude-hook`) non vengono toccate. Per le sessioni che non sono sue lo hook di CodeCLI non risponde e decide l'altra app.
+- **Variabili d'ambiente:** prefisso `CODECLI_`; i vecchi nomi `CLOUDCLI_*` sono letti come ripiego.
+
+---
+
+_Il resto di questo file è il README originale di CloudCLI, il progetto da cui CodeCLI deriva._
+
+<div align="center">
  <img src="public/logo.svg" alt="CloudCLI UI" width="64" height="64">
  <h1>CloudCLI (aka Claude Code UI)</h1>
  <p>A desktop and mobile UI for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>, and <a href="https://developers.openai.com/codex">Codex</a>.<br>Use it locally or remotely to view your active projects and sessions from everywhere.</p>

@@ -26,7 +26,7 @@ import {
 } from '@/shared/utils.js';
 
 /**
- * Curated OpenCode catalog shipped as immutable CloudCLI defaults.
+ * Curated OpenCode catalog shipped as immutable CodeCLI defaults.
  *
  * OpenCode routes by `<providerID>/<modelID>`, so this list mirrors the
  * providers `opencode models --verbose` reports: the OpenCode Zen gateway, the
@@ -366,14 +366,14 @@ const OPENCODE_MODEL_REFERENCE_PATTERN = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9
  * Reads model references from the local OpenCode CLI without invoking a shell.
  *
  * Model availability can differ by account and changes independently of
- * CloudCLI releases, so `opencode models` is the source of truth. The CLI
+ * CodeCLI releases, so `opencode models` is the source of truth. The CLI
  * output is deliberately treated as untrusted: only standalone,
  * fully-qualified `<provider>/<model>` lines are accepted.
  *
  * The CLI writes to a private temp file, read once it has exited, rather than
  * to a pipe: Node's pipe is a socket that holds only about 170 small writes
  * until it is read, and OpenCode exits 0 without the rest of its listing once
- * that is full. On a busy host, where CloudCLI reads late, the piped listing
+ * that is full. On a busy host, where CodeCLI reads late, the piped listing
  * came through cut short and was cached as complete.
  */
 const readInstalledOpenCodeModels = async (): Promise<string[]> => {

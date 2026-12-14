@@ -610,7 +610,7 @@ const listen = () => server.listen(Number(readFlag('port') ?? 0), readFlag('host
     passwordSet: Boolean(password),
     configContent: process.env.OPENCODE_CONFIG_CONTENT ?? null,
     permissionEnvSet: process.env.OPENCODE_PERMISSION !== undefined,
-    ownerPid: process.env.CLOUDCLI_OPENCODE_OWNER_PID ?? null,
+    ownerPid: process.env.CODECLI_OPENCODE_OWNER_PID ?? null,
   });
   console.log(`opencode server listening on http://${readFlag('hostname') ?? '127.0.0.1'}:${port}`);
 });

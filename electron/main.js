@@ -7,12 +7,11 @@ import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
+import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
 import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
+import { offerLegacyImport } from './startup/legacyImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const APP_NAME = 'CloudCLI';
-const APP_USER_MODEL_ID = 'ai.cloudcli.desktop';
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -124,7 +123,7 @@ function createServerSupervisor({ onState }) {
 async function showStartupUrl(url, { reload = false } = {}) {
   startupError = null;
   if (!desktopWindow?.getMainWindow()) return;
-  await desktopWindow.showTarget({ kind: 'local', name: 'Local CloudCLI', url, forceLoad: reload });
+  await desktopWindow.showTarget({ kind: 'local', name: 'Local CodeCLI', url, forceLoad: reload });
 }
 
 async function showStartupError(error) {
@@ -157,11 +156,32 @@ async function runServerStartup() {
     showUrl: showStartupUrl,
     showError: showStartupError,
     createSupervisor: createServerSupervisor,
+    prepareData: offerCloudCliImport,
   });
   if (ok) {
     setServerStatus('ok');
     void desktopNotifications?.sync().catch((error) => console.error('[DesktopNotifications] sync failed:', error?.message || error));
   }
+}
+
+/** Primo avvio con CloudCLI sul PC: si chiede se portare login e impostazioni (copia). */
+function offerCloudCliImport() {
+  return offerLegacyImport({
+    dataDir: appDataDir(),
+    legacyDir: legacyAppDataDir(),
+    ask: async () => {
+      const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
+        type: 'question',
+        buttons: ['Importa', 'Non importare'],
+        defaultId: 0,
+        cancelId: 1,
+        title: APP_NAME,
+        message: 'Importare login e impostazioni da CloudCLI?',
+        detail: `È il primo avvio di CodeCLI. I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi.`,
+      });
+      return response === 0;
+    },
+  });
 }
 
 async function retryStartup() {
@@ -315,7 +335,7 @@ async function copyDiagnostics() {
   await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
     type: 'info',
     title: 'Diagnostica copiata',
-    message: 'La diagnostica di CloudCLI desktop è stata copiata negli appunti.',
+    message: 'La diagnostica di CodeCLI desktop è stata copiata negli appunti.',
   });
 }
 
@@ -325,7 +345,7 @@ async function copyLocalWebUrl() {
   const localUrl = localServer.getLocalServerUrl();
 
   if (!shareableUrl) {
-    throw new Error('L\'URL locale di CloudCLI non è ancora disponibile.');
+    throw new Error('L\'URL locale di CodeCLI non è ancora disponibile.');
   }
 
   clipboard.writeText(shareableUrl);
@@ -346,7 +366,7 @@ async function openLocalWebUi() {
   await localServer.ensureLocalServer();
   const url = localServer.getShareableWebUrl() || localServer.getLocalServerUrl();
   if (!url) {
-    throw new Error('L\'URL locale di CloudCLI non è ancora disponibile.');
+    throw new Error('L\'URL locale di CodeCLI non è ancora disponibile.');
   }
 
   await openExternalUrl(url);
@@ -363,7 +383,7 @@ async function openLocalInDesktop() {
   if (startupError) {
     await desktopWindow.showErrorPage(getStartupErrorPath());
   } else if (localServer.getLocalServerUrl()) {
-    await desktopWindow.showTarget({ kind: 'local', name: 'Local CloudCLI', url: localServer.getLocalServerUrl() });
+    await desktopWindow.showTarget({ kind: 'local', name: 'Local CodeCLI', url: localServer.getLocalServerUrl() });
   } else {
     await desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs());
   }
@@ -413,7 +433,7 @@ function registerAppEvents() {
     if (BrowserWindow.getAllWindows().length === 0) {
       if (desktopWindow) {
         void desktopWindow.createWindow().then(() => openLocalInDesktop())
-          .catch((error) => showError('Impossibile aprire CloudCLI', error));
+          .catch((error) => showError('Impossibile aprire CodeCLI', error));
       } else {
         void createDesktopWindow();
       }
@@ -463,7 +483,7 @@ async function createDesktopWindow({ showWindow = true } = {}) {
     getTrayState,
     actions: {
       tray: {
-        open: guarded('Impossibile aprire CloudCLI', async () => {
+        open: guarded('Impossibile aprire CodeCLI', async () => {
           await showMainWindow();
           await openLocalInDesktop();
         }),
@@ -509,7 +529,7 @@ function registerSingleInstance() {
     if (decideReveal(window) === 'create') {
       // Avviata nascosta: rilanciare l'app deve aprirla, come "Apri" nel tray.
       void showMainWindow().then(() => openLocalInDesktop())
-        .catch((error) => showError('Impossibile aprire CloudCLI', error));
+        .catch((error) => showError('Impossibile aprire CodeCLI', error));
       return;
     }
     if (window.isMinimized()) window.restore();
@@ -530,7 +550,7 @@ async function bootstrap() {
   app.setAboutPanelOptions({
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
-    copyright: 'CloudCLI',
+    copyright: 'CodeCLI, basato su CloudCLI (siteboon/claudecodeui)',
   });
 
   localServer = new LocalServerController({
@@ -563,7 +583,7 @@ async function bootstrap() {
 
 if (registerSingleInstance()) {
   bootstrap().catch(async (error) => {
-    await showError('Avvio di CloudCLI non riuscito', error);
+    await showError('Avvio di CodeCLI non riuscito', error);
     app.quit();
   });
 }

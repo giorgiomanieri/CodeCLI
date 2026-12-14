@@ -7,6 +7,7 @@ import express from 'express';
 import { createClaudeHooksRegistry, type WatcherClient } from '../claude-hooks.registry.js';
 import { createClaudeHooksRouter, isLoopbackAddress } from '../claude-hooks.routes.js';
 import { createAppSessionResolver } from '../claude-hooks.session-resolver.js';
+import { realDependencies, runHook } from '../hook-cli.js';
 
 const TOKEN = 'a'.repeat(64);
 
@@ -45,7 +46,7 @@ async function withServer(
 function post(url: string, body: unknown, token: string | null = TOKEN, signal?: AbortSignal) {
   return fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { 'x-cloudcli-hook-token': token } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { 'x-codecli-hook-token': token } : {}) },
     body: JSON.stringify(body),
     signal,
   });
@@ -130,6 +131,37 @@ test('claude-hooks routes: a request nobody answers expires on the server and th
     assert.equal(client.sent[1].reason, 'timeout');
     assert.equal(registry.isHookRequest(client.sent[0].requestId), false);
   }, { pendingTimeoutMs: 50 });
+});
+
+test('claude-hooks routes: a hook installed before the rename still authenticates with x-cloudcli-hook-token', async () => {
+  await withServer(undefined, async (url) => {
+    const res = await fetch(`${url}/notification`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cloudcli-hook-token': TOKEN },
+      body: JSON.stringify({ hook_event_name: 'Notification', session_id: 'claude-1' }),
+    });
+    assert.equal(res.status, 204);
+  });
+});
+
+test('claude-hooks routes: the real hook stays silent at once for a session of another app (CloudCLI)', async () => {
+  const registry = createClaudeHooksRegistry();
+  const watcher = fakeClient();
+  registry.watchSession(watcher, 'app-1');
+  await withServer(registry, async (url) => {
+    const port = Number(new URL(url).port);
+    const hookDeps = { ...realDependencies, readDescriptor: async () => ({ port, token: TOKEN }) };
+    // No CODECLI_APP_SESSION_ID (CloudCLI's own id is ignored) and a Claude id this server does not know.
+    const env = { CLOUDCLI_APP_SESSION_ID: 'app-1' };
+    const started = Date.now();
+    for (const event of ['PermissionRequest', 'Notification', 'PreToolUse']) {
+      const input = JSON.stringify({ ...permissionBody, hook_event_name: event, session_id: 'other-app-session' });
+      assert.equal(await runHook(input, hookDeps, env), '', event);
+    }
+    assert.ok(Date.now() - started < 2000, 'the hook does not wait for an answer');
+    assert.equal(registry.hasOpenPermission('app-1'), false);
+    assert.deepEqual(watcher.sent.filter((m) => m.type !== 'claude_hooks_activity'), []);
+  });
 });
 
 test('claude-hooks routes: unknown Claude session id counts as no watcher', async () => {

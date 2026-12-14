@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
 import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 // cross-spawn: drop-in spawn with Windows .cmd/PATHEXT resolution.
@@ -9,14 +8,15 @@ import spawn from 'cross-spawn';
 
 import { appConfigDb } from '@/modules/database/index.js';
 import { providerMcpService } from '@/modules/providers/index.js';
+import { appDataDir, DEFAULT_SERVER_PORT, readAppEnv } from '@/shared/app-identity.js';
 import { getModuleDirectory } from '@/shared/utils.js';
 
 import { getBrowserUseRuntime } from './browser-use-runtime.js';
 
 const require = createRequire(import.meta.url);
 const __dirname = getModuleDirectory(import.meta.url);
-const MAX_SESSIONS_PER_OWNER = Number.parseInt(process.env.CLOUDCLI_BROWSER_USE_MAX_SESSIONS_PER_OWNER || '3', 10);
-const SESSION_TTL_MS = Number.parseInt(process.env.CLOUDCLI_BROWSER_USE_SESSION_TTL_MS || String(30 * 60 * 1000), 10);
+const MAX_SESSIONS_PER_OWNER = Number.parseInt(readAppEnv('BROWSER_USE_MAX_SESSIONS_PER_OWNER') || '3', 10);
+const SESSION_TTL_MS = Number.parseInt(readAppEnv('BROWSER_USE_SESSION_TTL_MS') || String(30 * 60 * 1000), 10);
 const BROWSER_USE_SETTINGS_KEY = 'browser_use_settings';
 const BROWSER_USE_MCP_TOKEN_KEY = 'browser_use_mcp_token';
 
@@ -99,9 +99,11 @@ const DEFAULT_SETTINGS: BrowserUseSettings = {
   enabled: false,
 };
 const AGENT_OWNER_ID = 'agent';
-const PROFILE_ROOT = path.join(os.homedir(), '.cloudcli', 'browser-use', 'profiles');
-const MCP_SERVER_NAME = 'cloudcli-browser';
-const LEGACY_MCP_SERVER_NAMES = ['cloudcli-browser-use'];
+const PROFILE_ROOT = path.join(appDataDir(), 'browser-use', 'profiles');
+// Not CloudCLI's 'cloudcli-browser': both apps can register their own server.
+const MCP_SERVER_NAME = 'codecli-browser';
+// CloudCLI's names ('cloudcli-browser', 'cloudcli-browser-use') belong to CloudCLI and are never removed.
+const LEGACY_MCP_SERVER_NAMES: string[] = [];
 const RUNTIME_READINESS_CACHE_TTL_MS = 30_000;
 
 function readSettings(): BrowserUseSettings {
@@ -174,13 +176,13 @@ function getMcpCommand(): { command: string; args: string[] } {
   }
 
   return {
-    command: 'cloudcli',
+    command: 'codecli',
     args: ['browser-use-mcp'],
   };
 }
 
 function getMcpApiUrl(): string {
-  const port = process.env.SERVER_PORT || process.env.PORT || '3001';
+  const port = process.env.SERVER_PORT || process.env.PORT || String(DEFAULT_SERVER_PORT);
   return `http://127.0.0.1:${port}/api/browser-use-mcp`;
 }
 
@@ -255,7 +257,7 @@ function getRuntimeReadiness(options: { force?: boolean } = {}): RuntimeReadines
 }
 
 const INSTALL_COMMAND_TIMEOUT_MS = Number.parseInt(
-  process.env.CLOUDCLI_BROWSER_USE_INSTALL_TIMEOUT_MS || String(10 * 60 * 1000),
+  readAppEnv('BROWSER_USE_INSTALL_TIMEOUT_MS') || String(10 * 60 * 1000),
   10,
 );
 
@@ -528,9 +530,9 @@ export const browserUseService = {
       command,
       args,
       env: {
-        CLOUDCLI_BROWSER_USE_MCP_TOKEN: getOrCreateMcpToken(),
-        CLOUDCLI_BROWSER_USE_API_URL: getMcpApiUrl(),
-        // Under CloudCLI Desktop, process.execPath is the Electron app: without this
+        CODECLI_BROWSER_USE_MCP_TOKEN: getOrCreateMcpToken(),
+        CODECLI_BROWSER_USE_API_URL: getMcpApiUrl(),
+        // Under CodeCLI Desktop, process.execPath is the Electron app: without this
         // every agent that starts the MCP server opens (and closes) the desktop window.
         ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
       },

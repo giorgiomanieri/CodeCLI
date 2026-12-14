@@ -5,11 +5,12 @@ import { BellRingIcon } from 'lucide-react';
 import { api, readApiErrorMessage } from '@/shared/api';
 
 // "Not now" lasts for this browser session only.
-const DISMISSED_KEY = 'cloudcli.terminalHooksPrompt.dismissed';
+const DISMISSED_KEY = 'codecli.terminalHooksPrompt.dismissed';
+const LEGACY_DISMISSED_KEY = 'cloudcli.terminalHooksPrompt.dismissed';
 
 const readDismissed = (): boolean => {
   try {
-    return sessionStorage.getItem(DISMISSED_KEY) === '1';
+    return (sessionStorage.getItem(DISMISSED_KEY) ?? sessionStorage.getItem(LEGACY_DISMISSED_KEY)) === '1';
   } catch {
     return false;
   }

@@ -170,7 +170,7 @@
       "title": "Webhook",
       "description": "Mengirim event proses ke endpoint HTTP milik Anda (misalnya n8n, Home Assistant, atau relay chat), bahkan saat tidak ada browser yang terbuka.",
       "urlLabel": "URL tujuan",
-      "urlPlaceholder": "https://example.com/hooks/cloudcli",
+      "urlPlaceholder": "https://example.com/hooks/codecli",
       "allowHttp": "Izinkan HTTP tanpa enkripsi (hanya untuk komputer ini atau jaringan lokal Anda)",
       "enabled": "Aktif",
       "save": "Simpan",
@@ -462,7 +462,7 @@
       "versionUnavailable": "Versi tidak dapat dibaca",
       "updateAvailable": "Pembaruan tersedia: v{{version}}",
       "upToDate": "Sudah terbaru",
-      "bundled": "Disertakan bersama CloudCLI dan diperbarui bersamanya.",
+      "bundled": "Disertakan bersama CodeCLI dan diperbarui bersamanya.",
       "platform": "Dikelola oleh platform hosting.",
       "updateTo": "Perbarui ke v{{version}}",
       "runUpdater": "Jalankan pembaru",
@@ -622,7 +622,7 @@
     },
     "managed": {
       "badge": "Dikelola",
-      "hint": "Dikelola oleh CloudCLI."
+      "hint": "Dikelola oleh CodeCLI."
     },
     "help": {
       "title": "Tentang MCP Codex",
@@ -679,7 +679,7 @@
     "prismCloudCLI": {
       "name": "PRISM CloudCLI",
       "badge": "tidak resmi",
-      "description": "Intelijen sesi untuk Claude Code di dalam CloudCLI. Lihat penyebab penggunaan token tinggi tanpa meninggalkan browser.",
+      "description": "Intelijen sesi untuk Claude Code di dalam CodeCLI. Lihat penyebab penggunaan token tinggi tanpa meninggalkan browser.",
       "install": "Instal"
     },
     "sessionManagerPlugin": {

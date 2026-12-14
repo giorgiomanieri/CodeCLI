@@ -1,20 +1,25 @@
 #!/usr/bin/env node
 /**
- * `cloudcli-claude-hook`: the command Claude Code runs for its Notification,
+ * `codecli-claude-hook`: the command Claude Code runs for its Notification,
  * PermissionRequest and tool-activity hooks (installed by
- * claude-hooks.installer.ts). It hands the hook input to the local CloudCLI
+ * claude-hooks.installer.ts). It hands the hook input to the local CodeCLI
  * server, which shows it in the chat of the session in split view.
+ *
+ * CloudCLI may have its own hooks in the same settings file. For a session that
+ * is not CodeCLI's (no CODECLI_APP_SESSION_ID, and a session id the server does
+ * not know) the server answers with nothing at once, so this hook prints nothing
+ * and the other app decides.
  *
  * It never decides on its own: whenever no answer comes back (server off, no
  * one watching, an error, a timeout) it prints nothing and exits 0, so Claude
  * Code shows its usual prompt.
  */
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { CLOUDCLI_SDK_RUN_ENV } from '@/shared/claude-cli-path.js';
+import { appDataDir } from '@/shared/app-identity.js';
+import { isSdkRun } from '@/shared/claude-cli-path.js';
 
 export type HookCliDependencies = {
   readDescriptor(): Promise<{ port: number; token: string; pid?: number } | null>;
@@ -33,12 +38,19 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
+/** The header that carries the hook token (the server still accepts CloudCLI's old name). */
+export const HOOK_TOKEN_HEADER = 'x-codecli-hook-token';
+export const LEGACY_HOOK_TOKEN_HEADER = 'x-cloudcli-hook-token';
+
 export const NOTIFICATION_TIMEOUT_MS = 2000;
 // Ten seconds under the installed hook timeout (3600 s, claude-hooks.installer.ts), so
 // the hook gives up and prints nothing before Claude Code kills it.
 export const PERMISSION_TIMEOUT_MS = 3590000;
-/** Set by the app on the terminal it starts for a session (shell-websocket.service.ts). */
-export const APP_SESSION_ID_ENV = 'CLOUDCLI_APP_SESSION_ID';
+/**
+ * Set by the app on the terminal it starts for a session (shell-websocket.service.ts).
+ * CloudCLI's CLOUDCLI_APP_SESSION_ID is never read: it names a CloudCLI session.
+ */
+export const APP_SESSION_ID_ENV = 'CODECLI_APP_SESSION_ID';
 /** Tool-activity hooks only report: a slow server must never hold the tool. */
 export const TOOL_ACTIVITY_TIMEOUT_MS = 1000;
 
@@ -75,15 +87,15 @@ function decisionOutput(answer: unknown): string {
 
 /**
  * Returns what to print on stdout ('' for nothing). Never throws. Inside an
- * SDK run CloudCLI started itself (`CLOUDCLI_SDK_RUN` set) it stands aside at
- * once: that run's own canUseTool answers.
+ * SDK run CodeCLI (or CloudCLI) started itself (`CODECLI_SDK_RUN` or
+ * `CLOUDCLI_SDK_RUN` set) it stands aside at once: that run's own canUseTool answers.
  */
 export async function runHook(
   stdinText: string,
   deps: HookCliDependencies,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
-  if (env[CLOUDCLI_SDK_RUN_ENV]) return '';
+  if (isSdkRun(env)) return '';
   try {
     const input = JSON.parse(stdinText) as Record<string, unknown>;
     const event = input?.hook_event_name;
@@ -128,10 +140,11 @@ export async function runHook(
   }
 }
 
-const realDependencies: HookCliDependencies = {
+/** What the installed hook uses: the descriptor in ~/.codecli and HTTP to the server. */
+export const realDependencies: HookCliDependencies = {
   async readDescriptor() {
     try {
-      const raw = await fs.readFile(path.join(os.homedir(), '.cloudcli', 'claude-hooks.json'), 'utf8');
+      const raw = await fs.readFile(path.join(appDataDir(), 'claude-hooks.json'), 'utf8');
       const parsed = JSON.parse(raw) as { port?: unknown; token?: unknown; pid?: unknown };
       if (typeof parsed.port !== 'number' || typeof parsed.token !== 'string') return null;
       return typeof parsed.pid === 'number'
@@ -144,7 +157,7 @@ const realDependencies: HookCliDependencies = {
   async post(url, body, token, timeoutMs) {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-cloudcli-hook-token': token },
+      headers: { 'content-type': 'application/json', [HOOK_TOKEN_HEADER]: token },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });

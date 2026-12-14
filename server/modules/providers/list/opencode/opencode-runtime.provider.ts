@@ -120,11 +120,12 @@ const SERVER_START_TIMEOUT_MS = 60_000;
 const EVENT_STREAM_CONNECT_TIMEOUT_MS = SERVER_START_TIMEOUT_MS;
 
 /**
- * Names, in each turn server's environment, the CloudCLI process that started
- * it, so a later CloudCLI can tell the servers of a process that died without
- * stopping them.
+ * Names, in each turn server's environment, the CodeCLI process that started
+ * it, so a later CodeCLI can tell the servers of a process that died without
+ * stopping them. CodeCLI's own name: the servers of a running CloudCLI carry
+ * CLOUDCLI_OPENCODE_OWNER_PID and are never touched.
  */
-const OWNER_PID_ENV = 'CLOUDCLI_OPENCODE_OWNER_PID';
+const OWNER_PID_ENV = 'CODECLI_OPENCODE_OWNER_PID';
 
 /** How long stopping a turn waits for OpenCode's session abort before stopping the server anyway. */
 const SESSION_ABORT_TIMEOUT_MS = 5_000;
@@ -199,9 +200,9 @@ const activeTurns = new Map<string, OpenCodeTurn>();
 /**
  * Servers of side questions currently answering, closed by the exit hook
  * alongside `activeTurns`'s. A side question's own `opencode serve` never
- * exits by itself (unlike the old `opencode run`), so a CloudCLI exit that
+ * exits by itself (unlike the old `opencode run`), so a CodeCLI exit that
  * skipped this set would leave it running until the next start's reaper, or
- * forever if CloudCLI never starts again.
+ * forever if CodeCLI never starts again.
  */
 const activeSideQuestionServers = new Set<OpenCodeServer>();
 const pendingPrompts = new Map<string, PendingOpenCodePrompt>();
@@ -518,7 +519,7 @@ function readOpenCodeTokenUsage(sessionId: string | null) {
 let exitHookInstalled = false;
 
 /**
- * Stops the servers of turns still running when CloudCLI exits. The shutdown
+ * Stops the servers of turns still running when CodeCLI exits. The shutdown
  * handlers end with `process.exit`, which runs this synchronously; the SDK
  * signals its child at once (a process-tree kill on Windows).
  */
@@ -570,15 +571,15 @@ const isProcessAlive = (pid: number): boolean => {
 };
 
 /**
- * Stops turn servers that a CloudCLI process started and never stopped because
+ * Stops turn servers that a CodeCLI process started and never stopped because
  * it was killed (SIGKILL, the OOM killer) before its exit hook could run. Such a
  * server never exits by itself, unlike the `opencode run` process it replaces.
  *
- * A process is only stopped when its environment names a CloudCLI owner that
+ * A process is only stopped when its environment names a CodeCLI owner that
  * is gone and its arguments are a turn server's (`serve --hostname=127.0.0.1
  * --port=…`), so commands the agent left running in the background are never
  * touched. The owner pid only means something inside the PID namespace that
- * issued it: a CloudCLI on the host also sees a container's processes in
+ * issued it: a CodeCLI on the host also sees a container's processes in
  * /proc, and their owner pid would look dead from out here, so processes of
  * another (or an unreadable) namespace are skipped. Linux only: the
  * environment is read from /proc, which tests point at a fake tree.
@@ -784,13 +785,13 @@ async function assertSupportedOpenCode(client: OpencodeClient): Promise<void> {
   } catch (error) {
     // `/global/health` itself only exists from 1.0.224 on.
     throw new Error(
-      `CloudCLI needs OpenCode ${MIN_OPENCODE_VERSION} or newer, and this OpenCode did not report its version `
+      `CodeCLI needs OpenCode ${MIN_OPENCODE_VERSION} or newer, and this OpenCode did not report its version `
       + `(${readErrorMessage(error)}). ${upgradeHint}`,
     );
   }
 
   if (version && !isSupportedOpenCodeVersion(version, MIN_OPENCODE_VERSION)) {
-    throw new Error(`OpenCode ${version} is too old for CloudCLI, which needs ${MIN_OPENCODE_VERSION} or newer. ${upgradeHint}`);
+    throw new Error(`OpenCode ${version} is too old for CodeCLI, which needs ${MIN_OPENCODE_VERSION} or newer. ${upgradeHint}`);
   }
 }
 

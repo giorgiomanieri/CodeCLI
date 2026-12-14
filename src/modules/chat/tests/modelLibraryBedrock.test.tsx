@@ -54,7 +54,7 @@ test('the model library names the Bedrock Region and the listing time, and refre
   // The time is shown in the browser's own locale and zone.
   assert.equal(isShown(`Listed ${new Date('2026-12-03T00:00:00.000Z').toLocaleString()}`), true);
   assert.equal(isShown('Listed from Amazon Bedrock and read-only'), true);
-  assert.equal(isShown('Maintained by CloudCLI and read-only'), false);
+  assert.equal(isShown('Maintained by CodeCLI and read-only'), false);
 
   fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
   await waitFor(() => assert.deepEqual(calls, ['codex']));
@@ -79,7 +79,7 @@ test('a listing that has not succeeded yet shows the reason over the built-in mo
   );
 
   assert.equal(isShown('Not listed yet'), true);
-  assert.equal(isShown('Maintained by CloudCLI and read-only'), true);
+  assert.equal(isShown('Maintained by CodeCLI and read-only'), true);
   assert.equal(
     screen.getByRole('alert').textContent,
     'AWS profile "example-profile" has no access keys in /home/example/.aws/credentials.',
@@ -146,5 +146,5 @@ test('a provider off Bedrock has no refresh', () => {
 
   assert.equal(screen.queryByRole('button', { name: /Refresh/ }), null);
   assert.equal(isShown(/Amazon Bedrock/), false);
-  assert.equal(isShown('Maintained by CloudCLI and read-only'), true);
+  assert.equal(isShown('Maintained by CodeCLI and read-only'), true);
 });
