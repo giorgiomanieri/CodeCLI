@@ -8,8 +8,22 @@ export type HookDecision = { behavior: 'allow' } | { behavior: 'deny'; message: 
 
 type PendingPermission = {
   sessionId: string;
+  toolName: string;
+  input: unknown;
   settle: (decision: HookDecision | null) => void;
 };
+
+/** The chat event that shows a hook-held request; sent when it opens and to clients that start watching later. */
+export function permissionRequestEvent(requestId: string, req: { sessionId: string; toolName: string; input: unknown }) {
+  return {
+    kind: 'permission_request' as const,
+    sessionId: req.sessionId,
+    requestId,
+    toolName: req.toolName,
+    input: req.input,
+    context: { source: 'terminal-hook' as const },
+  };
+}
 
 const OPEN_STATE = 1;
 
@@ -23,20 +37,41 @@ export function createClaudeHooksRegistry() {
   const watchedSession = new Map<WatcherClient, string>();
   const pending = new Map<string, PendingPermission>();
 
+  function hasWatcher(sessionId: string): boolean {
+    for (const [client, watched] of watchedSession) {
+      if (watched === sessionId && client.readyState === OPEN_STATE) return true;
+    }
+    return false;
+  }
+
+  // No one can answer them any more: settle with null, so each hook exits with
+  // no output and Claude Code shows its usual prompt in the terminal.
+  function releaseIfUnwatched(sessionId: string | undefined): void {
+    if (!sessionId || hasWatcher(sessionId)) return;
+    for (const entry of [...pending.values()]) {
+      if (entry.sessionId === sessionId) entry.settle(null);
+    }
+  }
+
   return {
     watchSession(client: WatcherClient, sessionId: string | null): void {
+      const previous = watchedSession.get(client);
       if (sessionId) watchedSession.set(client, sessionId);
       else watchedSession.delete(client);
+      if (previous === sessionId) return;
+      releaseIfUnwatched(previous);
+      if (sessionId && client.readyState === OPEN_STATE) {
+        for (const [requestId, entry] of pending) {
+          if (entry.sessionId === sessionId) client.send(JSON.stringify(permissionRequestEvent(requestId, entry)));
+        }
+      }
     },
     removeClient(client: WatcherClient): void {
+      const previous = watchedSession.get(client);
       watchedSession.delete(client);
+      releaseIfUnwatched(previous);
     },
-    hasWatcher(sessionId: string): boolean {
-      for (const [client, watched] of watchedSession) {
-        if (watched === sessionId && client.readyState === OPEN_STATE) return true;
-      }
-      return false;
-    },
+    hasWatcher,
     sendToWatchers(sessionId: string, payload: unknown): void {
       const data = JSON.stringify(payload);
       for (const [client, watched] of watchedSession) {
@@ -51,6 +86,8 @@ export function createClaudeHooksRegistry() {
       const decision = new Promise<HookDecision | null>((resolve) => {
         pending.set(requestId, {
           sessionId: req.sessionId,
+          toolName: req.toolName,
+          input: req.input,
           settle: (d) => {
             pending.delete(requestId);
             resolve(d);

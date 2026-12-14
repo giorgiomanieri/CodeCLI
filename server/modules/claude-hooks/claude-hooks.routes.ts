@@ -2,7 +2,7 @@ import express from 'express';
 
 import { secretsMatch } from '@/shared/utils.js';
 
-import type { ClaudeHooksRegistry } from './claude-hooks.registry.js';
+import { permissionRequestEvent, type ClaudeHooksRegistry } from './claude-hooks.registry.js';
 
 export type ClaudeHooksRouterDependencies = {
   getToken: () => string;
@@ -74,14 +74,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
       }
     });
 
-    deps.registry.sendToWatchers(sessionId, {
-      kind: 'permission_request',
-      sessionId,
-      requestId,
-      toolName,
-      input: body.tool_input,
-      context: { source: 'terminal-hook' },
-    });
+    deps.registry.sendToWatchers(sessionId, permissionRequestEvent(requestId, { sessionId, toolName, input: body.tool_input }));
 
     const result = await decision;
     if (!res.writableEnded && !res.destroyed) res.json({ decision: result });
