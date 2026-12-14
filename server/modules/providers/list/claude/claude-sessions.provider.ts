@@ -104,7 +104,7 @@ type ClaudeSubagentTranscript = {
  * transcript can replay what the agent actually did rather than listing tool
  * names with no narrative.
  */
-async function readClaudeSubagentTranscript(filePath: string): Promise<ClaudeSubagentTranscript> {
+export async function readClaudeSubagentTranscript(filePath: string): Promise<ClaudeSubagentTranscript> {
   const activity: SubagentActivity[] = [];
   const transcript: ClaudeSubagentTranscript = { activity };
   const toolsById = new Map<string, SubagentActivity>();
@@ -202,7 +202,7 @@ type ClaudeSubagentMeta = {
 };
 
 /** Reads the sidecar `.meta.json` Claude writes next to a subagent transcript. */
-async function readClaudeSubagentMeta(metaPath: string): Promise<ClaudeSubagentMeta> {
+export async function readClaudeSubagentMeta(metaPath: string): Promise<ClaudeSubagentMeta> {
   try {
     const parsed = JSON.parse(await fsp.readFile(metaPath, 'utf8')) as AnyRecord;
     return {
@@ -223,7 +223,7 @@ async function readClaudeSubagentMeta(metaPath: string): Promise<ClaudeSubagentM
  * layout first, because a project directory usually holds sessions from
  * several CLI versions.
  */
-async function findClaudeSubagentTranscript(
+export async function findClaudeSubagentTranscript(
   projectDirectory: string,
   providerSessionId: string,
   agentId: string,
@@ -1789,36 +1789,11 @@ export class ClaudeSessionsProvider implements IProviderSessions {
   }
 
   /**
-   * Loads Claude JSONL history for a project/session and returns normalized
-   * messages, preserving the existing pagination behavior from projects.js.
+   * Links each tool result to its tool call, normalizes every raw row and keeps
+   * only what the transcript draws. Shared by the session history and the
+   * read-only subagent transcript.
    */
-  async fetchHistory(
-    sessionId: string,
-    options: FetchHistoryOptions = {},
-  ): Promise<FetchHistoryResult> {
-    const { limit = null, offset = 0 } = options;
-    const providerSessionId = options.providerSessionId ?? sessionId;
-
-    let result: ClaudeHistoryResult;
-    try {
-      // Load full history first so `total` reflects frontend-normalized messages,
-      // not raw JSONL records.
-      result = await getSessionMessages(
-        sessionId,
-        providerSessionId,
-        null,
-        0,
-        this.getLiveRunStartTime,
-        options.transcriptPath,
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(`[ClaudeProvider] Failed to load session ${sessionId}:`, message);
-      return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
-    }
-
-    const rawMessages = Array.isArray(result) ? result : (result.messages || []);
-
+  normalizeTranscript(rawMessages: AnyRecord[], sessionId: string): NormalizedMessage[] {
     const toolResultMap = new Map<string, ClaudeToolResult>();
     for (const raw of rawMessages) {
       if (raw.message?.role === 'user' && Array.isArray(raw.message?.content)) {
@@ -1862,9 +1837,43 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       }
     }
 
+    return prepareTranscriptMessages(normalized);
+  }
+
+  /**
+   * Loads Claude JSONL history for a project/session and returns normalized
+   * messages, preserving the existing pagination behavior from projects.js.
+   */
+  async fetchHistory(
+    sessionId: string,
+    options: FetchHistoryOptions = {},
+  ): Promise<FetchHistoryResult> {
+    const { limit = null, offset = 0 } = options;
+    const providerSessionId = options.providerSessionId ?? sessionId;
+
+    let result: ClaudeHistoryResult;
+    try {
+      // Load full history first so `total` reflects frontend-normalized messages,
+      // not raw JSONL records.
+      result = await getSessionMessages(
+        sessionId,
+        providerSessionId,
+        null,
+        0,
+        this.getLiveRunStartTime,
+        options.transcriptPath,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[ClaudeProvider] Failed to load session ${sessionId}:`, message);
+      return { messages: [], total: 0, hasMore: false, offset: 0, limit: null };
+    }
+
+    const rawMessages = Array.isArray(result) ? result : (result.messages || []);
+
     // Everything the transcript draws, and nothing else — so a page of N rows
     // is N rows the user sees, and `total` counts the same thing.
-    const transcript = prepareTranscriptMessages(normalized);
+    const transcript = this.normalizeTranscript(rawMessages, sessionId);
     const total = transcript.length;
     const normalizedOffset = Math.max(0, offset);
     const normalizedLimit = limit === null ? null : Math.max(0, limit);

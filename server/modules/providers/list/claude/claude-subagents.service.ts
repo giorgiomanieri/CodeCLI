@@ -1,0 +1,154 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import readline from 'node:readline';
+
+import {
+  ClaudeSessionsProvider,
+  findClaudeSubagentTranscript,
+  readClaudeSubagentMeta,
+} from '@/modules/providers/list/claude/claude-sessions.provider.js';
+import type { NormalizedMessage } from '@/shared/index.js';
+import { isClaudeNonTurnMessageRow } from '@/shared/utils.js';
+
+type AnyRecord = Record<string, any>;
+
+export type SubagentSummary = {
+  agentId: string;
+  description: string | null;
+  subagentType: string | null;
+  startedAt: string | null;
+  lastActivityAt: string;
+  messageCount: number;
+};
+
+/** An agent id names a file under the session's `subagents/` folder, so nothing else may reach the disk. */
+export const CLAUDE_SUBAGENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+const SUBAGENT_FILE_PATTERN = /^agent-([A-Za-z0-9_-]+)\.jsonl$/;
+
+/** Reads every complete JSON row; a row still being written (cut short) is skipped. */
+async function readJsonlRows(filePath: string): Promise<AnyRecord[]> {
+  const rows: AnyRecord[] = [];
+  const rl = readline.createInterface({ input: fs.createReadStream(filePath), crlfDelay: Infinity });
+  try {
+    for await (const line of rl) {
+      if (!line.trim()) {
+        continue;
+      }
+      try {
+        const row = JSON.parse(line);
+        if (row && typeof row === 'object') {
+          rows.push(row as AnyRecord);
+        }
+      } catch {
+        // Half-written row: the agent is still appending to the file.
+      }
+    }
+  } finally {
+    rl.close();
+  }
+  return rows;
+}
+
+const readString = (value: unknown): string | null => (
+  typeof value === 'string' && value.trim() ? value : null
+);
+
+/** What the parent session recorded when it launched each agent, keyed by agent id. */
+async function readLaunchInfo(
+  projectDir: string,
+  providerSessionId: string,
+): Promise<Map<string, { description: string | null; subagentType: string | null }>> {
+  const launches = new Map<string, { description: string | null; subagentType: string | null }>();
+  let rows: AnyRecord[];
+  try {
+    rows = await readJsonlRows(path.join(projectDir, `${providerSessionId}.jsonl`));
+  } catch {
+    return launches;
+  }
+
+  for (const row of rows) {
+    const result = row.toolUseResult;
+    const agentId = result && typeof result === 'object' ? readString(result.agentId) : null;
+    if (agentId) {
+      launches.set(agentId, {
+        description: readString(result.description),
+        subagentType: readString(result.agentType) ?? readString(result.subagent_type),
+      });
+    }
+  }
+  return launches;
+}
+
+/** The agents a Claude session spawned, most recently active first. */
+export async function listClaudeSubagents(
+  projectDir: string,
+  providerSessionId: string,
+): Promise<SubagentSummary[]> {
+  const subagentsDir = path.join(projectDir, providerSessionId, 'subagents');
+  let entries: string[];
+  try {
+    entries = await fsp.readdir(subagentsDir);
+  } catch {
+    return [];
+  }
+
+  const files = entries
+    .map((name) => ({ name, match: SUBAGENT_FILE_PATTERN.exec(name) }))
+    .filter((entry): entry is { name: string; match: RegExpExecArray } => entry.match !== null);
+  if (files.length === 0) {
+    return [];
+  }
+
+  const launches = await readLaunchInfo(projectDir, providerSessionId);
+  const summaries = await Promise.all(files.map(async ({ name, match }): Promise<SubagentSummary | null> => {
+    const agentId = match[1];
+    const transcriptPath = path.join(subagentsDir, name);
+    try {
+      const [rows, stats, meta] = await Promise.all([
+        readJsonlRows(transcriptPath),
+        fsp.stat(transcriptPath),
+        readClaudeSubagentMeta(transcriptPath.replace(/\.jsonl$/, '.meta.json')),
+      ]);
+      const timestamps = rows
+        .map((row) => readString(row.timestamp))
+        .filter((value): value is string => value !== null && !Number.isNaN(Date.parse(value)));
+      const launch = launches.get(agentId);
+      return {
+        agentId,
+        description: meta.description ?? launch?.description ?? null,
+        subagentType: meta.agentType ?? launch?.subagentType ?? null,
+        startedAt: timestamps[0] ?? null,
+        lastActivityAt: timestamps[timestamps.length - 1] ?? stats.mtime.toISOString(),
+        messageCount: rows.filter((row) => row.message && typeof row.message === 'object').length,
+      };
+    } catch {
+      return null;
+    }
+  }));
+
+  return summaries
+    .filter((summary): summary is SubagentSummary => summary !== null)
+    .sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt));
+}
+
+/** One agent's transcript in the same normalized shape as the session history, or null when there is none. */
+export async function readClaudeSubagentMessages(
+  projectDir: string,
+  providerSessionId: string,
+  agentId: string,
+  sessionId: string,
+): Promise<NormalizedMessage[] | null> {
+  if (!CLAUDE_SUBAGENT_ID_PATTERN.test(agentId)) {
+    return null;
+  }
+  const located = await findClaudeSubagentTranscript(projectDir, providerSessionId, agentId);
+  if (!located) {
+    return null;
+  }
+
+  const rows = (await readJsonlRows(located.transcriptPath))
+    .filter((row) => !isClaudeNonTurnMessageRow(row));
+  return new ClaudeSessionsProvider().normalizeTranscript(rows, sessionId);
+}

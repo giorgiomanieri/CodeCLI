@@ -6,6 +6,11 @@ import { projectsDb, sessionPinsDb, sessionsDb } from '@/modules/database/index.
 import { broadcastSessionUpserted, chatRunRegistry } from '@/modules/websocket/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { listBusyClaudeCliSessions } from '@/modules/providers/services/claude-cli-liveness.service.js';
+import {
+  listClaudeSubagents,
+  readClaudeSubagentMessages,
+  type SubagentSummary,
+} from '@/modules/providers/list/claude/claude-subagents.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
 import type {
@@ -281,6 +286,21 @@ async function readCurrentContextHistory(
       sessionId,
     })),
   };
+}
+
+/** Where a Claude session's subagent transcripts live, or null for other providers and sessions not yet started. */
+function resolveClaudeSubagentTarget(sessionId: string): { projectDir: string; providerSessionId: string } | null {
+  const session = sessionsDb.getSessionById(sessionId);
+  if (!session) {
+    throw new AppError(`Session "${sessionId}" was not found.`, {
+      code: 'SESSION_NOT_FOUND',
+      statusCode: 404,
+    });
+  }
+  if (session.provider !== 'claude' || !session.jsonl_path || !session.provider_session_id) {
+    return null;
+  }
+  return { projectDir: path.dirname(session.jsonl_path), providerSessionId: session.provider_session_id };
 }
 
 export const sessionsService = {
@@ -790,6 +810,27 @@ export const sessionsService = {
     }
 
     return readCurrentContextHistory(session, requestedLimit, requestedOffset);
+  },
+
+  /** The agents a Claude session spawned, most recently active first. */
+  async listSubagents(sessionId: string): Promise<SubagentSummary[]> {
+    const target = resolveClaudeSubagentTarget(sessionId);
+    return target ? listClaudeSubagents(target.projectDir, target.providerSessionId) : [];
+  },
+
+  /** One subagent's transcript, normalized like the session history. 404 when the agent has none. */
+  async fetchSubagentMessages(sessionId: string, agentId: string): Promise<NormalizedMessage[]> {
+    const target = resolveClaudeSubagentTarget(sessionId);
+    const messages = target
+      ? await readClaudeSubagentMessages(target.projectDir, target.providerSessionId, agentId, sessionId)
+      : null;
+    if (!messages) {
+      throw new AppError(`Subagent "${agentId}" was not found.`, {
+        code: 'SUBAGENT_NOT_FOUND',
+        statusCode: 404,
+      });
+    }
+    return messages;
   },
 
   /**

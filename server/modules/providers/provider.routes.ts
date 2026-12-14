@@ -10,6 +10,7 @@ import { providerTokenUsageService } from '@/modules/providers/services/provider
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
 import { sideQuestionsService } from '@/modules/providers/services/side-questions.service.js';
+import { CLAUDE_SUBAGENT_ID_PATTERN } from '@/modules/providers/list/claude/claude-subagents.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import type {
   CustomProviderModelEffort,
@@ -1137,6 +1138,30 @@ router.put(
     const summary = parseSessionRenameSummary(req.body);
     const result = sessionsService.renameSessionById(sessionId, summary);
     res.json(createApiSuccessResponse(result));
+  }),
+);
+
+router.get(
+  '/sessions/:sessionId/subagents',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = parseSessionId(req.params.sessionId);
+    const subagents = await sessionsService.listSubagents(sessionId);
+    res.json(createApiSuccessResponse({ subagents }));
+  }),
+);
+
+router.get(
+  '/sessions/:sessionId/subagents/:agentId/messages',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = parseSessionId(req.params.sessionId);
+    const agentId = readPathParam(req.params.agentId, 'agentId');
+    // A malformed id is answered like a missing one: nothing outside the
+    // session's subagents folder is ever looked up.
+    if (!CLAUDE_SUBAGENT_ID_PATTERN.test(agentId)) {
+      throw new AppError('Subagent not found.', { code: 'SUBAGENT_NOT_FOUND', statusCode: 404 });
+    }
+    const messages = await sessionsService.fetchSubagentMessages(sessionId, agentId);
+    res.json(createApiSuccessResponse({ messages, total: messages.length, hasMore: false }));
   }),
 );
 
