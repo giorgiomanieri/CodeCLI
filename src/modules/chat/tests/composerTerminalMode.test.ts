@@ -36,6 +36,8 @@ const createFakeBridge = (ready: boolean): FakeBridge => {
     },
     isReady: () => ready,
     subscribe: () => () => undefined,
+    setResumeHandler: () => () => undefined,
+    ensureReady: () => Promise.resolve(ready),
   };
 };
 
@@ -155,7 +157,7 @@ test('submit with attachments uploads them and sends their paths to the terminal
   assert.equal(view.result.current.attachedFiles.length, 0);
 });
 
-test('submit with the terminal not ready keeps the text and sends nothing', async () => {
+test('submit with the terminal gone and not resumable keeps the text and sends nothing', async () => {
   const bridge = createFakeBridge(false);
   const { view, sent, messages } = renderComposer({ terminalInput: { bridge, enabled: true } });
   await act(async () => { view.result.current.setInput('ciao'); });
@@ -165,7 +167,8 @@ test('submit with the terminal not ready keeps the text and sends nothing', asyn
   assert.deepEqual(bridge.written, []);
   assert.deepEqual(sent, [], 'no chat turn is started instead');
   assert.equal(view.result.current.input, 'ciao', 'the text stays for the retry');
-  assert.ok(messages.some((message) => message.type === 'error'), 'the refusal is explained');
+  assert.equal(view.result.current.resumeFailed, true, 'the failed resume is explained');
+  assert.deepEqual(messages, []);
 });
 
 test('slash commands go to the terminal untouched', async () => {

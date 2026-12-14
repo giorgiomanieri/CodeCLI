@@ -130,6 +130,9 @@
     },
     "technicalDetails": "Dettagli tecnici"
   },
+  "resumingSession": "Riprendo la sessione…",
+  "resumeFailed": "Non riesco a riprendere la sessione. Il messaggio resta nel campo di scrittura.",
+  "openTerminal": "Apri terminale",
   "input": {
     "placeholder": "Digita / per i comandi, @ per i file, o chiedi qualcosa a {{provider}}...",
     "placeholderDefault": "Scrivi il tuo messaggio...",

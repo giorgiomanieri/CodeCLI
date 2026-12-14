@@ -47,6 +47,8 @@ const createFakeBridge = (): ShellInputBridge & { written: string[] } => {
     send: (data) => { written.push(data); return true; },
     isReady: () => true,
     subscribe: () => () => undefined,
+    setResumeHandler: () => () => undefined,
+    ensureReady: () => Promise.resolve(true),
   };
 };
 

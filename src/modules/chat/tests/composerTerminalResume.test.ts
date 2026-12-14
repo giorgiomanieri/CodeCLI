@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, test, vi } from 'vitest';
+
+import '@/modules/i18n';
+import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
+import { resetChatDrafts } from '@/shared/chatDrafts';
+import type { ChatTerminalInput, PermissionMode, Project, ProjectSession, ShellInputBridge } from '@/shared/types';
+
+/**
+ * Writing in a session whose terminal is gone (30 minutes idle, server
+ * restart, closed socket) resumes it instead of refusing: the composer asks
+ * the bridge to reconnect (`claude --resume`), shows that it is resuming, and
+ * writes the message once. If the resume fails the draft stays in the composer.
+ */
+
+const PROJECT: Project = { projectId: 'project-1', displayName: 'Project One', fullPath: '/tmp/project-one' };
+const SESSION = { id: 'session-1' } as ProjectSession;
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+type FakeBridge = ShellInputBridge & { written: string[]; ensureReadyCalls: number; finishResume: (ok: boolean) => void };
+
+/** A bridge that is not ready until `finishResume(true)`; `startReady` makes it ready from the start. */
+const createFakeBridge = (startReady: boolean): FakeBridge => {
+  let ready = startReady;
+  let resolveResume: ((ok: boolean) => void) | null = null;
+  const bridge: FakeBridge = {
+    written: [],
+    ensureReadyCalls: 0,
+    attach: () => () => undefined,
+    setResumeHandler: () => () => undefined,
+    send: (data) => {
+      if (!ready) return false;
+      bridge.written.push(data);
+      return true;
+    },
+    isReady: () => ready,
+    subscribe: () => () => undefined,
+    ensureReady: () => {
+      bridge.ensureReadyCalls += 1;
+      if (ready) return Promise.resolve(true);
+      return new Promise<boolean>((resolve) => { resolveResume = resolve; });
+    },
+    finishResume: (ok) => {
+      ready = ok;
+      resolveResume?.(ok);
+    },
+  };
+  return bridge;
+};
+
+const renderComposer = (terminalInput: ChatTerminalInput) => {
+  const messages: Array<{ type: string; content: unknown }> = [];
+  const view = renderHook(() =>
+    useChatComposerState({
+      selectedProject: PROJECT,
+      selectedSession: SESSION,
+      currentSessionId: SESSION.id,
+      provider: 'claude',
+      permissionMode: 'default',
+      cyclePermissionMode: () => undefined,
+      resolvePermissionModeForProvider: () => 'default' as PermissionMode,
+      currentProviderModel: 'test-model',
+      currentProviderEffort: 'medium',
+      isLoading: false,
+      canAbortSession: false,
+      tokenBudget: null,
+      isConnected: true,
+      supportsSideQuestions: false,
+      terminalInput,
+      sendMessage: () => undefined,
+      onSessionEstablished: () => undefined,
+      scrollToBottom: () => undefined,
+      addMessage: (message) => { messages.push(message as { type: string; content: unknown }); },
+      setIsUserScrolledUp: () => undefined,
+      setPendingPermissionRequests: () => undefined,
+    }));
+  return { view, messages };
+};
+
+const type = async (view: ReturnType<typeof renderComposer>['view'], value: string) => {
+  await act(async () => { view.result.current.setInput(value); });
+};
+
+const submit = async (view: ReturnType<typeof renderComposer>['view']) => {
+  await act(async () => {
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+};
+
+beforeEach(() => {
+  resetChatDrafts();
+  localStorage.clear();
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([])));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  resetChatDrafts();
+});
+
+test('readyBridgeSendsImmediately', async () => {
+  const bridge = createFakeBridge(true);
+  const { view } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  await submit(view);
+
+  assert.equal(bridge.ensureReadyCalls, 0);
+  assert.equal(view.result.current.resuming, false);
+  assert.equal(bridge.written.length, 1);
+  assert.match(bridge.written[0], /ciao/);
+});
+
+test('sendOnClosedPtyResumesThenSendsOnce', async () => {
+  const bridge = createFakeBridge(false);
+  const { view } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  let pending: Promise<void> = Promise.resolve();
+  await act(async () => {
+    pending = view.result.current.handleSubmit({ preventDefault: () => undefined } as never) as Promise<void>;
+    await Promise.resolve();
+    // A second submit while resuming must not queue a second write.
+    await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await act(async () => { bridge.finishResume(true); await pending; });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+
+  assert.equal(bridge.ensureReadyCalls, 1);
+  assert.equal(bridge.written.filter((chunk) => chunk.includes('ciao')).length, 1);
+  assert.equal(bridge.written.filter((chunk) => chunk === '\r').length, 1);
+  assert.equal(view.result.current.resuming, false);
+  assert.equal(view.result.current.input, '');
+});
+
+test('showsResumingWhileWaiting', async () => {
+  const bridge = createFakeBridge(false);
+  const { view } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  let pending: Promise<void> = Promise.resolve();
+  await act(async () => {
+    pending = view.result.current.handleSubmit({ preventDefault: () => undefined } as never) as Promise<void>;
+    await Promise.resolve();
+  });
+  assert.equal(view.result.current.resuming, true);
+
+  await act(async () => { bridge.finishResume(true); await pending; });
+  assert.equal(view.result.current.resuming, false);
+});
+
+test('keepsDraftWhenResumeFails', async () => {
+  const bridge = createFakeBridge(false);
+  const { view } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  let pending: Promise<void> = Promise.resolve();
+  await act(async () => {
+    pending = view.result.current.handleSubmit({ preventDefault: () => undefined } as never) as Promise<void>;
+    await Promise.resolve();
+  });
+  await act(async () => { bridge.finishResume(false); await pending; });
+
+  assert.equal(view.result.current.input, 'ciao');
+  assert.equal(view.result.current.resuming, false);
+  assert.equal(view.result.current.resumeFailed, true);
+  assert.deepEqual(bridge.written, []);
+});

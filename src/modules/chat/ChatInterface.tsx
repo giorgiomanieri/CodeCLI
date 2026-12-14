@@ -298,6 +298,9 @@ function ChatInterface({
     setAttachedFiles,
     attachmentRejections,
     dismissAttachmentRejections,
+    resuming,
+    resumeFailed,
+    dismissResumeFailed,
     getRootProps,
     getInputProps,
     isDragActive,
@@ -735,6 +738,39 @@ function ChatInterface({
                 onShowShell={onShowShell}
                 onDismiss={clearTerminalAttention}
               />
+            </div>
+          )}
+          {(resuming || resumeFailed) && (
+            <div className="chat-content-width mx-auto px-2 sm:px-4">
+              <div
+                role={resumeFailed ? 'alert' : 'status'}
+                className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm text-muted-foreground"
+              >
+                <span>{resumeFailed ? t('resumeFailed') : t('resumingSession')}</span>
+                {resumeFailed && (
+                  <span className="flex shrink-0 gap-2">
+                    {onShowShell && (
+                      <button
+                        type="button"
+                        className="rounded-md px-2 py-1 font-medium text-foreground hover:bg-accent"
+                        onClick={() => {
+                          dismissResumeFailed();
+                          onShowShell();
+                        }}
+                      >
+                        {t('openTerminal')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="rounded-md px-2 py-1 hover:bg-accent"
+                      onClick={dismissResumeFailed}
+                    >
+                      {t('terminalHooks.dismiss')}
+                    </button>
+                  </span>
+                )}
+              </div>
             </div>
           )}
           <ChatComposer

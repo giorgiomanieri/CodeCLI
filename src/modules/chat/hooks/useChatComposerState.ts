@@ -388,6 +388,11 @@ export function useChatComposerState({
   const draftScope = routeSessionId ?? sessionKey ?? (selectedProjectId ? `project:${selectedProjectId}` : null);
   const draftScopeRef = useRef(draftScope);
   draftScopeRef.current = draftScope;
+  // Writing into a terminal that was closed resumes the session first; `failed`
+  // keeps the draft and lets the chat offer to open the terminal.
+  const [resumeState, setResumeState] = useState<'idle' | 'resuming' | 'failed'>('idle');
+  const resumingRef = useRef(false);
+  const dismissResumeFailed = useCallback(() => setResumeState('idle'), []);
   // Edits made while a submit is in progress are counted per draft scope.
   const inputRevisionRef = useRef(new Map<string | null, number>());
   const readInputRevision = useCallback((scope = draftScopeRef.current) => inputRevisionRef.current.get(scope) ?? 0, []);
@@ -1411,11 +1416,32 @@ export function useChatComposerState({
         }
         // No busy check: the CLI queues what is typed while it works, as it
         // does when the person types in the terminal itself.
+        // The terminal is gone (30 idle minutes, a server restart, a closed
+        // socket): bring the session back with `claude --resume` and write once
+        // it answers. On failure the draft stays where it is. A second submit
+        // while resuming is ignored so the message is written only once.
         if (!terminalInput.bridge.isReady()) {
-          refuse('input.terminalNotReady');
-          return;
+          if (resumingRef.current) {
+            return;
+          }
+          resumingRef.current = true;
+          setResumeState('resuming');
+          let resumed = false;
+          try {
+            resumed = await terminalInput.bridge.ensureReady();
+          } finally {
+            resumingRef.current = false;
+          }
+          if (draftScopeRef.current !== submittedScope) {
+            setResumeState('idle');
+            return;
+          }
+          if (!resumed) {
+            setResumeState('failed');
+            return;
+          }
         }
-
+        setResumeState('idle');
         let terminalAttachments: unknown[] = [];
         try {
           terminalAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
@@ -2228,6 +2254,9 @@ export function useChatComposerState({
     setAttachedFiles,
     attachmentRejections,
     dismissAttachmentRejections,
+    resuming: resumeState === 'resuming',
+    resumeFailed: resumeState === 'failed',
+    dismissResumeFailed,
     getRootProps,
     getInputProps,
     isDragActive,

@@ -171,6 +171,9 @@
     "stopSpeaking": "Stop",
     "loading": "Loading…"
   },
+  "resumingSession": "Resuming the session…",
+  "resumeFailed": "Can't resume the session. Your message is still in the input.",
+  "openTerminal": "Open terminal",
   "input": {
     "placeholder": "Type / for commands, @ for files, or ask {{provider}} anything...",
     "placeholderDefault": "Type your message...",

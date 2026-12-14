@@ -74,3 +74,30 @@ test('a second attach replaces the first sender', () => {
   assert.deepEqual(second, ['x']);
   assert.equal(bridge.isReady(), true);
 });
+
+
+test('ensureReady resolves true at once when a terminal is attached', async () => {
+  const bridge = createShellInputBridge();
+  bridge.attach(() => true);
+
+  assert.equal(await bridge.ensureReady(), true);
+});
+
+test('ensureReady asks the resume handler to reconnect and resolves when a terminal attaches', async () => {
+  const bridge = createShellInputBridge();
+  let resumeCalls = 0;
+  bridge.setResumeHandler(() => {
+    resumeCalls += 1;
+    bridge.attach(() => true);
+  });
+
+  assert.equal(await bridge.ensureReady(), true);
+  assert.equal(resumeCalls, 1);
+});
+
+test('ensureReady resolves false when no terminal attaches in time', async () => {
+  const bridge = createShellInputBridge();
+  bridge.setResumeHandler(() => undefined);
+
+  assert.equal(await bridge.ensureReady(20), false);
+});

@@ -2067,6 +2067,10 @@ export type ShellInputBridge = {
   isReady: () => boolean;
   /** Calls the listener whenever a terminal is attached or detached; returns the unsubscribe function. */
   subscribe: (listener: () => void) => () => void;
+  /** Registers what reconnects the terminal when it is gone (closed socket, or a pty ended by the idle timeout or a server restart); the Shell sets it. Returns a function that removes it again. */
+  setResumeHandler: (handler: () => void) => () => void;
+  /** Resolves true as soon as a terminal is attached; when none is, asks the resume handler to reconnect (the server then runs `claude --resume`) and resolves once the first output arrives, or false after `timeoutMs` (default 20000). */
+  ensureReady: (timeoutMs?: number) => Promise<boolean>;
 };
 
 /** How the chat composer reaches the terminal in split view: `bridge` is the Shell's input, and `enabled` is the person's "send to terminal" switch; with `enabled` false the composer sends chat turns as usual. */

@@ -126,6 +126,8 @@ const createBridge = (): ShellInputBridge => {
     },
     send: (data) => (sender ? sender(data) : false),
     isReady: () => sender !== null,
+    setResumeHandler: () => () => undefined,
+    ensureReady: () => Promise.resolve(sender !== null),
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

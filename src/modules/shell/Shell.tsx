@@ -113,6 +113,29 @@ export default function Shell({
     });
   }, [inputBridge, isConnected, isPtyLive, wsRef]);
 
+  // Lets the chat composer bring the terminal back when it is gone: reconnect a
+  // closed socket, or drop one whose pty ended so the auto-connect starts a new
+  // one (the server runs `claude --resume` for a session that exists). Read
+  // through a ref so the handler registered once always sees current state.
+  const resumeStateRef = useRef({ isConnected, isConnecting, isPtyLive, connectToShell, disconnectFromShell });
+  resumeStateRef.current = { isConnected, isConnecting, isPtyLive, connectToShell, disconnectFromShell };
+  useEffect(() => {
+    if (!inputBridge) {
+      return undefined;
+    }
+    return inputBridge.setResumeHandler(() => {
+      const state = resumeStateRef.current;
+      if (state.isConnecting) {
+        return;
+      }
+      if (!state.isConnected) {
+        state.connectToShell();
+      } else if (!state.isPtyLive) {
+        state.disconnectFromShell();
+      }
+    });
+  }, [inputBridge]);
+
   // Check xterm.js buffer for CLI prompt patterns (❯ N. label)
   const checkBufferForPrompt = useCallback(() => {
     const term = terminalRef.current;
