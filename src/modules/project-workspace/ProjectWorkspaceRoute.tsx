@@ -14,7 +14,7 @@ import ProjectWorkspaceShell from '@/modules/project-workspace/ProjectWorkspaceS
 
 const MemoizedProjectWorkspaceRouteContent = memo(ProjectWorkspaceRouteContent);
 
-/** This module's only public export: rendered by App for the "/" and "/session/:sessionId" routes. */
+/** This module's only public export: rendered by App for the "/", "/session/:sessionId" and "/session/:sessionId/agent/:agentId" routes. */
 export default function ProjectWorkspaceRoute() {
   return (
     <SessionProtectionProvider>
@@ -27,7 +27,7 @@ export default function ProjectWorkspaceRoute() {
 
 function ProjectWorkspaceRouteContent() {
   const navigate = useNavigate();
-  const { sessionId } = useParams<{ sessionId?: string }>();
+  const { sessionId, agentId } = useParams<{ sessionId?: string; agentId?: string }>();
   const { isMobile } = useDeviceSettings({ trackPWA: false });
   const { ws, sendMessage, subscribe } = useWebSocket();
   const { isSessionProcessing } = useSessionProtectionActions();
@@ -37,6 +37,7 @@ function ProjectWorkspaceRouteContent() {
   return (
     <ProjectsStateProvider
       sessionId={sessionId}
+      agentId={agentId}
       navigate={navigate}
       subscribe={subscribe}
       isMobile={isMobile}

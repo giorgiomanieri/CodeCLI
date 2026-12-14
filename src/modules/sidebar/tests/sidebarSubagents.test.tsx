@@ -10,6 +10,7 @@ import itSidebar from '@/modules/i18n/locales/it/sidebar.json';
 import { SessionPinsProvider } from '@/modules/sidebar/SessionPinsProvider';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import type * as SharedApi from '@/shared/api';
+import { SubagentNavigationProvider } from '@/shared/context/SubagentNavigationContext';
 import type { ServerEvent, SessionActivityState, SessionWithProvider, SubagentSummary } from '@/shared/types';
 
 /**
@@ -256,4 +257,19 @@ test('renamePinSearchNewSessionStillWork: the pin button of a compact row keeps 
   await waitFor(() => assert.equal((pin as HTMLButtonElement).disabled, false));
   fireEvent.click(pin);
   await waitFor(() => assert.equal(mocks.setSessionPinned.mock.calls[0]?.[0], 'regia'));
+});
+
+test('openingASubagentRow: clicking a subagent row opens that subagent under its session', async () => {
+  mocks.sessionSubagents.mockResolvedValue(reply([subagent('a1', '2026-12-14T11:00:00Z')]));
+  const open = vi.fn();
+  const { container } = render(
+    <SubagentNavigationProvider value={open}>
+      <SidebarProjectSessions {...props()} />
+    </SubagentNavigationProvider>,
+  );
+  fireEvent.click(toggleFor('Regia'));
+  await waitFor(() => assert.deepEqual(subagentRows(container), ['a1']));
+
+  fireEvent.click(container.querySelector('[data-subagent-row="a1"]') as HTMLElement);
+  assert.deepEqual(open.mock.calls, [['regia', 'a1']]);
 });

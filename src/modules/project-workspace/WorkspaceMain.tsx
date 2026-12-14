@@ -32,6 +32,8 @@ type WorkspaceMainProps = {
   selectedSession: ProjectSession | null;
   /** The session id the route names, so the composer never mistakes "not resolved yet" for "brand-new chat". */
   routeSessionId?: string | null;
+  /** The subagent the route opens read-only under `routeSessionId`: its chat is shown with no composer and no terminal. */
+  routeAgentId?: string | null;
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
   ws: WebSocket | null;
@@ -59,6 +61,7 @@ function WorkspaceMain({
   selectedProject,
   selectedSession,
   routeSessionId = null,
+  routeAgentId = null,
   activeTab,
   setActiveTab,
   ws,
@@ -85,7 +88,9 @@ function WorkspaceMain({
   // so the composer can write to it, and the terminal panel is an optional
   // second view of the same pty. Other providers keep the chat as it was.
   const sessionProvider = selectedSession?.__provider || readSelectedProvider();
-  const isClaude = sessionProvider === 'claude';
+  // A subagent is only ever read: it gets no terminal, bridge Shell or hooks watch.
+  const isClaude = sessionProvider === 'claude' && !routeAgentId;
+  const readOnly = useMemo(() => (routeAgentId ? { agentId: routeAgentId } : null), [routeAgentId]);
   const isTerminalPanelOpen = terminalPanelOpen && isClaude && activeTab === 'chat';
   const shellInputBridge = useShellInputBridge();
   // The chat pane's share of the row when the terminal panel is beside it, in
@@ -122,7 +127,7 @@ function WorkspaceMain({
 
   // Side questions panel: the open session's `/btw` threads to the right of
   // the chat (split view included), desktop only. It opens on each new `/btw`.
-  const sideQuestionSessionId = selectedSession?.id ?? null;
+  const sideQuestionSessionId = routeAgentId ? null : selectedSession?.id ?? null;
   const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
     isMobile,
@@ -296,7 +301,9 @@ function WorkspaceMain({
                 selectedProject={selectedProject}
                 selectedSession={selectedSession}
                 routeSessionId={routeSessionId}
-                ws={ws}
+                readOnly={readOnly}
+                // Nothing is subscribed over the socket for a subagent: its transcript is read from disk.
+                ws={routeAgentId ? null : ws}
                 sendMessage={sendMessage}
                 onFileOpen={handleFileOpen}
                 onNavigateToSession={onNavigateToSession}

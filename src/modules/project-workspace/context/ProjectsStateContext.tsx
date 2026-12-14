@@ -1,8 +1,10 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
 import { useProjectsState } from '@/modules/project-workspace/hooks/useProjectsState';
+import { SubagentNavigationProvider } from '@/shared/context/SubagentNavigationContext';
+import type { OpenSubagent } from '@/shared/context/SubagentNavigationContext';
 import type { IsSessionProcessing,ServerEvent } from '@/shared/types';
 
 type ProjectsState = ReturnType<typeof useProjectsState>;
@@ -31,6 +33,8 @@ type ProjectMainState = Pick<
 > & {
   /** The session id the route names; null on the project-only route. */
   routeSessionId: string | null;
+  /** The subagent the route opens read-only (`/session/:sessionId/agent/:agentId`); null otherwise. */
+  routeAgentId: string | null;
 };
 
 type ProjectCommandState = Pick<
@@ -50,6 +54,7 @@ type ProjectActiveSessionState = {
 type ProjectsStateProviderProps = {
   children: ReactNode;
   sessionId?: string;
+  agentId?: string;
   navigate: NavigateFunction;
   subscribe: (listener: (event: ServerEvent) => void) => () => void;
   isMobile: boolean;
@@ -66,6 +71,7 @@ const ProjectActiveSessionContext = createContext<ProjectActiveSessionState | nu
 export function ProjectsStateProvider({
   children,
   sessionId,
+  agentId,
   navigate,
   subscribe,
   isMobile,
@@ -105,9 +111,11 @@ export function ProjectsStateProvider({
       refreshProjectsSilently: state.refreshProjectsSilently,
       renameSession: state.renameSession,
       routeSessionId: sessionId ?? null,
+      routeAgentId: agentId ?? null,
     }),
     [
       sessionId,
+      agentId,
       state.activeTab,
       state.externalMessageUpdate,
       state.handleNewSession,
@@ -155,13 +163,21 @@ export function ProjectsStateProvider({
     [sessionId, state.selectedSession?.id],
   );
 
+  const { setSidebarOpen } = state;
+  const openSubagent = useCallback<OpenSubagent>((parentSessionId, subagentId) => {
+    if (isMobile) setSidebarOpen(false);
+    navigate(`/session/${encodeURIComponent(parentSessionId)}/agent/${encodeURIComponent(subagentId)}`);
+  }, [isMobile, navigate, setSidebarOpen]);
+
   return (
     <ProjectEffectsContext.Provider value={effectsState}>
       <ProjectCommandContext.Provider value={commandState}>
         <ProjectMainContext.Provider value={mainState}>
           <ProjectSidebarContext.Provider value={sidebarState}>
             <ProjectActiveSessionContext.Provider value={activeSessionState}>
-              {children}
+              <SubagentNavigationProvider value={openSubagent}>
+                {children}
+              </SubagentNavigationProvider>
             </ProjectActiveSessionContext.Provider>
           </ProjectSidebarContext.Provider>
         </ProjectMainContext.Provider>

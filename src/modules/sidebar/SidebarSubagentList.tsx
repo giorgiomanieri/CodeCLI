@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
 
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
+import { useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
 import type { SessionActivityState } from '@/shared/types';
-import { useSessionSubagents } from '@/modules/sidebar/hooks/useSessionSubagents';
+import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 
 /** A subagent counts as working when its transcript moved this recently and its session is not idle. */
 const ACTIVE_WINDOW_MS = 15_000;
@@ -22,6 +23,7 @@ type SidebarSubagentListProps = {
 export default function SidebarSubagentList({ sessionId, open, parentActivity, t }: SidebarSubagentListProps) {
   const { subagents, loading } = useSessionSubagents(sessionId, true);
   const [now, setNow] = useState(() => Date.now());
+  const openSubagent = useOpenSubagent();
 
   // Lets a subagent's icon go away once it has been quiet for a while.
   useEffect(() => {
@@ -47,14 +49,16 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
         const label = subagent.description || subagent.subagentType || subagent.agentId;
         const isActive = parentIsWorking && now - Date.parse(subagent.lastActivityAt) <= ACTIVE_WINDOW_MS;
         return (
-          <div
+          <button
             key={subagent.agentId}
+            type="button"
             data-subagent-row={subagent.agentId}
-            className="flex items-center gap-2 rounded-md px-2 py-1 text-xs text-foreground/80"
+            onClick={() => openSubagent(sessionId, subagent.agentId)}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-foreground/80 hover:bg-accent"
           >
             <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
             {isActive && <AgentActivityIcon activity="tool" size="sm" />}
-          </div>
+          </button>
         );
       })}
     </div>

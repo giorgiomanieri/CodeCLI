@@ -133,6 +133,10 @@
   "resumingSession": "Riprendo la sessione…",
   "resumeFailed": "Non riesco a riprendere la sessione. Il messaggio resta nel campo di scrittura.",
   "openTerminal": "Apri terminale",
+  "subagentView": {
+    "title": "Subagente",
+    "backToSession": "Torna alla sessione"
+  },
   "input": {
     "placeholder": "Digita / per i comandi, @ per i file, o chiedi qualcosa a {{provider}}...",
     "placeholderDefault": "Scrivi il tuo messaggio...",

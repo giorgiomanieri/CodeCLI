@@ -28,6 +28,8 @@ import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
 import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
+import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
+import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
@@ -70,6 +72,13 @@ type ChatInterfaceProps = {
   onShowShell?: () => void;
   /** The side questions panel beside the chat shows the asides (desktop), so the transcript leaves them out. */
   sideQuestionsInPanel?: boolean;
+  /**
+   * Shows one subagent of `selectedSession` as a read-only chat: its transcript
+   * is read from the server (and again whenever it changes), the composer and
+   * everything that writes to the session or its terminal are left out, and a
+   * header leads back to the parent session.
+   */
+  readOnly?: { agentId: string } | null;
 };
 
 /**
@@ -80,7 +89,7 @@ type ChatInterfaceProps = {
 function ChatInterface({
   isActive,
   selectedProject,
-  selectedSession,
+  selectedSession: selectedSessionProp,
   routeSessionId = null,
   ws,
   sendMessage,
@@ -99,6 +108,7 @@ function ChatInterface({
   onShowAllTasks,
   onShowShell,
   sideQuestionsInPanel = false,
+  readOnly = null,
 }: ChatInterfaceProps) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
@@ -112,6 +122,17 @@ function ChatInterface({
   } = useSessionProtectionActions();
 
   const sessionStore = useSessionStore();
+
+  // A subagent view reads its transcript through the session store like any
+  // chat does, under a key of its own (see subagentStoreKey), so everything
+  // below works on that key and never on the parent session's rows.
+  const parentSessionId = selectedSessionProp?.id ?? null;
+  const readOnlyAgentId = readOnly?.agentId ?? null;
+  const subagentKey = parentSessionId && readOnlyAgentId ? subagentStoreKey(parentSessionId, readOnlyAgentId) : null;
+  const selectedSession = useMemo<ProjectSession | null>(
+    () => (selectedSessionProp && subagentKey ? { ...selectedSessionProp, id: subagentKey } : selectedSessionProp),
+    [selectedSessionProp, subagentKey],
+  );
   const streamTimerRef = useRef<number | null>(null);
   const accumulatedStreamRef = useRef('');
   // When each session's `chat.subscribe` was last sent; idle acks older than
@@ -373,7 +394,8 @@ function ChatInterface({
   // `chat_subscribed` ack restores or clears the activity indicator, replays
   // missed live events, and re-attaches a still-running stream to this socket.
   const handleWebSocketReconnect = useCallback(async () => {
-    if (!selectedProject || !selectedSession) return;
+    // A subagent view re-reads its own transcript (see its effect above) and has no live stream to rejoin.
+    if (!selectedProject || !selectedSession || subagentKey) return;
     await requestLatestMessages(selectedSession.id, isActive);
     statusCheckSentAtRef.current.set(selectedSession.id, Date.now());
     sendMessage({
@@ -383,7 +405,7 @@ function ChatInterface({
         lastSeq: lastSeqRef.current.get(selectedSession.id) ?? 0,
       }],
     });
-  }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
+  }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage, subagentKey]);
 
   // Split view: what the terminal beside the chat (maybe hidden) waits for.
   const {
@@ -565,7 +587,7 @@ function ChatInterface({
   }, [onNavigateToSession, selectedSession?.id]);
 
   const boundScheduleSessionId = selectedSession?.id || currentSessionId || null;
-  const scheduledSessionId = routeSessionId && routeSessionId !== boundScheduleSessionId ? null : boundScheduleSessionId;
+  const scheduledSessionId = readOnly || (routeSessionId && routeSessionId !== boundScheduleSessionId) ? null : boundScheduleSessionId;
   const { scheduledMessages, schedule: scheduleMessage, cancel: cancelScheduledMessage } =
     useScheduledMessages(scheduledSessionId, subscribe);
 
@@ -581,6 +603,47 @@ function ChatInterface({
       options: { model: currentProviderModel, effort: currentProviderEffort, permissionMode },
     })));
   }, [currentProviderEffort, currentProviderModel, permissionMode, routeSessionId, scheduledSessionId, scheduleMessage, submitDraftAction]);
+
+  // Subagent view: the transcript is read again whenever the server reports
+  // that this subagent's file changed (or the socket came back, having missed
+  // such frames). Reads that overlap collapse into one more read afterwards.
+  const { subagents: parentSubagents } = useSessionSubagents(parentSessionId ?? '', Boolean(subagentKey));
+  useEffect(() => {
+    if (!subagentKey || !parentSessionId || !readOnlyAgentId) return undefined;
+    let cancelled = false;
+    let reading = false;
+    let again = false;
+    const reload = async () => {
+      if (reading) {
+        again = true;
+        return;
+      }
+      reading = true;
+      try {
+        do {
+          again = false;
+          await sessionStore.fetchFromServer(subagentKey, { offset: 0 });
+        } while (again && !cancelled);
+      } finally {
+        reading = false;
+      }
+    };
+    const unsubscribe = subscribe((event) => {
+      if (event.kind === 'websocket_reconnected') {
+        void reload();
+        return;
+      }
+      if (event.kind !== 'subagents_updated' || event.agentId !== readOnlyAgentId) return;
+      if ((event.sessionId ?? event.providerSessionId) !== parentSessionId) return;
+      void reload();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [parentSessionId, readOnlyAgentId, sessionStore, subagentKey, subscribe]);
+  const subagentInfo = parentSubagents.find((subagent) => subagent.agentId === readOnlyAgentId);
+  const subagentLabel = subagentInfo?.description || subagentInfo?.subagentType || readOnlyAgentId || '';
 
   const permissionContextValue = useMemo(() => ({
     pendingPermissionRequests,
@@ -648,6 +711,20 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="flex h-full min-h-0 flex-col">
+        {readOnly && (
+          <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-sm">
+            <span className="min-w-0 truncate font-medium" title={subagentLabel}>
+              {`${t('subagentView.title', { defaultValue: 'Subagent' })} · ${subagentLabel}`}
+            </span>
+            <button
+              type="button"
+              className="shrink-0 rounded-md px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              onClick={() => { if (parentSessionId) onNavigateToSession?.(parentSessionId); }}
+            >
+              {t('subagentView.backToSession', { defaultValue: 'Back to session' })}
+            </button>
+          </div>
+        )}
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
             <ChatMessagesPane
@@ -702,11 +779,11 @@ function ChatInterface({
               // Editing replaces the turn and everything after it, so it is only
               // offered when the session is idle — a half-truncated transcript with
               // a live stream writing into it is not recoverable.
-              onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
-              onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
+              onEditMessage={!readOnly && supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
+              onForkFromMessage={!readOnly && supportsSessionForking ? handleForkFromMessage : undefined}
               onLoadFullTranscript={loadFullTranscript}
               onQuoteInReply={handleQuoteInReply}
-              onQuoteInNewSession={onStartNewSession ? handleQuoteInNewSession : undefined}
+              onQuoteInNewSession={!readOnly && onStartNewSession ? handleQuoteInNewSession : undefined}
               onOpenQuoteSource={handleOpenQuoteSource}
               hideSideQuestions={sideQuestionsInPanel}
             />
@@ -738,7 +815,7 @@ function ChatInterface({
               />
             </div>
           )}
-          {shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
+          {!readOnly && shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}
@@ -747,7 +824,7 @@ function ChatInterface({
               />
             </div>
           )}
-          {(resuming || resumeFailed) && (
+          {!readOnly && (resuming || resumeFailed) && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div
                 role={resumeFailed ? 'alert' : 'status'}
@@ -780,6 +857,7 @@ function ChatInterface({
               </div>
             </div>
           )}
+          {!readOnly && (
           <ChatComposer
           onShowShell={onShowShell}
           pendingPermissionRequests={pendingPermissionRequests}
@@ -861,6 +939,7 @@ function ChatInterface({
           sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
         />
+          )}
         </div>
       </div>
 
