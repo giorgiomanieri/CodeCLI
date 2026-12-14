@@ -3,7 +3,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { ChatAttachment, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
 //----------------- DEPLOYMENT MODE ------------
 
@@ -302,4 +302,17 @@ export function getLocalizedPluginText(
     name: t('name', { defaultValue: displayName, fallbackLng: false }),
     description: t('description', { defaultValue: description, fallbackLng: false }),
   };
+}
+
+// ---------------------------
+
+//----------------- CHAT ATTACHMENTS ------------
+
+/**
+ * Tells whether a chat attachment is an image, by its mime type or, failing that, its file extension.
+ * Used by the composer to split a message's attachments into images and files, and by the terminal input builder to write an image as a plain path and a file as an `@path` reference.
+ */
+export function isImageAttachment(attachment: ChatAttachment): boolean {
+  if (attachment.mimeType?.startsWith('image/')) return true;
+  return /\.(gif|jpe?g|png|svg|webp)$/i.test(attachment.path || attachment.name || '');
 }
