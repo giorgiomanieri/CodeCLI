@@ -54,6 +54,8 @@ export function useShellRuntime({
   const { isDarkMode } = useTheme();
   const terminalContainerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  // A ref, not a dependency: the connection must not reconnect on a visibility change.
+  const isVisibleRef = useRef(isVisible);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -75,7 +77,8 @@ export function useShellRuntime({
     bypassPermissionsRef.current = bypassPermissions;
     isDarkModeRef.current = isDarkMode;
     onProcessCompleteRef.current = onProcessComplete;
-  }, [selectedProject, selectedSession, initialCommand, isPlainShell, bypassPermissions, isDarkMode, onProcessComplete]);
+    isVisibleRef.current = isVisible;
+  }, [isVisible, selectedProject, selectedSession, initialCommand, isPlainShell, bypassPermissions, isDarkMode, onProcessComplete]);
 
   const closeSocket = useCallback(() => {
     const activeSocket = wsRef.current;
@@ -116,6 +119,8 @@ export function useShellRuntime({
     wsRef,
     terminalRef,
     fitAddonRef,
+    terminalContainerRef,
+    isVisibleRef,
     selectedProjectRef,
     selectedSessionRef,
     initialCommandRef,

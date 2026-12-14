@@ -10,6 +10,11 @@ import { readSelectedProvider } from '@/shared/selectedProvider';
 
 const ANSI_ESCAPE_REGEX =
   /(?:\u001B\[[0-?]*[ -/]*[@-~]|\u009B[0-?]*[ -/]*[@-~]|\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u009D[^\u0007\u009C]*(?:\u0007|\u009C)|\u001B[PX^_][^\u001B]*\u001B\\|[\u0090\u0098\u009E\u009F][^\u009C]*\u009C|\u001B[@-Z\\-_])/g;
+// Smallest terminal size trusted for the init message, and the fallback.
+const MIN_INIT_COLS = 20;
+const MIN_INIT_ROWS = 5;
+const DEFAULT_INIT_COLS = 120;
+const DEFAULT_INIT_ROWS = 30;
 const PROCESS_EXIT_REGEX = /Process exited with code (\d+)/;
 
 /**
@@ -33,6 +38,9 @@ type UseShellConnectionOptions = {
   wsRef: MutableRefObject<WebSocket | null>;
   terminalRef: MutableRefObject<Terminal | null>;
   fitAddonRef: MutableRefObject<FitAddon | null>;
+  // Both optional: without them the shell is assumed visible and sized.
+  terminalContainerRef?: MutableRefObject<HTMLDivElement | null>;
+  isVisibleRef?: MutableRefObject<boolean>;
   selectedProjectRef: MutableRefObject<Project | null | undefined>;
   selectedSessionRef: MutableRefObject<ProjectSession | null | undefined>;
   initialCommandRef: MutableRefObject<string | null | undefined>;
@@ -62,6 +70,8 @@ export function useShellConnection({
   wsRef,
   terminalRef,
   fitAddonRef,
+  terminalContainerRef,
+  isVisibleRef,
   selectedProjectRef,
   selectedSessionRef,
   initialCommandRef,
@@ -185,7 +195,19 @@ export function useShellConnection({
               return;
             }
 
-            currentFitAddon.fit();
+            // A hidden or unmeasured container would fit to 0 columns. Skip the
+            // fit then; the show transition fits and sends a resize later.
+            const container = terminalContainerRef?.current;
+            const isHidden =
+              isVisibleRef?.current === false ||
+              (container != null && (container.clientWidth === 0 || container.clientHeight === 0));
+            if (!isHidden) {
+              currentFitAddon.fit();
+            }
+            const hasSaneSize =
+              currentTerminal.cols >= MIN_INIT_COLS && currentTerminal.rows >= MIN_INIT_ROWS;
+            const initCols = hasSaneSize ? currentTerminal.cols : DEFAULT_INIT_COLS;
+            const initRows = hasSaneSize ? currentTerminal.rows : DEFAULT_INIT_ROWS;
             const forceRestart = forceRestartOnInitRef.current;
             forceRestartOnInitRef.current = false;
 
@@ -195,8 +217,8 @@ export function useShellConnection({
               sessionId: isPlainShellRef.current ? null : selectedSessionRef.current?.id || null,
               hasSession: isPlainShellRef.current ? false : Boolean(selectedSessionRef.current),
               provider: isPlainShellRef.current ? 'plain-shell' : (selectedSessionRef.current?.__provider || readSelectedProvider()),
-              cols: currentTerminal.cols,
-              rows: currentTerminal.rows,
+              cols: initCols,
+              rows: initRows,
               initialCommand: initialCommandRef.current,
               isPlainShell: isPlainShellRef.current,
               forceRestart,
@@ -246,8 +268,10 @@ export function useShellConnection({
       isConnecting,
       isDarkModeRef,
       isPlainShellRef,
+      isVisibleRef,
       selectedProjectRef,
       selectedSessionRef,
+      terminalContainerRef,
       terminalRef,
       wsRef,
     ],
