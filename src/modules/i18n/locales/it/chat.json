@@ -144,6 +144,10 @@
   "resumingSession": "Riprendo la sessione…",
   "resumeFailed": "Non riesco a riprendere la sessione. Il messaggio resta nel campo di scrittura.",
   "openTerminal": "Apri terminale",
+  "bypassNotice": {
+    "text": "Modalità senza conferme attiva: alcune domande potrebbero comparire solo nel terminale",
+    "disable": "Disattiva"
+  },
   "terminalNotice": {
     "tuiDialog": "Il terminale chiede una scelta: rispondi lì. Il messaggio resta nel campo di scrittura.",
     "deliveryUnknown": "Non so se il messaggio è arrivato: controlla il terminale. Il messaggio resta nel campo di scrittura."

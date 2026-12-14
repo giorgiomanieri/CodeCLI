@@ -35,6 +35,8 @@ export type UserPreferences = {
   appearance: AppearancePreferences;
   /** "Chiudi le sessioni inattive dopo": a detached, idle terminal is ended never (the default) or after 2 hours; the server reads it. */
   idleSessionClose: 'never' | '2h';
+  /** The one-time switch-off of a "skip permissions" carried from the old UI has run (see hydrate). */
+  skipPermissionsResetDone: boolean;
 };
 
 export type UserPreferenceKey = keyof UserPreferences;
@@ -78,6 +80,7 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   sideQuestionsPanelWidth: '',
   appearance: '',
   idleSessionClose: '',
+  skipPermissionsResetDone: '',
 };
 
 const PREFERENCE_KEYS = Object.keys(LEGACY_STORAGE_KEYS) as UserPreferenceKey[];
@@ -327,6 +330,17 @@ export async function hydrateUserPreferences(): Promise<void> {
   // shape of a preference silently resetting itself on a second device.
   for (const key of Object.keys(serverPreferences) as UserPreferenceKey[]) {
     delete pendingServerWrites[key];
+  }
+
+  // Once per user, on the first start of this version: a "skip permissions" carried from the
+  // old UI is switched off, since with it the terminal asks some questions the chat never sees.
+  // Switched on again afterwards, it stays on.
+  if ({ ...serverPreferences, ...migrated }.skipPermissionsResetDone !== true) {
+    const permissions = migrated.claudePermissions ?? serverPreferences.claudePermissions;
+    if (isRecord(permissions) && permissions.skipPermissions === true) {
+      migrated.claudePermissions = { ...permissions, skipPermissions: false };
+    }
+    migrated.skipPermissionsResetDone = true;
   }
 
   preferences = { ...serverPreferences, ...migrated };

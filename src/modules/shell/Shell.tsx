@@ -10,7 +10,7 @@ import { useShellRuntime } from '@/modules/shell/hooks/useShellRuntime';
 import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
 import { getSessionTitle } from '@/shared/utils';
 import { readSelectedProvider } from '@/shared/selectedProvider';
-import { getClaudeSettings } from '@/modules/chat';
+import { useStoredBypassPermissions } from '@/modules/shell/hooks/useStoredBypassPermissions';
 import ShellConnectionOverlay from '@/modules/shell/ShellConnectionOverlay';
 import ShellEmptyState from '@/modules/shell/ShellEmptyState';
 import ShellHeader from '@/modules/shell/ShellHeader';
@@ -63,9 +63,7 @@ export default function Shell({
   const [isRestarting, setIsRestarting] = useState(false);
   // Seeded from the chat composer's persisted permission setting; the header
   // toggle only changes this shell's launches, not the chat setting.
-  const [bypassPermissions, setBypassPermissions] = useState(
-    () => getClaudeSettings().skipPermissions,
-  );
+  const [bypassPermissions, setBypassPermissions] = useStoredBypassPermissions();
   const [cliPromptOptions, setCliPromptOptions] = useState<CliPromptOption[] | null>(null);
   const promptCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

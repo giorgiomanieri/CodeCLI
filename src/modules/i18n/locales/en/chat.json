@@ -185,6 +185,10 @@
   "resumingSession": "Resuming the session…",
   "resumeFailed": "Can't resume the session. Your message is still in the input.",
   "openTerminal": "Open terminal",
+  "bypassNotice": {
+    "text": "No-confirmation mode is on: some questions may only show in the terminal",
+    "disable": "Turn off"
+  },
   "terminalNotice": {
     "tuiDialog": "The terminal is asking for a choice: answer it there. Your message is still in the input.",
     "deliveryUnknown": "Not sure the message arrived: check the terminal. Your message is still in the input."

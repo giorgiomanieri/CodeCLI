@@ -31,6 +31,7 @@ import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import ModelBadge from '@/shared/components/ModelBadge';
 import { publishSessionModel } from '@/modules/chat/utils/sessionModel';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
+import BypassPermissionsNotice from '@/modules/chat/composer/BypassPermissionsNotice';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
@@ -928,6 +929,7 @@ function ChatInterface({
               </div>
             </div>
           )}
+          {!readOnly && provider === 'claude' && <BypassPermissionsNotice />}
           {!readOnly && terminalNotice && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div

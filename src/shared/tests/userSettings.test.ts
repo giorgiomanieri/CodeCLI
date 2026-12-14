@@ -146,10 +146,11 @@ test('hydrate splits the legacy claude-settings blob into permissions and sort o
   const store = await loadStore();
   await store.hydrateUserPreferences();
 
+  // The legacy "skip permissions" is switched off by the one-time reset below.
   assert.deepEqual(store.readUserPreference('claudePermissions', null), {
     allowedTools: ['Read'],
     disallowedTools: ['Bash'],
-    skipPermissions: true,
+    skipPermissions: false,
   });
   assert.equal(store.readUserPreference('projectSortOrder', 'name'), 'date');
 });
@@ -171,7 +172,7 @@ test('hydrate reassembles the four separate code-editor keys into one preference
 
 test('a legacy value is never allowed to overwrite what the server already holds', async () => {
   localStorage.setItem('theme', 'dark');
-  serverPreferences = { theme: 'light' };
+  serverPreferences = { theme: 'light', skipPermissionsResetDone: true };
 
   const store = await loadStore();
   await store.hydrateUserPreferences();
@@ -199,7 +200,7 @@ test('hydrate cancels a write queued before it, so a second device cannot clobbe
   // `theme: light`; hydrate then delivered the stored `dark` and the component
   // stopped writing because the in-memory value already matched — so the stale
   // `light` flushed a moment later and reset the user's theme for every device.
-  serverPreferences = { theme: 'dark' };
+  serverPreferences = { theme: 'dark', skipPermissionsResetDone: true };
   const store = await loadStore();
 
   store.writeUserPreference('theme', 'light');
@@ -211,7 +212,7 @@ test('hydrate cancels a write queued before it, so a second device cannot clobbe
 });
 
 test('hydrate leaves a queued write for a key the server has no answer for', async () => {
-  serverPreferences = { theme: 'dark' };
+  serverPreferences = { theme: 'dark', skipPermissionsResetDone: true };
   const store = await loadStore();
 
   store.writeUserPreference('userLanguage', 'de');
@@ -229,4 +230,37 @@ test('reset clears the copy so the next user does not inherit the previous one',
 
   assert.equal(store.readUserPreference('theme', 'light'), 'light');
   assert.equal(localStorage.getItem('user-preferences'), null);
+});
+
+test('a skip-permissions value carried from before is switched off once, and the reset is remembered', async () => {
+  serverPreferences = { claudePermissions: { allowedTools: ['Read'], disallowedTools: [], skipPermissions: true } };
+  const store = await loadStore();
+  await store.hydrateUserPreferences();
+
+  assert.deepEqual(store.readUserPreference('claudePermissions', null), { allowedTools: ['Read'], disallowedTools: [], skipPermissions: false });
+  await vi.advanceTimersByTimeAsync(500);
+  assert.deepEqual(saved, [{
+    claudePermissions: { allowedTools: ['Read'], disallowedTools: [], skipPermissions: false },
+    skipPermissionsResetDone: true,
+  }]);
+
+  // Switched on again on purpose: the next start leaves it on.
+  saved.length = 0;
+  serverPreferences = {
+    claudePermissions: { allowedTools: ['Read'], disallowedTools: [], skipPermissions: true },
+    skipPermissionsResetDone: true,
+  };
+  const next = await loadStore();
+  await next.hydrateUserPreferences();
+  assert.equal((next.readUserPreference<{ skipPermissions: boolean } | null>('claudePermissions', null))?.skipPermissions, true);
+  await vi.advanceTimersByTimeAsync(500);
+  assert.deepEqual(saved, []);
+});
+
+test('with skip-permissions already off the reset only records that it ran', async () => {
+  serverPreferences = { claudePermissions: { allowedTools: [], disallowedTools: [], skipPermissions: false } };
+  const store = await loadStore();
+  await store.hydrateUserPreferences();
+  await vi.advanceTimersByTimeAsync(500);
+  assert.deepEqual(saved, [{ skipPermissionsResetDone: true }]);
 });
