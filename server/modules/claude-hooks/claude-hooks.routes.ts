@@ -26,6 +26,8 @@ export type ClaudeHooksRouterDependencies = {
    * resume that fell back to a new session).
    */
   resolveAppSessionId: (claudeSessionId: string, appSessionId?: string) => string | null;
+  /** A SessionEnd hook with its reason (`clear` after /clear): the resolver then expects the session's next new id. */
+  noteSessionEnd?: (claudeSessionId: string, reason: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
   /** Tests shorten it. */
@@ -99,9 +101,16 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   router.post('/tool-activity', (req, res) => {
     res.status(204).end();
     const body = (req.body ?? {}) as Record<string, unknown>;
+    const event = str(body.hook_event_name);
+    if (event === 'SessionEnd') {
+      try {
+        deps.noteSessionEnd?.(str(body.session_id), str(body.reason));
+      } catch (error) {
+        console.error('[claude-hooks] SessionEnd bookkeeping failed:', error instanceof Error ? error.message : error);
+      }
+    }
     const sessionId = resolveSession(body);
     if (!sessionId) return;
-    const event = str(body.hook_event_name);
     const toolUseId = str(body.tool_use_id);
     if (event === 'UserPromptSubmit') {
       activity.prompt(sessionId);

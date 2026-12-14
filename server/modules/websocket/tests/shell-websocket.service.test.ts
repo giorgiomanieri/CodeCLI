@@ -1366,3 +1366,27 @@ test('an input with an id and no live pty gets an input_error with that id, neve
   const frames = bridge.frames.map((frame) => JSON.parse(frame));
   assert.deepEqual(frames.filter((frame) => frame.type === 'input_error'), [{ type: 'input_error', id: 'in-2' }]);
 });
+
+test('a resume with a fallback tells the server which new claude id the fallback would run under', () => {
+  const planned: Array<[string, string]> = [];
+  const dependencies = {
+    resolveProviderSessionId: () => 'resumed-session-id',
+    createSessionId: () => FRESH_SESSION_ID,
+    spawnPty: () => createFakePty() as never,
+    onResumeFallbackPlanned: (appSessionId: string, fallbackSessionId: string) => {
+      planned.push([appSessionId, fallbackSessionId]);
+    },
+  };
+  const appSessionId = `fallback-plan-${Date.now()}`;
+  const socket = createFakeSocket();
+  handleShellConnection(socket as never, dependencies);
+  socket.emit('message', JSON.stringify({
+    type: 'init',
+    projectPath: process.cwd(),
+    sessionId: appSessionId,
+    hasSession: true,
+    provider: 'claude',
+  }));
+
+  assert.deepEqual(planned, [[appSessionId, FRESH_SESSION_ID]]);
+});

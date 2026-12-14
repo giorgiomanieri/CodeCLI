@@ -6,6 +6,7 @@ import express from 'express';
 
 import { createClaudeHooksRegistry, type WatcherClient } from '../claude-hooks.registry.js';
 import { createClaudeHooksRouter, isLoopbackAddress } from '../claude-hooks.routes.js';
+import { createAppSessionResolver } from '../claude-hooks.session-resolver.js';
 
 const TOKEN = 'a'.repeat(64);
 
@@ -190,4 +191,59 @@ test('claude-hooks routes: notification reaches the watcher as terminal_attentio
     assert.equal(client.sent[0].message, 'Claude needs your permission');
     assert.equal(typeof client.sent[0].timestamp, 'number');
   });
+});
+
+const KNOWN = '11111111-1111-4111-8111-111111111111';
+const NESTED = '44444444-4444-4444-8444-444444444444';
+const AFTER_CLEAR = '22222222-2222-4222-8222-222222222222';
+
+function sessionsFake() {
+  const rows = [{ session_id: 'app-1', provider: 'claude', provider_session_id: KNOWN as string | null }];
+  return {
+    getSessionByProviderSessionId: (id: string) => rows.find((row) => row.provider_session_id === id) ?? null,
+    getSessionById: (id: string) => rows.find((row) => row.session_id === id) ?? null,
+    replaceProviderSession: (sessionId: string, providerSessionId: string) => {
+      const row = rows.find((r) => r.session_id === sessionId);
+      if (row) row.provider_session_id = providerSessionId;
+    },
+  };
+}
+
+test('claude-hooks routes: a nested claude carrying the session\'s app id shows no card and gets no decision', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  const notified: string[] = [];
+  await withServer(registry, async (url) => {
+    const response = await post(`${url}/permission-request`, { ...permissionBody, session_id: NESTED, app_session_id: 'app-1' });
+    assert.deepEqual(await response.json(), { decision: null });
+    await post(`${url}/tool-activity`, { hook_event_name: 'PreToolUse', session_id: NESTED, app_session_id: 'app-1', tool_name: 'Bash', tool_use_id: 'n1' });
+    assert.deepEqual(client.sent.filter((message) => message.kind === 'permission_request'), []);
+    assert.deepEqual(notified, []);
+  }, { resolveAppSessionId: createAppSessionResolver(sessionsFake()), notifyUnwatched: (sessionId) => notified.push(sessionId) });
+});
+
+test('claude-hooks routes: a SessionEnd with reason clear lets the next new id speak for the session', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  const resolver = createAppSessionResolver(sessionsFake());
+  const ends: Array<[string, string]> = [];
+  await withServer(registry, async (url) => {
+    await post(`${url}/tool-activity`, { hook_event_name: 'SessionEnd', session_id: KNOWN, app_session_id: 'app-1', reason: 'clear' });
+    await waitFor(() => ends.length > 0);
+    const pending = post(`${url}/permission-request`, { ...permissionBody, session_id: AFTER_CLEAR, app_session_id: 'app-1' });
+    await waitFor(() => client.sent.some((message) => message.kind === 'permission_request'));
+    const request = client.sent.find((message) => message.kind === 'permission_request');
+    assert.equal(request.sessionId, 'app-1');
+    registry.resolvePermission(request.requestId, { behavior: 'allow' });
+    await pending;
+  }, {
+    resolveAppSessionId: resolver,
+    noteSessionEnd: (claudeSessionId, reason) => {
+      ends.push([claudeSessionId, reason]);
+      resolver.noteSessionEnd(claudeSessionId, reason);
+    },
+  });
+  assert.deepEqual(ends, [[KNOWN, 'clear']]);
 });

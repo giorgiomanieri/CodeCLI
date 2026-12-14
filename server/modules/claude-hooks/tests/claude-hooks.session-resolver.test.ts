@@ -21,6 +21,7 @@ function fakeDb(rows: Row[]) {
 
 const OLD = '11111111-1111-4111-8111-111111111111';
 const NEW = '22222222-2222-4222-8222-222222222222';
+const NESTED = '44444444-4444-4444-8444-444444444444';
 
 test('a known Claude session id maps to its app session, whatever the hint says', () => {
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
@@ -30,13 +31,60 @@ test('a known Claude session id maps to its app session, whatever the hint says'
   assert.deepEqual(db.replaced, []);
 });
 
-test('an unknown Claude id is mapped by the app session id of the terminal, and recorded', () => {
+test('a nested claude (from the session\'s Bash tool) inherits the app id but is never mapped to the session', () => {
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
   const resolve = createAppSessionResolver(db);
+  assert.equal(resolve(NEW, 'app-1'), null);
+  assert.deepEqual(db.replaced, []);
+  assert.equal(resolve(OLD, 'app-1'), 'app-1', 'the session itself still resolves');
+});
+
+test('after a resume fell back, the fallback\'s own id is mapped and recorded', () => {
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db);
+  resolve.expectFallback('app-1', NEW);
+
+  assert.equal(resolve(NESTED, 'app-1'), null, 'another unknown id is still a nested claude');
   assert.equal(resolve(NEW, 'app-1'), 'app-1');
   assert.deepEqual(db.replaced, [['app-1', NEW]]);
   // From now on the new id is known by itself.
   assert.equal(resolve(NEW), 'app-1');
+});
+
+test('a hook from the known id means the resume worked: the fallback is no longer expected', () => {
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db);
+  resolve.expectFallback('app-1', NEW);
+
+  assert.equal(resolve(OLD, 'app-1'), 'app-1');
+  assert.equal(resolve(NEW, 'app-1'), null);
+  assert.deepEqual(db.replaced, []);
+});
+
+test('after /clear in the session, its next new id is mapped within the window, once', () => {
+  let now = 1_000;
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db, { now: () => now, clearWindowMs: 30_000 });
+  resolve.noteSessionEnd(OLD, 'clear');
+  now += 5_000;
+
+  assert.equal(resolve(NEW, 'app-1'), 'app-1');
+  assert.deepEqual(db.replaced, [['app-1', NEW]]);
+  assert.equal(resolve(NESTED, 'app-1'), null, 'the expectation is used up by the first new id');
+});
+
+test('a /clear expectation expires, and other end reasons or unknown ids set none', () => {
+  let now = 1_000;
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db, { now: () => now, clearWindowMs: 30_000 });
+  resolve.noteSessionEnd(OLD, 'clear');
+  now += 31_000;
+  assert.equal(resolve(NEW, 'app-1'), null);
+
+  resolve.noteSessionEnd(OLD, 'logout');
+  resolve.noteSessionEnd(NESTED, 'clear');
+  assert.equal(resolve(NEW, 'app-1'), null);
+  assert.deepEqual(db.replaced, []);
 });
 
 test('without a hint, or with a hint the app does not know, an unknown id stays unknown', () => {
@@ -54,9 +102,18 @@ test('a hint naming a session of another provider is ignored', () => {
   assert.deepEqual(db.replaced, []);
 });
 
-test('an id that is not a uuid is never recorded as the provider session', () => {
+test('an id that is not a uuid is never mapped or recorded', () => {
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
   const resolve = createAppSessionResolver(db);
-  assert.equal(resolve('not-a-uuid', 'app-1'), 'app-1');
+  resolve.expectFallback('app-1', 'not-a-uuid');
+  resolve.noteSessionEnd(OLD, 'clear');
+  assert.equal(resolve('not-a-uuid', 'app-1'), null);
   assert.deepEqual(db.replaced, []);
+});
+test('a session with no Claude id yet takes the first one its terminal reports', () => {
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: null }]);
+  const resolve = createAppSessionResolver(db);
+  assert.equal(resolve(NEW, 'app-1'), 'app-1');
+  assert.deepEqual(db.replaced, [['app-1', NEW]]);
+  assert.equal(resolve(NESTED, 'app-1'), null, 'from then on it has a known id to keep');
 });

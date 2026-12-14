@@ -151,6 +151,8 @@ type ShellWebSocketDependencies = {
   onPtyExit?: (sessionId: string | null) => void;
   /** The id of the new session a failed resume falls back to; tests fix it. */
   createSessionId?: () => string;
+  /** Called when a terminal of `appSessionId` resumes with a fallback to `fallbackSessionId`. */
+  onResumeFallbackPlanned?: (appSessionId: string, fallbackSessionId: string) => void;
 };
 
 /**
@@ -276,6 +278,8 @@ type ShellLaunch = {
    * scheme, so a later theme toggle can be applied by restarting it.
    */
   claudeFollowsAppTheme: boolean;
+  /** The Claude session id a `--resume` falls back to when it fails. */
+  fallbackSessionId?: string;
 };
 
 /**
@@ -364,7 +368,7 @@ function buildShellCommand(
     const command = os.platform() === 'win32'
       ? `claude --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { ${fallback} }`
       : `claude --resume "${resumeSessionId}"${launchFlags} || ${fallback}`;
-    return { command, claudeFollowsAppTheme: theme.followsAppTheme };
+    return { command, claudeFollowsAppTheme: theme.followsAppTheme, fallbackSessionId };
   }
   if (initialCommand) {
     // A caller's own command (e.g. `claude /login`) is launched as given.
@@ -814,11 +818,16 @@ export function handleShellConnection(
           return;
         }
 
-        const { command: shellCommand, claudeFollowsAppTheme } = buildShellCommand(
+        const { command: shellCommand, claudeFollowsAppTheme, fallbackSessionId } = buildShellCommand(
           data,
           dependencies,
           resolvedProjectPath,
         );
+        if (fallbackSessionId && sessionId) {
+          // The hooks of that new id may then speak for this session; any other
+          // new id carrying its app id is a claude started inside it.
+          dependencies.onResumeFallbackPlanned?.(sessionId, fallbackSessionId);
+        }
         const resumeSessionId = resolveResumeSessionId(data, dependencies);
         const claudeColorScheme = claudeFollowsAppTheme ? colorScheme : null;
         const shell = os.platform() === 'win32' ? 'powershell.exe' : 'bash';

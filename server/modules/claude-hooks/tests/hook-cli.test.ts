@@ -117,6 +117,12 @@ test('hook-cli: tool-activity hooks post a trimmed body with a 1 s timeout and p
   }
 });
 
+test('hook-cli: a SessionEnd carries its reason, so the server knows a /clear', async () => {
+  const calls: any[] = [];
+  await runHook(JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 's', reason: 'clear' }), deps(null, calls));
+  assert.equal(calls[0].body.reason, 'clear');
+});
+
 test('hook-cli: tool-activity hooks print nothing when the server is off, slow or the run is CloudCLI\'s own', async () => {
   assert.equal(await runHook(preToolUse, deps(new Error('The operation was aborted due to timeout'))), '');
   assert.equal(await runHook(preToolUse, { ...deps(null), readDescriptor: async () => null }), '');

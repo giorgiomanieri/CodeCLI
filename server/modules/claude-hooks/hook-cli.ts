@@ -108,6 +108,8 @@ export async function runHook(
         session_id: input.session_id,
         tool_name: input.tool_name,
         tool_use_id: input.tool_use_id,
+        // SessionEnd's reason: after `clear` the server expects the session's next new id.
+        ...(event === 'SessionEnd' && typeof input.reason === 'string' ? { reason: input.reason } : {}),
       };
       await deps.post(`${base}/tool-activity`, withAppSession(body), descriptor.token, TOOL_ACTIVITY_TIMEOUT_MS);
       return '';

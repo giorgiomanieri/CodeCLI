@@ -92,6 +92,9 @@ const queryClaude = providerRuntimeService.getRunner('claude');
 const queryCursor = providerRuntimeService.getRunner('cursor');
 const queryCodex = providerRuntimeService.getRunner('codex');
 const queryOpenCode = providerRuntimeService.getRunner('opencode');
+// Maps the Claude ids in hook input to app sessions; the shell tells it which
+// new ids to expect (a resume's fallback), the hooks which /clear happened.
+const appSessionResolver = createAppSessionResolver(sessionsDb);
 const gitRoutes = createGitModule({
     queryClaude,
     queryCursor,
@@ -127,6 +130,8 @@ createWebSocketServer(server, {
         },
         transcriptExists: (providerSessionId, projectPath) =>
             claudeTranscriptExists(providerSessionId, projectPath),
+        onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
+            appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
         // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
         onPtyExit: (sessionId) => {
             if (sessionId) {
@@ -223,7 +228,8 @@ app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivi
 app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
     getToken: getOrCreateClaudeHooksToken,
     registry: claudeHooksRegistry,
-    resolveAppSessionId: createAppSessionResolver(sessionsDb),
+    resolveAppSessionId: appSessionResolver,
+    noteSessionEnd: (claudeSessionId, reason) => appSessionResolver.noteSessionEnd(claudeSessionId, reason),
     // A question or a permission for a session no chat shows: the person learns
     // of it from the usual notification (desktop app, push), then opens the chat.
     notifyUnwatched: (sessionId, toolName) => {
