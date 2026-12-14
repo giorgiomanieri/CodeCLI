@@ -36,6 +36,8 @@ L'app companion di CloudCLI è troppo complicata: launcher con "ambienti" (local
 
 8. **Contatore dei token** (richiesta dell'utente): sotto ogni risposta di Claude i token di quella risposta (ingresso, uscita, cache letta/scritta, in forma compatta, es. "↑ 1,2k · ↓ 340 · cache 18k"), e nell'intestazione della chat il totale della sessione dall'inizio. Dati letti dal campo `usage` dei messaggi del JSONL della sessione (funziona anche per le sessioni del terminale); si aggiorna quando il file cambia. Il contatore esistente della finestra di contesto (`TokenUsageSummary`) resta.
 
+9. **Zoom sulle immagini** (richiesta dell'utente): un'immagine della chat aperta a schermo intero si può ingrandire (rotellina, pinch, doppio clic/tap, pulsanti) e spostare.
+
 ## Non obiettivi
 
 - cloudcli.ai, account cloud, ambienti remoti, SSH/IDE, schede multiple, deep link `cloudcli://`: rimossi dall'app desktop.
