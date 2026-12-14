@@ -1,6 +1,8 @@
 import { Bell, BellOff, BellRing, Loader2, Play, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { useClaudeTerminalHooks } from '@/modules/settings/hooks/useClaudeTerminalHooks';
+import SettingsToggle from '@/modules/settings/SettingsToggle';
 import NotificationWebhookCard from '@/modules/settings/tabs/NotificationWebhookCard';
 import { Button } from '@/shared/ui';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
@@ -45,6 +47,7 @@ export default function NotificationsSettingsTab({
   const { t } = useTranslation('settings');
   const { speakSessionNames } = useUiPreferences();
   const setUiPreference = useSetUiPreference();
+  const terminalHooks = useClaudeTerminalHooks();
 
   const pushSupported = pushPermission !== 'unsupported';
   const pushDenied = pushPermission === 'denied';
@@ -288,6 +291,25 @@ export default function NotificationsSettingsTab({
             {t('notifications.events.error')}
           </label>
         </div>
+      </div>
+
+      <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="font-medium text-foreground">{t('notifications.terminalHooks.title')}</h4>
+            <p className="text-sm text-muted-foreground">{t('notifications.terminalHooks.hint')}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {terminalHooks.busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            <SettingsToggle
+              checked={terminalHooks.installed}
+              onChange={(enabled) => void terminalHooks.setEnabled(enabled)}
+              ariaLabel={t('notifications.terminalHooks.title')}
+              disabled={terminalHooks.busy}
+            />
+          </div>
+        </div>
+        {terminalHooks.error && <p className="text-sm text-red-600 dark:text-red-400">{terminalHooks.error}</p>}
       </div>
 
       <NotificationWebhookCard />

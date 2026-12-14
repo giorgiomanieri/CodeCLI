@@ -134,6 +134,10 @@
       "enabled": "Attivato",
       "test": "Prova suono"
     },
+    "terminalHooks": {
+      "title": "Avvisi dei permessi del terminale",
+      "hint": "Permette alla chat accanto al terminale di mostrare le richieste di permesso e gli avvisi di Claude Code, e di rispondere. Aggiunge due hook a ~/.claude/settings.json."
+    },
     "events": {
       "title": "Tipi di evento",
       "actionRequired": "Azione richiesta",

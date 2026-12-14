@@ -164,6 +164,10 @@
       "speechHint": "After the sound, your browser says which session it was, so you know where to look when many sessions run.",
       "speechSample": "my-project, Fix login bug"
     },
+    "terminalHooks": {
+      "title": "Terminal permission alerts",
+      "hint": "Lets the chat beside the terminal show Claude Code's permission prompts and alerts, and answer them. Adds two hooks to ~/.claude/settings.json."
+    },
     "events": {
       "title": "Event Types",
       "actionRequired": "Action required",
