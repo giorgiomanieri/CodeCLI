@@ -128,7 +128,44 @@ type ShellWebSocketDependencies = {
   spawnPty?: typeof pty.spawn;
   /** Program and arguments that start Codex; tests replace the real resolver. */
   resolveCodexCommandLine?: () => string[] | null;
+  /**
+   * Whether Claude already wrote a transcript for this session id. Without it
+   * a Claude session is always resumed, as before preassigned ids existed.
+   */
+  transcriptExists?: (providerSessionId: string, projectPath: string) => boolean;
 };
+
+// `claude --session-id` takes only a UUID; any other stored id is resumed.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Looks for `<providerSessionId>.jsonl` under `<claudeHome>/projects`: first in
+ * the folder Claude derives from the project path, then in every other one,
+ * since Claude shortens long folder names and a session may have been started
+ * from another directory.
+ */
+export function claudeTranscriptExists(
+  providerSessionId: string,
+  projectPath: string,
+  claudeHome: string = path.join(os.homedir(), '.claude'),
+): boolean {
+  const projectsRoot = path.join(claudeHome, 'projects');
+  const fileName = `${providerSessionId}.jsonl`;
+  const encodedFolder = projectPath.replace(/[^a-zA-Z0-9]/g, '-');
+  if (fs.existsSync(path.join(projectsRoot, encodedFolder, fileName))) {
+    return true;
+  }
+
+  let folders: fs.Dirent[];
+  try {
+    folders = fs.readdirSync(projectsRoot, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  return folders.some(
+    (folder) => folder.isDirectory() && fs.existsSync(path.join(projectsRoot, folder.name, fileName)),
+  );
+}
 
 /**
  * Reads a string field from untyped payloads and falls back when absent.
@@ -275,6 +312,21 @@ function buildShellCommand(
     : '';
   const theme = buildClaudeThemeLaunch(readColorScheme(message.colorScheme), projectPath);
   const launchFlags = `${bypassFlag}${theme.flag}`;
+  if (
+    resumeSessionId &&
+    dependencies.transcriptExists &&
+    UUID_PATTERN.test(resumeSessionId) &&
+    !dependencies.transcriptExists(resumeSessionId, projectPath)
+  ) {
+    // A session whose id the app chose before Claude ran (a new session started
+    // in the terminal): Claude creates it under that id, so the transcript it
+    // writes belongs to this pty's session from the start. No fallback, since
+    // a bare `claude` would start a session under some other id.
+    return {
+      command: `claude --session-id "${resumeSessionId}"${launchFlags}`,
+      claudeFollowsAppTheme: theme.followsAppTheme,
+    };
+  }
   if (resumeSessionId) {
     const command = os.platform() === 'win32'
       ? `claude --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { claude${launchFlags} }`

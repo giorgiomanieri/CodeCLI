@@ -486,6 +486,30 @@ export const sessionsService = {
   },
 
   /**
+   * Creates the app row of a new Claude Code session that will run as `claude`
+   * in the Shell, with the Claude session id chosen here first.
+   *
+   * The Shell launches `claude --session-id <providerSessionId>` for this row
+   * while no transcript exists, so the transcript Claude writes is matched to
+   * this same row and the terminal key (project + app id) never changes.
+   */
+  createTerminalSession(projectPath: string): { sessionId: string; providerSessionId: string } {
+    const normalizedProjectPath = projectPath.trim();
+    if (!normalizedProjectPath) {
+      throw new AppError('projectPath is required.', {
+        code: 'PROJECT_PATH_REQUIRED',
+        statusCode: 400,
+      });
+    }
+
+    const sessionId = randomUUID();
+    const providerSessionId = randomUUID();
+    sessionsDb.createAppSession(sessionId, 'claude', normalizedProjectPath, undefined, providerSessionId);
+
+    return { sessionId, providerSessionId };
+  },
+
+  /**
    * Branches a session into an independent one containing its conversation up
    * to `upToAnchorId` (the whole thing when omitted).
    *

@@ -9,7 +9,7 @@ import test, { type TestContext } from 'node:test';
 
 import { WebSocket } from 'ws';
 
-import { handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
+import { claudeTranscriptExists, handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
 
 function createFakeSocket() {
   const socket = new EventEmitter() as EventEmitter & {
@@ -916,4 +916,108 @@ test('reattaching cancels the cleanup and replays what the pty printed meanwhile
   assert.equal(shell.pty.killed, false);
   shell.tick(1);
   assert.equal(shell.pty.killed, true);
+});
+
+
+/**
+ * Records spawns like spawnRecorder, with a transcript lookup the test controls,
+ * so the launch can tell a preassigned new session from one to reopen.
+ */
+function preassignedRecorder(providerSessionId: string, transcriptOnDisk: boolean) {
+  const calls: string[] = [];
+  const lookups: Array<{ providerSessionId: string; projectPath: string }> = [];
+  const dependencies = {
+    resolveProviderSessionId: () => providerSessionId,
+    transcriptExists: (id: string, projectPath: string) => {
+      lookups.push({ providerSessionId: id, projectPath });
+      return transcriptOnDisk;
+    },
+    spawnPty: (_shell: string, args: string | string[]) => {
+      calls.push(Array.isArray(args) ? args[args.length - 1] : args);
+      return createFakePty() as never;
+    },
+  };
+  return { calls, lookups, dependencies };
+}
+
+function initPreassigned(dependencies: ReturnType<typeof preassignedRecorder>['dependencies'], extra: Record<string, unknown> = {}) {
+  const socket = createFakeSocket();
+  handleShellConnection(socket as never, dependencies);
+  socket.emit(
+    'message',
+    JSON.stringify({
+      type: 'init',
+      projectPath: process.cwd(),
+      sessionId: `preassigned-${randomUUID()}`,
+      hasSession: true,
+      provider: 'claude',
+      ...extra,
+    })
+  );
+  return socket;
+}
+
+test('a preassigned Claude session without a transcript starts with --session-id', () => {
+  const providerSessionId = randomUUID();
+  const { calls, lookups, dependencies } = preassignedRecorder(providerSessionId, false);
+
+  initPreassigned(dependencies);
+
+  assert.deepEqual(calls, [`claude --session-id "${providerSessionId}"`]);
+  assert.equal(lookups.length, 1);
+  assert.equal(lookups[0].providerSessionId, providerSessionId);
+  assert.equal(lookups[0].projectPath, path.resolve(process.cwd()));
+});
+
+test('a preassigned Claude session keeps the launch flags with --session-id', () => {
+  const providerSessionId = randomUUID();
+  const { calls, dependencies } = preassignedRecorder(providerSessionId, false);
+
+  initPreassigned(dependencies, { bypassPermissions: true });
+
+  assert.deepEqual(calls, [`claude --session-id "${providerSessionId}" --dangerously-skip-permissions`]);
+});
+
+test('reopening a Claude session whose transcript exists still resumes it', () => {
+  const providerSessionId = randomUUID();
+  const { calls, dependencies } = preassignedRecorder(providerSessionId, true);
+
+  initPreassigned(dependencies);
+
+  assert.equal(calls.length, 1);
+  assert.ok(
+    calls[0].startsWith(`claude --resume "${providerSessionId}"`),
+    `expected a resume command, got: ${calls[0]}`,
+  );
+  assert.ok(!calls[0].includes('--session-id'));
+});
+
+test('a provider id that is not a uuid is resumed as before, never passed to --session-id', () => {
+  const { calls, dependencies } = preassignedRecorder('legacy-session-id', false);
+
+  initPreassigned(dependencies);
+
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].startsWith('claude --resume "legacy-session-id"'), calls[0]);
+});
+
+test('claudeTranscriptExists finds a transcript in the encoded project folder or any other one', async () => {
+  const claudeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-transcripts-'));
+  try {
+    const projectPath = path.join(claudeHome, 'work', 'my project');
+    const encoded = projectPath.replace(/[^a-zA-Z0-9]/g, '-');
+    const inEncoded = randomUUID();
+    const elsewhere = randomUUID();
+    fs.mkdirSync(path.join(claudeHome, 'projects', encoded), { recursive: true });
+    fs.mkdirSync(path.join(claudeHome, 'projects', 'some-other-folder'), { recursive: true });
+    fs.writeFileSync(path.join(claudeHome, 'projects', encoded, `${inEncoded}.jsonl`), '{}\n');
+    fs.writeFileSync(path.join(claudeHome, 'projects', 'some-other-folder', `${elsewhere}.jsonl`), '{}\n');
+
+    assert.equal(claudeTranscriptExists(inEncoded, projectPath, claudeHome), true);
+    assert.equal(claudeTranscriptExists(elsewhere, projectPath, claudeHome), true);
+    assert.equal(claudeTranscriptExists(randomUUID(), projectPath, claudeHome), false);
+    assert.equal(claudeTranscriptExists(randomUUID(), projectPath, path.join(claudeHome, 'missing')), false);
+  } finally {
+    fs.rmSync(claudeHome, { recursive: true, force: true });
+  }
 });

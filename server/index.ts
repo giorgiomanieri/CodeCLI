@@ -16,7 +16,7 @@ import {
     providerRuntimeService,
     reapOrphanedOpenCodeServers,
 } from '@/modules/providers/index.js';
-import { chatRunRegistry, createWebSocketServer } from '@/modules/websocket/index.js';
+import { chatRunRegistry, claudeTranscriptExists, createWebSocketServer } from '@/modules/websocket/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 
@@ -122,6 +122,8 @@ createWebSocketServer(server, {
 
             return null;
         },
+        transcriptExists: (providerSessionId, projectPath) =>
+            claudeTranscriptExists(providerSessionId, projectPath),
     },
     getPluginPort,
 });

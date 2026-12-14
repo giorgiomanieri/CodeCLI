@@ -189,12 +189,17 @@ export const sessionsDb = {
    * stays NULL until the provider runtime announces its own id and
    * `assignProviderSessionId` records the mapping. `customName` is derived
    * from the first visible CloudCLI message by the sessions service.
+   *
+   * `providerSessionId` is given when the app chooses the provider id itself
+   * before the provider starts (a Claude CLI launched with `--session-id`), so
+   * the transcript that appears later is matched to this row.
    */
   createAppSession(
     sessionId: string,
     provider: string,
     projectPath: string,
     customName?: string,
+    providerSessionId?: string | null,
   ): string {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
@@ -203,8 +208,8 @@ export const sessionsDb = {
 
     db.prepare(
       `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, isArchived, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, ?, NULL, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
-    ).run(sessionId, provider, customName ?? null, normalizedProjectPath);
+       VALUES (?, ?, ?, ?, ?, NULL, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+    ).run(sessionId, provider, providerSessionId ?? null, customName ?? null, normalizedProjectPath);
 
     return sessionId;
   },

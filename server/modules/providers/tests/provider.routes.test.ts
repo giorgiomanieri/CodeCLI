@@ -684,3 +684,63 @@ test('the workflow agent route reads an agent\'s timeline and status from its ru
     assert.equal(missing.error.code, 'WORKFLOW_AGENT_NOT_FOUND');
   });
 });
+
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+test('the terminal session route creates a Claude row with a preassigned provider id', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    const response = await fetch(`${baseUrl}/api/providers/sessions/terminal`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectPath: workspacePath }),
+    });
+    const payload = await response.json() as {
+      data: { sessionId: string; providerSessionId: string };
+    };
+
+    assert.equal(response.status, 201);
+    assert.match(payload.data.providerSessionId, UUID_V4_PATTERN);
+    assert.notEqual(payload.data.sessionId, payload.data.providerSessionId);
+    const row = sessionsDb.getSessionById(payload.data.sessionId);
+    assert.equal(row?.provider, 'claude');
+    assert.equal(row?.provider_session_id, payload.data.providerSessionId);
+    assert.equal(row?.jsonl_path, null);
+    // The transcript, once Claude writes it, is matched to this same row.
+    assert.equal(
+      sessionsDb.getSessionByProviderSessionId(payload.data.providerSessionId)?.session_id,
+      payload.data.sessionId,
+    );
+  });
+});
+
+test('two terminal session requests create two different sessions', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    const create = async () => {
+      const response = await fetch(`${baseUrl}/api/providers/sessions/terminal`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ projectPath: workspacePath }),
+      });
+      assert.equal(response.status, 201);
+      return (await response.json() as { data: { sessionId: string; providerSessionId: string } }).data;
+    };
+
+    const first = await create();
+    const second = await create();
+
+    assert.notEqual(first.sessionId, second.sessionId);
+    assert.notEqual(first.providerSessionId, second.providerSessionId);
+  });
+});
+
+test('the terminal session route requires a project path', async () => {
+  await withProviderServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/providers/sessions/terminal`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    assert.equal(response.status, 400);
+  });
+});
