@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
 
 import type { ShellInputBridge } from '@/shared/types';
 
@@ -6,7 +6,7 @@ import type { ShellInputBridge } from '@/shared/types';
 export function createShellInputBridge(): ShellInputBridge {
   // The function that writes to the terminal while one is attached; the single
   // source of truth for `isReady`, so there is no separate flag to drift.
-  let currentSender: ((data: string) => void) | null = null;
+  let currentSender: ((data: string) => boolean) | null = null;
   const listeners = new Set<() => void>();
 
   const notify = () => listeners.forEach((listener) => listener());
@@ -24,11 +24,7 @@ export function createShellInputBridge(): ShellInputBridge {
       };
     },
     send(data) {
-      if (!currentSender) {
-        return false;
-      }
-      currentSender(data);
-      return true;
+      return currentSender ? currentSender(data) : false;
     },
     isReady: () => currentSender !== null,
     subscribe(listener) {
@@ -42,5 +38,8 @@ export function createShellInputBridge(): ShellInputBridge {
 
 /** Used by the workspace main region to share one terminal-input bridge between the Shell and the chat composer. */
 export function useShellInputBridge(): ShellInputBridge {
-  return useMemo(() => createShellInputBridge(), []);
+  // A state initializer, not useMemo: React may discard a memo, which would
+  // leave the Shell's sender attached to a bridge the chat no longer holds.
+  const [bridge] = useState(createShellInputBridge);
+  return bridge;
 }

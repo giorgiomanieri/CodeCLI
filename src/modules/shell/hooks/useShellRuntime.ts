@@ -26,6 +26,8 @@ type UseShellRuntimeResult = {
   terminalRef: MutableRefObject<Terminal | null>;
   wsRef: MutableRefObject<WebSocket | null>;
   isConnected: boolean;
+  /** A process is running in the pty, so input written to it is read. */
+  isPtyLive: boolean;
   isInitialized: boolean;
   isConnecting: boolean;
   // A live Claude CLI was launched in the other theme and keeps those colours
@@ -102,6 +104,7 @@ export function useShellRuntime({
 
   const {
     isConnected,
+    isPtyLive,
     isConnecting,
     claudeLaunchColorScheme,
     connectToShell,
@@ -161,6 +164,7 @@ export function useShellRuntime({
     terminalRef,
     wsRef,
     isConnected,
+    isPtyLive,
     isInitialized,
     isConnecting,
     isClaudeThemeOutdated,

@@ -68,6 +68,7 @@ export default function Shell({
     terminalRef,
     wsRef,
     isConnected,
+    isPtyLive,
     isInitialized,
     isConnecting,
     isClaudeThemeOutdated,
@@ -86,15 +87,23 @@ export default function Shell({
     onOutputRef,
   });
 
-  // While the socket is open, let the chat composer write to this terminal. The
-  // sender reads the socket at send time, so a reconnect needs no re-attach.
+  // While a process runs in the pty, let the chat composer write to it. The
+  // sender reads the socket at send time and reports a write it could not make,
+  // so the composer keeps the message instead of clearing it.
   useEffect(() => {
-    if (!inputBridge || !isConnected) {
+    if (!inputBridge || !isConnected || !isPtyLive) {
       return undefined;
     }
 
-    return inputBridge.attach((data) => sendSocketMessage(wsRef.current, { type: 'input', data }));
-  }, [inputBridge, isConnected, wsRef]);
+    return inputBridge.attach((data) => {
+      const socket = wsRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        return false;
+      }
+      sendSocketMessage(socket, { type: 'input', data });
+      return true;
+    });
+  }, [inputBridge, isConnected, isPtyLive, wsRef]);
 
   // Check xterm.js buffer for CLI prompt patterns (❯ N. label)
   const checkBufferForPrompt = useCallback(() => {

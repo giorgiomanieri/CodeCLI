@@ -12,6 +12,23 @@ const ANSI_ESCAPE_REGEX =
   /(?:\u001B\[[0-?]*[ -/]*[@-~]|\u009B[0-?]*[ -/]*[@-~]|\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u009D[^\u0007\u009C]*(?:\u0007|\u009C)|\u001B[PX^_][^\u001B]*\u001B\\|[\u0090\u0098\u009E\u009F][^\u009C]*\u009C|\u001B[@-Z\\-_])/g;
 const PROCESS_EXIT_REGEX = /Process exited with code (\d+)/;
 
+/**
+ * Whether a process runs in the pty after this frame. An open socket is not
+ * enough: the server writes input only to a spawned process and drops it
+ * silently otherwise. Live from the first output until the exit notice or an
+ * error frame (sent instead of spawning). Exported for its own test.
+ */
+export function nextPtyLiveness(isLive: boolean, message: { type: string; data?: unknown; [field: string]: unknown }): boolean {
+  if (message.type === 'error') {
+    return false;
+  }
+  if (message.type !== 'output') {
+    return isLive;
+  }
+  const output = typeof message.data === 'string' ? message.data : '';
+  return !PROCESS_EXIT_REGEX.test(output.replace(ANSI_ESCAPE_REGEX, ''));
+}
+
 type UseShellConnectionOptions = {
   wsRef: MutableRefObject<WebSocket | null>;
   terminalRef: MutableRefObject<Terminal | null>;
@@ -32,6 +49,8 @@ type UseShellConnectionOptions = {
 
 type UseShellConnectionResult = {
   isConnected: boolean;
+  /** Whether a process is running in the pty, so input written to it is read. */
+  isPtyLive: boolean;
   isConnecting: boolean;
   claudeLaunchColorScheme: 'light' | 'dark' | null;
   closeSocket: () => void;
@@ -58,6 +77,9 @@ export function useShellConnection({
 }: UseShellConnectionOptions): UseShellConnectionResult {
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
+  // Whether the pty behind the open socket has a running process; see
+  // `nextPtyLiveness`. Gates the chat composer's writes in split view.
+  const [isPtyLive, setIsPtyLive] = useState(false);
   // The theme the server says the Claude CLI in this pty was launched for. Only
   // the server knows it: a reconnect can reattach to a CLI started in another
   // theme. Null when the pty runs anything else or no socket is open.
@@ -99,6 +121,8 @@ export function useShellConnection({
         console.error('[Shell] Error handling WebSocket message:', rawPayload);
         return;
       }
+
+      setIsPtyLive((isLive) => nextPtyLiveness(isLive, message));
 
       if (message.type === 'output') {
         const output = typeof message.data === 'string' ? message.data : '';
@@ -192,6 +216,7 @@ export function useShellConnection({
 
         socket.onclose = () => {
           setIsConnected(false);
+          setIsPtyLive(false);
           setIsConnecting(false);
           setClaudeLaunchColorScheme(null);
           connectingRef.current = false;
@@ -200,6 +225,7 @@ export function useShellConnection({
 
         socket.onerror = () => {
           setIsConnected(false);
+          setIsPtyLive(false);
           setIsConnecting(false);
           connectingRef.current = false;
         };
@@ -247,6 +273,7 @@ export function useShellConnection({
     closeSocket();
     clearTerminalScreen();
     setIsConnected(false);
+    setIsPtyLive(false);
     setIsConnecting(false);
     setClaudeLaunchColorScheme(null);
     connectingRef.current = false;
@@ -269,6 +296,7 @@ export function useShellConnection({
 
   return {
     isConnected,
+    isPtyLive,
     isConnecting,
     claudeLaunchColorScheme,
     closeSocket,

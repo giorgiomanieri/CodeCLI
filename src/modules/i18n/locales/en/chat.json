@@ -206,7 +206,9 @@
       "attachments_other": "{{count}} files attached"
     },
     "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again.",
-    "terminalNotReady": "The terminal is not running. Start the session in the Shell tab, then send again."
+    "terminalNotReady": "The terminal is not running. Start the session in the Shell tab, then send again.",
+    "terminalReadOnly": "Send to terminal is off, so the chat only mirrors the terminal. Turn it on to send from here.",
+    "terminalBusy": "A chat reply is still running in this session. Wait for it to finish, then send to the terminal."
   },
   "composer": {
     "reasoning": "Reasoning",

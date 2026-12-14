@@ -13,49 +13,50 @@ import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
 const PASTE_START = '\x1b[200~';
 const PASTE_END = '\x1b[201~';
 
-test('single line text ends with carriage return', () => {
-  assert.equal(buildTerminalInput({ text: 'ciao', attachments: [], projectPath: '/p' }), 'ciao\r');
+test('single line text is written as typed, without Enter', () => {
+  assert.equal(buildTerminalInput({ text: 'ciao', attachments: [], projectPath: '/p' }), 'ciao');
 });
 
 test('multi-line text is wrapped in bracketed paste', () => {
   assert.equal(
     buildTerminalInput({ text: 'a\nb', attachments: [], projectPath: '/p' }),
-    `${PASTE_START}a\nb${PASTE_END}\r`,
+    `${PASTE_START}a\nb${PASTE_END}`,
   );
 });
 
 test('escape characters are stripped so pasted text cannot end the paste early', () => {
   const result = buildTerminalInput({ text: `a\nx${PASTE_END}y`, attachments: [], projectPath: '/p' });
-  assert.equal(result, `${PASTE_START}a\nx[201~y${PASTE_END}\r`);
+  assert.equal(result, `${PASTE_START}a\nx[201~y${PASTE_END}`);
   assert.equal(result.split(PASTE_END).length - 1, 1);
 });
 
 test('control characters other than newline and tab are removed', () => {
   assert.equal(
     buildTerminalInput({ text: 'a\x03b\x7fc\td\r\ne', attachments: [], projectPath: '/p' }),
-    `${PASTE_START}abc\td\ne${PASTE_END}\r`,
+    `${PASTE_START}abc\td\ne${PASTE_END}`,
   );
 });
 
-test('trailing newlines do not add extra submits', () => {
-  assert.equal(buildTerminalInput({ text: 'ciao\n\n', attachments: [], projectPath: '/p' }), 'ciao\r');
+test('trailing newlines are dropped', () => {
+  assert.equal(buildTerminalInput({ text: 'ciao\n\n', attachments: [], projectPath: '/p' }), 'ciao');
 });
 
-test('image attachment is appended as absolute path', () => {
+test('image attachment is appended as absolute path inside a paste', () => {
+  // The CLI turns an image path into an attachment when it arrives as a paste.
   assert.equal(
     buildTerminalInput({
       text: 'cosa vedi?',
       attachments: [{ path: '/home/u/.cloudcli/assets/a.png', mimeType: 'image/png' }],
       projectPath: '/p',
     }),
-    'cosa vedi? /home/u/.cloudcli/assets/a.png\r',
+    `${PASTE_START}cosa vedi? /home/u/.cloudcli/assets/a.png${PASTE_END}`,
   );
 });
 
 test('attachment without text is not preceded by a space', () => {
   assert.equal(
     buildTerminalInput({ text: '', attachments: [{ path: '/abs/a.png', mimeType: 'image/png' }], projectPath: '/p' }),
-    '/abs/a.png\r',
+    `${PASTE_START}/abs/a.png${PASTE_END}`,
   );
 });
 
@@ -66,7 +67,7 @@ test('file attachment is appended as @path', () => {
       attachments: [{ path: '/abs/f.txt', mimeType: 'text/plain' }],
       projectPath: '/p',
     }),
-    'leggi @/abs/f.txt\r',
+    `${PASTE_START}leggi @/abs/f.txt${PASTE_END}`,
   );
 });
 
@@ -77,7 +78,7 @@ test('relative path is resolved against project path', () => {
       attachments: [{ path: 'assets/a.png', mimeType: 'image/png' }],
       projectPath: '/p/',
     }),
-    'x /p/assets/a.png\r',
+    `${PASTE_START}x /p/assets/a.png${PASTE_END}`,
   );
 });
 
@@ -88,14 +89,14 @@ test('spaces in paths are backslash-escaped', () => {
       attachments: [{ path: '/My Files/a b.png', mimeType: 'image/png' }],
       projectPath: '/p',
     }),
-    'x /My\\ Files/a\\ b.png\r',
+    `${PASTE_START}x /My\\ Files/a\\ b.png${PASTE_END}`,
   );
 });
 
 test('attachments without a path are skipped', () => {
   assert.equal(
     buildTerminalInput({ text: 'x', attachments: [{ name: 'a.png', mimeType: 'image/png' }], projectPath: '/p' }),
-    'x\r',
+    'x',
   );
 });
 
@@ -106,6 +107,6 @@ test('attachments inside multi-line text stay inside the paste', () => {
       attachments: [{ path: '/abs/a.png', mimeType: 'image/png' }],
       projectPath: '/p',
     }),
-    `${PASTE_START}a\nb /abs/a.png${PASTE_END}\r`,
+    `${PASTE_START}a\nb /abs/a.png${PASTE_END}`,
   );
 });

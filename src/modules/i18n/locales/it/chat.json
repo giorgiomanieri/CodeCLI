@@ -145,7 +145,9 @@
       "notCombinable": "Impossibile mettere in coda il messaggio: un comando con / viene eseguito da solo, quindi non può essere unito al messaggio in coda. Invialo dopo che il messaggio in coda è stato inviato."
     },
     "routeSessionUnresolved": "Questa conversazione è ancora in caricamento. Attendi un momento o riaprila dalla barra laterale, poi invia di nuovo.",
-    "terminalNotReady": "Il terminale non è attivo. Avvia la sessione nella scheda Shell, poi invia di nuovo."
+    "terminalNotReady": "Il terminale non è attivo. Avvia la sessione nella scheda Shell, poi invia di nuovo.",
+    "terminalReadOnly": "Invia al terminale è spento: la chat mostra solo ciò che accade nel terminale. Accendilo per inviare da qui.",
+    "terminalBusy": "In questa sessione è ancora in corso una risposta della chat. Attendi che finisca, poi invia al terminale."
   },
   "providerSelection": {
     "title": "Scegli il tuo assistente AI",

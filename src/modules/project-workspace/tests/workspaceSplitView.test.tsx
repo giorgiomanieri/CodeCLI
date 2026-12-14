@@ -188,7 +188,7 @@ test('the header toggles the split preference', () => {
   assert.deepEqual(state.setPreference.mock.calls[0], ['chatShellSplit', false]);
 });
 
-test('turning off send to terminal leaves the chat mirroring with its usual composer', () => {
+test('turning off send to terminal keeps the chat live as a read-only mirror', () => {
   renderWorkspace({ activeTab: 'chat' });
 
   act(() => { captured.header?.onToggleSendsToTerminal?.(); });

@@ -26,8 +26,11 @@ function formatAttachmentReference(attachment: ChatAttachment, projectPath: stri
 
 /**
  * Builds the bytes the composer writes to the terminal's input in split view, so the
- * Claude CLI receives the message exactly as if it had been typed there: single-line text
- * as typed, multi-line text as a bracketed paste, then Enter. Used by the chat composer.
+ * Claude CLI receives the message as if it had been typed there: single-line text as
+ * typed, multi-line text and any attachment as a bracketed paste (the CLI turns a pasted
+ * image path into an image). Enter is not included: the composer sends it as a write of
+ * its own, since a key in the same chunk as the text can be read as part of the paste.
+ * Used by the chat composer.
  */
 export function buildTerminalInput({
   text,
@@ -47,7 +50,7 @@ export function buildTerminalInput({
     .filter((reference): reference is string => reference !== null);
   const body = [cleanText, ...references].filter((part) => part !== '').join(' ');
 
-  return body.includes('\n')
-    ? `${BRACKETED_PASTE_START}${body}${BRACKETED_PASTE_END}\r`
-    : `${body}\r`;
+  return body.includes('\n') || references.length > 0
+    ? `${BRACKETED_PASTE_START}${body}${BRACKETED_PASTE_END}`
+    : body;
 }

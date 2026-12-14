@@ -39,21 +39,21 @@ const createFakeBridge = (ready: boolean): FakeBridge => {
   };
 };
 
-const renderComposer = (options: { session?: ProjectSession | null; terminalInput: ChatTerminalInput | null }) => {
+const renderComposer = (options: { session?: ProjectSession | null; terminalInput: ChatTerminalInput | null; isLoading?: boolean }) => {
   const sent: Array<{ type: string }> = [];
   const messages: Array<{ type: string; content: unknown }> = [];
-  const view = renderHook(() =>
+  const view = renderHook(({ session }: { session: ProjectSession | null }) =>
     useChatComposerState({
       selectedProject: PROJECT,
-      selectedSession: options.session === undefined ? SESSION : options.session,
-      currentSessionId: options.session === undefined ? SESSION.id : options.session?.id ?? null,
+      selectedSession: session,
+      currentSessionId: session?.id ?? null,
       provider: 'claude',
       permissionMode: 'default',
       cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: 'test-model',
       currentProviderEffort: 'medium',
-      isLoading: false,
+      isLoading: options.isLoading ?? false,
       canAbortSession: false,
       tokenBudget: null,
       isConnected: true,
@@ -65,7 +65,7 @@ const renderComposer = (options: { session?: ProjectSession | null; terminalInpu
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: () => undefined,
     }),
-  );
+  { initialProps: { session: options.session === undefined ? SESSION : options.session } });
   return { view, sent, messages };
 };
 
@@ -90,14 +90,19 @@ afterEach(() => {
   resetChatDrafts();
 });
 
+const flushEnter = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+
 test('submit sends text to the terminal bridge and not through chat.send', async () => {
   const bridge = createFakeBridge(true);
   const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true } });
   await act(async () => { view.result.current.setInput('ciao'); });
 
   await submit(view);
+  await flushEnter();
 
-  assert.deepEqual(bridge.written, ['ciao\r']);
+  // Enter goes as its own write a moment later: the CLI would otherwise read
+  // a key arriving in the same chunk as the text as part of a paste.
+  assert.deepEqual(bridge.written, ['ciao', '\r']);
   assert.deepEqual(sent, [], 'no chat turn is started');
   assert.equal(view.result.current.input, '');
 });
@@ -108,8 +113,9 @@ test('a new chat in terminal mode allocates no session', async () => {
   await act(async () => { view.result.current.setInput('ciao'); });
 
   await submit(view);
+  await flushEnter();
 
-  assert.deepEqual(bridge.written, ['ciao\r']);
+  assert.deepEqual(bridge.written, ['ciao', '\r']);
   assert.deepEqual(sent, []);
   assert.equal(
     fetchMock.mock.calls.filter(([url]) => String(url) === '/api/providers/sessions').length,
@@ -136,8 +142,9 @@ test('submit with attachments uploads them and sends their paths to the terminal
   });
 
   await submit(view);
+  await flushEnter();
 
-  assert.deepEqual(bridge.written, ['cosa vedi? /home/u/.cloudcli/assets/a.png\r']);
+  assert.deepEqual(bridge.written, ['\x1b[200~cosa vedi? /home/u/.cloudcli/assets/a.png\x1b[201~', '\r']);
   assert.deepEqual(sent, []);
   assert.equal(view.result.current.attachedFiles.length, 0);
 });
@@ -161,18 +168,87 @@ test('slash commands go to the terminal untouched', async () => {
   await act(async () => { view.result.current.setInput('/plan'); });
 
   await submit(view);
+  await flushEnter();
 
-  assert.deepEqual(bridge.written, ['/plan\r']);
+  assert.deepEqual(bridge.written, ['/plan', '\r']);
   assert.deepEqual(sent, []);
 });
 
-test('terminal mode off keeps the existing chat.send path', async () => {
+test('split view with send to terminal off is a read-only mirror', async () => {
   const bridge = createFakeBridge(true);
-  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: false } });
+  const { view, sent, messages } = renderComposer({ terminalInput: { bridge, enabled: false } });
   await act(async () => { view.result.current.setInput('ciao'); });
 
   await submit(view);
 
   assert.deepEqual(bridge.written, []);
+  assert.deepEqual(sent, [], 'a chat turn would be a second writer on the session the CLI holds');
+  assert.equal(view.result.current.input, 'ciao');
+  assert.ok(messages.some((message) => message.type === 'error'));
+});
+
+test('outside split view the composer keeps the existing chat.send path', async () => {
+  const { view, sent } = renderComposer({ terminalInput: null });
+  await act(async () => { view.result.current.setInput('ciao'); });
+
+  await submit(view);
+
   assert.equal(sent.filter((message) => message.type === 'chat.send').length, 1);
+});
+
+test('a chat run in flight blocks terminal sends', async () => {
+  const bridge = createFakeBridge(true);
+  const { view, sent, messages } = renderComposer({ terminalInput: { bridge, enabled: true }, isLoading: true });
+  await act(async () => { view.result.current.setInput('ciao'); });
+
+  await submit(view);
+  await flushEnter();
+
+  assert.deepEqual(bridge.written, []);
+  assert.deepEqual(sent, [], 'nothing is queued or steered into the chat run either');
+  assert.equal(view.result.current.input, 'ciao');
+  assert.ok(messages.some((message) => message.type === 'error'));
+});
+
+test('/btw goes to the terminal like any other slash command', async () => {
+  const bridge = createFakeBridge(true);
+  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true } });
+  await act(async () => { view.result.current.setInput('/btw che ore sono?'); });
+
+  await submit(view);
+  await flushEnter();
+
+  assert.deepEqual(bridge.written, ['/btw che ore sono?', '\r']);
+  assert.deepEqual(sent, []);
+});
+
+test('switching chat during the upload sends nothing to the terminal', async () => {
+  let finishUpload: (response: Response) => void = () => undefined;
+  fetchMock.mockImplementation((url: RequestInfo | URL) => (
+    String(url) === '/api/assets/files'
+      ? new Promise<Response>((resolve) => { finishUpload = resolve; })
+      : Promise.resolve(jsonResponse([]))
+  ));
+  const bridge = createFakeBridge(true);
+  const { view } = renderComposer({ terminalInput: { bridge, enabled: true } });
+  await act(async () => {
+    view.result.current.setInput('cosa vedi?');
+    const image = new File(['x'], 'a.png', { type: 'image/png' });
+    view.result.current.handlePaste({
+      clipboardData: { items: [{ type: 'image/png', getAsFile: () => image }], files: [] },
+    } as never);
+  });
+
+  let pending: Promise<void> = Promise.resolve();
+  await act(async () => {
+    pending = view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+  });
+  await act(async () => { view.rerender({ session: { id: 'session-2' } as ProjectSession }); });
+  await act(async () => {
+    finishUpload(jsonResponse({ attachments: [{ path: '/abs/a.png', mimeType: 'image/png' }] }));
+    await pending;
+  });
+  await flushEnter();
+
+  assert.deepEqual(bridge.written, [], 'the message belonged to the chat that was left');
 });

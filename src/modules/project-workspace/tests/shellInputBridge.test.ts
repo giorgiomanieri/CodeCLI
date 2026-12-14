@@ -21,16 +21,23 @@ test('send returns false when nothing is attached', () => {
 test('send forwards data to the attached sender and returns true', () => {
   const bridge = createShellInputBridge();
   const received: string[] = [];
-  bridge.attach((data) => received.push(data));
+  bridge.attach((data) => { received.push(data); return true; });
 
   assert.equal(bridge.send('ciao\r'), true);
   assert.deepEqual(received, ['ciao\r']);
   assert.equal(bridge.isReady(), true);
 });
 
+test('send reports a sender that could not write', () => {
+  const bridge = createShellInputBridge();
+  bridge.attach(() => false);
+
+  assert.equal(bridge.send('x'), false);
+});
+
 test('detach makes the bridge not ready again', () => {
   const bridge = createShellInputBridge();
-  const detach = bridge.attach(() => {});
+  const detach = bridge.attach(() => true);
 
   detach();
 
@@ -43,12 +50,12 @@ test('subscribe listeners are notified on attach and detach', () => {
   let notifications = 0;
   const unsubscribe = bridge.subscribe(() => { notifications += 1; });
 
-  const detach = bridge.attach(() => {});
+  const detach = bridge.attach(() => true);
   detach();
   assert.equal(notifications, 2);
 
   unsubscribe();
-  bridge.attach(() => {});
+  bridge.attach(() => true);
   assert.equal(notifications, 2);
 });
 
@@ -56,8 +63,8 @@ test('a second attach replaces the first sender', () => {
   const bridge = createShellInputBridge();
   const first: string[] = [];
   const second: string[] = [];
-  const detachFirst = bridge.attach((data) => first.push(data));
-  bridge.attach((data) => second.push(data));
+  const detachFirst = bridge.attach((data) => { first.push(data); return true; });
+  bridge.attach((data) => { second.push(data); return true; });
 
   bridge.send('x');
   // A stale detach from the replaced sender must not unplug the new one.

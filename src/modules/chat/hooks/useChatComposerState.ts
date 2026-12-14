@@ -161,6 +161,9 @@ const createSteerMessageId = (): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
+// Pause between the message and its Enter in split view; see the terminal branch of `submitMessage`.
+const TERMINAL_ENTER_DELAY_MS = 80;
+
 /** Whether a live user message is the echo of the steered message with this id. */
 const isEchoOfSteer = (echoId: string, messageId: string): boolean => (
   // A text-only message is echoed under its own id; one with images is split
@@ -1253,34 +1256,25 @@ export function useChatComposerState({
         return;
       }
 
-      // `/btw <question>` never becomes a turn: checked before the in-flight
-      // queue below, since that branch runs before slash-command
-      // interception ever would. Recognised in every state, including a
-      // brand-new chat that has no session yet — there is nothing to ask it
-      // on the side of, so `askSideQuestionAndClear` refuses it with an error
-      // instead of falling through to the normal send path below, which
-      // would otherwise allocate a session and send the raw `/btw ...` text
-      // as a turn. A queued re-dispatch never carries this prefix, so it is
-      // skipped.
-      if (!queuedSubmission && !submitOptions?.skipCommandInterception) {
-        const btwMatch = currentInput.trim().match(/^\/btw(?:\s+([\s\S]*))?$/i);
-        if (btwMatch) {
-          askSideQuestionAndClear(sessionKey, btwMatch[1] ?? '');
+      // Split view: the Claude CLI beside the chat owns the session, so the
+      // composer only ever writes to its terminal (plan mode, permissions and
+      // every slash command, `/btw` included, keep working there). It never
+      // starts a chat turn or allocates a session: two writers on one session
+      // would collide. With "send to terminal" off the chat is a read-only mirror.
+      if (terminalInput && !queuedSubmission) {
+        const refuse = (key: string) => {
+          addMessage({ type: 'error', content: t(key), timestamp: new Date() });
+        };
+        if (!terminalInput.enabled) {
+          refuse('input.terminalReadOnly');
           return;
         }
-      }
-
-      // Split view: the Claude CLI beside the chat takes the message as typed
-      // input, so plan mode, permissions and slash commands keep working and
-      // the chat only mirrors the transcript. This never starts a chat turn or
-      // allocates a session: two writers on one session would collide.
-      if (terminalInput?.enabled && !queuedSubmission) {
+        if (isLoading) {
+          refuse('input.terminalBusy');
+          return;
+        }
         if (!terminalInput.bridge.isReady()) {
-          addMessage({
-            type: 'error',
-            content: t('input.terminalNotReady'),
-            timestamp: new Date(),
-          });
+          refuse('input.terminalNotReady');
           return;
         }
 
@@ -1298,24 +1292,33 @@ export function useChatComposerState({
           return;
         }
 
-        // The terminal can have closed during the upload.
+        // The person may have switched chat during the upload: the terminal
+        // now belongs to that chat, and the message to the one that was left.
+        if (draftScopeRef.current !== submittedScope) {
+          return;
+        }
+
         const wasWritten = terminalInput.bridge.send(buildTerminalInput({
           text: currentInput,
           attachments: terminalAttachments as ChatAttachment[],
           projectPath: selectedProject.fullPath || selectedProject.path || '',
         }));
         if (!wasWritten) {
-          addMessage({
-            type: 'error',
-            content: t('input.terminalNotReady'),
-            timestamp: new Date(),
-          });
+          refuse('input.terminalNotReady');
           return;
         }
+        // Enter as a write of its own, a moment later, so the CLI reads it as a
+        // key press rather than as the end of the text or of the paste.
+        window.setTimeout(() => {
+          terminalInput.bridge.send('\r');
+        }, TERMINAL_ENTER_DELAY_MS);
 
         recordSentMessage(currentInput);
-        setInput('');
-        inputValueRef.current = '';
+        // Clear only if nothing was typed during the upload.
+        if (readInputRevision(submittedScope) === submittedRevision) {
+          setInput('');
+          inputValueRef.current = '';
+        }
         setAttachedFiles([]);
         setAttachmentRejections([]);
         resetCommandMenuState();
@@ -1324,6 +1327,23 @@ export function useChatComposerState({
           textareaRef.current.style.height = 'auto';
         }
         return;
+      }
+
+      // `/btw <question>` never becomes a turn: checked before the in-flight
+      // queue below, since that branch runs before slash-command
+      // interception ever would. Recognised in every state, including a
+      // brand-new chat that has no session yet — there is nothing to ask it
+      // on the side of, so `askSideQuestionAndClear` refuses it with an error
+      // instead of falling through to the normal send path below, which
+      // would otherwise allocate a session and send the raw `/btw ...` text
+      // as a turn. A queued re-dispatch never carries this prefix, so it is
+      // skipped.
+      if (!queuedSubmission && !submitOptions?.skipCommandInterception) {
+        const btwMatch = currentInput.trim().match(/^\/btw(?:\s+([\s\S]*))?$/i);
+        if (btwMatch) {
+          askSideQuestionAndClear(sessionKey, btwMatch[1] ?? '');
+          return;
+        }
       }
 
       // A turn is already in flight: stash this message instead of sending it.
