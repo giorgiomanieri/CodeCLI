@@ -17,6 +17,7 @@ type UseShellRuntimeOptions = {
   minimal: boolean;
   autoConnect: boolean;
   isRestarting: boolean;
+  isVisible?: boolean;
   onProcessComplete?: ((exitCode: number) => void) | null;
   onOutputRef?: MutableRefObject<(() => void) | null>;
 };
@@ -46,6 +47,7 @@ export function useShellRuntime({
   minimal,
   autoConnect,
   isRestarting,
+  isVisible = true,
   onProcessComplete,
   onOutputRef,
 }: UseShellRuntimeOptions): UseShellRuntimeResult {
@@ -100,6 +102,7 @@ export function useShellRuntime({
     minimal,
     isRestarting,
     closeSocket,
+    isVisible,
   });
 
   const {

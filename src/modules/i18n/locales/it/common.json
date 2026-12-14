@@ -29,7 +29,9 @@
   "splitView": {
     "toggle": "Affianca",
     "sendToTerminal": "Invia al terminale",
-    "sendToTerminalHint": "I messaggi della chat vengono scritti nel terminale accanto"
+    "sendToTerminalHint": "I messaggi della chat vengono scritti nel terminale accanto",
+    "hideShell": "Nascondi il terminale",
+    "showShell": "Mostra il terminale"
   },
   "status": {
     "loading": "Caricamento...",

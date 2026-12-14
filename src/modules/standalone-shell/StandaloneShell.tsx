@@ -11,6 +11,8 @@ type StandaloneShellProps = {
   command?: string | null;
   isPlainShell?: boolean | null;
   isActive?: boolean;
+  /** False while the parent hides the terminal (split view); it stays mounted and connected. */
+  isVisible?: boolean;
   autoConnect?: boolean;
   onComplete?: ((exitCode: number) => void) | null;
   onClose?: (() => void) | null;
@@ -30,6 +32,7 @@ export default function StandaloneShell({
   command = null,
   isPlainShell = null,
   isActive = true,
+  isVisible = true,
   autoConnect = true,
   onComplete = null,
   onClose = null,
@@ -72,6 +75,7 @@ export default function StandaloneShell({
           initialCommand={command}
           isPlainShell={shouldUsePlainShell}
           isActive={isActive}
+          isVisible={isVisible}
           onProcessComplete={handleProcessComplete}
           minimal={minimal}
           autoConnect={minimal ? true : autoConnect}

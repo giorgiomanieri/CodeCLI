@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { act, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBridge } from '@/shared/types';
@@ -14,14 +15,16 @@ import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBrid
  * else the workspace renders exactly as before.
  */
 
-type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null };
-type ShellProps = { isActive?: boolean; inputBridge?: ShellInputBridge | null };
+type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null; onShowShell?: () => void };
+type ShellProps = { isActive?: boolean; isVisible?: boolean; inputBridge?: ShellInputBridge | null };
 type HeaderProps = {
   canSplitView?: boolean;
   isSplitView?: boolean;
   sendsToTerminal?: boolean;
   onToggleSplitView?: () => void;
   onToggleSendsToTerminal?: () => void;
+  isShellHidden?: boolean;
+  onToggleShellHidden?: () => void;
 };
 
 const captured: { chat: ChatProps | null; shell: ShellProps | null; header: HeaderProps | null } = {
@@ -30,7 +33,7 @@ const captured: { chat: ChatProps | null; shell: ShellProps | null; header: Head
   header: null,
 };
 const state = {
-  preferences: { chatShellSplit: true, showRawParameters: false, showThinking: true, sendByCtrlEnter: false },
+  preferences: { chatShellSplit: true, chatShellSplitHideShell: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false },
   provider: 'claude',
   setPreference: vi.fn(),
 };
@@ -44,6 +47,8 @@ vi.mock('@/modules/chat', () => ({
 vi.mock('@/modules/standalone-shell', () => ({
   StandaloneShell: (props: ShellProps) => {
     captured.shell = props;
+    // Like the real Shell: lends its input to the bridge while it is mounted.
+    useEffect(() => props.inputBridge?.attach(() => true), [props.inputBridge]);
     return <div data-testid="shell" />;
   },
 }));
@@ -117,7 +122,7 @@ beforeEach(() => {
   captured.chat = null;
   captured.shell = null;
   captured.header = null;
-  state.preferences = { chatShellSplit: true, showRawParameters: false, showThinking: true, sendByCtrlEnter: false };
+  state.preferences = { chatShellSplit: true, chatShellSplitHideShell: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false };
   state.provider = 'claude';
   state.setPreference = vi.fn();
 });
@@ -197,4 +202,50 @@ test('turning off send to terminal keeps the chat live as a read-only mirror', (
   // Still live, so its transcript keeps reloading when the terminal writes to it.
   assert.equal(captured.chat?.isActive, true);
   assert.equal(captured.header?.sendsToTerminal, false);
+});
+
+test('hiding the shell keeps it mounted and connected but out of the layout', () => {
+  state.preferences = { ...state.preferences, chatShellSplitHideShell: true };
+  renderWorkspace({ activeTab: 'chat' });
+
+  const shell = screen.getByTestId('shell');
+  assert.ok(shell.closest('.hidden'), 'the shell sits in a hidden container');
+  assert.equal(captured.shell?.isVisible, false);
+  assert.equal(screen.queryByRole('separator'), null, 'no divider while the shell is hidden');
+  assert.equal(screen.getByTestId('chat').parentElement?.style.width, '100%');
+  assert.equal(captured.chat?.terminalInput?.bridge.isReady(), true, 'the composer can still write to the hidden terminal');
+  assert.equal(captured.header?.isShellHidden, true);
+});
+
+test('with the shell shown the divider is back and the shell is visible', () => {
+  renderWorkspace({ activeTab: 'chat' });
+
+  assert.equal(captured.shell?.isVisible, true);
+  assert.ok(screen.getByRole('separator'));
+  assert.equal(captured.header?.isShellHidden, false);
+});
+
+test('hiding the shell does nothing outside the split view', () => {
+  state.preferences = { ...state.preferences, chatShellSplit: false, chatShellSplitHideShell: true };
+  renderWorkspace({ activeTab: 'chat' });
+
+  assert.equal(captured.header?.isShellHidden, false);
+  assert.equal(screen.queryByTestId('shell'), null);
+});
+
+test('the header button flips the hide-shell preference', () => {
+  renderWorkspace({ activeTab: 'chat' });
+
+  act(() => { captured.header?.onToggleShellHidden?.(); });
+
+  assert.deepEqual(state.setPreference.mock.calls[0], ['chatShellSplitHideShell', true]);
+});
+
+test('the chat can bring a hidden shell back', () => {
+  state.preferences = { ...state.preferences, chatShellSplitHideShell: true };
+  renderWorkspace({ activeTab: 'chat' });
+
+  act(() => { captured.chat?.onShowShell?.(); });
+
+  assert.deepEqual(state.setPreference.mock.calls[0], ['chatShellSplitHideShell', false]);
 });

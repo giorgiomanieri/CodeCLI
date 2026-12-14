@@ -68,7 +68,7 @@ function WorkspaceMain({
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell } = preferences;
   const setPreference = useSetUiPreference();
 
   // Split view: the chat beside the Shell on one session. Only Claude Code
@@ -76,6 +76,7 @@ function WorkspaceMain({
   const sessionProvider = selectedSession?.__provider || readSelectedProvider();
   const canSplitView = !isMobile && sessionProvider === 'claude';
   const isSplitView = chatShellSplit && canSplitView && (activeTab === 'chat' || activeTab === 'shell');
+  const isShellHidden = isSplitView && chatShellSplitHideShell;
   const shellInputBridge = useShellInputBridge();
   // The person's "send to terminal" switch for split view. On by default so the
   // composer writes to the CLI; off leaves the chat mirroring with its usual composer.
@@ -92,6 +93,14 @@ function WorkspaceMain({
   const toggleSplitView = useCallback(() => {
     setPreference('chatShellSplit', !chatShellSplit);
   }, [chatShellSplit, setPreference]);
+
+  const toggleShellHidden = useCallback(() => {
+    setPreference('chatShellSplitHideShell', !chatShellSplitHideShell);
+  }, [chatShellSplitHideShell, setPreference]);
+
+  const showShell = useCallback(() => {
+    setPreference('chatShellSplitHideShell', false);
+  }, [setPreference]);
 
   const toggleSendsToTerminal = useCallback(() => {
     setSendsToTerminal((current) => !current);
@@ -215,6 +224,8 @@ function WorkspaceMain({
         isSplitView={isSplitView}
         sendsToTerminal={sendsToTerminal}
         onToggleSplitView={toggleSplitView}
+        isShellHidden={isShellHidden}
+        onToggleShellHidden={toggleShellHidden}
         onToggleSendsToTerminal={toggleSendsToTerminal}
       />
 
@@ -226,7 +237,7 @@ function WorkspaceMain({
           <div ref={splitContainerRef} className={isSplitView ? 'flex h-full min-h-0' : 'contents'}>
           <div
             className={`h-full ${activeTab === 'chat' || isSplitView ? 'block' : 'hidden'} ${isSplitView ? 'min-w-0 shrink-0' : ''}`}
-            style={isSplitView ? { width: `${chatPanePercent}%` } : undefined}
+            style={isSplitView ? { width: `${isShellHidden ? 100 : chatPanePercent}%` } : undefined}
           >
             <WorkspaceErrorBoundary showDetails>
               <ChatInterface
@@ -248,11 +259,12 @@ function WorkspaceMain({
                 externalMessageUpdate={externalMessageUpdate}
                 newSessionTrigger={newSessionTrigger}
                 onShowAllTasks={tasksEnabled ? showAllTasks : null}
+                onShowShell={showShell}
               />
             </WorkspaceErrorBoundary>
           </div>
 
-          {isSplitView && (
+          {isSplitView && !isShellHidden && (
             <div
               role="separator"
               aria-orientation="vertical"
@@ -263,12 +275,14 @@ function WorkspaceMain({
           )}
 
           {(activeTab === 'shell' || isSplitView) && (
-            <div className={isSplitView ? 'h-full min-w-0 flex-1 overflow-hidden' : 'h-full w-full overflow-hidden'}>
+            // Hidden, not unmounted: the pty stays connected and the composer can still write to it.
+            <div className={`${isSplitView ? 'h-full min-w-0 flex-1 overflow-hidden' : 'h-full w-full overflow-hidden'} ${isShellHidden ? 'hidden' : ''}`}>
               <StandaloneShell
                 project={selectedProject}
                 session={selectedSession}
                 showHeader={false}
                 isActive={activeTab === 'shell' || isSplitView}
+                isVisible={!isShellHidden}
                 inputBridge={isSplitView ? shellInputBridge : null}
               />
             </div>

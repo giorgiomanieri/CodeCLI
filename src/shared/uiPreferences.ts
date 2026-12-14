@@ -20,6 +20,8 @@ export type UiPreferences = {
   speakSessionNames: boolean;
   /** Shows the chat and the Shell side by side on the chat and shell tabs (Claude Code, desktop only). */
   chatShellSplit: boolean;
+  /** Hides the Shell in the split view while keeping it mounted and connected. */
+  chatShellSplitHideShell: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -37,6 +39,7 @@ const DEFAULTS: UiPreferences = {
   voiceEnabled: false,
   speakSessionNames: false,
   chatShellSplit: false,
+  chatShellSplitHideShell: false,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

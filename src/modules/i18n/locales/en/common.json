@@ -30,7 +30,9 @@
   "splitView": {
     "toggle": "Side by side",
     "sendToTerminal": "Send to terminal",
-    "sendToTerminalHint": "Messages from the chat are typed into the terminal beside it"
+    "sendToTerminalHint": "Messages from the chat are typed into the terminal beside it",
+    "hideShell": "Hide terminal",
+    "showShell": "Show terminal"
   },
   "status": {
     "loading": "Loading...",

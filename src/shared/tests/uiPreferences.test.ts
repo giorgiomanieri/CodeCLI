@@ -40,6 +40,7 @@ test('a fresh install gets the documented defaults', () => {
     voiceEnabled: false,
     speakSessionNames: false,
     chatShellSplit: false,
+    chatShellSplitHideShell: false,
   });
 });
 

@@ -166,6 +166,8 @@ type UseShellTerminalOptions = {
   minimal: boolean;
   isRestarting: boolean;
   closeSocket: () => void;
+  /** False while the shell is hidden (split view): nothing is fitted or reported to the pty. */
+  isVisible?: boolean;
 };
 
 type UseShellTerminalResult = {
@@ -183,6 +185,7 @@ export function useShellTerminal({
   minimal,
   isRestarting,
   closeSocket,
+  isVisible = true,
 }: UseShellTerminalOptions): UseShellTerminalResult {
   const { isDarkMode } = useTheme();
   const [isInitialized, setIsInitialized] = useState(false);
@@ -198,6 +201,51 @@ export function useShellTerminal({
   useEffect(() => {
     ensureXtermFocusStyles();
   }, []);
+
+  const isVisibleRef = useRef(isVisible);
+  // Declared before the effect below so the ref is current when it fits.
+  useEffect(() => {
+    isVisibleRef.current = isVisible;
+  }, [isVisible]);
+
+  // The one place the terminal is fitted and its size sent to the pty. A hidden
+  // or zero-sized container would fit to 0 columns and shrink the pty with it,
+  // so it does nothing then.
+  const fitAndReport = useCallback(() => {
+    const container = terminalContainerRef.current;
+    const currentFitAddon = fitAddonRef.current;
+    const currentTerminal = terminalRef.current;
+    if (!isVisibleRef.current || !container || !currentFitAddon || !currentTerminal) {
+      return;
+    }
+    if (container.clientWidth === 0 || container.clientHeight === 0) {
+      return;
+    }
+
+    currentFitAddon.fit();
+    sendSocketMessage(wsRef.current, {
+      type: 'resize',
+      cols: currentTerminal.cols,
+      rows: currentTerminal.rows,
+    });
+  }, [fitAddonRef, terminalContainerRef, terminalRef, wsRef]);
+
+  // Showing the terminal again fits it once. It goes through the same debounce
+  // as the resize observer, which fires when the container regains a size, so
+  // the two collapse into a single fit.
+  const wasVisibleRef = useRef(isVisible);
+  useEffect(() => {
+    if (isVisible && !wasVisibleRef.current) {
+      if (resizeTimeoutRef.current !== null) {
+        window.clearTimeout(resizeTimeoutRef.current);
+      }
+      resizeTimeoutRef.current = window.setTimeout(() => {
+        resizeTimeoutRef.current = null;
+        fitAndReport();
+      }, TERMINAL_RESIZE_DELAY_MS);
+    }
+    wasVisibleRef.current = isVisible;
+  }, [fitAndReport, isVisible]);
 
   const clearTerminalScreen = useCallback(() => {
     if (!terminalRef.current) {
@@ -260,14 +308,8 @@ export function useShellTerminal({
         onFontSizeChange: (fontSize) => {
           nextTerminal.options.fontSize = fontSize;
 
-          const currentFitAddon = fitAddonRef.current;
-          if (currentFitAddon) {
-            currentFitAddon.fit();
-            sendSocketMessage(wsRef.current, {
-              type: 'resize',
-              cols: nextTerminal.cols,
-              rows: nextTerminal.rows,
-            });
+          if (fitAddonRef.current) {
+            fitAndReport();
           } else {
             nextTerminal.refresh(0, nextTerminal.rows - 1);
           }
@@ -346,20 +388,7 @@ export function useShellTerminal({
       return true;
     });
 
-    window.setTimeout(() => {
-      const currentFitAddon = fitAddonRef.current;
-      const currentTerminal = terminalRef.current;
-      if (!currentFitAddon || !currentTerminal) {
-        return;
-      }
-
-      currentFitAddon.fit();
-      sendSocketMessage(wsRef.current, {
-        type: 'resize',
-        cols: currentTerminal.cols,
-        rows: currentTerminal.rows,
-      });
-    }, TERMINAL_INIT_DELAY_MS);
+    window.setTimeout(fitAndReport, TERMINAL_INIT_DELAY_MS);
 
     setIsInitialized(true);
 
@@ -376,18 +405,8 @@ export function useShellTerminal({
       }
 
       resizeTimeoutRef.current = window.setTimeout(() => {
-        const currentFitAddon = fitAddonRef.current;
-        const currentTerminal = terminalRef.current;
-        if (!currentFitAddon || !currentTerminal) {
-          return;
-        }
-
-        currentFitAddon.fit();
-        sendSocketMessage(wsRef.current, {
-          type: 'resize',
-          cols: currentTerminal.cols,
-          rows: currentTerminal.rows,
-        });
+        resizeTimeoutRef.current = null;
+        fitAndReport();
       }, TERMINAL_RESIZE_DELAY_MS);
     });
 
@@ -408,6 +427,7 @@ export function useShellTerminal({
     closeSocket,
     disposeTerminal,
     fitAddonRef,
+    fitAndReport,
     isRestarting,
     hasSelectedProject,
     minimal,

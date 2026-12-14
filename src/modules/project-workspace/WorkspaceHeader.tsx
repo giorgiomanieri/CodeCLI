@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Columns2, SquareTerminal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, PanelRightClose, PanelRightOpen, SquareTerminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -28,6 +28,9 @@ type WorkspaceHeaderProps = {
   sendsToTerminal?: boolean;
   onToggleSplitView?: () => void;
   onToggleSendsToTerminal?: () => void;
+  /** Whether the Shell is hidden in the split view (it stays connected). */
+  isShellHidden?: boolean;
+  onToggleShellHidden?: () => void;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -46,6 +49,8 @@ export default function WorkspaceHeader({
   sendsToTerminal = true,
   onToggleSplitView,
   onToggleSendsToTerminal,
+  isShellHidden = false,
+  onToggleShellHidden,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -149,6 +154,21 @@ export default function WorkspaceHeader({
                 >
                   <SquareTerminal className="h-3.5 w-3.5" />
                   <span>{t('splitView.sendToTerminal')}</span>
+                </button>
+              )}
+              {isSplitView && (
+                <button
+                  type="button"
+                  onClick={onToggleShellHidden}
+                  aria-pressed={isShellHidden}
+                  title={isShellHidden ? t('splitView.showShell') : t('splitView.hideShell')}
+                  aria-label={isShellHidden ? t('splitView.showShell') : t('splitView.hideShell')}
+                  className={cn(
+                    'flex h-7 items-center gap-1 rounded-md px-2 text-xs transition-colors',
+                    isShellHidden ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                  )}
+                >
+                  {isShellHidden ? <PanelRightOpen className="h-3.5 w-3.5" /> : <PanelRightClose className="h-3.5 w-3.5" />}
                 </button>
               )}
             </div>

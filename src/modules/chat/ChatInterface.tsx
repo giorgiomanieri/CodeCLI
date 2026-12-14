@@ -59,6 +59,8 @@ type ChatInterfaceProps = {
   newSessionTrigger?: number;
   onTaskClick?: (...args: unknown[]) => void;
   onShowAllTasks?: (() => void) | null;
+  /** Brings a hidden Shell back in the split view; used by the terminal alerts. */
+  onShowShell?: () => void;
 };
 
 /**

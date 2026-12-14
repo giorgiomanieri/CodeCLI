@@ -34,6 +34,8 @@ type ShellProps = {
   minimal?: boolean;
   autoConnect?: boolean;
   isActive?: boolean;
+  /** False while the terminal is hidden by its parent (split view); it stays connected but is not fitted or focused. */
+  isVisible?: boolean;
   /** Lent to the chat composer in split view so it can write to this terminal. */
   inputBridge?: ShellInputBridge | null;
 };
@@ -48,6 +50,7 @@ export default function Shell({
   minimal = false,
   autoConnect = false,
   isActive = true,
+  isVisible = true,
   inputBridge = null,
 }: ShellProps) {
   const { t } = useTranslation('chat');
@@ -83,6 +86,7 @@ export default function Shell({
     minimal,
     autoConnect,
     isRestarting,
+    isVisible,
     onProcessComplete,
     onOutputRef,
   });
@@ -188,7 +192,7 @@ export default function Shell({
   }, [isConnected]);
 
   useEffect(() => {
-    if (!isActive || !isInitialized || !isConnected) {
+    if (!isActive || !isVisible || !isInitialized || !isConnected) {
       return;
     }
 
@@ -203,7 +207,7 @@ export default function Shell({
       window.cancelAnimationFrame(animationFrameId);
       window.clearTimeout(timeoutId);
     };
-  }, [isActive, isConnected, isInitialized, terminalRef]);
+  }, [isActive, isConnected, isInitialized, isVisible, terminalRef]);
 
   const sendInput = useCallback(
     (data: string) => {
