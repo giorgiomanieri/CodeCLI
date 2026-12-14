@@ -7,6 +7,7 @@ import { useTheme } from '@/shared/context/ThemeContext';
 import type { Project, ProjectSession } from '@/shared/types';
 import { useShellConnection } from '@/modules/shell/hooks/useShellConnection';
 import { useShellTerminal } from '@/modules/shell/hooks/useShellTerminal';
+import type { ShellClientRole } from '@/modules/shell/utils/socket';
 
 type UseShellRuntimeOptions = {
   selectedProject: Project | null | undefined;
@@ -17,6 +18,7 @@ type UseShellRuntimeOptions = {
   minimal: boolean;
   autoConnect: boolean;
   isRestarting: boolean;
+  role?: ShellClientRole;
   isVisible?: boolean;
   onProcessComplete?: ((exitCode: number) => void) | null;
   onOutputRef?: MutableRefObject<(() => void) | null>;
@@ -47,6 +49,7 @@ export function useShellRuntime({
   minimal,
   autoConnect,
   isRestarting,
+  role,
   isVisible = true,
   onProcessComplete,
   onOutputRef,
@@ -105,6 +108,7 @@ export function useShellRuntime({
     minimal,
     isRestarting,
     closeSocket,
+    role,
     isVisible,
   });
 
@@ -125,6 +129,7 @@ export function useShellRuntime({
     selectedSessionRef,
     initialCommandRef,
     isPlainShellRef,
+    role,
     bypassPermissionsRef,
     isDarkModeRef,
     onProcessCompleteRef,

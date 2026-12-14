@@ -1021,3 +1021,186 @@ test('claudeTranscriptExists finds a transcript in the encoded project folder or
     fs.rmSync(claudeHome, { recursive: true, force: true });
   }
 });
+
+function createSharedPty() {
+  const pty = createFakePty() as ReturnType<typeof createFakePty> & {
+    writes: string[];
+    resizes: Array<[number, number]>;
+  };
+  pty.writes = [];
+  pty.resizes = [];
+  pty.write = ((data: string) => {
+    pty.writes.push(data);
+  }) as never;
+  pty.resize = ((cols: number, rows: number) => {
+    pty.resizes.push([cols, rows]);
+  }) as never;
+  return pty;
+}
+
+function startSharedShell(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  t.mock.method(console, 'log', () => undefined);
+
+  const pty = createSharedPty();
+  const spawns: Array<{ cols: number; rows: number }> = [];
+  const dependencies = {
+    resolveProviderSessionId: () => null,
+    spawnPty: ((_shell: string, _args: string[], options: { cols: number; rows: number }) => {
+      spawns.push({ cols: options.cols, rows: options.rows });
+      return pty;
+    }) as never,
+  };
+  const sessionId = `shared-${randomUUID()}`;
+  const attach = (role?: 'bridge' | 'panel', extra: Record<string, unknown> = {}) => {
+    const socket = createFakeSocket();
+    handleShellConnection(socket as never, dependencies);
+    socket.emit(
+      'message',
+      JSON.stringify({
+        type: 'init',
+        projectPath: process.cwd(),
+        sessionId,
+        hasSession: false,
+        provider: 'plain-shell',
+        isPlainShell: true,
+        initialCommand: 'test-command',
+        ...(role ? { role } : {}),
+        ...extra,
+      })
+    );
+    return socket;
+  };
+
+  t.after(() => {
+    pty.emitExit();
+  });
+
+  return {
+    pty,
+    spawns,
+    attach,
+    tick: (milliseconds: number) => t.mock.timers.tick(milliseconds),
+  };
+}
+
+test('broadcastsOutputToAllClients', (t) => {
+  const shell = startSharedShell(t);
+  const pc = shell.attach('panel');
+  const phone = shell.attach('bridge');
+  pc.frames.length = 0;
+  phone.frames.length = 0;
+
+  shell.pty.emitData('hello-everyone');
+
+  assert.ok(pc.frames.some((frame) => frame.includes('hello-everyone')));
+  assert.ok(phone.frames.some((frame) => frame.includes('hello-everyone')));
+});
+
+test('secondClientGetsBufferReplay', (t) => {
+  const shell = startSharedShell(t);
+  shell.attach('panel');
+  shell.pty.emitData('printed-before-the-phone');
+
+  const phone = shell.attach('bridge');
+
+  assert.ok(phone.frames.some((frame) => frame.includes('printed-before-the-phone')));
+});
+
+test('bridgeResizeIsIgnored', (t) => {
+  const shell = startSharedShell(t);
+  const bridge = shell.attach('bridge');
+
+  bridge.emit('message', JSON.stringify({ type: 'resize', role: 'bridge', cols: 40, rows: 20 }));
+
+  assert.deepEqual(shell.pty.resizes, []);
+});
+
+test('a bridge creating the pty gets the 120x40 default, whatever size it reports', (t) => {
+  const shell = startSharedShell(t);
+  shell.attach('bridge', { cols: 40, rows: 20 });
+
+  assert.deepEqual(shell.spawns, [{ cols: 120, rows: 40 }]);
+});
+
+test('panelResizeApplies', (t) => {
+  const shell = startSharedShell(t);
+  shell.attach('bridge');
+  const panel = shell.attach('panel');
+
+  panel.emit('message', JSON.stringify({ type: 'resize', role: 'panel', cols: 100, rows: 30 }));
+
+  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+});
+
+test('a client without a role resizes like a panel', (t) => {
+  const shell = startSharedShell(t);
+  const legacy = shell.attach();
+
+  legacy.emit('message', JSON.stringify({ type: 'resize', cols: 90, rows: 25 }));
+
+  assert.deepEqual(shell.pty.resizes, [[90, 25]]);
+});
+
+test('a phone bridge opening at 40 columns leaves the size the panel set', (t) => {
+  const shell = startSharedShell(t);
+  const panel = shell.attach('panel');
+  panel.emit('message', JSON.stringify({ type: 'resize', role: 'panel', cols: 150, rows: 45 }));
+  const phone = shell.attach('bridge', { cols: 40, rows: 20 });
+  phone.emit('message', JSON.stringify({ type: 'resize', role: 'bridge', cols: 40, rows: 20 }));
+
+  assert.deepEqual(shell.pty.resizes, [[150, 45]]);
+});
+
+test('closingOneClientKeepsPtyAndNoTimer', (t) => {
+  const shell = startSharedShell(t);
+  const pc = shell.attach('panel');
+  const phone = shell.attach('bridge');
+
+  pc.emit('close');
+  shell.tick(24 * 60 * MINUTE_MS);
+
+  assert.equal(shell.pty.killed, false);
+  shell.pty.emitData('still-alive');
+  assert.ok(phone.frames.some((frame) => frame.includes('still-alive')));
+});
+
+test('lastClientCloseStartsTimer', (t) => {
+  const shell = startSharedShell(t);
+  const pc = shell.attach('panel');
+  const phone = shell.attach('bridge');
+
+  pc.emit('close');
+  phone.emit('close');
+  shell.tick(30 * MINUTE_MS - 1);
+  assert.equal(shell.pty.killed, false);
+  shell.tick(1);
+
+  assert.equal(shell.pty.killed, true);
+});
+
+test('the pty size stays when the panel that set it closes', (t) => {
+  const shell = startSharedShell(t);
+  const panel = shell.attach('panel');
+  const phone = shell.attach('bridge');
+  panel.emit('message', JSON.stringify({ type: 'resize', role: 'panel', cols: 100, rows: 30 }));
+
+  panel.emit('close');
+
+  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+  assert.equal(shell.pty.killed, false);
+  phone.emit('message', JSON.stringify({ type: 'resize', role: 'bridge', cols: 40, rows: 20 }));
+  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+});
+
+test('inputFromBothClientsReachesPty', (t) => {
+  const shell = startSharedShell(t);
+  const pc = shell.attach('panel');
+  const phone = shell.attach('bridge');
+
+  pc.emit('message', JSON.stringify({ type: 'input', data: 'message from the pc' }));
+  phone.emit('message', JSON.stringify({ type: 'input', data: 'message from the phone' }));
+  pc.emit('message', JSON.stringify({ type: 'input', data: '\r' }));
+
+  assert.deepEqual(shell.pty.writes, ['message from the pc', 'message from the phone', '\r']);
+});

@@ -12,7 +12,7 @@ import type { MobileTerminalSelectionManager, Project } from '@/shared/types';
 import { copyTextToClipboard } from '@/shared/utils';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import { installMobileTerminalSelection } from '@/modules/shell/utils/mobileTerminalSelection';
-import { sendSocketMessage } from '@/modules/shell/utils/socket';
+import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
 import { ensureXtermFocusStyles } from '@/modules/shell/utils/terminalStyles';
 
 const TERMINAL_RESIZE_DELAY_MS = 50;
@@ -166,6 +166,7 @@ type UseShellTerminalOptions = {
   minimal: boolean;
   isRestarting: boolean;
   closeSocket: () => void;
+  role?: ShellClientRole;
   /** False while the shell is hidden (split view): nothing is fitted or reported to the pty. */
   isVisible?: boolean;
 };
@@ -185,6 +186,7 @@ export function useShellTerminal({
   minimal,
   isRestarting,
   closeSocket,
+  role = 'panel',
   isVisible = true,
 }: UseShellTerminalOptions): UseShellTerminalResult {
   const { isDarkMode } = useTheme();
@@ -227,8 +229,9 @@ export function useShellTerminal({
       type: 'resize',
       cols: currentTerminal.cols,
       rows: currentTerminal.rows,
+      role,
     });
-  }, [fitAddonRef, terminalContainerRef, terminalRef, wsRef]);
+  }, [fitAddonRef, role, terminalContainerRef, terminalRef, wsRef]);
 
   // Showing the terminal again fits it once. It goes through the same debounce
   // as the resize observer, which fires when the container regains a size, so

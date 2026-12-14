@@ -5,7 +5,12 @@ import type { Terminal } from '@xterm/xterm';
 
 import type { Project, ProjectSession } from '@/shared/types';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
-import { getShellWebSocketUrl, parseShellMessage, sendSocketMessage } from '@/modules/shell/utils/socket';
+import {
+  getShellWebSocketUrl,
+  parseShellMessage,
+  sendSocketMessage,
+  type ShellClientRole,
+} from '@/modules/shell/utils/socket';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 
 const ANSI_ESCAPE_REGEX =
@@ -45,6 +50,7 @@ type UseShellConnectionOptions = {
   selectedSessionRef: MutableRefObject<ProjectSession | null | undefined>;
   initialCommandRef: MutableRefObject<string | null | undefined>;
   isPlainShellRef: MutableRefObject<boolean>;
+  role?: ShellClientRole;
   bypassPermissionsRef: MutableRefObject<boolean>;
   isDarkModeRef: MutableRefObject<boolean>;
   onProcessCompleteRef: MutableRefObject<((exitCode: number) => void) | null | undefined>;
@@ -76,6 +82,7 @@ export function useShellConnection({
   selectedSessionRef,
   initialCommandRef,
   isPlainShellRef,
+  role = 'panel',
   bypassPermissionsRef,
   isDarkModeRef,
   onProcessCompleteRef,
@@ -221,6 +228,7 @@ export function useShellConnection({
               rows: initRows,
               initialCommand: initialCommandRef.current,
               isPlainShell: isPlainShellRef.current,
+              role,
               forceRestart,
               // Launch-time flag: bypass mode can only join the CLI's
               // shift+tab cycle when claude starts with it.
@@ -268,6 +276,7 @@ export function useShellConnection({
       isConnecting,
       isDarkModeRef,
       isPlainShellRef,
+      role,
       isVisibleRef,
       selectedProjectRef,
       selectedSessionRef,

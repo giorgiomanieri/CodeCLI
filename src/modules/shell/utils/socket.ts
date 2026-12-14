@@ -1,6 +1,11 @@
 import { IS_PLATFORM } from '@/shared/utils';
 import { getStoredAuthToken } from '@/shared/authToken';
 
+// 'bridge' only writes input (the chat's hidden Shell) and never sets the pty size;
+// 'panel' is a visible terminal whose size the pty follows. Servers treat a missing
+// role as 'panel'.
+export type ShellClientRole = 'bridge' | 'panel';
+
 type ShellInitMessage = {
   type: 'init';
   projectPath: string;
@@ -11,6 +16,7 @@ type ShellInitMessage = {
   rows: number;
   initialCommand: string | null | undefined;
   isPlainShell: boolean;
+  role?: ShellClientRole;
   forceRestart?: boolean;
   bypassPermissions?: boolean;
   // The app theme at launch, so the server can start a CLI in the colour scheme
@@ -22,6 +28,7 @@ type ShellResizeMessage = {
   type: 'resize';
   cols: number;
   rows: number;
+  role?: ShellClientRole;
 };
 
 type ShellInputMessage = {

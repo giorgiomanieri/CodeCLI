@@ -16,6 +16,7 @@ type ShellIncomingMessage = {
   projectPath?: string;
   sessionId?: string;
   hasSession?: boolean;
+  role?: string;
   provider?: string;
   initialCommand?: string;
   isPlainShell?: boolean;
@@ -26,9 +27,19 @@ type ShellIncomingMessage = {
 
 type ShellColorScheme = 'light' | 'dark';
 
+// A 'bridge' client only writes input (the chat's hidden Shell) and never owns the
+// pty size; a 'panel' client is a visible terminal whose size is the pty's size.
+type ShellClientRole = 'bridge' | 'panel';
+
+const BRIDGE_DEFAULT_COLS = 120;
+const BRIDGE_DEFAULT_ROWS = 40;
+
 type PtySessionEntry = {
   pty: IPty;
-  ws: WebSocket | null;
+  // Every browser attached to this pty (PC and phone share one pty per session).
+  clients: Set<WebSocket>;
+  // The panel client whose size the pty currently has; the size stays when it leaves.
+  sizeOwner: WebSocket | null;
   buffer: string[];
   timeoutId: NodeJS.Timeout | null;
   // When the pty last showed signs of life (ms since the epoch): its latest
@@ -196,6 +207,10 @@ function readNumber(value: unknown, fallback: number): number {
  */
 function readColorScheme(value: unknown): ShellColorScheme | null {
   return value === 'light' || value === 'dark' ? value : null;
+}
+
+function readClientRole(value: unknown, fallback: ShellClientRole): ShellClientRole {
+  return value === 'bridge' || value === 'panel' ? value : fallback;
 }
 
 /**
@@ -609,7 +624,7 @@ function scheduleDetachedPtyCleanup(
   session.timeoutId = setTimeout(() => {
     // A reconnect may win just as this timer becomes runnable. Re-check the
     // active socket so a queued cleanup can never kill a reattached PTY.
-    if (ptySessionsMap.get(ptySessionKey) !== session || session.ws !== null) {
+    if (ptySessionsMap.get(ptySessionKey) !== session || session.clients.size > 0) {
       return;
     }
 
@@ -643,6 +658,7 @@ export function handleShellConnection(
   console.log('[INFO] Shell websocket connected');
 
   let shellProcess: IPty | null = null;
+  let clientRole: ShellClientRole = 'panel';
   let ptySessionKey: string | null = null;
   let urlDetectionBuffer = '';
   const announcedAuthUrls = new Set<string>();
@@ -662,6 +678,7 @@ export function handleShellConnection(
         const initialCommand = readString(data.initialCommand);
         const forceRestart = readBoolean(data.forceRestart);
         const colorScheme = readColorScheme(data.colorScheme);
+        clientRole = readClientRole(data.role, 'panel');
         const isPlainShell =
           readBoolean(data.isPlainShell) ||
           (!!initialCommand && !hasSession) ||
@@ -720,7 +737,7 @@ export function handleShellConnection(
             });
           }
 
-          existingSession.ws = ws;
+          existingSession.clients.add(ws);
           sendClaudeColorScheme(ws, existingSession.claudeColorScheme);
           return;
         }
@@ -752,8 +769,10 @@ export function handleShellConnection(
         const shell = os.platform() === 'win32' ? 'powershell.exe' : 'bash';
         const shellArgs =
           os.platform() === 'win32' ? ['-Command', shellCommand] : ['-c', shellCommand];
-        const termCols = readNumber(data.cols, 80);
-        const termRows = readNumber(data.rows, 24);
+        const termCols =
+          clientRole === 'bridge' ? BRIDGE_DEFAULT_COLS : readNumber(data.cols, 80);
+        const termRows =
+          clientRole === 'bridge' ? BRIDGE_DEFAULT_ROWS : readNumber(data.rows, 24);
         const prioritizedPath = prioritizeUserNpmGlobalBin(process.env);
 
         shellProcess = (dependencies.spawnPty ?? pty.spawn)(shell, shellArgs, {
@@ -776,7 +795,8 @@ export function handleShellConnection(
 
         ptySessionsMap.set(ptySessionKey, {
           pty: shellProcess,
-          ws,
+          clients: new Set([ws]),
+          sizeOwner: clientRole === 'panel' ? ws : null,
           buffer: [],
           timeoutId: null,
           lastActivityAt: Date.now(),
@@ -806,7 +826,10 @@ export function handleShellConnection(
             session.buffer.push(chunk);
           }
 
-          if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+          const openClients = Array.from(session.clients).filter(
+            (client) => client.readyState === WebSocket.OPEN
+          );
+          if (openClients.length > 0) {
             let outputData = chunk;
             const cleanChunk = stripAnsiSequences(chunk);
             urlDetectionBuffer = `${urlDetectionBuffer}${cleanChunk}`.slice(-SHELL_URL_PARSE_BUFFER_LIMIT);
@@ -825,13 +848,12 @@ export function handleShellConnection(
               const isNewUrl = !announcedAuthUrls.has(normalizedUrl);
               if (isNewUrl) {
                 announcedAuthUrls.add(normalizedUrl);
-                session.ws?.send(
-                  JSON.stringify({
-                    type: 'auth_url',
-                    url: normalizedUrl,
-                    autoOpen,
-                  })
-                );
+                const authUrlFrame = JSON.stringify({
+                  type: 'auth_url',
+                  url: normalizedUrl,
+                  autoOpen,
+                });
+                openClients.forEach((client) => client.send(authUrlFrame));
               }
             };
 
@@ -856,12 +878,11 @@ export function handleShellConnection(
               emitAuthUrl(bestUrl, true);
             }
 
-            session.ws.send(
-              JSON.stringify({
-                type: 'output',
-                data: outputData,
-              })
-            );
+            const outputFrame = JSON.stringify({
+              type: 'output',
+              data: outputData,
+            });
+            openClients.forEach((client) => client.send(outputFrame));
           }
         });
 
@@ -875,8 +896,8 @@ export function handleShellConnection(
             return;
           }
 
-          if (session && session.ws && session.ws.readyState === WebSocket.OPEN) {
-            session.ws.send(
+          if (session) {
+            const exitFrame = (
               JSON.stringify({
                 type: 'output',
                 data: `\r\n\x1b[33mProcess exited with code ${exitCode.exitCode}${
@@ -884,6 +905,11 @@ export function handleShellConnection(
                 }\x1b[0m\r\n`,
               })
             );
+            session.clients.forEach((client) => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(exitFrame);
+              }
+            });
           }
 
           if (session?.timeoutId) {
@@ -928,8 +954,14 @@ export function handleShellConnection(
       }
 
       if (data.type === 'resize') {
-        if (shellProcess) {
+        // A bridge (hidden Shell) never changes the pty size: another device may
+        // be showing the terminal panel at its own size.
+        if (shellProcess && readClientRole(data.role, clientRole) === 'panel') {
           shellProcess.resize(readNumber(data.cols, 80), readNumber(data.rows, 24));
+          const resizedSession = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
+          if (resizedSession?.pty === shellProcess) {
+            resizedSession.sizeOwner = ws;
+          }
         }
       }
     } catch (error) {
@@ -958,11 +990,17 @@ export function handleShellConnection(
 
     // Mobile networks can deliver an old socket's close after its replacement
     // has attached. Only the socket that currently owns the PTY may detach it.
-    if (session.ws !== ws) {
+    if (!session.clients.delete(ws)) {
       return;
     }
 
-    session.ws = null;
+    if (session.sizeOwner === ws) {
+      session.sizeOwner = null;
+    }
+    if (session.clients.size > 0) {
+      return;
+    }
+
     if (session.timeoutId) {
       clearTimeout(session.timeoutId);
     }
