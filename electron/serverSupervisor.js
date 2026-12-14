@@ -7,7 +7,8 @@
  *  - ok:         il server risponde (emesso solo dopo un cambio di stato)
  *  - restarting: riavvio in corso
  *  - down:       server non proprio che non risponde (non si riavvia)
- *  - failed:     superati maxRestarts riavvii consecutivi; serve resetFailures()
+ *  - failed:     superati maxRestarts riavvii in restartWindowMs (anche riusciti: un server
+ *                che riparte e ricade è in un ciclo di crash); serve resetFailures()
  */
 export class ServerSupervisor {
   constructor({
@@ -17,8 +18,10 @@ export class ServerSupervisor {
     intervalMs = 5000,
     failuresBeforeRestart = 3,
     maxRestarts = 3,
+    restartWindowMs = 10 * 60 * 1000,
     onState = () => {},
     timers = { setInterval, clearInterval },
+    now = Date.now,
   }) {
     this.checkHealth = checkHealth;
     this.restart = restart;
@@ -26,8 +29,12 @@ export class ServerSupervisor {
     this.intervalMs = intervalMs;
     this.failuresBeforeRestart = failuresBeforeRestart;
     this.maxRestarts = maxRestarts;
+    this.restartWindowMs = restartWindowMs;
     this.onState = onState;
     this.timers = timers;
+    this.now = now;
+    // Istanti dei riavvii recenti, per riconoscere un ciclo di crash.
+    this.restartTimes = [];
 
     this.handle = null;
     this.busy = false;
@@ -51,6 +58,7 @@ export class ServerSupervisor {
   resetFailures() {
     this.failures = 0;
     this.attempts = 0;
+    this.restartTimes = [];
     this.gaveUp = false;
   }
 
@@ -64,6 +72,10 @@ export class ServerSupervisor {
     this.busy = true;
     try {
       await this.check();
+    } catch (error) {
+      // Gira in un setInterval del processo principale: un errore qui non deve diventare un
+      // unhandled rejection né fermare i controlli successivi.
+      console.error('[ServerSupervisor] controllo non riuscito:', error?.message || error);
     } finally {
       this.busy = false;
     }
@@ -91,13 +103,21 @@ export class ServerSupervisor {
       return;
     }
 
-    this.attempts += 1;
+    const now = this.now();
+    this.restartTimes = this.restartTimes.filter((time) => now - time < this.restartWindowMs);
+    if (this.restartTimes.length >= this.maxRestarts) {
+      // Riparte e ricade: ciclo di crash, si mostra l'errore invece di riprovare all'infinito.
+      this.gaveUp = true;
+      this.emit('failed');
+      return;
+    }
+    this.restartTimes.push(now);
+    this.attempts = this.restartTimes.length;
     this.emit('restarting');
     try {
       const url = await this.restart();
       this.failures = 0;
       this.emit('ok', { url });
-      this.attempts = 0;
     } catch {
       if (this.attempts >= this.maxRestarts) {
         this.gaveUp = true;

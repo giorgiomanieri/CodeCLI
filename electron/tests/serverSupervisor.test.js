@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { ServerSupervisor } from '../serverSupervisor.js';
 
-function makeHarness({ health = [], restart, canRestart = () => true } = {}) {
+function makeHarness({ health = [], restart, canRestart = () => true, now, onState } = {}) {
   const queue = [...health];
   const states = [];
   const calls = { restart: 0 };
@@ -24,8 +24,12 @@ function makeHarness({ health = [], restart, canRestart = () => true } = {}) {
       return restart ? restart(calls.restart) : 'http://localhost:3002';
     },
     canRestart,
-    onState: (s) => states.push(s),
+    onState: (s) => {
+      states.push(s);
+      onState?.(s);
+    },
     timers,
+    ...(now ? { now } : {}),
   });
   supervisor.start();
   const tick = async (n = 1) => {
@@ -78,4 +82,43 @@ test('stopClearsTheTimer', async () => {
   const h = makeHarness();
   h.supervisor.stop();
   assert.equal(h.supervisor.handle, null);
+});
+
+test('aCrashLoopReachesFailedEvenWhenEachRestartSucceeds', async () => {
+  const down = [false, false, false];
+  const h = makeHarness({ health: [...down, ...down, ...down, ...down] });
+  await h.tick(12);
+  assert.equal(h.calls.restart, 3);
+  assert.equal(h.states.at(-1).status, 'failed');
+  assert.equal(h.supervisor.gaveUp, true);
+});
+
+test('restartsFarApartInTimeDoNotAddUpToFailed', async () => {
+  let clock = 0;
+  const down = [false, false, false];
+  const h = makeHarness({ health: [...down, ...down, ...down, ...down], now: () => clock });
+  for (let cycle = 0; cycle < 4; cycle += 1) {
+    await h.tick(3);
+    clock += 11 * 60 * 1000;
+  }
+  assert.equal(h.calls.restart, 4);
+  assert.notEqual(h.states.at(-1).status, 'failed');
+});
+
+test('aThrowingStateListenerDoesNotBreakTheTick', async () => {
+  const h = makeHarness({
+    health: [false, false, false],
+    onState: () => {
+      throw new Error('listener broke');
+    },
+  });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await h.tick(3);
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(h.supervisor.busy, false);
+  await h.tick(1);
 });
