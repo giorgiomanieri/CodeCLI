@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { decideWindowClose, runStartup } from '../startup/flow.js';
+import {
+  decideAllWindowsClosed,
+  decideReveal,
+  decideWindowClose,
+  runStartup,
+} from '../startup/flow.js';
 
 function makeHarness({ ensure, logs = [] } = {}) {
   const calls = { urls: [], errors: [], started: 0 };
@@ -94,4 +99,19 @@ test('supervisorOkWithoutRestartDoesNotReload', async () => {
   emit({ status: 'ok', attempts: 0 });
   await flush();
   assert.equal(calls.urls.length, 1);
+});
+
+test('afterAHiddenStartRelaunchOrTrayClickCreatesTheWindow', () => {
+  assert.equal(decideReveal(null), 'create');
+  assert.equal(decideReveal({ isDestroyed: () => true }), 'create');
+});
+
+test('anExistingWindowIsShownOrFocused', () => {
+  assert.equal(decideReveal({ isDestroyed: () => false, isVisible: () => false }), 'show');
+  assert.equal(decideReveal({ isDestroyed: () => false, isVisible: () => true }), 'focus');
+});
+
+test('closingTheLastWindowKeepsTheAppInTheTray', () => {
+  assert.equal(decideAllWindowsClosed({ quitRequested: false }), 'stay');
+  assert.equal(decideAllWindowsClosed({ quitRequested: true }), 'quit');
 });

@@ -9,6 +9,23 @@ export function decideWindowClose({ quitRequested }) {
   return quitRequested ? 'close' : 'hide';
 }
 
+/**
+ * Cosa fare quando si chiede la finestra (nuovo avvio dell'app, clic sull'icona nel tray).
+ * Dopo un avvio nascosto ("Avvia con Windows") la finestra non esiste ancora: va creata.
+ */
+export function decideReveal(window) {
+  if (!window || window.isDestroyed?.()) return 'create';
+  return window.isVisible() ? 'focus' : 'show';
+}
+
+/**
+ * Chiusa l'ultima finestra (per esempio quella dei log dopo un avvio nascosto) l'app resta
+ * nel tray col server attivo; esce solo se l'uscita è stata chiesta.
+ */
+export function decideAllWindowsClosed({ quitRequested }) {
+  return quitRequested ? 'quit' : 'stay';
+}
+
 function logAsyncError(error) {
   console.error('[Startup] errore:', error?.message || error);
 }

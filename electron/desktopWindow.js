@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
+import { decideReveal } from './startup/flow.js';
 import { buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
 
@@ -273,8 +274,11 @@ export class DesktopWindowManager {
     if (this.tray) return;
     this.tray = new Tray(this.getTrayImage());
     this.tray.on('click', () => {
-      if (!this.mainWindow) return;
-      if (this.mainWindow.isVisible()) {
+      const reveal = decideReveal(this.mainWindow);
+      if (reveal === 'create') {
+        // Dopo un avvio nascosto non c'è ancora una finestra: la si apre come "Apri".
+        void this.actions.tray.open();
+      } else if (reveal === 'focus') {
         this.mainWindow.focus();
       } else {
         this.mainWindow.show();

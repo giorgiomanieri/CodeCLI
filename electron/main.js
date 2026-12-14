@@ -6,7 +6,7 @@ import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
-import { decideWindowClose, runStartup } from './startup/flow.js';
+import { decideAllWindowsClosed, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -378,6 +378,12 @@ function registerAppEvents() {
     }
   });
 
+  // Senza questo Electron esce alla chiusura dell'ultima finestra: dopo un avvio nascosto
+  // chiudere la finestra dei log fermerebbe app e server.
+  app.on('window-all-closed', () => {
+    if (decideAllWindowsClosed({ quitRequested }) === 'quit') app.quit();
+  });
+
   app.on('before-quit', () => {
     quitRequested = true;
     desktopNotifications?.stop();
@@ -450,12 +456,17 @@ function registerSingleInstance() {
   }
 
   app.on('second-instance', () => {
-    const window = desktopWindow?.getMainWindow();
-    if (window) {
-      if (window.isMinimized()) window.restore();
-      window.show();
-      window.focus();
+    if (!desktopWindow) return;
+    const window = desktopWindow.getMainWindow();
+    if (decideReveal(window) === 'create') {
+      // Avviata nascosta: rilanciare l'app deve aprirla, come "Apri" nel tray.
+      void showMainWindow().then(() => openLocalInDesktop())
+        .catch((error) => showError('Impossibile aprire CloudCLI', error));
+      return;
     }
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
   });
 
   return true;
