@@ -169,6 +169,12 @@
       "title": "Terminal permission alerts",
       "hint": "Lets the chat beside the terminal show Claude Code's permission prompts and alerts, and answer them. Adds two hooks to ~/.claude/settings.json."
     },
+    "idleSessionClose": {
+      "title": "Close idle sessions after",
+      "hint": "A terminal nobody has open, on any device, ends after this time without output, only while its agent, subagents and background tasks are idle. Never keeps it running until you end it.",
+      "never": "Never",
+      "after2h": "After 2 hours"
+    },
     "newSessionsInTerminal": {
       "title": "Start new sessions in the terminal",
       "hint": "A new Claude Code session, even one started by writing in the chat, runs as claude in the terminal beside the chat, so your Claude Code settings apply. The chat mirrors it. Desktop only."

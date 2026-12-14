@@ -353,6 +353,7 @@
     }
   },
   "shell": {
+    "agentsBusyConfirm": "Agents are at work: close anyway?",
     "selectProject": {
       "title": "Select a Project",
       "description": "Choose a project to open an interactive shell in that directory"

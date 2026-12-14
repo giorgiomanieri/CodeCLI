@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Bell, BellOff, BellRing, Loader2, Play, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +9,7 @@ import { Button } from '@/shared/ui';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { speakNotificationText } from '@/shared/spokenSessionNames';
 import { playChatCompletionSound } from '@/shared/utils';
+import { readUserPreference, subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import type { NotificationPreferencesState } from '@/shared/types';
 
 type NotificationsSettingsTabProps = {
@@ -48,6 +50,10 @@ export default function NotificationsSettingsTab({
   const { speakSessionNames, newSessionsInTerminal } = useUiPreferences();
   const setUiPreference = useSetUiPreference();
   const terminalHooks = useClaudeTerminalHooks();
+  // Stored with the user's preferences on the server, which reads it.
+  const readIdleSessionClose = () => (readUserPreference<string>('idleSessionClose', 'never') === '2h' ? '2h' : 'never');
+  const [idleSessionClose, setIdleSessionClose] = useState<'never' | '2h'>(readIdleSessionClose);
+  useEffect(() => subscribeToUserPreferences(() => setIdleSessionClose(readIdleSessionClose())), []);
 
   const pushSupported = pushPermission !== 'unsupported';
   const pushDenied = pushPermission === 'denied';
@@ -320,6 +326,25 @@ export default function NotificationsSettingsTab({
             onChange={(enabled) => setUiPreference('newSessionsInTerminal', enabled)}
             ariaLabel={t('notifications.newSessionsInTerminal.title')}
           />
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+          <div className="space-y-1">
+            <h4 className="font-medium text-foreground">{t('notifications.idleSessionClose.title')}</h4>
+            <p className="text-sm text-muted-foreground">{t('notifications.idleSessionClose.hint')}</p>
+          </div>
+          <select
+            value={idleSessionClose}
+            onChange={(event) => {
+              const value = event.target.value === '2h' ? '2h' : 'never';
+              setIdleSessionClose(value);
+              writeUserPreference('idleSessionClose', value);
+            }}
+            aria-label={t('notifications.idleSessionClose.title')}
+            className="touch-manipulation rounded-lg border border-input bg-card p-2.5 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+          >
+            <option value="never">{t('notifications.idleSessionClose.never')}</option>
+            <option value="2h">{t('notifications.idleSessionClose.after2h')}</option>
+          </select>
         </div>
       </div>
 

@@ -217,6 +217,7 @@
     }
   },
   "shell": {
+    "agentsBusyConfirm": "Ci sono agenti al lavoro: chiudere comunque?",
     "selectProject": {
       "title": "Seleziona un progetto",
       "description": "Scegli un progetto per aprire una shell interattiva in quella directory"

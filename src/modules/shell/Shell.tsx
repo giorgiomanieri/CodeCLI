@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { confirmEndIfAgentsBusy } from '@/modules/shell/utils/agentsBusy';
+
 import '@xterm/xterm/css/xterm.css';
 import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 import { useShellBridgeLink } from '@/modules/shell/hooks/useShellBridgeLink';
@@ -228,7 +230,7 @@ export default function Shell({
     [sessionDisplayName],
   );
 
-  const handleRestartShell = useCallback(() => {
+  const restartShellNow = useCallback(() => {
     restartAfterInitRef.current = true;
     setIsRestarting(true);
     if (restartTimerRef.current) {
@@ -240,17 +242,38 @@ export default function Shell({
     }, SHELL_RESTART_DELAY_MS);
   }, []);
 
+  // Ending the terminal by hand asks first while its agents are at work.
+  const agentSessionId = isPlainShell ? null : selectedSession?.id ?? null;
+  const confirmEndOfTerminal = useCallback(
+    () => confirmEndIfAgentsBusy({
+      sessionId: agentSessionId,
+      confirm: (message) => window.confirm(message),
+      message: t('shell.agentsBusyConfirm'),
+    }),
+    [agentSessionId, t],
+  );
+  const handleRestartShell = useCallback(() => {
+    void confirmEndOfTerminal().then((confirmed) => {
+      if (confirmed) restartShellNow();
+    });
+  }, [confirmEndOfTerminal, restartShellNow]);
+
   const shellProvider = isPlainShell
     ? 'plain-shell'
     : selectedSession?.__provider || readSelectedProvider();
 
   const handleToggleBypassPermissions = useCallback(() => {
-    setBypassPermissions((enabled) => !enabled);
-    // The flag only applies at launch, so a running CLI must be restarted.
-    if (isConnected) {
-      handleRestartShell();
+    if (!isConnected) {
+      setBypassPermissions((enabled) => !enabled);
+      return;
     }
-  }, [handleRestartShell, isConnected]);
+    // The flag only applies at launch, so a running CLI must be restarted.
+    void confirmEndOfTerminal().then((confirmed) => {
+      if (!confirmed) return;
+      setBypassPermissions((enabled) => !enabled);
+      restartShellNow();
+    });
+  }, [confirmEndOfTerminal, isConnected, restartShellNow]);
 
   const handleDisconnectShell = useCallback(() => {
     restartAfterInitRef.current = false;

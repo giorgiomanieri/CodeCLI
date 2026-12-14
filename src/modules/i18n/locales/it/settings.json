@@ -139,6 +139,12 @@
       "title": "Avvisi dei permessi del terminale",
       "hint": "Permette alla chat accanto al terminale di mostrare le richieste di permesso e gli avvisi di Claude Code, e di rispondere. Aggiunge due hook a ~/.claude/settings.json."
     },
+    "idleSessionClose": {
+      "title": "Chiudi le sessioni inattive dopo",
+      "hint": "Un terminale che nessuno ha aperto, da nessun dispositivo, si chiude dopo questo tempo senza output, e solo se agente, subagenti e attività in background sono fermi. Con Mai resta acceso finché non lo chiudi tu.",
+      "never": "Mai",
+      "after2h": "Dopo 2 ore"
+    },
     "newSessionsInTerminal": {
       "title": "Avvia le sessioni nuove nel terminale",
       "hint": "Una sessione nuova di Claude Code, anche iniziata scrivendo nella chat, gira come claude nel terminale accanto alla chat, così valgono le tue impostazioni di Claude Code. La chat la rispecchia. Solo su desktop."

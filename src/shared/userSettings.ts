@@ -33,6 +33,8 @@ export type UserPreferences = {
   sideQuestionsPanelWidth: number;
   /** Palette, accent colour and fonts; the per-device font scale is deliberately not part of it. */
   appearance: AppearancePreferences;
+  /** "Chiudi le sessioni inattive dopo": a detached, idle terminal is ended never (the default) or after 2 hours; the server reads it. */
+  idleSessionClose: 'never' | '2h';
 };
 
 export type UserPreferenceKey = keyof UserPreferences;
@@ -75,6 +77,7 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   // Born after the migration: no legacy location (an empty key reads as unset).
   sideQuestionsPanelWidth: '',
   appearance: '',
+  idleSessionClose: '',
 };
 
 const PREFERENCE_KEYS = Object.keys(LEGACY_STORAGE_KEYS) as UserPreferenceKey[];
