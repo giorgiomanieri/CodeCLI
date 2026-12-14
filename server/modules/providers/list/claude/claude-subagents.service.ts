@@ -75,19 +75,17 @@ export function readLatestModel(rows: AnyRecord[]): string | null {
   return null;
 }
 
-/** What the parent session recorded when it launched each agent, keyed by agent id. */
-async function readLaunchInfo(
-  projectDir: string,
-  providerSessionId: string,
-): Promise<Map<string, { description: string | null; subagentType: string | null }>> {
-  const launches = new Map<string, { description: string | null; subagentType: string | null }>();
-  let rows: AnyRecord[];
-  try {
-    rows = await readJsonlRows(path.join(projectDir, `${providerSessionId}.jsonl`));
-  } catch {
-    return launches;
-  }
+type LaunchInfo = Map<string, { description: string | null; subagentType: string | null }>;
 
+/**
+ * What was read of each parent transcript: up to `offset` (the end of its last complete line),
+ * with the size and mtime seen then. The parent of a long session grows to many MB and the list
+ * is asked for again on every refresh, so only the bytes added since are read.
+ */
+const launchInfoCache = new Map<string, { offset: number; size: number; mtimeMs: number; launches: LaunchInfo }>();
+const LAUNCH_INFO_CACHE_LIMIT = 200;
+
+function noteLaunches(launches: LaunchInfo, rows: AnyRecord[]): void {
   for (const row of rows) {
     const result = row.toolUseResult;
     const agentId = result && typeof result === 'object' ? readString(result.agentId) : null;
@@ -98,7 +96,69 @@ async function readLaunchInfo(
       });
     }
   }
-  return launches;
+}
+
+/** The complete rows from `start` on, and where the last complete line ends. */
+async function readCompleteRowsFrom(filePath: string, start: number): Promise<{ rows: AnyRecord[]; end: number }> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of fs.createReadStream(filePath, { start })) {
+    chunks.push(chunk as Buffer);
+  }
+  const buffer = Buffer.concat(chunks);
+  const lastNewline = buffer.lastIndexOf(0x0a);
+  if (lastNewline < 0) {
+    return { rows: [], end: start };
+  }
+  const rows: AnyRecord[] = [];
+  for (const line of buffer.subarray(0, lastNewline).toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row && typeof row === 'object') rows.push(row as AnyRecord);
+    } catch {
+      // A row that is not JSON: skipped, as in readJsonlRows.
+    }
+  }
+  return { rows, end: start + lastNewline + 1 };
+}
+
+/** What the parent session recorded when it launched each agent, keyed by agent id. */
+async function readLaunchInfo(
+  projectDir: string,
+  providerSessionId: string,
+): Promise<LaunchInfo> {
+  const filePath = path.join(projectDir, `${providerSessionId}.jsonl`);
+  let stats: fs.Stats;
+  try {
+    stats = await fsp.stat(filePath);
+  } catch {
+    launchInfoCache.delete(filePath);
+    return new Map();
+  }
+
+  let cached = launchInfoCache.get(filePath);
+  if (cached && cached.size === stats.size && cached.mtimeMs === stats.mtimeMs) {
+    return new Map(cached.launches);
+  }
+  // Shorter than what was read: the file was rewritten, so it is read again from the start.
+  if (!cached || stats.size < cached.offset) {
+    cached = { offset: 0, size: 0, mtimeMs: 0, launches: new Map() };
+  }
+  try {
+    const { rows, end } = await readCompleteRowsFrom(filePath, cached.offset);
+    noteLaunches(cached.launches, rows);
+    cached.offset = end;
+  } catch {
+    return new Map(cached.launches);
+  }
+  cached.size = stats.size;
+  cached.mtimeMs = stats.mtimeMs;
+  launchInfoCache.delete(filePath);
+  launchInfoCache.set(filePath, cached);
+  if (launchInfoCache.size > LAUNCH_INFO_CACHE_LIMIT) {
+    launchInfoCache.delete(launchInfoCache.keys().next().value as string);
+  }
+  return new Map(cached.launches);
 }
 
 /** The agents a Claude session spawned, most recently active first. */

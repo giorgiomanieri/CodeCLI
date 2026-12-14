@@ -41,7 +41,29 @@ type SessionImagesDependencies = {
   getSessionProjectPath: (sessionId: string) => string | null | undefined;
   /** Every message of the session's transcript, in any shape: all string values are searched. */
   loadSessionMessages: (sessionId: string) => Promise<unknown[]>;
+  /**
+   * A subagent's transcript, for a subagent view (its key is `<session>::agent::<agent>`). Without
+   * it such a key names no session.
+   */
+  loadSubagentMessages?: (sessionId: string, agentId: string) => Promise<unknown[]>;
+  /**
+   * What changes whenever the session's transcript does (its file, size and mtime). While it
+   * stays the same the transcript text is reused: a media player asks for many Range pieces of
+   * one file. Null (or no function): read every time.
+   */
+  getTranscriptVersion?: (sessionId: string) => Promise<string | null>;
 };
+
+const SUBAGENT_KEY_SEPARATOR = '::agent::';
+const TRANSCRIPT_CACHE_LIMIT = 8;
+
+/** The session and agent a subagent view's key names, or null for an ordinary session id. */
+function parseSubagentKey(key: string): { sessionId: string; agentId: string } | null {
+  const index = key.indexOf(SUBAGENT_KEY_SEPARATOR);
+  if (index <= 0) return null;
+  const agentId = key.slice(index + SUBAGENT_KEY_SEPARATOR.length);
+  return agentId ? { sessionId: key.slice(0, index), agentId } : null;
+}
 
 type SessionImageLookup =
   | { status: 'unsupported_type' }
@@ -110,6 +132,30 @@ function mentionsPath(haystack: string, candidate: string): boolean {
  * Used by this module's route (with the real session store) and its tests.
  */
 export function createSessionImagesService(dependencies: SessionImagesDependencies) {
+  /** The comparable transcript text per session, with the version it was read at. */
+  const transcriptCache = new Map<string, { version: string; text: string }>();
+
+  async function readComparableTranscript(sessionId: string): Promise<string> {
+    const subagent = parseSubagentKey(sessionId);
+    const load = () => (subagent
+      ? (dependencies.loadSubagentMessages?.(subagent.sessionId, subagent.agentId) ?? Promise.resolve([]))
+      : dependencies.loadSessionMessages(sessionId));
+    const version = subagent ? null : await dependencies.getTranscriptVersion?.(sessionId) ?? null;
+    if (version !== null) {
+      const cached = transcriptCache.get(sessionId);
+      if (cached && cached.version === version) return cached.text;
+    }
+    const text = toComparablePath(collectTranscriptText(await load()));
+    if (version !== null) {
+      transcriptCache.delete(sessionId);
+      transcriptCache.set(sessionId, { version, text });
+      if (transcriptCache.size > TRANSCRIPT_CACHE_LIMIT) {
+        transcriptCache.delete(transcriptCache.keys().next().value as string);
+      }
+    }
+    return text;
+  }
+
   /**
    * Finds a file a session's transcript names. The path is resolved (relative
    * against the session's project) and normalized; it is served only when it
@@ -127,7 +173,11 @@ export function createSessionImagesService(dependencies: SessionImagesDependenci
       return { status: 'unsupported_type' };
     }
 
-    const projectPath = dependencies.getSessionProjectPath(sessionId);
+    const subagent = parseSubagentKey(sessionId);
+    if (subagent && !dependencies.loadSubagentMessages) {
+      return { status: 'not_found' };
+    }
+    const projectPath = dependencies.getSessionProjectPath(subagent ? subagent.sessionId : sessionId);
     if (projectPath === undefined) {
       return { status: 'not_found' };
     }
@@ -138,7 +188,7 @@ export function createSessionImagesService(dependencies: SessionImagesDependenci
       ? path.normalize(requestedPath)
       : path.resolve(projectPath as string, requestedPath);
 
-    const transcript = toComparablePath(collectTranscriptText(await dependencies.loadSessionMessages(sessionId)));
+    const transcript = await readComparableTranscript(sessionId);
     const isMentioned = [requestedPath.trim(), resolvedPath]
       .some((candidate) => mentionsPath(transcript, toComparablePath(candidate)));
     if (!isMentioned) {
@@ -196,4 +246,21 @@ export const sessionImagesService = createSessionImagesService({
   },
   loadSessionMessages: async (sessionId) =>
     (await sessionsService.fetchHistory(sessionId, { limit: null, offset: 0 })).messages,
+  loadSubagentMessages: async (sessionId, agentId) => {
+    try {
+      return await sessionsService.fetchSubagentMessages(sessionId, agentId);
+    } catch {
+      return [];
+    }
+  },
+  getTranscriptVersion: async (sessionId) => {
+    const jsonlPath = sessionsDb.getSessionById(sessionId)?.jsonl_path;
+    if (!jsonlPath) return null;
+    try {
+      const info = await stat(jsonlPath);
+      return `${jsonlPath}:${info.size}:${info.mtimeMs}`;
+    } catch {
+      return null;
+    }
+  },
 });

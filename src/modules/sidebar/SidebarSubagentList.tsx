@@ -16,7 +16,7 @@ const TICK_MS = 5_000;
 
 type SidebarSubagentListProps = {
   sessionId: string;
-  /** The list is shown; it stays mounted once opened so closing and reopening does not read again. */
+  /** The list is shown; closed, it reads nothing (an update only marks it to be read on reopening). */
   open: boolean;
   /** The parent session's activity; absent when idle. */
   parentActivity?: SessionActivityState;
@@ -25,7 +25,7 @@ type SidebarSubagentListProps = {
 
 /** The third level of the sidebar: the subagents of one session, under its row. */
 export default function SidebarSubagentList({ sessionId, open, parentActivity, t }: SidebarSubagentListProps) {
-  const { subagents, loading } = useSessionSubagents(sessionId, true);
+  const { subagents, loading } = useSessionSubagents(sessionId, open);
   const [now, setNow] = useState(() => Date.now());
   const openSubagent = useOpenSubagent();
   const openParentSession = useOpenParentSession();

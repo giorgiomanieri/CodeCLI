@@ -9,17 +9,23 @@ const byNewestActivity = (a: SubagentSummary, b: SubagentSummary) =>
 
 /**
  * The subagents of one session, newest activity first. Nothing is requested
- * until `enabled` turns true (the row's list was opened), so a sidebar full of
- * sessions costs no reads. After that the list follows `subagents_updated`:
+ * until `open` turns true (the row's list was opened), so a sidebar full of
+ * sessions costs no reads. While open the list follows `subagents_updated`:
  * a known subagent only moves by its new activity time, an unknown one makes
- * the list load again.
+ * the list load again. Closed again, it reads nothing: an update (or a
+ * reconnect) only marks it stale, and reopening reads it once.
  */
-export function useSessionSubagents(sessionId: string, enabled: boolean): { subagents: SubagentSummary[]; loading: boolean } {
+export function useSessionSubagents(sessionId: string, open: boolean): { subagents: SubagentSummary[]; loading: boolean } {
   const { subscribe } = useWebSocket();
   const [subagents, setSubagents] = useState<SubagentSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const subagentsRef = useRef<SubagentSummary[]>([]);
   const requestRef = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
+  // Loaded once (so it listens from then on), and whether something changed while closed.
+  const [everOpened, setEverOpened] = useState(open);
+  const staleRef = useRef(true);
 
   const apply = useCallback((next: SubagentSummary[]) => {
     subagentsRef.current = next;
@@ -39,18 +45,30 @@ export function useSessionSubagents(sessionId: string, enabled: boolean): { suba
   }, [sessionId, apply]);
 
   useEffect(() => {
-    if (!enabled) return;
-    void load();
-  }, [enabled, load]);
+    staleRef.current = true;
+  }, [sessionId]);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!open) return;
+    setEverOpened(true);
+    if (!staleRef.current) return;
+    staleRef.current = false;
+    void load();
+  }, [open, load]);
+
+  useEffect(() => {
+    if (!everOpened) return undefined;
     return subscribe((event) => {
       if (event.kind === 'websocket_reconnected') {
-        void load();
+        if (openRef.current) void load();
+        else staleRef.current = true;
         return;
       }
       if (event.kind !== 'subagents_updated' || event.sessionId !== sessionId) return;
+      if (!openRef.current) {
+        staleRef.current = true;
+        return;
+      }
       const { agentId, lastActivityAt } = event;
       if (typeof agentId !== 'string' || typeof lastActivityAt !== 'string') return;
       const known = subagentsRef.current.find((subagent) => subagent.agentId === agentId);
@@ -66,7 +84,7 @@ export function useSessionSubagents(sessionId: string, enabled: boolean): { suba
         void load();
       }
     });
-  }, [enabled, sessionId, subscribe, load, apply]);
+  }, [everOpened, sessionId, subscribe, load, apply]);
 
-  return { subagents, loading: enabled && !loaded };
+  return { subagents, loading: open && !loaded };
 }

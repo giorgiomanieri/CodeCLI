@@ -221,3 +221,55 @@ test('reportsTheModelOfEachSubagent: the latest real reply names it, a synthetic
     assert.deepEqual(models, { haiku1: 'claude-haiku-4-5-20251001', silent2: null });
   });
 });
+
+test('parentTranscriptIsReadIncrementally', async () => {
+  const { default: fs } = await import('node:fs');
+  const { appendFile, stat } = await import('node:fs/promises');
+  const { mock } = await import('node:test');
+  await withFixture(async ({ projectDir, transcriptPath, subagentsDir }) => {
+    const launch = (agentId: string, description: string) => JSON.stringify({
+      type: 'user',
+      toolUseResult: { agentId, description, agentType: 'Explore' },
+    }) + '\n';
+    await writeFile(transcriptPath, launch('first', 'First agent'), 'utf8');
+    await writeAgent(subagentsDir, 'first', [row('first', '2026-12-14T10:00:00.000Z', { role: 'user', content: 'go' })]);
+
+    const reads = mock.method(fs, 'createReadStream');
+    try {
+      const parentReads = () => reads.mock.calls
+        .filter((call) => call.arguments[0] === transcriptPath)
+        .map((call) => (call.arguments[1] as { start?: number } | undefined)?.start ?? 0);
+
+      const firstList = await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID);
+      assert.equal(firstList[0].description, 'First agent');
+      assert.deepEqual(parentReads(), [0]);
+
+      // Unchanged: not read again.
+      await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID);
+      assert.deepEqual(parentReads(), [0]);
+
+      // Grown: only the new bytes are read, and the new launch is known.
+      const sizeBefore = (await stat(transcriptPath)).size;
+      await appendFile(transcriptPath, launch('second', 'Second agent'), 'utf8');
+      await writeAgent(subagentsDir, 'second', [row('second', '2026-12-14T10:05:00.000Z', { role: 'user', content: 'go' })]);
+      const grown = await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID);
+      assert.deepEqual(parentReads(), [0, sizeBefore]);
+      assert.deepEqual(grown.map((agent) => agent.description), ['Second agent', 'First agent']);
+    } finally {
+      reads.mock.restore();
+    }
+  });
+});
+
+test('aHalfWrittenParentRowIsReadOnceComplete', async () => {
+  const { appendFile } = await import('node:fs/promises');
+  await withFixture(async ({ projectDir, transcriptPath, subagentsDir }) => {
+    const full = JSON.stringify({ type: 'user', toolUseResult: { agentId: 'late', description: 'Late agent' } });
+    await writeFile(transcriptPath, full.slice(0, 20), 'utf8');
+    await writeAgent(subagentsDir, 'late', [row('late', '2026-12-14T10:00:00.000Z', { role: 'user', content: 'go' })]);
+
+    assert.equal((await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID))[0].description, null);
+    await appendFile(transcriptPath, full.slice(20) + '\n', 'utf8');
+    assert.equal((await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID))[0].description, 'Late agent');
+  });
+});

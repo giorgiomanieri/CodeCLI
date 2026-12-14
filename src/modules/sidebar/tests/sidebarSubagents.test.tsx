@@ -301,3 +301,23 @@ test('readsTheListAgainWhenAModelWasStillUnknown: a subagent that had not replie
   await waitFor(() => assert.equal(container.querySelector('[data-subagent-row="a1"] [data-subagent-model]')?.textContent, 'Opus 5.5'));
   assert.equal(mocks.sessionSubagents.mock.calls.length, 2);
 });
+
+test('closedListStopsReading: updates while a list is closed read nothing, and reopening reads once', async () => {
+  mocks.sessionSubagents.mockResolvedValue(reply([subagent('a1', '2026-12-14T11:00:00Z')]));
+  const { container } = render(<SidebarProjectSessions {...props()} />);
+  fireEvent.click(toggleFor('Regia'));
+  await waitFor(() => assert.deepEqual(subagentRows(container), ['a1']));
+  fireEvent.click(screen.getByRole('button', { name: /Comprimi i subagenti di Regia/ }));
+
+  frame({ kind: 'subagents_updated', sessionId: 'regia', agentId: 'a2', lastActivityAt: '2026-12-14T11:30:00Z' });
+  frame({ kind: 'subagents_updated', sessionId: 'regia', agentId: 'a3', lastActivityAt: '2026-12-14T11:40:00Z' });
+  frame({ kind: 'websocket_reconnected', timestamp: 1 });
+  assert.equal(mocks.sessionSubagents.mock.calls.length, 1, 'nothing is read while closed');
+
+  mocks.sessionSubagents.mockResolvedValue(reply([
+    subagent('a3', '2026-12-14T11:40:00Z'), subagent('a2', '2026-12-14T11:30:00Z'), subagent('a1', '2026-12-14T11:00:00Z'),
+  ]));
+  fireEvent.click(toggleFor('Regia'));
+  await waitFor(() => assert.deepEqual(subagentRows(container), ['a3', 'a2', 'a1']));
+  assert.equal(mocks.sessionSubagents.mock.calls.length, 2, 'one read on reopening');
+});
