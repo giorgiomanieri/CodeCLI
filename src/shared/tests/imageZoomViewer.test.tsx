@@ -38,6 +38,21 @@ class FakePointerEvent extends MouseEvent {
 const pointer = (target: Element, type: string, init: PointerEventInit) =>
   fireEvent(target, new FakePointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', ...init }));
 
+// jsdom lays nothing out: give the stage and the image a size so the pan limits are real.
+const STAGE_W = 1000;
+const STAGE_H = 800;
+const IMAGE_W = 1200;
+const IMAGE_H = 900;
+const sizeKeys = ['offsetWidth', 'offsetHeight', 'clientWidth', 'clientHeight'] as const;
+const savedSizes = new Map<string, PropertyDescriptor | undefined>();
+const stubLayout = () => {
+  const sizes = { offsetWidth: IMAGE_W, offsetHeight: IMAGE_H, clientWidth: STAGE_W, clientHeight: STAGE_H };
+  for (const key of sizeKeys) {
+    savedSizes.set(key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key));
+    Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => sizes[key] });
+  }
+};
+
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
@@ -49,6 +64,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  for (const [key, descriptor] of savedSizes) {
+    if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+  }
+  savedSizes.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -65,12 +85,15 @@ test('wheelZoomsIn: scrolling up over the image enlarges it, scrolling down shri
 
 test('wheel zoom keeps the point under the pointer where it is', () => {
   const { image, stage } = open();
-  // jsdom lays nothing out: the stage is 0x0 at the origin, so the pointer at (100, 50) is 100 / 50 from its centre.
+  stubLayout();
+  // The stage rect is 0x0 at the origin in jsdom, so the pointer at (100, 50) is 100 / 50 from its centre;
+  // the image point under it stays put when translate = anchor * (1 - scale).
   fireEvent.wheel(stage, { deltaY: -200, clientX: 100, clientY: 50 });
   const scale = scaleOf(image);
+  assert.ok(Math.abs(scale - Math.exp(0.3)) < 0.001, `scale ${scale}`);
   const { x, y } = translationOf(image);
-  assert.ok(Math.abs(x - 100 * (1 - scale)) < 0.01 || x === -48, `x ${x}`);
-  assert.ok(y < 0 && x < 0);
+  assert.ok(Math.abs(x - 100 * (1 - scale)) < 0.01, `x ${x}`);
+  assert.ok(Math.abs(y - 50 * (1 - scale)) < 0.01, `y ${y}`);
 });
 
 test('clampsBetween1And8: the scale never leaves that range', () => {
@@ -106,13 +129,17 @@ test('dragPansOnlyWhenZoomed: a drag at 1x does nothing, once zoomed it moves th
 });
 
 test('the image can be dragged away but never leaves the screen entirely', () => {
+  stubLayout();
   const { image, stage } = open();
   fireEvent.doubleClick(image);
+  const scale = scaleOf(image);
+  const maxX = (IMAGE_W * scale - STAGE_W) / 2 + 48;
+  const maxY = (IMAGE_H * scale - STAGE_H) / 2 + 48;
   pointer(stage, 'pointerdown', { pointerId: 1, clientX: 0, clientY: 0 });
   pointer(stage, 'pointermove', { pointerId: 1, clientX: 100000, clientY: -100000 });
-  const { x, y } = translationOf(image);
-  assert.ok(Math.abs(x) < window.innerWidth * 8 && Math.abs(y) < window.innerHeight * 8);
-  assert.ok(x < 100000 && y > -100000);
+  assert.deepEqual(translationOf(image), { x: maxX, y: -maxY });
+  pointer(stage, 'pointermove', { pointerId: 1, clientX: -100000, clientY: 100000 });
+  assert.deepEqual(translationOf(image), { x: -maxX, y: maxY });
 });
 
 test('keyboardShortcuts: + and - zoom, 0 fits, Esc closes', () => {
@@ -175,6 +202,33 @@ test('a double tap with a finger toggles between 1x and 2.5x', () => {
   act(() => { vi.advanceTimersByTime(100); });
   tap();
   assert.equal(scaleOf(image), 1);
+});
+
+test('a dblclick the browser synthesizes after a touch double tap does not toggle again', () => {
+  vi.useFakeTimers();
+  const { image, stage } = open();
+  const tap = () => {
+    pointer(stage, 'pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 50, clientY: 50 });
+    pointer(stage, 'pointerup', { pointerId: 1, pointerType: 'touch', clientX: 50, clientY: 50 });
+  };
+  tap();
+  act(() => { vi.advanceTimersByTime(100); });
+  tap();
+  assert.equal(scaleOf(image), 2.5);
+  fireEvent.doubleClick(image);
+  assert.equal(scaleOf(image), 2.5);
+});
+
+test('the zoom keys are left alone while typing in a text field', () => {
+  const { image } = open();
+  const field = document.createElement('input');
+  document.body.appendChild(field);
+  fireEvent.keyDown(field, { key: '+' });
+  fireEvent.keyDown(field, { key: '0' });
+  assert.equal(scaleOf(image), 1);
+  fireEvent.keyDown(document, { key: '+' });
+  assert.ok(scaleOf(image) > 1);
+  field.remove();
 });
 
 test('with reduced motion the image does not animate', () => {

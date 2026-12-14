@@ -122,8 +122,11 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       let handled = true;
       if (event.key === 'Escape') onClose();
+      else if (typing) handled = false;
       else if (event.key === '+' || event.key === '=') zoomBy(BUTTON_ZOOM_STEP);
       else if (event.key === '-' || event.key === '_') zoomBy(1 / BUTTON_ZOOM_STEP);
       else if (event.key === '0') fit();
@@ -239,7 +242,8 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        onDoubleClick={(event) => toggleZoom(event.clientX, event.clientY)}
+        // A touch double tap is handled on pointer up; a dblclick the browser synthesizes after it must not toggle twice.
+        onDoubleClick={(event) => { if (pointerTypeRef.current === 'mouse') toggleZoom(event.clientX, event.clientY); }}
         onClick={handleStageClick}
       >
         <img

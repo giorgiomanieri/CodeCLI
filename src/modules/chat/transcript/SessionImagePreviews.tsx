@@ -65,9 +65,9 @@ function useSessionImageSources(sessionId: string, paths: string[]): Record<stri
 function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: string[] }) {
   const { t } = useTranslation('chat');
   const sources = useSessionImageSources(sessionId, paths);
-  // Which loaded image the lightbox shows, or null while it is closed.
+  // Which loaded image the zoom viewer shows, or null while it is closed.
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const closeLightbox = useCallback(() => setOpenIndex(null), []);
+  const closeViewer = useCallback(() => setOpenIndex(null), []);
 
   const loadedImages: LoadedImage[] = paths.flatMap((imagePath) => {
     const url = sources[imagePath]?.url;
@@ -122,7 +122,7 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
         open={openIndex !== null && count > 0}
         src={current?.url ?? ''}
         alt={current?.path}
-        onClose={closeLightbox}
+        onClose={closeViewer}
         onPrevious={count > 1 ? () => setOpenIndex((currentIndex + count - 1) % count) : undefined}
         onNext={count > 1 ? () => setOpenIndex((currentIndex + 1) % count) : undefined}
         caption={current && (
