@@ -53,7 +53,7 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
-import { claudeHooksRegistry, createClaudeHooksRouter, getOrCreateClaudeHooksToken, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
+import { claudeHooksRegistry, createClaudeHooksRouter, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, sessionsDb } from './modules/database/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
@@ -212,6 +212,9 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
         ? (sessionsDb.getSessionByProviderSessionId(claudeSessionId) ?? sessionsDb.getSessionById(claudeSessionId))?.session_id ?? null
         : null),
 }));
+
+// Claude Code hook installation in ~/.claude/settings.json (protected)
+app.use('/api/claude-hooks-settings', authenticateToken, parseAuthenticatedBody, createClaudeHooksSettingsRouter());
 
 // Browser API Routes (protected)
 app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUseRoutes);

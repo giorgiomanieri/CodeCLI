@@ -1,0 +1,144 @@
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { findApplicationRoot, getModuleDirectory, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
+
+/** Substring that identifies the hook entries this app wrote. */
+export const HOOK_MARKER = 'cloudcli-claude-hook';
+
+const HOOK_EVENTS = [
+  { event: 'Notification', timeout: 10 },
+  { event: 'PermissionRequest', timeout: 600 },
+] as const;
+
+type JsonObject = Record<string, unknown>;
+
+const isObject = (value: unknown): value is JsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Absolute path of the compiled hook script (dist-server/server/modules/claude-hooks/hook-cli.js). */
+export function resolveHookCliPath(): string {
+  const appRoot = findApplicationRoot(getModuleDirectory(import.meta.url));
+  return path.join(appRoot, 'dist-server', 'server', 'modules', 'claude-hooks', 'hook-cli.js');
+}
+
+function buildCommand(hookCliPath: string): string {
+  return `"${process.execPath}" "${hookCliPath}" ${HOOK_MARKER}`;
+}
+
+function isOurEntry(entry: unknown): boolean {
+  if (!isObject(entry) || !Array.isArray(entry.hooks)) {
+    return false;
+  }
+  return entry.hooks.some((hook) => isObject(hook) && typeof hook.command === 'string' && hook.command.includes(HOOK_MARKER));
+}
+
+/** Reads the settings file. A missing file is an empty object; anything unparsable is refused. */
+async function readSettings(settingsPath: string): Promise<{ settings: JsonObject; existed: boolean }> {
+  let raw: string;
+  try {
+    raw = await readFile(settingsPath, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { settings: {}, existed: false };
+    }
+    throw error;
+  }
+  if (raw.trim() === '') {
+    return { settings: {}, existed: true };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`${settingsPath} is not valid JSON (comments are not supported); fix it and try again. Nothing was changed.`);
+  }
+  if (!isObject(parsed)) {
+    throw new Error(`${settingsPath} is not a JSON object. Nothing was changed.`);
+  }
+  return { settings: parsed, existed: true };
+}
+
+async function writeSettings(settingsPath: string, settings: JsonObject, existed: boolean): Promise<void> {
+  await mkdir(path.dirname(settingsPath), { recursive: true });
+  const backupPath = `${settingsPath}.cloudcli-bak`;
+  if (existed) {
+    // First modification only: copyFile with COPYFILE_EXCL fails when the backup already exists.
+    await copyFile(settingsPath, backupPath, 1).catch((error) => {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
+    });
+  }
+  const tempPath = `${settingsPath}.cloudcli-tmp-${process.pid}`;
+  try {
+    await writeFile(tempPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+    await rename(tempPath, settingsPath);
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+function hooksOf(settings: JsonObject): JsonObject {
+  return isObject(settings.hooks) ? settings.hooks : {};
+}
+
+export async function getHookStatus(settingsPath: string = resolveClaudeUserSettingsPath()): Promise<{ installed: boolean }> {
+  let settings: JsonObject;
+  try {
+    ({ settings } = await readSettings(settingsPath));
+  } catch {
+    return { installed: false };
+  }
+  const hooks = hooksOf(settings);
+  const installed = HOOK_EVENTS.every(({ event }) => Array.isArray(hooks[event]) && (hooks[event] as unknown[]).some(isOurEntry));
+  return { installed };
+}
+
+export async function installHooks(
+  settingsPath: string = resolveClaudeUserSettingsPath(),
+  options: { hookCliPath?: string } = {},
+): Promise<void> {
+  const { settings, existed } = await readSettings(settingsPath);
+  const command = buildCommand(options.hookCliPath ?? resolveHookCliPath());
+  const hooks = { ...hooksOf(settings) };
+  for (const { event, timeout } of HOOK_EVENTS) {
+    const others = Array.isArray(hooks[event]) ? (hooks[event] as unknown[]).filter((entry) => !isOurEntry(entry)) : [];
+    hooks[event] = [...others, { matcher: '*', hooks: [{ type: 'command', command, timeout }] }];
+  }
+  await writeSettings(settingsPath, { ...settings, hooks }, existed);
+}
+
+export async function uninstallHooks(settingsPath: string = resolveClaudeUserSettingsPath()): Promise<void> {
+  const { settings, existed } = await readSettings(settingsPath);
+  if (!existed || !isObject(settings.hooks)) {
+    return;
+  }
+  const hooks = { ...settings.hooks };
+  let changed = false;
+  for (const { event } of HOOK_EVENTS) {
+    if (!Array.isArray(hooks[event])) {
+      continue;
+    }
+    const kept = (hooks[event] as unknown[]).filter((entry) => !isOurEntry(entry));
+    if (kept.length !== (hooks[event] as unknown[]).length) {
+      changed = true;
+      if (kept.length > 0) {
+        hooks[event] = kept;
+      } else {
+        delete hooks[event];
+      }
+    }
+  }
+  if (!changed) {
+    return;
+  }
+  const next = { ...settings };
+  if (Object.keys(hooks).length > 0) {
+    next.hooks = hooks;
+  } else {
+    delete next.hooks;
+  }
+  await writeSettings(settingsPath, next, existed);
+}
