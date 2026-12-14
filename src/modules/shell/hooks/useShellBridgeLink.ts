@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 
 import { sendSocketMessage } from '@/modules/shell/utils/socket';
-import type { ShellInputBridge } from '@/shared/types';
+import type { ShellInputBridge, TerminalDeliveryOutcome } from '@/shared/types';
 
 type UseShellBridgeLinkOptions = {
   inputBridge: ShellInputBridge | null;
@@ -20,30 +20,31 @@ const INPUT_ACK_TIMEOUT_MS = 10000;
 let nextInputId = 0;
 
 /**
- * Writes `data` with an id and resolves true once the server acknowledges it
- * reached a live pty; false on its refusal, on a closed socket or after the
- * timeout, so the composer never takes an unconfirmed write for a sent message.
+ * Writes `data` with an id and resolves 'delivered' once the server acknowledges it reached a
+ * live pty; 'refused' (or 'tui-dialog') on its refusal; 'not-sent' with no open socket; and
+ * 'unknown' when the socket closes or no answer comes in time, since the write may have been
+ * made. The composer never takes an unconfirmed write for a sent message.
  */
-function deliverThrough(socket: WebSocket | null, data: string): Promise<boolean> {
+function deliverThrough(socket: WebSocket | null, data: string): Promise<TerminalDeliveryOutcome> {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
-    return Promise.resolve(false);
+    return Promise.resolve('not-sent');
   }
   nextInputId += 1;
   const id = `input-${Date.now().toString(36)}-${nextInputId}`;
-  return new Promise<boolean>((resolve) => {
-    const finish = (delivered: boolean) => {
+  return new Promise<TerminalDeliveryOutcome>((resolve) => {
+    const finish = (outcome: TerminalDeliveryOutcome) => {
       window.clearTimeout(timer);
       socket.removeEventListener('message', onMessage);
       socket.removeEventListener('close', onClose);
-      resolve(delivered);
+      resolve(outcome);
     };
     const onMessage = (event: MessageEvent | { data: unknown }) => {
       if (typeof event.data !== 'string') {
         return;
       }
-      let message: { type?: unknown; id?: unknown } | null = null;
+      let message: { type?: unknown; id?: unknown; reason?: unknown } | null = null;
       try {
-        message = JSON.parse(event.data) as { type?: unknown; id?: unknown };
+        message = JSON.parse(event.data) as { type?: unknown; id?: unknown; reason?: unknown };
       } catch {
         return;
       }
@@ -51,13 +52,13 @@ function deliverThrough(socket: WebSocket | null, data: string): Promise<boolean
         return;
       }
       if (message.type === 'input_ack') {
-        finish(true);
+        finish('delivered');
       } else if (message.type === 'input_error') {
-        finish(false);
+        finish(message.reason === 'tui-dialog' ? 'tui-dialog' : 'refused');
       }
     };
-    const onClose = () => finish(false);
-    const timer = window.setTimeout(() => finish(false), INPUT_ACK_TIMEOUT_MS);
+    const onClose = () => finish('unknown');
+    const timer = window.setTimeout(() => finish('unknown'), INPUT_ACK_TIMEOUT_MS);
     socket.addEventListener('message', onMessage as EventListener);
     socket.addEventListener('close', onClose);
     sendSocketMessage(socket, { type: 'input', data, id });

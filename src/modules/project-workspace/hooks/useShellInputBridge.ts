@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { ShellInputBridge } from '@/shared/types';
+import type { ShellInputBridge, TerminalDeliveryOutcome } from '@/shared/types';
 
 /** How long the composer waits for a closed terminal to come back before giving up. */
 const ENSURE_READY_TIMEOUT_MS = 20000;
@@ -11,11 +11,34 @@ export function createShellInputBridge(): ShellInputBridge {
   // source of truth for `isReady`, so there is no separate flag to drift.
   let currentSender: ((data: string) => boolean) | null = null;
   // The acknowledged write of the same terminal, when it has one.
-  let currentDeliverer: ((data: string) => Promise<boolean>) | null = null;
+  let currentDeliverer: ((data: string) => Promise<boolean | TerminalDeliveryOutcome>) | null = null;
   const listeners = new Set<() => void>();
   let resumeHandler: (() => void) | null = null;
 
   const notify = () => listeners.forEach((listener) => listener());
+
+  async function deliverWithOutcome(data: string): Promise<TerminalDeliveryOutcome> {
+    const sender = currentSender;
+    if (!sender) {
+      return 'not-sent';
+    }
+    let outcome: TerminalDeliveryOutcome;
+    try {
+      const answer = currentDeliverer ? await currentDeliverer(data) : sender(data);
+      outcome = answer === true ? 'delivered' : answer === false ? 'refused' : answer;
+    } catch {
+      outcome = 'refused';
+    }
+    // Refused: the terminal behind this sender is gone even if its exit notice
+    // is still on its way, so stop counting it as ready. A dialog in the TUI or
+    // a late answer leaves the same live terminal attached.
+    if ((outcome === 'refused' || outcome === 'not-sent') && currentSender === sender) {
+      currentSender = null;
+      currentDeliverer = null;
+      notify();
+    }
+    return outcome;
+  }
 
   return {
     attach(sender, deliverer) {
@@ -35,25 +58,9 @@ export function createShellInputBridge(): ShellInputBridge {
       return currentSender ? currentSender(data) : false;
     },
     async deliver(data) {
-      const sender = currentSender;
-      if (!sender) {
-        return false;
-      }
-      let delivered = false;
-      try {
-        delivered = currentDeliverer ? await currentDeliverer(data) : sender(data);
-      } catch {
-        delivered = false;
-      }
-      // Refused: the terminal behind this sender is gone even if its exit notice
-      // is still on its way, so stop counting it as ready.
-      if (!delivered && currentSender === sender) {
-        currentSender = null;
-        currentDeliverer = null;
-        notify();
-      }
-      return delivered;
+      return (await deliverWithOutcome(data)) === 'delivered';
     },
+    deliverWithOutcome,
     isReady: () => currentSender !== null,
     setResumeHandler(handler) {
       resumeHandler = handler;

@@ -121,3 +121,26 @@ test('deliver without a deliverer falls back to the sender, and is false with no
   bridge.attach(() => true);
   assert.equal(await bridge.deliver?.('x'), true);
 });
+
+test('deliverWithOutcome passes the terminal\'s answer on, and only a refusal detaches it', async () => {
+  const bridge = createShellInputBridge();
+  const outcomes = ['tui-dialog', 'unknown', 'delivered', 'refused'] as const;
+  let next = 0;
+  bridge.attach(() => true, async () => outcomes[next++]);
+
+  assert.equal(await bridge.deliverWithOutcome!('a'), 'tui-dialog');
+  assert.equal(bridge.isReady(), true, 'a dialog in the TUI: the terminal is alive');
+  assert.equal(await bridge.deliverWithOutcome!('b'), 'unknown');
+  assert.equal(bridge.isReady(), true, 'no answer in time: the same terminal is still there');
+  assert.equal(await bridge.deliverWithOutcome!('c'), 'delivered');
+  assert.equal(await bridge.deliverWithOutcome!('d'), 'refused');
+  assert.equal(bridge.isReady(), false, 'refused: the terminal is gone');
+});
+
+test('deliverWithOutcome reads a boolean deliverer, and is not-sent with nothing attached', async () => {
+  const bridge = createShellInputBridge();
+  assert.equal(await bridge.deliverWithOutcome!('x'), 'not-sent');
+  bridge.attach(() => true, async () => true);
+  assert.equal(await bridge.deliverWithOutcome!('x'), 'delivered');
+  assert.equal(await bridge.deliver!('x'), true);
+});

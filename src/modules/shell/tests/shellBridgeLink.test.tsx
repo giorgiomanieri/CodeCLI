@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useShellBridgeLink } from '@/modules/shell/hooks/useShellBridgeLink';
 import { useShellConnection } from '@/modules/shell/hooks/useShellConnection';
+import { createShellInputBridge as createRealShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 
@@ -73,7 +74,7 @@ class FakeSocket {
 /** The bridge's contract in miniature (the real one has its own tests, in another module). */
 function createShellInputBridge(): ShellInputBridge {
   let sender: ((data: string) => boolean) | null = null;
-  let deliverer: ((data: string) => Promise<boolean>) | null = null;
+  let deliverer: ((data: string) => Promise<unknown>) | null = null;
   let resume: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
@@ -94,7 +95,8 @@ function createShellInputBridge(): ShellInputBridge {
     async deliver(data) {
       const current = sender;
       if (!current || !deliverer) return false;
-      const delivered = await deliverer(data);
+      const answer = await deliverer(data);
+      const delivered = answer === true || answer === 'delivered';
       // A refusal detaches the terminal, as the real bridge does.
       if (!delivered && sender === current) {
         sender = null;
@@ -130,8 +132,7 @@ function createShellInputBridge(): ShellInputBridge {
 
 const ref = <T,>(value: T): MutableRefObject<T> => ({ current: value });
 
-function mount() {
-  const bridge = createShellInputBridge();
+function mount(bridge: ShellInputBridge = createShellInputBridge()) {
   const wsRef = ref<WebSocket | null>(null);
   const view = renderHook(() => {
     const connection = useShellConnection({
@@ -289,5 +290,54 @@ describe('shell bridge link', () => {
 
     expect(FakeSocket.all.length).toBe(count);
     expect(latest().readyState).toBe(1);
+  });
+});
+
+describe('shell bridge delivery outcomes', () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FakeSocket);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('a write refused because the TUI shows a dialog says so and keeps the terminal attached', async () => {
+    const { bridge } = mount(createRealShellInputBridge());
+    openSocket();
+    output();
+
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => { pending = bridge.deliverWithOutcome!('ciao'); });
+    act(() => { latest().receive({ type: 'input_error', id: latest().inputs()[0].id, reason: 'tui-dialog' }); });
+    await act(async () => { expect(await pending).toBe('tui-dialog'); });
+    expect(bridge.isReady()).toBe(true);
+  });
+
+  it('a write with no answer in time is unknown, not refused: the same terminal stays attached', async () => {
+    const { bridge } = mount(createRealShellInputBridge());
+    openSocket();
+    output();
+
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => { pending = bridge.deliverWithOutcome!('ciao'); });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    await act(async () => { expect(await pending).toBe('unknown'); });
+    expect(bridge.isReady()).toBe(true);
+  });
+
+  it('a plain refusal is refused and detaches the terminal', async () => {
+    const { bridge } = mount(createRealShellInputBridge());
+    openSocket();
+    output();
+
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => { pending = bridge.deliverWithOutcome!('ciao'); });
+    act(() => { latest().receive({ type: 'input_error', id: latest().inputs()[0].id }); });
+    await act(async () => { expect(await pending).toBe('refused'); });
+    expect(bridge.isReady()).toBe(false);
   });
 });

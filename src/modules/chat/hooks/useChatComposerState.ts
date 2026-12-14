@@ -20,7 +20,7 @@ import {
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
 import { isImageAttachment } from '@/shared/utils';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge,TerminalDeliveryOutcome } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
 import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
@@ -170,25 +170,41 @@ const createSteerMessageId = (): string => {
 // Pause between the message and its Enter in split view; see the terminal branch of `submitMessage`.
 const TERMINAL_ENTER_DELAY_MS = 80;
 
-/** One write to the terminal, acknowledged by the server when the bridge can (`deliver`), else a plain send. */
-async function deliverToTerminal(bridge: ShellInputBridge, data: string): Promise<boolean> {
+/** One write to the terminal, acknowledged by the server when the bridge can, else a plain send. */
+async function deliverToTerminal(bridge: ShellInputBridge, data: string): Promise<TerminalDeliveryOutcome> {
   try {
-    return bridge.deliver ? await bridge.deliver(data) : bridge.send(data);
+    if (bridge.deliverWithOutcome) return await bridge.deliverWithOutcome(data);
+    if (bridge.deliver) return (await bridge.deliver(data)) ? 'delivered' : 'refused';
+    return bridge.send(data) ? 'delivered' : 'not-sent';
   } catch {
-    return false;
+    return 'refused';
   }
 }
 
 /**
+ * How typing a message into the terminal ended: `delivered`; `resend` (nothing of it is left in
+ * a live terminal: after a resume it can be typed again); `tui-dialog` (the TUI asks for a choice,
+ * nothing was typed); `unknown` (it may be in the terminal's prompt already: typing it again
+ * would double it).
+ */
+type TerminalMessageOutcome = 'delivered' | 'resend' | 'tui-dialog' | 'unknown';
+
+/**
  * Types a message into the terminal: the text, then Enter as a write of its
  * own a moment later, so the CLI reads it as a key press rather than as the
- * end of the text or of the paste. True only when both arrived; otherwise the
- * caller keeps the draft.
+ * end of the text or of the paste. Delivered only when both arrived; otherwise
+ * the caller keeps the draft.
  */
-async function deliverTerminalMessage(bridge: ShellInputBridge, text: string): Promise<boolean> {
-  if (!(await deliverToTerminal(bridge, text))) return false;
+async function deliverTerminalMessage(bridge: ShellInputBridge, text: string): Promise<TerminalMessageOutcome> {
+  const textOutcome = await deliverToTerminal(bridge, text);
+  if (textOutcome === 'refused' || textOutcome === 'not-sent') return 'resend';
+  if (textOutcome !== 'delivered') return textOutcome;
   await new Promise((resolve) => { window.setTimeout(resolve, TERMINAL_ENTER_DELAY_MS); });
-  return deliverToTerminal(bridge, '\r');
+  const enterOutcome = await deliverToTerminal(bridge, '\r');
+  if (enterOutcome === 'delivered' || enterOutcome === 'tui-dialog') return enterOutcome;
+  // Refused: the terminal ended, and the typed text with it. Not sent, or no answer: the text
+  // sits in the prompt of a terminal that may still be the same one.
+  return enterOutcome === 'refused' ? 'resend' : 'unknown';
 }
 
 // How long a new terminal session's first message waits for its Shell to attach.
@@ -412,6 +428,10 @@ export function useChatComposerState({
   // Writing into a terminal that was closed resumes the session first; `failed`
   // keeps the draft and lets the chat offer to open the terminal.
   const [resumeState, setResumeState] = useState<'idle' | 'resuming' | 'failed'>('idle');
+  // Why the last message is still in the composer when the terminal could not take it:
+  // a dialog in the TUI, or a write whose arrival is unknown.
+  const [terminalNotice, setTerminalNotice] = useState<'tui-dialog' | 'delivery-unknown' | null>(null);
+  const dismissTerminalNotice = useCallback(() => setTerminalNotice(null), []);
   const resumingRef = useRef(false);
   const dismissResumeFailed = useCallback(() => setResumeState('idle'), []);
   // A resume notice belongs to the chat it was shown in.
@@ -1395,12 +1415,17 @@ export function useChatComposerState({
             return;
           }
           // The text and its Enter, each acknowledged, as in split view below.
-          const wasDelivered = await deliverTerminalMessage(newSessionTerminal.bridge, buildTerminalInput({
+          setTerminalNotice(null);
+          const deliveryOutcome = await deliverTerminalMessage(newSessionTerminal.bridge, buildTerminalInput({
             text: currentInput,
             attachments: terminalAttachments as ChatAttachment[],
             projectPath,
           }));
-          if (!wasDelivered) {
+          if (deliveryOutcome === 'tui-dialog' || deliveryOutcome === 'unknown') {
+            setTerminalNotice(deliveryOutcome === 'tui-dialog' ? 'tui-dialog' : 'delivery-unknown');
+            return;
+          }
+          if (deliveryOutcome !== 'delivered') {
             addMessage({ type: 'error', content: t('input.terminalNotDelivered'), timestamp: new Date() });
             return;
           }
@@ -1498,11 +1523,14 @@ export function useChatComposerState({
         // A message is never lost: it counts as sent only once the server says it
         // reached a live terminal. A refusal (the terminal ended just before, its
         // exit notice still on the way) resumes the session and tries once more;
-        // if that fails too the draft stays in the composer with an error.
+        // if that fails too the draft stays in the composer with an error. A
+        // write whose arrival is unknown is never typed again (it may be in the
+        // prompt already), and a dialog in the TUI is left for the terminal.
         const bridge = terminalInput.bridge;
         const deliverOnce = () => deliverTerminalMessage(bridge, terminalPayload);
-        let delivered = await deliverOnce();
-        if (!delivered && draftScopeRef.current === submittedScope && !resumingRef.current) {
+        setTerminalNotice(null);
+        let delivery = await deliverOnce();
+        if (delivery === 'resend' && draftScopeRef.current === submittedScope && !resumingRef.current) {
           resumingRef.current = true;
           setResumeState('resuming');
           let resumed = false;
@@ -1515,13 +1543,17 @@ export function useChatComposerState({
           }
           setResumeState('idle');
           if (resumed && draftScopeRef.current === submittedScope) {
-            delivered = await deliverOnce();
+            delivery = await deliverOnce();
           }
         }
         if (draftScopeRef.current !== submittedScope) {
           return;
         }
-        if (!delivered) {
+        if (delivery === 'tui-dialog' || delivery === 'unknown') {
+          setTerminalNotice(delivery === 'tui-dialog' ? 'tui-dialog' : 'delivery-unknown');
+          return;
+        }
+        if (delivery !== 'delivered') {
           refuse('input.terminalNotDelivered');
           return;
         }
@@ -2306,6 +2338,8 @@ export function useChatComposerState({
     dismissAttachmentRejections,
     resuming: resumeState === 'resuming',
     resumeFailed: resumeState === 'failed',
+    terminalNotice,
+    dismissTerminalNotice,
     dismissResumeFailed,
     getRootProps,
     getInputProps,

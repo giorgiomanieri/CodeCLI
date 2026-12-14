@@ -2085,14 +2085,25 @@ type TaskPriority = 'high' | 'medium' | 'low' | string;
 
 //----------------- SHELL INPUT BRIDGE ------------
 
+/**
+ * How one acknowledged write to the terminal ended: `delivered` (the server wrote it to the live
+ * pty), `refused` (no live pty: nothing was written), `tui-dialog` (refused because the TUI shows
+ * a selection dialog the chat has no card for: nothing was written, the terminal is alive),
+ * `not-sent` (no open socket: nothing left the browser), `unknown` (no answer in time, or the
+ * socket closed first: it may have been written).
+ */
+export type TerminalDeliveryOutcome = 'delivered' | 'refused' | 'tui-dialog' | 'not-sent' | 'unknown';
+
 /** Lets the chat composer write to the terminal of the Shell tab: the Shell attaches a sender while its socket is open, the composer calls `send`, and watchers (via `subscribe`) learn when the terminal becomes available or goes away. */
 export type ShellInputBridge = {
   /** Registers the function that writes to the terminal (returning false when it could not write) and returns a function that removes it again. A later attach replaces an earlier sender. */
-  attach: (sender: (data: string) => boolean, deliverer?: (data: string) => Promise<boolean>) => () => void;
+  attach: (sender: (data: string) => boolean, deliverer?: (data: string) => Promise<boolean | TerminalDeliveryOutcome>) => () => void;
   /** Writes data to the terminal; returns false when no terminal is attached or the write could not be made. */
   send: (data: string) => boolean;
   /** Writes data and resolves true only once the server confirms it reached a live terminal (false when it was refused, or no terminal is attached). A refusal detaches the terminal, so the next `ensureReady` brings the session back. Optional: a bridge without it is read through `send`. */
   deliver?: (data: string) => Promise<boolean>;
+  /** As `deliver`, with how the write ended (see TerminalDeliveryOutcome). Only `refused` and `not-sent` detach the terminal. Optional: a bridge without it is read through `deliver`. */
+  deliverWithOutcome?: (data: string) => Promise<TerminalDeliveryOutcome>;
   /** Whether a terminal is attached right now; stable between changes so it can back `useSyncExternalStore`. */
   isReady: () => boolean;
   /** Calls the listener whenever a terminal is attached or detached; returns the unsubscribe function. */

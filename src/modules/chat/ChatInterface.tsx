@@ -329,6 +329,8 @@ function ChatInterface({
     resuming,
     resumeFailed,
     dismissResumeFailed,
+    terminalNotice,
+    dismissTerminalNotice,
     getRootProps,
     getInputProps,
     isDragActive,
@@ -923,6 +925,37 @@ function ChatInterface({
                     </button>
                   </span>
                 )}
+              </div>
+            </div>
+          )}
+          {!readOnly && terminalNotice && (
+            <div className="chat-content-width mx-auto px-2 sm:px-4">
+              <div
+                role="alert"
+                className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
+              >
+                <span>{terminalNotice === 'tui-dialog' ? t('terminalNotice.tuiDialog') : t('terminalNotice.deliveryUnknown')}</span>
+                <span className="flex shrink-0 gap-2">
+                  {onShowShell && (
+                    <button
+                      type="button"
+                      className="rounded-md px-2 py-1 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                      onClick={() => {
+                        dismissTerminalNotice();
+                        onShowShell();
+                      }}
+                    >
+                      {t('openTerminal')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="rounded-md px-2 py-1 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                    onClick={dismissTerminalNotice}
+                  >
+                    {t('terminalHooks.dismiss')}
+                  </button>
+                </span>
               </div>
             </div>
           )}
