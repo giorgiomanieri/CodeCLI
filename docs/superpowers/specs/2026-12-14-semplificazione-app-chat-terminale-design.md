@@ -34,6 +34,8 @@ L'app companion di CloudCLI è troppo complicata: launcher con "ambienti" (local
 
 7. **Icone animate di stato** (richiesta dell'utente): in chat (accanto all'ultimo messaggio / nell'intestazione) e nella barra laterale (su sessioni e subagenti) un'icona animata dice cosa sta facendo l'agente: *pensa* (turno iniziato, nessun output), *scrive* (testo in arrivo), *usa uno strumento* (nome dello strumento + secondi, da PreToolUse/PostToolUse), *aspetta te* (permesso o domanda in attesa), *fermo* (nessuna animazione). Animazioni sobrie, rispettano `prefers-reduced-motion`.
 
+8. **Contatore dei token** (richiesta dell'utente): sotto ogni risposta di Claude i token di quella risposta (ingresso, uscita, cache letta/scritta, in forma compatta, es. "↑ 1,2k · ↓ 340 · cache 18k"), e nell'intestazione della chat il totale della sessione dall'inizio. Dati letti dal campo `usage` dei messaggi del JSONL della sessione (funziona anche per le sessioni del terminale); si aggiorna quando il file cambia. Il contatore esistente della finestra di contesto (`TokenUsageSummary`) resta.
+
 ## Non obiettivi
 
 - cloudcli.ai, account cloud, ambienti remoti, SSH/IDE, schede multiple, deep link `cloudcli://`: rimossi dall'app desktop.
