@@ -9,6 +9,8 @@ import { WebSocket, type RawData } from 'ws';
 import { resolveCodexCommandLine } from '@/modules/providers/index.js';
 import { parseIncomingJsonObject, stripAnsiSequences } from '@/shared/utils.js';
 
+import { createTuiDialogTracker, type TuiDialogTracker } from './tui-dialog.js';
+
 type ShellIncomingMessage = {
   type?: string;
   data?: string;
@@ -55,6 +57,8 @@ type PtySessionEntry = {
   // program. A running CLI keeps its launch-time colours, so a reattaching
   // client needs this, not its own current theme, to know if they differ.
   claudeColorScheme: ShellColorScheme | null;
+  // Whether the TUI shows a selection dialog, read from its output: see tui-dialog.ts.
+  tuiDialog: TuiDialogTracker;
 };
 
 const ptySessionsMap = new Map<string, PtySessionEntry>();
@@ -157,6 +161,8 @@ type ShellWebSocketDependencies = {
   isSessionBusy?: (appSessionId: string | null, projectPath: string) => boolean;
   /** Called when a terminal of `appSessionId` resumes with a fallback to `fallbackSessionId`. */
   onResumeFallbackPlanned?: (appSessionId: string, fallbackSessionId: string) => void;
+  /** Whether a hook request (a card in the chat) is open for the session: the chat then answers it, not the TUI. */
+  hasOpenHookRequest?: (appSessionId: string | null) => boolean;
 };
 
 /**
@@ -915,6 +921,7 @@ export function handleShellConnection(
           projectPath,
           sessionId,
           claudeColorScheme,
+          tuiDialog: createTuiDialogTracker(),
         });
 
         rememberAttachedPty(ws, spawnedPty);
@@ -935,6 +942,7 @@ export function handleShellConnection(
           // Output counts as activity, so a detached pty that is still working
           // is not ended; see scheduleDetachedPtyCleanup.
           session.lastActivityAt = Date.now();
+          session.tuiDialog.push(chunk);
 
           if (session.buffer.length < 5000) {
             session.buffer.push(chunk);
@@ -1083,6 +1091,16 @@ export function handleShellConnection(
         // The chat bridge numbers its writes: each one is acknowledged once it
         // reached a live pty, or refused, so the chat keeps the message until then.
         const inputId = readString(data.id);
+        const ptySession = livePty && ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
+        if (livePty && inputId && clientRole === 'bridge' && ptySession?.tuiDialog.isOpen()
+          && !dependencies.hasOpenHookRequest?.(ptySession.sessionId)) {
+          // The TUI asks for a choice the chat has no card for: this write (and its Enter)
+          // would answer it unseen. Refused; the chat keeps the draft and offers the terminal.
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'input_error', id: inputId, reason: 'tui-dialog' }));
+          }
+          return;
+        }
         if (livePty) {
           livePty.write(readString(data.data));
           if (inputId && ws.readyState === WebSocket.OPEN) {

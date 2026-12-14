@@ -152,6 +152,13 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     isHookRequest(requestId: string): boolean {
       return pending.has(requestId);
     },
+    /** Whether any request of the session is still open (its card is in the chat). */
+    hasOpenPermission(sessionId: string): boolean {
+      for (const entry of pending.values()) {
+        if (entry.sessionId === sessionId) return true;
+      }
+      return false;
+    },
     getRequestSession(requestId: string): string | null {
       return pending.get(requestId)?.sessionId ?? null;
     },

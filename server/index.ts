@@ -157,6 +157,8 @@ createWebSocketServer(server, {
         isSessionBusy: (appSessionId) => isSessionBusy(appSessionId),
         onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
             appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
+        hasOpenHookRequest: (appSessionId) =>
+            Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
         // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
         onPtyExit: (sessionId) => {
             if (sessionId) {
