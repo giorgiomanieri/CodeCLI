@@ -327,6 +327,11 @@ export const api = {
   // fetched as a blob like readFileBlob.
   sessionImage: (sessionId: string, imagePath: string, options: ApiRequestOptions = {}) =>
     get(`/api/session-images${query({ sessionId, path: imagePath })}`, options),
+  // URL of an audio or video file a session's transcript names. A media
+  // element cannot send the auth header, so the token travels in the query
+  // (the server accepts it there) and the browser can seek with Range.
+  sessionMediaUrl: (sessionId: string, mediaPath: string) =>
+    `/api/session-images/media${query({ sessionId, path: mediaPath, token: getStoredAuthToken() })}`,
   saveFile: (projectId: string, filePath: string, content: string) =>
     put(`/api/file-tree/projects/${projectId}/file`, { filePath, content }),
   getFiles: (projectId: string, options: ApiRequestOptions = {}) =>

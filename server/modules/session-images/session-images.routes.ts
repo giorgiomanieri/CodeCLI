@@ -48,5 +48,36 @@ export function createSessionImagesRouter(service: SessionImagesService = sessio
     stream.pipe(res);
   }));
 
+  // Audio and video: same access rules, but sendFile answers Range requests
+  // (206) so the player can seek, and nothing is read into memory.
+  router.get('/media', asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = readQueryString(req.query.sessionId);
+    const requestedPath = readQueryString(req.query.path);
+    if (!sessionId || !requestedPath) {
+      res.status(400).json({ error: 'sessionId and path are required' });
+      return;
+    }
+
+    const media = await service.findSessionMedia(sessionId, requestedPath);
+    if (media.status === 'unsupported_type') {
+      res.status(400).json({ error: 'Only mp3, wav, ogg, m4a, aac, flac, opus, mp4, webm, mov and m4v files are served' });
+      return;
+    }
+    if (media.status === 'not_found') {
+      res.status(404).json({ error: 'Media not found' });
+      return;
+    }
+
+    res.setHeader('Content-Type', media.contentType);
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // dotfiles: a transcript can name a file under a dot folder (.claude, .cache).
+    res.sendFile(media.filePath, { dotfiles: 'allow' }, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).end();
+      }
+    });
+  }));
+
   return router;
 }

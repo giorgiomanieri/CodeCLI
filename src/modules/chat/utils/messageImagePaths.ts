@@ -11,16 +11,27 @@ import type { ChatMessage } from '@/shared/types';
 const MAX_PREVIEWS = 6;
 
 const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`;
-/** A whole value that is one image path (spaces allowed): backtick and link contents. */
-const WHOLE_IMAGE_PATH = new RegExp(String.raw`^(?:[A-Za-z]:[\\/]|[\\/]|\.{1,2}[\\/])?[^\r\n\t<>"|*?]*${IMAGE_EXTENSION}$`, 'i');
+
+export type PathPatterns = { whole: RegExp; inline: RegExp };
+
 /**
- * An image path inside running text: no spaces, not the tail of a longer word
- * or path, and ending at the extension (`a.png.bak` is not `a.png`).
+ * The two patterns that find a path ending in the given extension (a regex
+ * source such as `\.(?:png|gif)`): `whole` for a value that is one path (spaces
+ * allowed: backtick and link contents), `inline` for a path inside running
+ * text (no spaces, not the tail of a longer word or path, and ending at the
+ * extension: `a.png.bak` is not `a.png`). Shared with the media paths.
  */
-const INLINE_IMAGE_PATH = new RegExp(
-  String.raw`(?<![\w\\/.:~%-])(?:[A-Za-z]:[\\/]|\.{1,2}[\\/])?[^\s"'\`<>|*?()[\]{}]*?${IMAGE_EXTENSION}(?![\w-]|\.\w)`,
-  'gi',
-);
+export function buildPathPatterns(extension: string): PathPatterns {
+  return {
+    whole: new RegExp(String.raw`^(?:[A-Za-z]:[\\/]|[\\/]|\.{1,2}[\\/])?[^\r\n\t<>"|*?]*${extension}$`, 'i'),
+    inline: new RegExp(
+      String.raw`(?<![\w\\/.:~%-])(?:[A-Za-z]:[\\/]|\.{1,2}[\\/])?[^\s"'\`<>|*?()[\]{}]*?${extension}(?![\w-]|\.\w)`,
+      'gi',
+    ),
+  };
+}
+
+const IMAGE_PATTERNS = buildPathPatterns(IMAGE_EXTENSION);
 const BACKTICK_SPAN = /`([^`\r\n]+)`/g;
 /** `[text](target)` and `[text](<target with spaces>)`; the leading `!` of an image is captured to tell them apart. */
 const MARKDOWN_LINK = /(!?)\[[^\]\r\n]*\]\(\s*(?:<([^>\r\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g;
@@ -29,18 +40,23 @@ const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const FILE_INPUT_KEYS = ['file_path', 'path', 'filePath', 'image_path'];
 
 /** `file:///C:/x.png` and `file:///tmp/x.png` are the paths `C:/x.png` and `/tmp/x.png`. */
-const stripFileScheme = (value: string): string =>
+export const stripFileScheme = (value: string): string =>
   value.replace(/file:\/\/\/(?=[A-Za-z]:)/gi, '').replace(/file:\/\//gi, '');
 
 /** One spelling per file: forward slashes, no leading `./`, case-insensitive. */
-const comparisonKey = (value: string): string =>
+export const comparisonKey = (value: string): string =>
   value.trim().replace(/\\+/g, '/').replace(/^(?:\.\/)+/, '').toLowerCase();
 
-const isLocalImagePath = (value: string): boolean =>
-  !URL_SCHEME.test(value) && !value.startsWith('data:') && WHOLE_IMAGE_PATH.test(value);
+export const isLocalPath = (value: string, patterns: PathPatterns): boolean =>
+  !URL_SCHEME.test(value) && !value.startsWith('data:') && patterns.whole.test(value);
 
 /** The image paths a piece of text names, in order of appearance, each once. */
 export function extractImagePaths(text: string): string[] {
+  return extractLocalPaths(text, IMAGE_PATTERNS);
+}
+
+/** The local paths a piece of text names (per `patterns`), in order of appearance, each once. */
+export function extractLocalPaths(text: string, patterns: PathPatterns): string[] {
   const found: Array<{ index: number; path: string }> = [];
   let remaining = stripFileScheme(text);
 
@@ -51,7 +67,7 @@ export function extractImagePaths(text: string): string[] {
       const match = args.slice(0, -2) as unknown as RegExpExecArray;
       const index = args[args.length - 2] as number;
       const candidate = pick(match)?.trim();
-      if (candidate && isLocalImagePath(candidate)) {
+      if (candidate && isLocalPath(candidate, patterns)) {
         found.push({ index, path: candidate });
         return ' '.repeat(match[0].length);
       }
@@ -61,7 +77,7 @@ export function extractImagePaths(text: string): string[] {
   takeWhole(MARKDOWN_LINK, (match) => match[2] ?? match[3]);
   takeWhole(BACKTICK_SPAN, (match) => match[1]);
 
-  for (const match of remaining.matchAll(INLINE_IMAGE_PATH)) {
+  for (const match of remaining.matchAll(patterns.inline)) {
     if (!URL_SCHEME.test(match[0])) {
       found.push({ index: match.index ?? 0, path: match[0] });
     }
@@ -87,7 +103,7 @@ const markdownImageSources = (text: string): string[] =>
     .filter((match) => match[1] === '!')
     .map((match) => (match[2] ?? match[3] ?? '').trim());
 
-const toolResultText = (message: ChatMessage): string => {
+export const toolResultText = (message: ChatMessage): string => {
   const result = message.toolResult;
   if (!result || result.isError) {
     return '';
@@ -95,14 +111,14 @@ const toolResultText = (message: ChatMessage): string => {
   return typeof result.content === 'string' ? result.content : '';
 };
 
-const toolInputPaths = (input: unknown): string[] => {
+export const toolInputPaths = (input: unknown, patterns: PathPatterns = IMAGE_PATTERNS): string[] => {
   if (!input || typeof input !== 'object') {
     return [];
   }
   const record = input as Record<string, unknown>;
   return FILE_INPUT_KEYS
     .map((key) => record[key])
-    .filter((value): value is string => typeof value === 'string' && isLocalImagePath(value.trim()))
+    .filter((value): value is string => typeof value === 'string' && isLocalPath(value.trim(), patterns))
     .map((value) => value.trim());
 };
 

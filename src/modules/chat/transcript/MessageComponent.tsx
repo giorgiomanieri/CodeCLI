@@ -18,7 +18,9 @@ import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import SessionImagePreviews from '@/modules/chat/transcript/SessionImagePreviews';
+import { SessionMediaPlayers } from '@/modules/chat/transcript/ChatMediaPlayer';
 import { collectMessageImagePaths } from '@/modules/chat/utils/messageImagePaths';
+import { collectMessageMedia } from '@/modules/chat/utils/messageMediaPaths';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 
 type MessageComponentProps = {
@@ -102,6 +104,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   );
   // Images the row names, previewed under it once it has finished streaming.
   const imagePreviewPaths = useMemo(() => collectMessageImagePaths(message), [message]);
+  const mediaPlayers = useMemo(() => collectMessageMedia(message), [message]);
   const assistantCopyContent = message.isToolUse
     ? String(message.displayText || message.content || '')
     : formattedMessageContent;
@@ -515,6 +518,9 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             {/* Under a reply or a tool call alike; an export has no session to load them from. */}
             {imagePreviewPaths.length > 0 && !message.isStreaming && !isExporting && (
               <SessionImagePreviews paths={imagePreviewPaths} />
+            )}
+            {mediaPlayers.length > 0 && !message.isStreaming && !isExporting && (
+              <SessionMediaPlayers media={mediaPlayers} />
             )}
 
             {/* Outside the branches on purpose: a provider can cite memory on a

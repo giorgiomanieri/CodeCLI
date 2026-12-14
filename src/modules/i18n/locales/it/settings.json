@@ -59,7 +59,7 @@
     "darkMode": "Modalità scura",
     "showRawParameters": "Mostra parametri grezzi",
     "showThinking": "Mostra ragionamento",
-    "chatImagePreviews": "Anteprima immagini in chat",
+    "chatImagePreviews": "Anteprime di immagini e media",
     "sendByCtrlEnter": "Invia con Ctrl+Invio",
     "sendByCtrlEnterDescription": "Se abilitato, premere Ctrl+Invio invierà il messaggio invece di Invio. Utile per gli utenti IME per evitare invii accidentali.",
     "dragHandle": {

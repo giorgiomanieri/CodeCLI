@@ -177,3 +177,63 @@ test('an unknown session is a 404 and missing parameters are a 400', async () =>
     assert.equal((await fetch(`${baseUrl}/api/session-images?path=x.png`)).status, 400);
   });
 });
+
+const mediaUrl = (baseUrl: string, mediaPath: string, sessionId = SESSION_ID) =>
+  `${baseUrl}/api/session-images/media?${new URLSearchParams({ sessionId, path: mediaPath })}`;
+
+const MP3_BYTES = Buffer.from(Array.from({ length: 1000 }, (_, index) => index % 251));
+
+test('servesAudioWithRange: a named mp3 answers a Range request with 206 and its Content-Range', async () => {
+  await withServer(({ outsideDir }) => [assistantText(`Registrato: ${path.join(outsideDir, 'voce.mp3')}`)], async ({ baseUrl, outsideDir }) => {
+    const audioPath = path.join(outsideDir, 'voce.mp3');
+    await writeFile(audioPath, MP3_BYTES);
+
+    const whole = await fetch(mediaUrl(baseUrl, audioPath));
+    assert.equal(whole.status, 200);
+    assert.equal(whole.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+    assert.equal(whole.headers.get('cache-control'), 'private, max-age=60');
+    assert.deepEqual(Buffer.from(await whole.arrayBuffer()), MP3_BYTES);
+
+    const part = await fetch(mediaUrl(baseUrl, audioPath), { headers: { Range: 'bytes=10-19' } });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get('content-range'), 'bytes 10-19/1000');
+    assert.equal(part.headers.get('content-type'), 'audio/mpeg');
+    assert.deepEqual(Buffer.from(await part.arrayBuffer()), MP3_BYTES.subarray(10, 20));
+  });
+});
+
+test('a project-relative mp4 inside a dot folder is served as video/mp4', async () => {
+  await withServer(() => [assistantText('Girato in .cache/demo.MP4')], async ({ baseUrl, projectDir }) => {
+    await mkdir(path.join(projectDir, '.cache'), { recursive: true });
+    await writeFile(path.join(projectDir, '.cache', 'demo.MP4'), MP3_BYTES);
+
+    const response = await fetch(mediaUrl(baseUrl, '.cache/demo.MP4'));
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'video/mp4');
+  });
+});
+
+test('refusesFileNotInTranscript: an unnamed media file is not served', async () => {
+  await withServer(() => [assistantText('Nessun file qui')], async ({ baseUrl, outsideDir }) => {
+    const audioPath = path.join(outsideDir, 'secret.wav');
+    await writeFile(audioPath, MP3_BYTES);
+
+    assert.equal((await fetch(mediaUrl(baseUrl, audioPath))).status, 404);
+    assert.equal((await fetch(mediaUrl(baseUrl, audioPath, 'unknown-session'))).status, 404);
+  });
+});
+
+test('the media route serves only audio and video extensions, and the image route only images', async () => {
+  await withServer(({ outsideDir }) => [assistantText(`${path.join(outsideDir, 'a.png')} ${path.join(outsideDir, 'notes.txt')} ${path.join(outsideDir, 'a.mp3')}`)], async ({ baseUrl, outsideDir }) => {
+    await writeFile(path.join(outsideDir, 'a.png'), PNG_BYTES);
+    await writeFile(path.join(outsideDir, 'notes.txt'), 'x');
+    await writeFile(path.join(outsideDir, 'a.mp3'), MP3_BYTES);
+
+    assert.equal((await fetch(mediaUrl(baseUrl, path.join(outsideDir, 'a.png')))).status, 400);
+    assert.equal((await fetch(mediaUrl(baseUrl, path.join(outsideDir, 'notes.txt')))).status, 400);
+    assert.equal((await fetch(imageUrl(baseUrl, path.join(outsideDir, 'a.mp3')))).status, 400);
+    assert.equal((await fetch(`${baseUrl}/api/session-images/media?sessionId=${SESSION_ID}`)).status, 400);
+  });
+});

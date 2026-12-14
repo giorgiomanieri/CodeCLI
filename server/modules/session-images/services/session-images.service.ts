@@ -14,6 +14,21 @@ const IMAGE_CONTENT_TYPES: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
+/** Audio and video the chat plays; they are streamed with Range support, so there is no size cap. */
+const MEDIA_CONTENT_TYPES: Record<string, string> = {
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+  '.opus': 'audio/ogg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/x-m4v',
+};
+
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 /** Characters that, right before a mention, mean it is only the tail of a longer path or word. */
@@ -32,6 +47,16 @@ type SessionImageLookup =
   | { status: 'unsupported_type' }
   | { status: 'not_found' }
   | { status: 'found'; contentType: string; size: number; open: () => ReadStream };
+
+type SessionMediaLookup =
+  | { status: 'unsupported_type' }
+  | { status: 'not_found' }
+  | { status: 'found'; contentType: string; filePath: string };
+
+type NamedFileLookup =
+  | { status: 'unsupported_type' }
+  | { status: 'not_found' }
+  | { status: 'found'; contentType: string; realPath: string; size: number };
 
 /** Paths compare by content, not spelling: one separator, no repeats, and case-insensitive on Windows. */
 function toComparablePath(value: string): string {
@@ -78,58 +103,84 @@ function mentionsPath(haystack: string, candidate: string): boolean {
 }
 
 /**
- * Builds the lookup behind `GET /api/session-images`. Dependencies are
- * injected so the route tests run without a database or provider transcripts.
+ * Builds the lookups behind `GET /api/session-images` (and its `/media`
+ * sibling). Dependencies are injected so the route tests run without a
+ * database or provider transcripts.
  *
  * Used by this module's route (with the real session store) and its tests.
  */
 export function createSessionImagesService(dependencies: SessionImagesDependencies) {
+  /**
+   * Finds a file a session's transcript names. The path is resolved (relative
+   * against the session's project) and normalized; it is served only when it
+   * has one of the allowed extensions, is a regular file, and the transcript
+   * contains the path as asked or its normalized form. That last rule is what
+   * keeps this from being a generic file reader.
+   */
+  async function findNamedFile(
+    sessionId: string,
+    requestedPath: string,
+    contentTypes: Record<string, string>,
+  ): Promise<NamedFileLookup> {
+    const contentType = contentTypes[path.extname(requestedPath).toLowerCase()];
+    if (!contentType) {
+      return { status: 'unsupported_type' };
+    }
+
+    const projectPath = dependencies.getSessionProjectPath(sessionId);
+    if (projectPath === undefined) {
+      return { status: 'not_found' };
+    }
+    if (!path.isAbsolute(requestedPath) && !projectPath) {
+      return { status: 'not_found' };
+    }
+    const resolvedPath = path.isAbsolute(requestedPath)
+      ? path.normalize(requestedPath)
+      : path.resolve(projectPath as string, requestedPath);
+
+    const transcript = toComparablePath(collectTranscriptText(await dependencies.loadSessionMessages(sessionId)));
+    const isMentioned = [requestedPath.trim(), resolvedPath]
+      .some((candidate) => mentionsPath(transcript, toComparablePath(candidate)));
+    if (!isMentioned) {
+      return { status: 'not_found' };
+    }
+
+    try {
+      // A link named like an allowed file must also point at one.
+      const realPath = await realpath(resolvedPath);
+      if (!contentTypes[path.extname(realPath).toLowerCase()]) {
+        return { status: 'not_found' };
+      }
+      const info = await stat(realPath);
+      if (!info.isFile()) {
+        return { status: 'not_found' };
+      }
+      return { status: 'found', contentType, realPath, size: info.size };
+    } catch {
+      return { status: 'not_found' };
+    }
+  }
+
   return {
-    /**
-     * Finds an image a session's transcript names. The path is resolved
-     * (relative against the session's project) and normalized; it is served
-     * only when it has an allowed image extension, is a regular file of at most
-     * 25 MB, and the transcript contains the path as asked or its normalized
-     * form. That last rule is what keeps this from being a generic file reader.
-     */
+    /** An image the transcript names: a regular file of at most 25 MB. */
     async findSessionImage(sessionId: string, requestedPath: string): Promise<SessionImageLookup> {
-      const contentType = IMAGE_CONTENT_TYPES[path.extname(requestedPath).toLowerCase()];
-      if (!contentType) {
-        return { status: 'unsupported_type' };
+      const lookup = await findNamedFile(sessionId, requestedPath, IMAGE_CONTENT_TYPES);
+      if (lookup.status !== 'found') {
+        return lookup;
       }
+      if (lookup.size > MAX_IMAGE_BYTES) {
+        return { status: 'not_found' };
+      }
+      const { realPath } = lookup;
+      return { status: 'found', contentType: lookup.contentType, size: lookup.size, open: () => createReadStream(realPath) };
+    },
 
-      const projectPath = dependencies.getSessionProjectPath(sessionId);
-      if (projectPath === undefined) {
-        return { status: 'not_found' };
-      }
-      if (!path.isAbsolute(requestedPath) && !projectPath) {
-        return { status: 'not_found' };
-      }
-      const resolvedPath = path.isAbsolute(requestedPath)
-        ? path.normalize(requestedPath)
-        : path.resolve(projectPath as string, requestedPath);
-
-      const transcript = toComparablePath(collectTranscriptText(await dependencies.loadSessionMessages(sessionId)));
-      const isMentioned = [requestedPath.trim(), resolvedPath]
-        .some((candidate) => mentionsPath(transcript, toComparablePath(candidate)));
-      if (!isMentioned) {
-        return { status: 'not_found' };
-      }
-
-      try {
-        // A link named like an image must also point at one.
-        const realPath = await realpath(resolvedPath);
-        if (!IMAGE_CONTENT_TYPES[path.extname(realPath).toLowerCase()]) {
-          return { status: 'not_found' };
-        }
-        const info = await stat(realPath);
-        if (!info.isFile() || info.size > MAX_IMAGE_BYTES) {
-          return { status: 'not_found' };
-        }
-        return { status: 'found', contentType, size: info.size, open: () => createReadStream(realPath) };
-      } catch {
-        return { status: 'not_found' };
-      }
+    /** An audio or video file the transcript names; the route streams it with Range support. */
+    async findSessionMedia(sessionId: string, requestedPath: string): Promise<SessionMediaLookup> {
+      const lookup = await findNamedFile(sessionId, requestedPath, MEDIA_CONTENT_TYPES);
+      return lookup.status === 'found'
+        ? { status: 'found', contentType: lookup.contentType, filePath: lookup.realPath }
+        : lookup;
     },
   };
 }

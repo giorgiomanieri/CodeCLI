@@ -4,6 +4,11 @@
     "zoomOut": "Riduci",
     "fit": "Adatta"
   },
+  "mediaPlayer": {
+    "label": "Lettori audio e video",
+    "unplayable": "Impossibile riprodurre {{name}}",
+    "download": "Scarica"
+  },
   "imagePreviews": {
     "label": "Anteprime immagini",
     "unavailable": "immagine non disponibile",

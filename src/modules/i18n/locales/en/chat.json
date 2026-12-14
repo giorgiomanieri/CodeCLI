@@ -4,6 +4,11 @@
     "zoomOut": "Zoom out",
     "fit": "Fit to screen"
   },
+  "mediaPlayer": {
+    "label": "Audio and video players",
+    "unplayable": "Cannot play {{name}}",
+    "download": "Download"
+  },
   "imagePreviews": {
     "label": "Image previews",
     "unavailable": "Image unavailable",
