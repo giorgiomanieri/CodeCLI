@@ -2062,3 +2062,9 @@ export type ShellInputBridge = {
   subscribe: (listener: () => void) => () => void;
 };
 
+/** How the chat composer reaches the terminal in split view: `bridge` is the Shell's input, and `enabled` is the person's "send to terminal" switch; with `enabled` false the composer sends chat turns as usual. */
+export type ChatTerminalInput = {
+  bridge: ShellInputBridge;
+  enabled: boolean;
+};
+

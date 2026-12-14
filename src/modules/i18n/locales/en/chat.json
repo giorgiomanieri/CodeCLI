@@ -205,7 +205,8 @@
       "attachments_one": "{{count}} file attached",
       "attachments_other": "{{count}} files attached"
     },
-    "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again."
+    "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again.",
+    "terminalNotReady": "The terminal is not running. Start the session in the Shell tab, then send again."
   },
   "composer": {
     "reasoning": "Reasoning",

@@ -20,9 +20,10 @@ import {
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
 import { isImageAttachment } from '@/shared/utils';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
+import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
 import {
   appendQueuedMessage,
   clearQueuedMessage,
@@ -63,6 +64,8 @@ type UseChatComposerStateArgs = {
   /** Whether the chat socket is currently open; a side-question ask while it is not would send nothing and leave the optimistic entry pending forever. */
   isConnected?: boolean;
   sendByCtrlEnter?: boolean;
+  /** Split view: when enabled the composer writes the message to the terminal beside the chat instead of starting a chat turn. */
+  terminalInput?: ChatTerminalInput | null;
   /** From the capability matrix, like `supportsSideQuestions`: whether the provider can take a message into a running turn (`chat.steer`). Gates the send menu's Steer choice. */
   supportsSteering?: boolean;
   onSessionProcessing?: MarkSessionProcessing;
@@ -259,6 +262,7 @@ export function useChatComposerState({
   isConnected = true,
   supportsSideQuestions = false,
   sendByCtrlEnter,
+  terminalInput = null,
   supportsSteering = false,
   onSessionProcessing,
   onSessionEstablished,
@@ -1266,6 +1270,62 @@ export function useChatComposerState({
         }
       }
 
+      // Split view: the Claude CLI beside the chat takes the message as typed
+      // input, so plan mode, permissions and slash commands keep working and
+      // the chat only mirrors the transcript. This never starts a chat turn or
+      // allocates a session: two writers on one session would collide.
+      if (terminalInput?.enabled && !queuedSubmission) {
+        if (!terminalInput.bridge.isReady()) {
+          addMessage({
+            type: 'error',
+            content: t('input.terminalNotReady'),
+            timestamp: new Date(),
+          });
+          return;
+        }
+
+        let terminalAttachments: unknown[] = [];
+        try {
+          terminalAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Unknown error';
+          console.error('File upload failed:', error);
+          addMessage({
+            type: 'error',
+            content: `Failed to upload files: ${message}`,
+            timestamp: new Date(),
+          });
+          return;
+        }
+
+        // The terminal can have closed during the upload.
+        const wasWritten = terminalInput.bridge.send(buildTerminalInput({
+          text: currentInput,
+          attachments: terminalAttachments as ChatAttachment[],
+          projectPath: selectedProject.fullPath || selectedProject.path || '',
+        }));
+        if (!wasWritten) {
+          addMessage({
+            type: 'error',
+            content: t('input.terminalNotReady'),
+            timestamp: new Date(),
+          });
+          return;
+        }
+
+        recordSentMessage(currentInput);
+        setInput('');
+        inputValueRef.current = '';
+        setAttachedFiles([]);
+        setAttachmentRejections([]);
+        resetCommandMenuState();
+        setIsTextareaExpanded(false);
+        if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+        }
+        return;
+      }
+
       // A turn is already in flight: stash this message instead of sending it.
       // Upload attached files now so the queued record contains durable image
       // descriptors that can be sent even if another session is open later.
@@ -1576,6 +1636,7 @@ export function useChatComposerState({
       steerIntoRunningTurn,
       supportsSteering,
       refuseUnresolvedRouteSession,
+      terminalInput,
       t,
     ],
   );

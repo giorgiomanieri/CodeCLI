@@ -12,6 +12,7 @@ import { api } from '@/shared/api';
 import { readDraftText, writeDraftText } from '@/shared/chatDrafts';
 import type {
   ChatMessage,
+  ChatTerminalInput,
   LLMProvider,
   Project,
   ProjectSession,
@@ -52,6 +53,8 @@ type ChatInterfaceProps = {
   showRawParameters?: boolean;
   showThinking?: boolean;
   sendByCtrlEnter?: boolean;
+  /** Split view: lets the composer write to the terminal beside the chat instead of starting a chat turn. */
+  terminalInput?: ChatTerminalInput | null;
   externalMessageUpdate?: number;
   newSessionTrigger?: number;
   onTaskClick?: (...args: unknown[]) => void;
@@ -78,6 +81,7 @@ function ChatInterface({
   showRawParameters,
   showThinking,
   sendByCtrlEnter,
+  terminalInput = null,
   externalMessageUpdate,
   newSessionTrigger,
   onShowAllTasks,
@@ -329,6 +333,7 @@ function ChatInterface({
     sendMessage,
     isConnected,
     sendByCtrlEnter,
+    terminalInput,
     supportsSteering,
     onSessionProcessing,
     onSessionEstablished: handleSessionEstablished,
