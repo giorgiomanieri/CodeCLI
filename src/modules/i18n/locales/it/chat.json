@@ -1,4 +1,11 @@
 {
+  "imagePreviews": {
+    "label": "Anteprime immagini",
+    "unavailable": "immagine non disponibile",
+    "previous": "Immagine precedente",
+    "next": "Immagine successiva",
+    "counter": "{{current}} / {{total}}"
+  },
   "codeBlock": {
     "copy": "Copia",
     "copied": "Copiato",

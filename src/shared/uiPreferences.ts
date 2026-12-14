@@ -26,6 +26,8 @@ export type UiPreferences = {
   newSessionsInTerminal: boolean;
   /** Shows the side questions panel beside the chat (desktop only); it also opens on each new `/btw`. */
   sideQuestionsPanelOpen: boolean;
+  /** Shows thumbnails of the images a reply or tool call names under the message. */
+  chatImagePreviews: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -46,6 +48,7 @@ const DEFAULTS: UiPreferences = {
   chatShellSplitHideShell: false,
   newSessionsInTerminal: true,
   sideQuestionsPanelOpen: true,
+  chatImagePreviews: true,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

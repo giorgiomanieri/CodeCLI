@@ -1,4 +1,11 @@
 {
+  "imagePreviews": {
+    "label": "Image previews",
+    "unavailable": "Image unavailable",
+    "previous": "Previous image",
+    "next": "Next image",
+    "counter": "{{current}} / {{total}}"
+  },
   "codeBlock": {
     "copy": "Copy",
     "copied": "Copied",

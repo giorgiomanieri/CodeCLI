@@ -84,6 +84,14 @@ export function useUiPreferences(): UiPreferences {
   return preferences;
 }
 
+/**
+ * Reads the UI preferences where no provider may be mounted, such as a
+ * transcript rendered for export; null there, so the caller picks a default.
+ */
+export function useOptionalUiPreferences(): UiPreferences | null {
+  return useContext(UiPreferencesStateContext);
+}
+
 /** Stable setter, so writers never re-render on a preference change. */
 export function useSetUiPreference(): UiPreferenceActions['setPreference'] {
   const actions = useContext(UiPreferencesActionsContext);

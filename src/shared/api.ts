@@ -316,6 +316,11 @@ export const api = {
   // media call sites fetch a blob through here instead of using a bare `src`.
   readFileBlob: (projectId: string, filePath: string, options: ApiRequestOptions = {}) =>
     get(fileContentPath(projectId, filePath), options),
+  // Raw bytes of an image a session's transcript names, inside or outside its
+  // project, for the chat's inline image previews. Auth header required, so
+  // fetched as a blob like readFileBlob.
+  sessionImage: (sessionId: string, imagePath: string, options: ApiRequestOptions = {}) =>
+    get(`/api/session-images${query({ sessionId, path: imagePath })}`, options),
   saveFile: (projectId: string, filePath: string, content: string) =>
     put(`/api/file-tree/projects/${projectId}/file`, { filePath, content }),
   getFiles: (projectId: string, options: ApiRequestOptions = {}) =>

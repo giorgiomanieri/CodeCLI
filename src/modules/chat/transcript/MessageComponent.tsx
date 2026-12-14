@@ -16,6 +16,8 @@ import MessageModelLabel from '@/modules/chat/transcript/MessageModelLabel';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
+import SessionImagePreviews from '@/modules/chat/transcript/SessionImagePreviews';
+import { collectMessageImagePaths } from '@/modules/chat/utils/messageImagePaths';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 
 type MessageComponentProps = {
@@ -97,6 +99,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     },
     [message.content, message.isThinking, message.type, provider]
   );
+  // Images the row names, previewed under it once it has finished streaming.
+  const imagePreviewPaths = useMemo(() => collectMessageImagePaths(message), [message]);
   const assistantCopyContent = message.isToolUse
     ? String(message.displayText || message.content || '')
     : formattedMessageContent;
@@ -505,6 +509,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   );
                 })()}
               </div>
+            )}
+
+            {/* Under a reply or a tool call alike; an export has no session to load them from. */}
+            {imagePreviewPaths.length > 0 && !message.isStreaming && !isExporting && (
+              <SessionImagePreviews paths={imagePreviewPaths} />
             )}
 
             {/* Outside the branches on purpose: a provider can cite memory on a
