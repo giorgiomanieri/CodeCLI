@@ -262,3 +262,19 @@ test('another provider takes the chat path even with the preference on', async (
   assert.equal(chatSends().length, 1);
   assert.equal(terminal.splitOpens(), 0);
 });
+
+test('/btw in a new Claude chat goes to side questions, never into a new terminal session', async () => {
+  const terminal = createTerminal();
+  const { view, established, chatSends } = renderComposer({ newSessionTerminal: terminal.newSessionTerminal });
+
+  await typeAndSubmit(view, '/btw che ore sono?');
+  await act(async () => { terminal.attach(); });
+  await flushEnter();
+
+  assert.equal(requestsTo('/api/providers/sessions/terminal').length, 0);
+  assert.equal(requestsTo('/api/providers/sessions').length, 0);
+  assert.deepEqual(established, []);
+  assert.deepEqual(terminal.written, []);
+  assert.equal(terminal.splitOpens(), 0);
+  assert.equal(chatSends().length, 0);
+});
