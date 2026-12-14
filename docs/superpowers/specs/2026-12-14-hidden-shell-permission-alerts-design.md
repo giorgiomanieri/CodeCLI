@@ -1,6 +1,6 @@
 # Terminale nascosto, avvisi dei permessi e uso nell'app desktop
 
-Stato: da approvare. Segue `2026-12-14-chat-shell-split-mirror-design.md`.
+Stato: approvato dall'utente il 14/12, con l'aggiunta dei pulsanti Consenti / Nega (sezione 2b). Segue `2026-12-14-chat-shell-split-mirror-design.md`.
 
 ## Intento
 
@@ -9,12 +9,12 @@ Nella vista affiancata chat + Shell l'utente vuole poter lavorare solo dalla cha
 ## Obiettivi
 
 1. Interruttore "Nascondi terminale" nella vista affiancata: la chat occupa tutta la larghezza, il terminale resta collegato e riceve il testo del compositore.
-2. Avviso in chat quando Claude Code nel terminale chiede un permesso o aspetta l'utente, con il testo della richiesta e il pulsante "Mostra terminale".
+2. Avviso in chat, con i pulsanti Consenti / Nega per le richieste di permesso, quando Claude Code nel terminale chiede un permesso o aspetta l'utente, con il testo della richiesta e il pulsante "Mostra terminale".
 3. L'app desktop installata usa il server del fork.
 
 ## Non-obiettivi
 
-- Rispondere ai permessi dalla chat (Consenti / Nega): rimandato, senza vedere il menu si rischia l'opzione sbagliata.
+- Rispondere dalla chat ai menu della TUI diversi dai permessi (domande, selettori): restano nel terminale.
 - Leggere il testo del terminale.
 - Codex, Cursor, OpenCode: come nel design di partenza, solo Claude Code.
 - Modificare l'app desktop o farne una build.
@@ -22,6 +22,7 @@ Nella vista affiancata chat + Shell l'utente vuole poter lavorare solo dalla cha
 ## Anti-obiettivi
 
 - Il terminale nascosto non deve ridimensionarsi a zero colonne: la TUI di Claude si romperebbe.
+- Un permesso non deve mai essere concesso senza un clic esplicito dell'utente: nessuna risposta, server spento o errore vogliono dire "nessuna decisione", e Claude Code mostra la sua richiesta normale.
 - Un avviso non deve arrivare a sessioni diverse da quella che l'ha generato.
 - L'endpoint degli avvisi non deve essere raggiungibile senza il token locale.
 
@@ -44,6 +45,15 @@ Nella vista affiancata chat + Shell l'utente vuole poter lavorare solo dalla cha
 - **Server**: l'endpoint accetta solo loopback e il token (stesso schema dell'API locale di browser-use), valida i campi e trasmette sul WebSocket un evento `claude_terminal_notification` con `sessionId`, `message`, `type`, `at`.
 - **Chat**: se `sessionId` è quello della sessione aperta, mostra un riquadro sopra il compositore: "⚠️ Claude aspetta: <message>" e il pulsante "Mostra terminale" (che toglie il nascondi). Sparisce quando la trascrizione cambia di nuovo (`externalMessageUpdate`) o quando si mostra il terminale. Con il terminale visibile l'avviso compare lo stesso, più discreto.
 - Tipi: `permission_prompt` → "chiede un permesso"; `idle_prompt` → "aspetta una tua risposta"; altri → solo il testo.
+
+### 2b. Consenti / Nega dalla chat
+- Si usa l'hook `PermissionRequest` di Claude Code, non tasti simulati nel terminale: l'hook riceve `tool_name`, `tool_input`, `session_id` e può rispondere con `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"|"deny","message"?}}}` (https://code.claude.com/docs/en/hooks.md). Scatta solo quando Claude Code sta per chiedere un permesso, quindi in auto mode solo per i casi rari.
+- Lo stesso script dell'hook, chiamato per `PermissionRequest`, fa POST al server e aspetta la risposta (attesa lunga, timeout dell'hook 600 s).
+- Il server tiene la richiesta solo se un client ha aperta quella sessione in vista affiancata; altrimenti risponde subito "nessun gestore" e lo script esce con 0 senza output, così compare la richiesta normale della TUI. Stesso esito con server spento, token errato o errore.
+- La chat mostra: "🔐 Claude chiede di usare <tool>: <riassunto dell'input>" con **Consenti**, **Nega** e **Rispondi nel terminale**. Nega manda `message: "Negato dall'utente dalla chat"`. Rispondi nel terminale libera l'hook senza decisione e mostra il terminale. Un clic vale una volta; più client aperti: vince il primo, gli altri vedono l'esito.
+- Se l'hook scade o Claude Code lo interrompe (per esempio Esc), la richiesta nel server si chiude e il riquadro sparisce.
+- Prima versione: solo allow/deny, senza `updatedPermissions` ("consenti sempre").
+- Da verificare nel primo passo del piano: che con exit 0 senza output compaia la richiesta normale (la documentazione lo lascia intendere ma non lo dice per questo evento).
 
 ### 3. App desktop
 - L'app carica l'interfaccia dal server locale e accetta un server diverso con la variabile d'ambiente `ELECTRON_SERVER_ENTRY` (`electron/localServer.js`). Si compila il fork in `D:\\Claude\\claudecodeui` e si imposta per l'utente `ELECTRON_SERVER_ENTRY=D:\\Claude\\claudecodeui\\dist-server\\server\\index.js`. Per tornare al server ufficiale basta togliere la variabile.
