@@ -530,6 +530,9 @@ export const browserUseService = {
       env: {
         CLOUDCLI_BROWSER_USE_MCP_TOKEN: getOrCreateMcpToken(),
         CLOUDCLI_BROWSER_USE_API_URL: getMcpApiUrl(),
+        // Under CloudCLI Desktop, process.execPath is the Electron app: without this
+        // every agent that starts the MCP server opens (and closes) the desktop window.
+        ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
       },
     });
     return { name: MCP_SERVER_NAME, command, args, results };
