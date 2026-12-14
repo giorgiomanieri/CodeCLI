@@ -62,8 +62,6 @@ type UseChatRealtimeHandlersArgs = {
   onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome) => void;
   /** Split view: a Claude Code `Notification` hook alert for the viewed session (`terminal_attention`). */
   onTerminalAttention?: (attention: TerminalAttention) => void;
-  /** Split view: the tool the terminal runs, from its hooks' `status` frames ('' when none). */
-  onTerminalToolStatus?: (sessionId: string, text: string) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -101,7 +99,6 @@ export function useChatRealtimeHandlers({
   sessionStore,
   onSteerOutcome,
   onTerminalAttention,
-  onTerminalToolStatus,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -298,6 +295,8 @@ export function useChatRealtimeHandlers({
         // Sidebar/global events — owned by useProjectsState.
         case 'session_upserted':
         case 'loading_progress':
+        // Every session's activity, for the icons: owned by useSessionActivity.
+        case 'session_activity':
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
         case 'scheduled_messages_changed':
@@ -475,10 +474,8 @@ export function useChatRealtimeHandlers({
 
         case 'status': {
           if (isTerminalHookRequest({ context: msg.context })) {
-            // The terminal's tool, not a chat run: it never marks the session busy.
-            if (sid && sid === activeViewSessionId) {
-              onTerminalToolStatus?.(sid, typeof msg.text === 'string' ? msg.text : '');
-            }
+            // The terminal's tool, not a chat run: it never marks the session busy
+            // (the activity icon shows it, from `session_activity`).
           } else if (msg.text === 'token_budget' && msg.tokenBudget) {
             // The counter shows the viewed session's context; budgets from
             // other concurrently running sessions must not overwrite it.
@@ -545,6 +542,5 @@ export function useChatRealtimeHandlers({
     sessionStore,
     onSteerOutcome,
     onTerminalAttention,
-    onTerminalToolStatus,
   ]);
 }

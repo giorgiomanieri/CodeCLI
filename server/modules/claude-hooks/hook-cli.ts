@@ -40,6 +40,7 @@ export const TOOL_ACTIVITY_TIMEOUT_MS = 1000;
 
 /** Hooks that tell the chat which tool runs; they never print a decision. */
 export const TOOL_ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
+  'UserPromptSubmit',
   'PreToolUse',
   'PostToolUse',
   'PostToolUseFailure',

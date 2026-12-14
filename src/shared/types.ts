@@ -2086,3 +2086,16 @@ export type ChatNewSessionTerminal = {
   bridge: ShellInputBridge;
 };
 
+//----------------- AGENT ACTIVITY ------------
+
+/** What the agent of a session is doing right now; see `session_activity` on the server. */
+export type AgentActivity = 'idle' | 'thinking' | 'writing' | 'tool' | 'waiting';
+
+export type SessionActivityState = {
+  activity: AgentActivity;
+  toolName?: string;
+  /** When this state began, in ms since the epoch (server clock). */
+  since: number;
+};
+
+// ---------------------------

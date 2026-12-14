@@ -326,13 +326,18 @@
     "builtInModelsHidden": "Nascosti nei selettori di modello finché «Usa solo i miei modelli» è attivo.",
     "customModelsOnlyFailed": "Impossibile modificare questa impostazione."
   },
+  "agentActivity": {
+    "thinking": "Sta pensando",
+    "writing": "Sta scrivendo",
+    "tool": "Usa {{tool}}",
+    "toolUnknown": "Usa uno strumento",
+    "waiting": "Aspetta una tua risposta"
+  },
   "terminalHooks": {
     "attention": {
-      "permissionPrompt": "Claude chiede un permesso nel terminale",
-      "idlePrompt": "Claude aspetta una tua risposta",
-      "fallback": "Claude ti aspetta nel terminale"
+      "waitingForInput": "Il terminale aspetta un input"
     },
-    "showTerminal": "Mostra terminale",
+    "showTerminal": "Apri terminale",
     "dismiss": "Chiudi",
     "permissionTitle": "Claude chiede di usare {{tool}}",
     "allow": "Consenti",

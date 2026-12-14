@@ -539,13 +539,18 @@
     "bedrockRefreshFailed": "Unable to refresh the model list.",
     "bedrockModelsHint": "Listed from Amazon Bedrock and read-only"
   },
+  "agentActivity": {
+    "thinking": "Thinking",
+    "writing": "Writing",
+    "tool": "Using {{tool}}",
+    "toolUnknown": "Using a tool",
+    "waiting": "Waiting for your reply"
+  },
   "terminalHooks": {
     "attention": {
-      "permissionPrompt": "Claude is asking for a permission in the terminal",
-      "idlePrompt": "Claude is waiting for your reply",
-      "fallback": "Claude needs your attention in the terminal"
+      "waitingForInput": "The terminal is waiting for input"
     },
-    "showTerminal": "Show terminal",
+    "showTerminal": "Open terminal",
     "dismiss": "Dismiss",
     "permissionTitle": "Claude wants to use {{tool}}",
     "allow": "Allow",

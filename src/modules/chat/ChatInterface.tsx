@@ -30,7 +30,8 @@ import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState'
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
-import { useTerminalToolStatus } from '@/modules/chat/hooks/useTerminalToolStatus';
+import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
+import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import {
   useProcessingSessions,
   useSessionProtectionActions,
@@ -393,11 +394,8 @@ function ChatInterface({
     sessionId: selectedSession?.id || currentSessionId || null,
     externalMessageUpdate,
   });
-  // Split view: the tool the terminal runs, shown in the status line when no chat run is.
-  const { activity: terminalToolActivity, report: reportTerminalToolStatus } = useTerminalToolStatus({
-    sessionId: selectedSession?.id || currentSessionId || null,
-  });
-  const displayedActivity = sessionActivity ?? terminalToolActivity;
+  // What the agent does now (thinking, writing, a tool, waiting), from the hooks: an icon below the last message.
+  const agentActivity = useSessionActivity(selectedSession?.id || currentSessionId || undefined);
 
   useChatRealtimeHandlers({
     isActive,
@@ -421,7 +419,6 @@ function ChatInterface({
     sessionStore,
     onSteerOutcome: handleSteerOutcome,
     onTerminalAttention: reportTerminalAttention,
-    onTerminalToolStatus: reportTerminalToolStatus,
   });
 
   // Lets other modules (the quick settings Commands tab) hand text to the
@@ -621,7 +618,7 @@ function ChatInterface({
   // Mirrors ChatComposer's own visibility check so the message pane can
   // reserve enough bottom space to keep the floating status tab from
   // overlapping the last message.
-  const hasActivityIndicator = Boolean(displayedActivity && pendingPermissionRequests.length === 0);
+  const hasActivityIndicator = Boolean(sessionActivity && pendingPermissionRequests.length === 0);
 
   const selectedProviderLabel =
     provider === 'cursor'
@@ -731,7 +728,16 @@ function ChatInterface({
             </div>
           )}
 
-          {terminalAttention && (
+          {agentActivity.activity !== 'idle' && (
+            <div className="chat-content-width mx-auto px-2 pb-2 sm:px-4">
+              <AgentActivityIcon
+                activity={agentActivity.activity}
+                toolName={agentActivity.toolName}
+                since={agentActivity.since}
+              />
+            </div>
+          )}
+          {terminalAttention && pendingPermissionRequests.length === 0 && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}
@@ -778,7 +784,7 @@ function ChatInterface({
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
-          activity={displayedActivity}
+          activity={sessionActivity}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           canAbortSession={canAbortSession}

@@ -787,6 +787,8 @@ export function useProjectsState({
         && event.kind !== 'chat_subscribed'
         && event.kind !== 'loading_progress'
         && event.kind !== 'session_upserted'
+        // What the agent is doing is not new content in the session.
+        && event.kind !== 'session_activity'
         // A change to the session's scheduled messages is not new activity in it.
         && event.kind !== 'scheduled_messages_changed'
         && event.kind !== 'status'

@@ -54,7 +54,7 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
-import { claudeHooksRegistry, createClaudeHooksRouter, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
+import { claudeHooksRegistry, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, sessionsDb } from './modules/database/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
@@ -127,7 +127,10 @@ createWebSocketServer(server, {
             claudeTranscriptExists(providerSessionId, projectPath),
         // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
         onPtyExit: (sessionId) => {
-            if (sessionId) claudeHooksRegistry.endToolActivity(sessionId);
+            if (sessionId) {
+                claudeHooksRegistry.endToolActivity(sessionId);
+                sessionActivityTracker.sessionEnded(sessionId);
+            }
         },
     },
     getPluginPort,
@@ -210,6 +213,9 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 
 // Browser MCP bridge API (local token protected)
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
+
+// What each session's agent is doing, for the sidebar and chat (protected). Before the hook bridge, which owns the rest of the path.
+app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivityRouter());
 
 // Claude Code hook bridge (loopback + local token protected)
 app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({

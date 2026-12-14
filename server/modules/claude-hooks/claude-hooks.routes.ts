@@ -2,6 +2,7 @@ import express from 'express';
 
 import { secretsMatch } from '@/shared/utils.js';
 
+import { sessionActivityTracker, type ActivityTracker } from './claude-hooks.activity.js';
 import { permissionRequestEvent, type ClaudeHooksRegistry } from './claude-hooks.registry.js';
 
 export type ClaudeHooksRouterDependencies = {
@@ -9,7 +10,18 @@ export type ClaudeHooksRouterDependencies = {
   registry: ClaudeHooksRegistry;
   /** Maps the session id Claude Code puts in hook input to the app's session id, or null when unknown. */
   resolveAppSessionId: (claudeSessionId: string) => string | null;
+  /** What each session's agent is doing; the server's own tracker unless a test brings one. */
+  activity?: ActivityTracker;
 };
+
+/** `GET /api/claude-hooks/activity`: every session that is not idle, for a client that just connected. Mounted behind the user's login. */
+export function createClaudeHooksActivityRouter(activity: ActivityTracker = sessionActivityTracker) {
+  const router = express.Router();
+  router.get('/', (_req, res) => {
+    res.json(activity.snapshot());
+  });
+  return router;
+}
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -27,6 +39,7 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
  */
 export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   const router = express.Router();
+  const activity = deps.activity ?? sessionActivityTracker;
 
   router.use((req, res, next) => {
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
@@ -44,6 +57,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   router.post('/notification', (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const sessionId = deps.resolveAppSessionId(str(body.session_id));
+    if (sessionId) activity.notified(sessionId);
     if (sessionId && deps.registry.hasWatcher(sessionId)) {
       deps.registry.sendToWatchers(sessionId, {
         kind: 'terminal_attention',
@@ -66,19 +80,33 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     if (!sessionId) return;
     const event = str(body.hook_event_name);
     const toolUseId = str(body.tool_use_id);
-    if (event === 'PreToolUse') {
-      if (toolUseId) deps.registry.toolStarted(sessionId, toolUseId, str(body.tool_name) || 'Tool');
+    if (event === 'UserPromptSubmit') {
+      activity.prompt(sessionId);
+    } else if (event === 'PreToolUse') {
+      if (toolUseId) {
+        deps.registry.toolStarted(sessionId, toolUseId, str(body.tool_name) || 'Tool');
+        activity.toolStarted(sessionId, toolUseId, str(body.tool_name) || 'Tool');
+      }
     } else if (event === 'PostToolUse' || event === 'PostToolUseFailure') {
-      if (toolUseId) deps.registry.toolFinished(sessionId, toolUseId);
-    } else if (event === 'Stop' || event === 'StopFailure' || event === 'SessionEnd') {
+      if (toolUseId) {
+        deps.registry.toolFinished(sessionId, toolUseId);
+        activity.toolFinished(sessionId, toolUseId);
+      }
+    } else if (event === 'Stop' || event === 'StopFailure') {
       deps.registry.endToolActivity(sessionId);
+      activity.stopped(sessionId);
+    } else if (event === 'SessionEnd') {
+      deps.registry.endToolActivity(sessionId);
+      activity.sessionEnded(sessionId);
     }
   });
 
   router.post('/permission-request', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const sessionId = deps.resolveAppSessionId(str(body.session_id));
+    if (sessionId) activity.permissionOpened(sessionId);
     if (!sessionId || !deps.registry.hasWatcher(sessionId)) {
+      // The prompt stays in the terminal: the agent keeps waiting until the next tool, stop or prompt.
       res.json({ decision: null });
       return;
     }
@@ -90,6 +118,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     res.on('close', () => {
       if (!res.writableEnded && deps.registry.isHookRequest(requestId)) {
         deps.registry.cancelPermission(requestId);
+        activity.permissionClosed(sessionId);
         deps.registry.sendToWatchers(sessionId, { kind: 'permission_cancelled', sessionId, requestId });
       }
     });
@@ -97,6 +126,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     deps.registry.sendToWatchers(sessionId, permissionRequestEvent(requestId, { sessionId, toolName, input: body.tool_input }));
 
     const result = await decision;
+    if (result) activity.permissionClosed(sessionId);
     if (!res.writableEnded && !res.destroyed) res.json({ decision: result });
   });
 

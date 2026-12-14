@@ -5,24 +5,19 @@ import type { TerminalAttention } from '@/modules/chat/hooks/useTerminalAttentio
 
 type TerminalAttentionNoticeProps = {
   attention: TerminalAttention;
-  /** Brings the hidden terminal back; absent outside split view. */
+  /** Opens the terminal panel; absent when there is no terminal to open. */
   onShowShell?: () => void;
   onDismiss: () => void;
 };
 
 /**
- * Rendered by ChatInterface above the composer in split view when Claude Code
- * in the (possibly hidden) terminal waits for the person: a permission prompt,
- * an idle prompt, or any other `Notification` hook message.
+ * Rendered by ChatInterface above the composer when Claude Code in the
+ * terminal waits for the person and no permission card is pending in the chat
+ * (the prompt stays in the terminal): "Il terminale aspetta un input" and a
+ * button that opens the terminal panel.
  */
-export default function TerminalAttentionNotice({ attention, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
+export default function TerminalAttentionNotice({ onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
   const { t } = useTranslation('chat');
-
-  const text = attention.notificationType === 'permission_prompt'
-    ? t('terminalHooks.attention.permissionPrompt')
-    : attention.notificationType === 'idle_prompt'
-      ? t('terminalHooks.attention.idlePrompt')
-      : attention.message || t('terminalHooks.attention.fallback');
 
   return (
     <div
@@ -30,7 +25,7 @@ export default function TerminalAttentionNotice({ attention, onShowShell, onDism
       className="mb-3 flex items-center gap-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
     >
       <BellRingIcon className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{text}</span>
+      <span className="min-w-0 flex-1">{t('terminalHooks.attention.waitingForInput')}</span>
       <button
         type="button"
         onClick={() => {

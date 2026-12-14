@@ -13,6 +13,7 @@ export const HOOK_MARKER = 'cloudcli-claude-hook';
 const HOOK_EVENTS: ReadonlyArray<{ event: string; timeout: number; async?: true }> = [
   { event: 'Notification', timeout: 10 },
   { event: 'PermissionRequest', timeout: 600 },
+  { event: 'UserPromptSubmit', timeout: 5, async: true },
   { event: 'PreToolUse', timeout: 5, async: true },
   { event: 'PostToolUse', timeout: 5, async: true },
   { event: 'PostToolUseFailure', timeout: 5, async: true },

@@ -177,3 +177,21 @@ test('claude-hooks installer: upgrade never installs where the user has no Cloud
     assert.equal(await upgradeInstalledHooks(settingsPath), false);
   });
 });
+
+test('installerAddsUserPromptSubmit: install registers it, and an older install is upgraded to get it', async () => {
+  await withTemp(async (settingsPath) => {
+    await installHooks(settingsPath);
+    const json = await readJson(settingsPath);
+    const entry = json.hooks.UserPromptSubmit[0];
+    assert.equal(entry.hooks[0].async, true);
+    assert.ok(entry.hooks[0].command.includes(MARKER));
+
+    // An install from before the event existed: the others are there, this one is not.
+    delete json.hooks.UserPromptSubmit;
+    await writeFile(settingsPath, JSON.stringify(json, null, 2));
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: false });
+    assert.equal(await upgradeInstalledHooks(settingsPath), true);
+    assert.equal((await readJson(settingsPath)).hooks.UserPromptSubmit.length, 1);
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: true });
+  });
+});

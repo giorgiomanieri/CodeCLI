@@ -170,7 +170,7 @@ test('the attention notice keeps only the open session and clears on a new exter
   assert.equal(view.result.current.attention, null);
 });
 
-test('the notice text follows the notification type and "Show terminal" shows it and dismisses', () => {
+test('the notice says the terminal waits, whatever the notification type, and "Open terminal" opens it and dismisses', () => {
   const onShowShell = vi.fn();
   const onDismiss = vi.fn();
   const { rerender } = render(
@@ -180,7 +180,7 @@ test('the notice text follows the notification type and "Show terminal" shows it
       onDismiss={onDismiss}
     />,
   );
-  screen.getByText('Claude is asking for a permission in the terminal');
+  screen.getByText('The terminal is waiting for input');
 
   rerender(
     <TerminalAttentionNotice
@@ -189,7 +189,7 @@ test('the notice text follows the notification type and "Show terminal" shows it
       onDismiss={onDismiss}
     />,
   );
-  screen.getByText('Claude is waiting for your reply');
+  screen.getByText('The terminal is waiting for input');
 
   rerender(
     <TerminalAttentionNotice
@@ -198,9 +198,9 @@ test('the notice text follows the notification type and "Show terminal" shows it
       onDismiss={onDismiss}
     />,
   );
-  screen.getByText('Signed in');
+  screen.getByText('The terminal is waiting for input');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Show terminal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open terminal' }));
   assert.equal(onShowShell.mock.calls.length, 1);
   assert.equal(onDismiss.mock.calls.length, 1);
 });
@@ -213,8 +213,8 @@ test('the Italian notice texts', async () => {
       onDismiss={() => {}}
     />,
   );
-  screen.getByText('Claude chiede un permesso nel terminale');
-  screen.getByRole('button', { name: 'Mostra terminale' });
+  screen.getByText('Il terminale aspetta un input');
+  screen.getByRole('button', { name: 'Apri terminale' });
 });
 
 const renderBanner = (request: PendingPermissionRequest) => {

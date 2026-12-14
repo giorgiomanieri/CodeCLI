@@ -4,6 +4,8 @@ import { promises as fsPromises } from 'node:fs';
 
 import chokidar, { type FSWatcher } from 'chokidar';
 
+import { sessionActivityTracker } from '@/modules/claude-hooks/index.js';
+import { sessionsDb } from '@/modules/database/index.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
 import { broadcastSessionUpsertedBatch } from '@/modules/websocket/index.js';
 import type { LLMProvider } from '@/shared/types.js';
@@ -220,6 +222,12 @@ async function onUpdate(
       sessionId: result.sessionId,
     });
     queuePendingWatcherUpdate(eventType, provider, result.sessionId);
+    // A transcript write is what "writing" shows; the tracker ignores it unless a turn is open.
+    if (provider === 'claude' && result.sessionId) {
+      sessionActivityTracker.transcriptWritten(
+        sessionsDb.getSessionByProviderSessionId(result.sessionId)?.session_id ?? result.sessionId,
+      );
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Session watcher sync failed for provider "${provider}"`, {
