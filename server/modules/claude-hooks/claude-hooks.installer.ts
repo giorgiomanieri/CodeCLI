@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -22,8 +23,40 @@ export function resolveHookCliPath(): string {
   return path.join(appRoot, 'dist-server', 'server', 'modules', 'claude-hooks', 'hook-cli.js');
 }
 
+export type HookRuntime = { execPath: string; isElectron: boolean; nodeOnPath: string | null };
+
+/**
+ * The command Claude Code runs. Under the desktop app the server's executable is
+ * the Electron app itself, which would open a window instead of running the
+ * script: use the node on PATH, or failing that run the app as Node.
+ */
+export function buildHookCommand(runtime: HookRuntime, hookCliPath: string): string {
+  if (!runtime.isElectron) {
+    return `"${runtime.execPath}" "${hookCliPath}" ${HOOK_MARKER}`;
+  }
+  if (runtime.nodeOnPath) {
+    return `"${runtime.nodeOnPath}" "${hookCliPath}" ${HOOK_MARKER}`;
+  }
+  return `ELECTRON_RUN_AS_NODE=1 "${runtime.execPath}" "${hookCliPath}" ${HOOK_MARKER}`;
+}
+
+function findNodeOnPath(): string | null {
+  const names = process.platform === 'win32' ? ['node.exe'] : ['node'];
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    for (const name of names) {
+      const candidate = path.join(dir, name);
+      if (dir && existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
 function buildCommand(hookCliPath: string): string {
-  return `"${process.execPath}" "${hookCliPath}" ${HOOK_MARKER}`;
+  const isElectron = Boolean(process.versions.electron);
+  return buildHookCommand(
+    { execPath: process.execPath, isElectron, nodeOnPath: isElectron ? findNodeOnPath() : null },
+    hookCliPath,
+  );
 }
 
 function isOurEntry(entry: unknown): boolean {
