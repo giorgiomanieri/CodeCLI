@@ -367,6 +367,9 @@ export type SideQuestion = {
   id: string;
   sessionId: string;        // app session id
   question: string;
+  // The thread this question belongs to: the id of the thread's first
+  // question, so a question that starts a thread has `threadId === id`.
+  threadId: string;
   answer: string;           // '' until text arrives; partial while running
   status: SideQuestionStatus;
   error: string | null;
@@ -389,6 +392,7 @@ export type SideQuestionEvent = {
   kind: 'side_question';
   sessionId: string;            // app session id
   sideQuestionId: string;
+  threadId?: string;            // the question's thread, whenever it is known
   phase: 'started' | 'delta' | 'done' | 'error' | 'dismissed';
   text?: string;                // delta only: the next piece of the answer
   error?: string;               // error only
@@ -410,7 +414,13 @@ export type SideQuestionRequest = {
   question: string;
   model: string | null;     // what the client asked for
   signal: AbortSignal;
+  // The finished turns of the question's thread before this one, oldest
+  // first; absent or empty for a question that starts a thread.
+  threadHistory?: SideQuestionThreadTurn[];
 };
+
+/** One finished question and its answer, as a thread's history carries it. */
+export type SideQuestionThreadTurn = { question: string; answer: string };
 
 /**
  * Output callback for receiving streamed text of a side question answer.
@@ -457,6 +467,7 @@ export type InMemorySideQuestionsStore = {
   create(input: {
     id: string;
     sessionId: string;
+    threadId: string;
     question: string;
     model: string | null;
   }): SideQuestion;

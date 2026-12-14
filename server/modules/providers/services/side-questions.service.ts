@@ -6,6 +6,7 @@ import type {
   SideQuestion,
   SideQuestionEvent,
   SideQuestionRuntime,
+  SideQuestionThreadTurn,
 } from '@/shared/types.js';
 import { createInMemorySideQuestionsStore } from './side-questions.store.js';
 
@@ -24,6 +25,9 @@ type AskInput = {
   sideQuestionId: string;
   question: string;
   model: string | null;
+  // The thread to continue; absent (or null) starts a new thread named
+  // after `sideQuestionId`.
+  threadId?: string | null;
 };
 
 /**
@@ -96,11 +100,17 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
     return count;
   }
 
-  function notifyDismissed(sessionId: string, id: string, notify: (event: SideQuestionEvent) => void): void {
+  function notifyDismissed(
+    sessionId: string,
+    id: string,
+    threadId: string,
+    notify: (event: SideQuestionEvent) => void,
+  ): void {
     notify({
       kind: 'side_question',
       sessionId,
       sideQuestionId: id,
+      threadId,
       phase: 'dismissed',
       timestamp: new Date().toISOString(),
     });
@@ -133,7 +143,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
     controllers.get(id)?.controller.abort();
     const deleted = store.delete(sessionId, id);
     if (deleted) {
-      notifyDismissed(sessionId, id, notify);
+      notifyDismissed(sessionId, id, existing.threadId, notify);
     }
     return deleted;
   }
@@ -171,9 +181,14 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
     // more than the cap for this session.
     makeRoom(input.sessionId, notify);
 
+    const threadId = input.threadId || input.sideQuestionId;
+    // Read before the new question exists, so it never sees itself.
+    const threadHistory = threadTurns(input.sessionId, threadId);
+
     const sideQuestion = store.create({
       id: input.sideQuestionId,
       sessionId: input.sessionId,
+      threadId,
       question: input.question,
       model: input.model,
     });
@@ -182,6 +197,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
       kind: 'side_question',
       sessionId: input.sessionId,
       sideQuestionId: input.sideQuestionId,
+      threadId,
       phase: 'started',
       sideQuestion,
       timestamp: new Date().toISOString(),
@@ -220,6 +236,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
               question: input.question,
               model: input.model,
               signal: controller.signal,
+              threadHistory,
             },
             {
               delta: (text: string) => {
@@ -234,6 +251,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
                   kind: 'side_question',
                   sessionId: input.sessionId,
                   sideQuestionId: input.sideQuestionId,
+                  threadId,
                   phase: 'delta',
                   text,
                   timestamp: new Date().toISOString(),
@@ -268,6 +286,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
         kind: 'side_question',
         sessionId: input.sessionId,
         sideQuestionId: input.sideQuestionId,
+        threadId,
         phase: outcome.status === 'done' ? 'done' : 'error',
         error: outcome.status === 'error' ? outcome.error : undefined,
         sideQuestion: finished,
@@ -276,6 +295,28 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
     } finally {
       controllers.delete(input.sideQuestionId);
     }
+  }
+
+  /**
+   * The finished turns of one thread of one session, oldest first: what a
+   * new question of that thread is asked on top of. A turn that failed has
+   * no answer to carry, and one still running has none yet, so only `done`
+   * turns count.
+   */
+  function threadTurns(sessionId: string, threadId: string): SideQuestionThreadTurn[] {
+    return store
+      .listForSession(sessionId)
+      .filter((item) => item.threadId === threadId && item.status === 'done')
+      .map((item) => ({ question: item.question, answer: item.answer }));
+  }
+
+  /**
+   * Whether the session still holds any question of this thread. A thread
+   * is only in memory, so after a server restart (or once every question of
+   * it was dismissed) it is gone and cannot be continued.
+   */
+  function hasThread(sessionId: string, threadId: string): boolean {
+    return store.listForSession(sessionId).some((item) => item.threadId === threadId);
   }
 
   /** The session's whole side-question list, oldest first, for the history route. */
@@ -288,7 +329,7 @@ export function createSideQuestionsService(dependencies: SideQuestionsServiceDep
     return store.getById(id);
   }
 
-  return { ask, listForSession, dismiss, getById, countRunning };
+  return { ask, listForSession, dismiss, getById, countRunning, hasThread };
 }
 
 /** Default instance, consumed through `@/modules/providers/index.js`. */

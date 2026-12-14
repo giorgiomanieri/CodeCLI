@@ -9,6 +9,7 @@ import type {
   SideQuestionOutcome,
   SideQuestionRequest,
   SideQuestionSink,
+  SideQuestionThreadTurn,
 } from '@/shared/types.js';
 
 /**
@@ -56,8 +57,20 @@ function buildLiveTasksNote(liveTasks: BackgroundTaskSummary[], now: () => numbe
   ].join('\n');
 }
 
-function buildForkPromptText(question: string, liveTasks: BackgroundTaskSummary[], now: () => number): string {
-  return `${buildLiveTasksNote(liveTasks, now)}\n\n${question}`;
+/**
+ * The fork's whole user prompt: the live-tasks note, then the earlier turns
+ * of the question's thread (if any) as "Domanda: …\nRisposta: …", then the
+ * new question. The fork is a fresh copy of the main session every time, so
+ * the thread's context has to travel in the prompt itself.
+ */
+function buildForkPromptText(
+  question: string,
+  liveTasks: BackgroundTaskSummary[],
+  now: () => number,
+  threadHistory: SideQuestionThreadTurn[] = [],
+): string {
+  const turns = threadHistory.map((turn) => `Domanda: ${turn.question}\nRisposta: ${turn.answer}`);
+  return [buildLiveTasksNote(liveTasks, now), ...turns, question].join('\n\n');
 }
 
 type ForkExtraOptions = {
@@ -216,7 +229,7 @@ export async function askClaudeSideQuestion(
   const createQueryFn = deps.createQuery
     ?? (query as unknown as NonNullable<ProviderRuntimeContext['createQuery']>);
   const now = deps.now ?? Date.now;
-  const promptText = buildForkPromptText(request.question, deps.liveTasks, now);
+  const promptText = buildForkPromptText(request.question, deps.liveTasks, now, request.threadHistory);
 
   return runSideQuestionQuery(request, sink, promptText, {
     resume: request.providerSessionId ?? undefined,

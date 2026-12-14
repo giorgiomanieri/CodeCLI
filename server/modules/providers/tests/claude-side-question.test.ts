@@ -468,3 +468,41 @@ test('a createQuery that throws resolves to an error outcome instead of rejectin
   });
   assert.equal(settled.status, 'error');
 });
+
+
+test('a question of an existing thread sends the earlier turns, then the new question, on the same fork', { timeout: 5000 }, async () => {
+  const { script, outcome } = startFork({
+    request: {
+      question: 'and the third?',
+      threadHistory: [
+        { question: 'first?', answer: 'first answer' },
+        { question: 'second?', answer: 'second answer' },
+      ],
+    },
+  });
+  await waitFor(() => script.promptMessages.length === 1);
+  const text = promptText(script.promptMessages[0]);
+
+  const turns = 'Domanda: first?\nRisposta: first answer\n\nDomanda: second?\nRisposta: second answer';
+  assert.ok(text.includes(turns), 'every earlier turn is in the prompt, oldest first');
+  assert.ok(text.endsWith(`${turns}\n\nand the third?`), 'the new question follows the earlier turns');
+  assert.match(text.slice(0, text.indexOf('Domanda:')), /no background tasks are running/i, 'the live-tasks note stays on top');
+  const { options } = script.calls[0]!;
+  assert.equal(options.resume, PROVIDER_SESSION_ID);
+  assert.equal(options.forkSession, true);
+
+  script.emit(assistantText('ok'));
+  script.emit(result('success', 'ok'));
+  await outcome;
+});
+
+test('a question with no thread history is sent as before, with no turn labels', { timeout: 5000 }, async () => {
+  const { script, outcome } = startFork({ request: { threadHistory: [] } });
+  await waitFor(() => script.promptMessages.length === 1);
+  const text = promptText(script.promptMessages[0]);
+  assert.ok(text.endsWith(`\n\n${QUESTION}`));
+  assert.equal(text.includes('Domanda:'), false);
+  script.emit(assistantText('ok'));
+  script.emit(result('success', 'ok'));
+  await outcome;
+});

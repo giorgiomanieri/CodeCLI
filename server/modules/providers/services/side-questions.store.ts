@@ -12,11 +12,12 @@ export function createInMemorySideQuestionsStore(): InMemorySideQuestionsStore {
   const questions = new Map<string, SideQuestion>();
 
   return {
-    create({ id, sessionId, question, model }) {
+    create({ id, sessionId, threadId, question, model }) {
       const now = new Date().toISOString();
       const sideQuestion: SideQuestion = {
         id,
         sessionId,
+        threadId,
         question,
         answer: '',
         status: 'running',

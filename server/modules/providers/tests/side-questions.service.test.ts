@@ -113,7 +113,7 @@ function askInput(
 /** Asks one question and answers it at once, so it ends up `done`. */
 async function askAndFinish(
   service: ReturnType<typeof createSideQuestionsService>,
-  input: ReturnType<typeof askInput>,
+  input: ReturnType<typeof askInput> & { threadId?: string },
   answer = 'answered',
 ): Promise<void> {
   const runtime: SideQuestionRuntime = {
@@ -210,6 +210,7 @@ test('ask notifies started, each delta, then done with the whole side question, 
     assert.deepEqual(done.sideQuestion, {
       id: 'sq-1',
       sessionId: SESSION_ID,
+      threadId: 'sq-1',
       question: 'what does this file do?',
       answer: 'Hello',
       status: 'done',
@@ -263,7 +264,7 @@ test('listForSession returns the camelCase shape, oldest first, and only that se
     const list = service.listForSession(SESSION_ID);
     assert.deepEqual(list.map((item) => item.id), ['sq-a', 'sq-b']);
     assert.deepEqual(Object.keys(list[1]).sort(), [
-      'answer', 'createdAt', 'error', 'finishedAt', 'id', 'model', 'question', 'sessionId', 'status',
+      'answer', 'createdAt', 'error', 'finishedAt', 'id', 'model', 'question', 'sessionId', 'status', 'threadId',
     ]);
     assert.equal(list[0].sessionId, SESSION_ID);
     assert.equal(list[0].status, 'running');
@@ -507,5 +508,50 @@ test('countRunning counts only the controllers still in flight for that session'
     service.dismiss(SESSION_ID, 'sq-2', () => {});
     await second;
     assert.equal(service.countRunning(SESSION_ID), 0);
+  });
+});
+
+
+test('a question without a threadId starts its own thread, and its events carry the threadId', { timeout: 5000 }, async () => {
+  await withoutDatabase(async () => {
+    const service = createSideQuestionsService();
+    const events: SideQuestionEvent[] = [];
+    await service.ask(askInput({ sideQuestionId: 'sq-thread-1' }), {
+      askSideQuestion: async (_provider, _request, sink) => {
+        sink.delta('ok');
+        return { status: 'done', answer: 'ok' };
+      },
+    }, (event) => { events.push(event); });
+
+    assert.equal(service.getById('sq-thread-1')?.threadId, 'sq-thread-1');
+    assert.deepEqual(events.map((event) => event.phase), ['started', 'delta', 'done']);
+    assert.ok(events.every((event) => event.threadId === 'sq-thread-1'), 'every event names the thread');
+    assert.equal(service.hasThread(SESSION_ID, 'sq-thread-1'), true);
+    assert.equal(service.hasThread(OTHER_SESSION_ID, 'sq-thread-1'), false, 'a thread belongs to its own session');
+    assert.equal(service.hasThread(SESSION_ID, 'sq-unknown'), false);
+  });
+});
+
+test('a question of an existing thread hands the runtime the thread\'s finished turns, oldest first', { timeout: 5000 }, async () => {
+  await withoutDatabase(async () => {
+    const service = createSideQuestionsService();
+    await askAndFinish(service, askInput({ sideQuestionId: 'sq-a', question: 'first?' }), 'first answer');
+    await askAndFinish(service, { ...askInput({ sideQuestionId: 'sq-b', question: 'second?' }), threadId: 'sq-a' }, 'second answer');
+    // Another thread of the same session stays out of this thread's history.
+    await askAndFinish(service, askInput({ sideQuestionId: 'sq-other', question: 'unrelated?' }), 'unrelated answer');
+
+    const { runtime, nextCall } = createManualRuntime();
+    const asked = service.ask({ ...askInput({ sideQuestionId: 'sq-c', question: 'third?' }), threadId: 'sq-a' }, runtime, () => {});
+    const call = await nextCall();
+
+    assert.equal(call.request.question, 'third?');
+    assert.deepEqual(call.request.threadHistory, [
+      { question: 'first?', answer: 'first answer' },
+      { question: 'second?', answer: 'second answer' },
+    ]);
+    assert.equal(service.getById('sq-b')?.threadId, 'sq-a');
+    assert.equal(service.getById('sq-c')?.threadId, 'sq-a');
+    call.resolve({ status: 'done', answer: 'third answer' });
+    await asked;
   });
 });

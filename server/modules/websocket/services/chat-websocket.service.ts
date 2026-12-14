@@ -341,11 +341,13 @@ function sendSideQuestionError(
   sideQuestionId: string,
   error: string,
   sideQuestion?: SideQuestion,
+  threadId?: string,
 ): void {
   const event: SideQuestionEvent = {
     kind: 'side_question',
     sessionId,
     sideQuestionId,
+    threadId: threadId ?? sideQuestion?.threadId,
     phase: 'error',
     error,
     sideQuestion,
@@ -442,6 +444,16 @@ function handleChatSideQuestion(
   // one that never will. A slot frees as soon as `ask` settles or `dismiss`
   // removes a running question (both delete from the service's `controllers`
   // that `countRunning` reads).
+  // A question that continues a thread is asked on top of that thread's
+  // earlier turns, which live only in server memory: after a restart (or once
+  // the thread was closed) they are gone, and asking without them would
+  // answer out of context, so the question is refused instead.
+  const threadId = typeof data.threadId === 'string' && data.threadId.trim() ? data.threadId.trim() : null;
+  if (threadId && threadId !== sideQuestionId && !sideQuestionsService.hasThread(sessionId, threadId)) {
+    sendSideQuestionError(ws, sessionId, sideQuestionId, 'Il filo non è più disponibile', undefined, threadId);
+    return;
+  }
+
   if (sideQuestionsService.countRunning(sessionId) >= MAX_CONCURRENT_SIDE_QUESTIONS_PER_SESSION) {
     sendSideQuestionError(
       ws,
@@ -472,6 +484,7 @@ function handleChatSideQuestion(
         sideQuestionId,
         question,
         model,
+        threadId,
       },
       dependencies.runtime,
     )
@@ -839,7 +852,7 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
  *
  * Inbound protocol (client to server):
  * - `chat.send`                { sessionId, content, options? }
- * - `chat.side_question`       { sessionId, sideQuestionId, question, options?: { model? } }
+ * - `chat.side_question`       { sessionId, sideQuestionId, question, threadId?, options?: { model? } }
  * - `chat.steer`               { sessionId, messageId, content, options? }
  * - `chat.abort`               { sessionId }
  * - `chat.stop-task`           { sessionId, taskId }

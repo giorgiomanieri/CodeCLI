@@ -496,3 +496,57 @@ test('codex and opencode sessions\' side questions reach the runtime with their 
     assert.equal(sideQuestionsService.getById('sq-opencode')?.sessionId, OPENCODE_SESSION_ID);
   });
 });
+
+
+test('a question without a threadId starts a thread named after its own id', { timeout: 5000 }, async () => {
+  await withGateway(async ({ asker, asks }) => {
+    sendSideQuestion(asker, { sideQuestionId: 'sq-1', question: 'what is this?' });
+    await settle();
+    assert.equal(asks.length, 1);
+    const started = sideQuestionFrames(asker, 'sq-1')[0];
+    assert.equal(started?.phase, 'started');
+    assert.equal(started?.threadId, 'sq-1');
+    assert.equal((started?.sideQuestion as Record<string, unknown>).threadId, 'sq-1');
+  });
+});
+
+test('a question of a thread with two finished turns reaches the runtime with both turns', { timeout: 5000 }, async () => {
+  await withGateway(async ({ asker, asks }) => {
+    sendSideQuestion(asker, { sideQuestionId: 'sq-1', question: 'first?' });
+    await settle();
+    asks[0].resolve({ status: 'done', answer: 'first answer' });
+    await settle();
+    sendSideQuestion(asker, { sideQuestionId: 'sq-2', question: 'second?', threadId: 'sq-1' });
+    await settle();
+    asks[1].resolve({ status: 'done', answer: 'second answer' });
+    await settle();
+
+    sendSideQuestion(asker, { sideQuestionId: 'sq-3', question: 'third?', threadId: 'sq-1' });
+    await settle();
+
+    assert.equal(asks.length, 3);
+    assert.equal(asks[2].request.question, 'third?');
+    assert.deepEqual(asks[2].request.threadHistory, [
+      { question: 'first?', answer: 'first answer' },
+      { question: 'second?', answer: 'second answer' },
+    ]);
+    assert.equal(sideQuestionFrames(asker, 'sq-3')[0]?.threadId, 'sq-1');
+  });
+});
+
+test('a question of an unknown thread is refused with a clear error and asks nothing', { timeout: 5000 }, async () => {
+  await withGateway(async ({ asker, watcher, asks }) => {
+    // The shape of a thread continued after a server restart: its history is gone.
+    sendSideQuestion(asker, { sideQuestionId: 'sq-9', question: 'and then?', threadId: 'sq-gone' });
+    await settle();
+
+    assert.equal(asks.length, 0, 'no question is sent without its context');
+    const frames = sideQuestionFrames(asker, 'sq-9');
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0].phase, 'error');
+    assert.equal(frames[0].error, 'Il filo non è più disponibile');
+    assert.equal(frames[0].threadId, 'sq-gone');
+    assert.equal(sideQuestionsService.getById('sq-9'), null, 'nothing is stored');
+    assert.equal(sideQuestionFrames(watcher).length, 0, 'the refusal reaches the asker only');
+  });
+});
