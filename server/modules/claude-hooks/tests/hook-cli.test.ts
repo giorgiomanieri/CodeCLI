@@ -42,6 +42,14 @@ test('hook-cli: PermissionRequest deny prints the deny decision with its message
   assert.equal(out, DENY);
 });
 
+test('hook-cli: inside a CloudCLI SDK run it prints nothing and calls no one', async () => {
+  for (const input of [permission, notification]) {
+    const calls: any[] = [];
+    assert.equal(await runHook(input, deps({ decision: { behavior: 'allow' } }, calls), { CLOUDCLI_SDK_RUN: '1' }), '');
+    assert.equal(calls.length, 0);
+  }
+});
+
 test('hook-cli: no decision, no server, network error, bad stdin or other events print nothing', async () => {
   assert.equal(await runHook(permission, deps({ decision: null })), '');
   assert.equal(await runHook(permission, deps(new Error('ECONNREFUSED'))), '');

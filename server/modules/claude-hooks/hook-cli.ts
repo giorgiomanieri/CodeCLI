@@ -14,6 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { CLOUDCLI_SDK_RUN_ENV } from '@/shared/claude-cli-path.js';
+
 export type HookCliDependencies = {
   readDescriptor(): Promise<{ port: number; token: string } | null>;
   post(url: string, body: unknown, token: string, timeoutMs: number): Promise<unknown>;
@@ -36,8 +38,17 @@ function decisionOutput(answer: unknown): string {
   return '';
 }
 
-/** Returns what to print on stdout ('' for nothing). Never throws. */
-export async function runHook(stdinText: string, deps: HookCliDependencies): Promise<string> {
+/**
+ * Returns what to print on stdout ('' for nothing). Never throws. Inside an
+ * SDK run CloudCLI started itself (`CLOUDCLI_SDK_RUN` set) it stands aside at
+ * once: that run's own canUseTool answers.
+ */
+export async function runHook(
+  stdinText: string,
+  deps: HookCliDependencies,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string> {
+  if (env[CLOUDCLI_SDK_RUN_ENV]) return '';
   try {
     const input = JSON.parse(stdinText) as Record<string, unknown>;
     const event = input?.hook_event_name;

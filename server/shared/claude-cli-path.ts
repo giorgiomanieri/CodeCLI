@@ -155,3 +155,16 @@ export function resolveClaudeCodeExecutablePath(
 
   return resolveWindowsClaudeExecutablePath(normalizedPath, configuredExplicitly, deps);
 }
+
+/**
+ * Set in the env of every Claude Code process CloudCLI starts through the SDK
+ * (chat runs, side questions). The user's global hooks load there too, and the
+ * CloudCLI hook (hook-cli.ts) must stand aside so the run's own canUseTool
+ * answers its permission requests.
+ */
+export const CLOUDCLI_SDK_RUN_ENV = 'CLOUDCLI_SDK_RUN';
+
+/** `env` with the CloudCLI SDK-run marker set; a host value cannot clear it. */
+export function withCloudcliSdkRunMarker(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, [CLOUDCLI_SDK_RUN_ENV]: '1' };
+}
