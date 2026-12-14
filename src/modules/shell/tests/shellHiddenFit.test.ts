@@ -7,6 +7,7 @@ import type { Terminal } from '@xterm/xterm';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { useShellTerminal } from '@/modules/shell/hooks/useShellTerminal';
+import { AppearanceProvider } from '@/shared/context/AppearanceContext';
 import { ThemeProvider } from '@/shared/context/ThemeContext';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import type { Project } from '@/shared/types';
@@ -78,7 +79,7 @@ const project = {
 } as Project;
 
 const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(ThemeProvider, null, children);
+  React.createElement(ThemeProvider, null, React.createElement(AppearanceProvider, null, children));
 
 function mount(initial: { visible: boolean; width: number; height: number }) {
   const container = document.createElement('div');

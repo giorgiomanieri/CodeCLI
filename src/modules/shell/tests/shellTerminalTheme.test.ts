@@ -10,6 +10,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { useShellConnection } from '@/modules/shell/hooks/useShellConnection';
 import { useShellRuntime } from '@/modules/shell/hooks/useShellRuntime';
 import { useShellTerminal } from '@/modules/shell/hooks/useShellTerminal';
+import { AppearanceProvider } from '@/shared/context/AppearanceContext';
 import { ThemeProvider, useTheme } from '@/shared/context/ThemeContext';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import type { Project, ProjectSession } from '@/shared/types';
@@ -126,7 +127,7 @@ const project = {
 const ref = <T,>(value: T): MutableRefObject<T> => ({ current: value });
 
 const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(ThemeProvider, null, children);
+  React.createElement(ThemeProvider, null, React.createElement(AppearanceProvider, null, children));
 
 /** Mounts the terminal hook inside the real ThemeProvider; `result.current` is the theme context. */
 function renderShellTerminal() {
@@ -326,7 +327,7 @@ function renderShellRuntime(): () => ShellRuntimeView {
   const onRender = (view: ShellRuntimeView) => {
     latest = view;
   };
-  render(React.createElement(ThemeProvider, null, React.createElement(ShellRuntimeHarness, { onRender })));
+  render(React.createElement(ThemeProvider, null, React.createElement(AppearanceProvider, null, React.createElement(ShellRuntimeHarness, { onRender }))));
   return () => latest as unknown as ShellRuntimeView;
 }
 

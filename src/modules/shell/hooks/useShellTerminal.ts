@@ -7,20 +7,22 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import type { ITerminalOptions } from '@xterm/xterm';
 
+import { fontStack } from '@/shared/appearance';
+import { useAppearance } from '@/shared/context/AppearanceContext';
 import { useTheme } from '@/shared/context/ThemeContext';
 import type { MobileTerminalSelectionManager, Project } from '@/shared/types';
 import { copyTextToClipboard } from '@/shared/utils';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import { installMobileTerminalSelection } from '@/modules/shell/utils/mobileTerminalSelection';
 import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
+import { getTerminalColors } from '@/modules/shell/utils/terminalColors';
 import { ensureXtermFocusStyles } from '@/modules/shell/utils/terminalStyles';
 
 const TERMINAL_RESIZE_DELAY_MS = 50;
 
+// Font and colours come from the appearance preferences, not from here.
 const TERMINAL_OPTIONS: ITerminalOptions = {
   cursorBlink: true,
-  fontSize: 14,
-  fontFamily: 'Menlo, Monaco, "Courier New", monospace',
   allowProposedApi: true,
   allowTransparency: false,
   convertEol: true,
@@ -31,94 +33,6 @@ const TERMINAL_OPTIONS: ITerminalOptions = {
   macOptionClickForcesSelection: true,
 };
 
-// The options that follow the app's light/dark theme. They are applied when the
-// terminal is created and re-applied to the open terminal on every toggle, so the
-// pty behind it keeps running. xterm answers OSC 10/11 colour queries from
-// `theme`, which is what TUIs that probe the terminal at startup (Codex, Claude
-// Code's "auto" theme) read to choose a light or dark look.
-type TerminalColorOptions = Pick<ITerminalOptions, 'theme' | 'minimumContrastRatio'>;
-
-const DARK_TERMINAL_COLORS: TerminalColorOptions = {
-  // xterm's default: leave the colours programs ask for untouched.
-  minimumContrastRatio: 1,
-  // Keep the runtime theme keys used by the previous JSX implementation.
-  theme: {
-    background: '#1e1e1e',
-    foreground: '#d4d4d4',
-    cursor: '#ffffff',
-    cursorAccent: '#1e1e1e',
-    selectionBackground: '#264f78',
-    selectionForeground: '#ffffff',
-    black: '#000000',
-    red: '#cd3131',
-    green: '#0dbc79',
-    yellow: '#e5e510',
-    blue: '#2472c8',
-    magenta: '#bc3fbc',
-    cyan: '#11a8cd',
-    white: '#e5e5e5',
-    brightBlack: '#666666',
-    brightRed: '#f14c4c',
-    brightGreen: '#23d18b',
-    brightYellow: '#f5f543',
-    brightBlue: '#3b8eea',
-    brightMagenta: '#d670d6',
-    brightCyan: '#29b8db',
-    brightWhite: '#ffffff',
-    extendedAnsi: [
-      '#000000',
-      '#800000',
-      '#008000',
-      '#808000',
-      '#000080',
-      '#800080',
-      '#008080',
-      '#c0c0c0',
-      '#808080',
-      '#ff0000',
-      '#00ff00',
-      '#ffff00',
-      '#0000ff',
-      '#ff00ff',
-      '#00ffff',
-      '#ffffff',
-    ],
-  },
-};
-
-const LIGHT_TERMINAL_COLORS: TerminalColorOptions = {
-  // Many CLIs hard-code truecolor accents picked for a dark background (bright
-  // yellow, white, cyan). WCAG AA contrast (VS Code's terminal default) makes
-  // xterm darken just those cells on white instead of leaving them unreadable.
-  minimumContrastRatio: 4.5,
-  // Based on GitHub's Primer light palette. The bright variants are darker than
-  // Primer's, because xterm draws bold text in them: every colour except the two
-  // whites keeps at least 4.5:1 against the white background.
-  theme: {
-    background: '#ffffff',
-    foreground: '#1f2328',
-    cursor: '#1f2328',
-    cursorAccent: '#ffffff',
-    selectionBackground: '#add6ff',
-    selectionForeground: '#1f2328',
-    black: '#24292f',
-    red: '#cf222e',
-    green: '#116329',
-    yellow: '#9a6700',
-    blue: '#0969da',
-    magenta: '#8250df',
-    cyan: '#1b7c83',
-    white: '#6e7781',
-    brightBlack: '#57606a',
-    brightRed: '#a40e26',
-    brightGreen: '#1a7f37',
-    brightYellow: '#7d4e00',
-    brightBlue: '#0550ae',
-    brightMagenta: '#6639ba',
-    brightCyan: '#0e6d73',
-    brightWhite: '#8c959f',
-  },
-};
 
 // CLIs running inside the pty (e.g. `claude auth login`'s "press c to copy"
 // device-flow prompt) write to the clipboard via an OSC 52 escape sequence,
@@ -190,11 +104,18 @@ export function useShellTerminal({
   isVisible = true,
 }: UseShellTerminalOptions): UseShellTerminalResult {
   const { isDarkMode } = useTheme();
+  const { prefs, deviceFontScale } = useAppearance();
+  const { palette } = prefs;
+  const fontFamily = fontStack('terminal', prefs.fonts.terminal.family);
+  const fontSize = Math.round(prefs.fonts.terminal.size * deviceFontScale * 100) / 100;
   const [isInitialized, setIsInitialized] = useState(false);
   // Read through a ref when the terminal is created: with the theme in that
   // effect's dependencies, a toggle would dispose the terminal and close the
   // socket instead of repainting the session that is running.
   const isDarkModeRef = useRef(isDarkMode);
+  // Same reason for the palette and font: read at creation, applied by effects afterwards.
+  const paletteRef = useRef(palette);
+  const fontRef = useRef({ fontFamily, fontSize });
   const resizeTimeoutRef = useRef<number | null>(null);
   const mobileSelectionRef = useRef<MobileTerminalSelectionManager | null>(null);
   const selectedProjectKey = selectedProject?.fullPath || selectedProject?.path || '';
@@ -282,7 +203,8 @@ export function useShellTerminal({
 
     const nextTerminal = new Terminal({
       ...TERMINAL_OPTIONS,
-      ...(isDarkModeRef.current ? DARK_TERMINAL_COLORS : LIGHT_TERMINAL_COLORS),
+      ...fontRef.current,
+      ...getTerminalColors(paletteRef.current, isDarkModeRef.current),
     });
     terminalRef.current = nextTerminal;
 
@@ -442,16 +364,37 @@ export function useShellTerminal({
 
   useEffect(() => {
     isDarkModeRef.current = isDarkMode;
+    paletteRef.current = palette;
 
     const currentTerminal = terminalRef.current;
     if (!currentTerminal) {
       return;
     }
 
-    const colors = isDarkMode ? DARK_TERMINAL_COLORS : LIGHT_TERMINAL_COLORS;
+    const colors = getTerminalColors(palette, isDarkMode);
     currentTerminal.options.theme = colors.theme;
     currentTerminal.options.minimumContrastRatio = colors.minimumContrastRatio;
-  }, [isDarkMode, terminalRef]);
+  }, [isDarkMode, palette, terminalRef]);
+
+  // A font change alters the cell size, so the columns are recomputed (and sent
+  // to the pty) once the new font is set.
+  useEffect(() => {
+    fontRef.current = { fontFamily, fontSize };
+
+    const currentTerminal = terminalRef.current;
+    if (!currentTerminal) {
+      return;
+    }
+
+    // Nothing changed since the terminal was created with these values.
+    if (currentTerminal.options.fontFamily === fontFamily && currentTerminal.options.fontSize === fontSize) {
+      return;
+    }
+
+    currentTerminal.options.fontFamily = fontFamily;
+    currentTerminal.options.fontSize = fontSize;
+    fitAndReport();
+  }, [fitAndReport, fontFamily, fontSize, terminalRef]);
 
   return {
     isInitialized,
