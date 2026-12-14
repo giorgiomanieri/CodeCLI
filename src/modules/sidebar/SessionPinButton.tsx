@@ -19,7 +19,7 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
     <button
       type="button"
       className={cn(
-        'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40',
+        'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40',
         isPinned ? 'text-primary' : 'text-muted-foreground/50 hover:text-foreground',
       )}
       title={label}
@@ -32,8 +32,8 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
         void pins.setPinned(sessionId, !isPinned);
       }}
     >
-      {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (
-        <Pin className={cn('h-3.5 w-3.5', isPinned && 'fill-primary/15')} />
+      {isPending ? <Loader2 className="h-[18px] w-[18px] animate-spin motion-reduce:animate-none" strokeWidth={2.25} /> : (
+        <Pin className={cn('h-[18px] w-[18px]', isPinned && 'fill-current')} strokeWidth={2.25} />
       )}
     </button>
   );

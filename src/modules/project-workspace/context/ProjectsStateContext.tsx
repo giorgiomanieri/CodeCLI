@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
 import { useProjectsState } from '@/modules/project-workspace/hooks/useProjectsState';
-import { SubagentNavigationProvider } from '@/shared/context/SubagentNavigationContext';
-import type { OpenSubagent } from '@/shared/context/SubagentNavigationContext';
+import { ParentSessionNavigationProvider, SubagentNavigationProvider } from '@/shared/context/SubagentNavigationContext';
+import type { OpenParentSession, OpenSubagent } from '@/shared/context/SubagentNavigationContext';
 import type { IsSessionProcessing,ServerEvent } from '@/shared/types';
 
 type ProjectsState = ReturnType<typeof useProjectsState>;
@@ -169,6 +169,11 @@ export function ProjectsStateProvider({
     navigate(`/session/${encodeURIComponent(parentSessionId)}/agent/${encodeURIComponent(subagentId)}`);
   }, [isMobile, navigate, setSidebarOpen]);
 
+  const openParentSession = useCallback<OpenParentSession>((parentSessionId) => {
+    if (isMobile) setSidebarOpen(false);
+    navigate(`/session/${encodeURIComponent(parentSessionId)}`);
+  }, [isMobile, navigate, setSidebarOpen]);
+
   return (
     <ProjectEffectsContext.Provider value={effectsState}>
       <ProjectCommandContext.Provider value={commandState}>
@@ -176,7 +181,9 @@ export function ProjectsStateProvider({
           <ProjectSidebarContext.Provider value={sidebarState}>
             <ProjectActiveSessionContext.Provider value={activeSessionState}>
               <SubagentNavigationProvider value={openSubagent}>
-                {children}
+                <ParentSessionNavigationProvider value={openParentSession}>
+                  {children}
+                </ParentSessionNavigationProvider>
               </SubagentNavigationProvider>
             </ProjectActiveSessionContext.Provider>
           </ProjectSidebarContext.Provider>

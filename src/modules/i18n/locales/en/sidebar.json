@@ -219,5 +219,25 @@
     "restoreAction": "Restore",
     "restore": "Restore session",
     "deletePermanently": "Delete permanently"
+  },
+  "contextMenu": {
+    "open": "Open",
+    "rename": "Rename",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "openTerminal": "Open terminal",
+    "delete": "Delete",
+    "sessionLabel": "Session actions",
+    "newSession": "New session",
+    "collapse": "Close",
+    "expand": "Open",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "copyPath": "Copy path",
+    "removeFromList": "Remove from list",
+    "projectLabel": "Project actions",
+    "copyAgentId": "Copy agent id",
+    "goToParent": "Go to parent session",
+    "subagentLabel": "Subagent actions"
   }
 }

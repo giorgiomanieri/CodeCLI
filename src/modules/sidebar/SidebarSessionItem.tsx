@@ -1,13 +1,15 @@
 import { memo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Archive, Check, CheckSquare, ChevronRight, Edit2, GitBranch, Loader2, MoreHorizontal, Square, Trash2, X } from 'lucide-react';
+import { Archive, Check, CheckSquare, ChevronRight, Edit2, ExternalLink, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, Square, Terminal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
+import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
 import ModelBadge from '@/shared/components/ModelBadge';
+import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
@@ -90,6 +92,7 @@ function SidebarSessionItem({
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
+  const setUiPreference = useOptionalSetUiPreference();
   const showAttentionIndicator = needsAttention && !isSelected;
   // Background work takes the recent-activity dot's place: the session is
   // still doing something, which says more than that it was touched lately.
@@ -112,14 +115,14 @@ function SidebarSessionItem({
       aria-label={subagentsOpen
         ? t('sessions.collapseSubagents', { session: sessionTitle, defaultValue: 'Collapse subagents of {{session}}' })
         : t('sessions.expandSubagents', { session: sessionTitle, defaultValue: 'Expand subagents of {{session}}' })}
-      className="ml-auto flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="ml-auto flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         onToggleSubagents(session.id);
       }}
     >
-      <ChevronRight className={cn('h-3 w-3 transition-transform', subagentsOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
+      <ChevronRight className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', subagentsOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
     </button>
   ) : null;
 
@@ -167,8 +170,9 @@ function SidebarSessionItem({
   const SelectionIcon = isChecked ? CheckSquare : Square;
   const selectionIcon = isSelecting ? (
     <SelectionIcon
+      strokeWidth={2.25}
       className={cn(
-        'h-4 w-4 flex-shrink-0',
+        'h-[18px] w-[18px] flex-shrink-0',
         isChecked ? 'text-primary' : 'text-muted-foreground',
         !isSelectable && 'opacity-40',
       )}
@@ -193,7 +197,68 @@ function SidebarSessionItem({
     setMobileOptionsOpen(false);
   };
 
+  const isPinned = pins?.pinnedIds.has(session.id) ?? false;
+  const canOpenTerminal = session.__provider === 'claude' && setUiPreference !== null;
+  const contextMenuItems: ContextMenuItem[] = [
+    {
+      key: 'open',
+      label: t('contextMenu.open', { defaultValue: 'Open' }),
+      icon: ExternalLink,
+      onSelect: () => (isCompact ? selectMobileSession() : onSessionSelect(session, project.projectId)),
+    },
+    {
+      key: 'rename',
+      label: t('contextMenu.rename', { defaultValue: 'Rename' }),
+      icon: Edit2,
+      onSelect: () => {
+        if (isCompact) setMobileOptionsOpen(true);
+        startMobileRename();
+      },
+    },
+    ...(pins ? [{
+      key: 'pin',
+      label: isPinned
+        ? t('contextMenu.unpin', { defaultValue: 'Unpin' })
+        : t('contextMenu.pin', { defaultValue: 'Pin' }),
+      icon: isPinned ? PinOff : Pin,
+      disabled: !pins.ready || pins.pendingSessionId !== null,
+      onSelect: () => { void pins.setPinned(session.id, !isPinned); },
+    }] : []),
+    {
+      key: 'copySessionId',
+      label: copyLabel,
+      icon: CopyStateIcon,
+      loading: isCopyPending,
+      closeOnSelect: false,
+      onSelect: handleCopyAction,
+    },
+    ...(canOpenTerminal ? [{
+      key: 'terminal',
+      label: t('contextMenu.openTerminal', { defaultValue: 'Open terminal' }),
+      icon: Terminal,
+      onSelect: () => {
+        if (isCompact) selectMobileSession();
+        else onSessionSelect(session, project.projectId);
+        setUiPreference?.('terminalPanelOpen', true);
+      },
+    }] : []),
+    ...(!isProcessing ? [{
+      key: 'delete',
+      label: t('contextMenu.delete', { defaultValue: 'Delete' }),
+      icon: Trash2,
+      isDanger: true,
+      showDividerBefore: true,
+      onSelect: requestDeleteSession,
+    }] : []),
+  ];
+
   return (
+    <ContextMenu
+      menuLabel={t('contextMenu.sessionLabel', { defaultValue: 'Session actions' })}
+      items={contextMenuItems}
+      onOpenChange={setOptionsOpen}
+      disabled={isSelecting}
+    >
     <div className="group relative">
       {(showAttentionIndicator || showBackgroundIndicator || showRecentIndicator) && (
         <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 transform">
@@ -252,14 +317,14 @@ function SidebarSessionItem({
                 <ModelBadge model={session.model} data-session-model="" />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
                   </span>
                 )}
                 {isProcessing ? (
                   <span className="ml-auto flex-shrink-0">
                     <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
                       <span className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground">
-                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={2.25} />
                       </span>
                     </Tooltip>
                   </span>
@@ -476,7 +541,7 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
             buttonVariants({ variant: 'ghost' }),
-            'h-auto w-full justify-start rounded-md px-2 py-1.5 text-left font-normal transition-colors duration-150',
+            'h-auto min-h-9 w-full justify-start rounded-md px-2 py-1.5 text-left font-normal transition-colors duration-150 touch:min-h-11',
             isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
             isSelected
               ? 'bg-accent text-accent-foreground hover:bg-accent'
@@ -507,11 +572,11 @@ function SidebarSessionItem({
             {selectionIcon}
             <div
               className={cn(
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
+                'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md',
                 isSelected ? 'bg-primary/10' : 'bg-muted/50',
               )}
             >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
+              <LLMProviderLogo provider={session.__provider} className="h-[18px] w-[18px]" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -530,7 +595,7 @@ function SidebarSessionItem({
                 <ModelBadge model={session.model} data-session-model="" />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
                   </span>
                 )}
                 {isProcessing ? (
@@ -542,7 +607,7 @@ function SidebarSessionItem({
                   >
                     <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
                       <span className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground">
-                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={2.25} />
                       </span>
                     </Tooltip>
                   </span>
@@ -593,6 +658,7 @@ function SidebarSessionItem({
       </div>
       )}
     </div>
+    </ContextMenu>
   );
 }
 

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Copy, CornerUpLeft, ExternalLink } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
+import ContextMenu from '@/shared/components/ContextMenu';
 import ModelBadge from '@/shared/components/ModelBadge';
-import { useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
+import { useOpenParentSession, useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
+import { copyTextToClipboard } from '@/shared/utils';
 import type { SessionActivityState } from '@/shared/types';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 
@@ -25,6 +28,7 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
   const { subagents, loading } = useSessionSubagents(sessionId, true);
   const [now, setNow] = useState(() => Date.now());
   const openSubagent = useOpenSubagent();
+  const openParentSession = useOpenParentSession();
 
   // Lets a subagent's icon go away once it has been quiet for a while.
   useEffect(() => {
@@ -40,7 +44,7 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
   return (
     <div className="mt-1 space-y-0.5 pl-3" data-subagent-list="">
       {subagents.length === 0 && (
-        <div className="px-2 py-1 text-[11px] text-muted-foreground">
+        <div className="px-2 py-1 text-xs text-muted-foreground">
           {loading
             ? t('sessions.loadingSubagents', { defaultValue: 'Loading subagents...' })
             : t('sessions.noSubagents', { defaultValue: 'No subagents' })}
@@ -50,17 +54,42 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
         const label = subagent.description || subagent.subagentType || subagent.agentId;
         const isActive = parentIsWorking && now - Date.parse(subagent.lastActivityAt) <= ACTIVE_WINDOW_MS;
         return (
-          <button
+          <ContextMenu
             key={subagent.agentId}
-            type="button"
-            data-subagent-row={subagent.agentId}
-            onClick={() => openSubagent(sessionId, subagent.agentId)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-foreground/80 hover:bg-accent"
+            menuLabel={t('contextMenu.subagentLabel', { defaultValue: 'Subagent actions' })}
+            items={[
+              {
+                key: 'open',
+                label: t('contextMenu.open', { defaultValue: 'Open' }),
+                icon: ExternalLink,
+                onSelect: () => openSubagent(sessionId, subagent.agentId),
+              },
+              {
+                key: 'copyAgentId',
+                label: t('contextMenu.copyAgentId', { defaultValue: 'Copy agent id' }),
+                icon: Copy,
+                onSelect: () => { void copyTextToClipboard(subagent.agentId); },
+              },
+              {
+                key: 'parent',
+                label: t('contextMenu.goToParent', { defaultValue: 'Go to parent session' }),
+                icon: CornerUpLeft,
+                showDividerBefore: true,
+                onSelect: () => openParentSession(sessionId),
+              },
+            ]}
           >
-            <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
-            <ModelBadge model={subagent.model} data-subagent-model="" />
-            {isActive && <AgentActivityIcon activity="tool" size="sm" />}
-          </button>
+            <button
+              type="button"
+              data-subagent-row={subagent.agentId}
+              onClick={() => openSubagent(sessionId, subagent.agentId)}
+              className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-foreground/80 hover:bg-accent touch:min-h-11"
+            >
+              <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+              <ModelBadge model={subagent.model} data-subagent-model="" />
+              {isActive && <AgentActivityIcon activity="tool" size="md" />}
+            </button>
+          </ContextMenu>
         );
       })}
     </div>

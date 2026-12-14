@@ -14,6 +14,9 @@ export default {
       },
     },
     extend: {
+      screens: {
+        touch: { raw: '(hover: none) and (pointer: coarse)' },
+      },
       fontFamily: {
         sans: ['var(--font-ui)'],
         serif: ['var(--font-chat)'],

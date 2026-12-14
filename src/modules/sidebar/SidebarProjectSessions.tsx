@@ -318,7 +318,7 @@ export default function SidebarProjectSessions({
         aria-expanded={isOpen}
         onClick={() => toggleLaunchedGroup(parentId, isOpen)}
       >
-        <ChevronRight className={cn('h-3 w-3 flex-shrink-0 transition-transform', isOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
+        <ChevronRight className={cn('h-4 w-4 flex-shrink-0 transition-transform motion-reduce:transition-none', isOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
         <span className="truncate">{t('sessions.launchedSessions', { count, defaultValue: '{{count}} launched sessions' })}</span>
       </button>
     </div>
@@ -368,7 +368,7 @@ export default function SidebarProjectSessions({
         {hasChildren && (
           <button
             type="button"
-            className="relative flex h-full w-3 items-center justify-center rounded text-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative flex h-full w-4 items-center justify-center rounded text-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-expanded={!collapsedForks.has(session.id)}
             aria-label={collapsedForks.has(session.id)
               ? t('sessions.expandForks', { session: session.summary || session.name || t('projects.newSession') })
@@ -380,7 +380,7 @@ export default function SidebarProjectSessions({
               return { ...previous, collapsedForks: next };
             })}
           >
-            <ChevronRight className={cn('h-3 w-3 transition-transform', !collapsedForks.has(session.id) && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
+            <ChevronRight className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', !collapsedForks.has(session.id) && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -436,7 +436,7 @@ export default function SidebarProjectSessions({
               onNewSession(project);
             }}
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} />
             {t('sessions.newSession')}
           </button>
         </div>
@@ -447,7 +447,7 @@ export default function SidebarProjectSessions({
           className="flex h-8 w-full justify-start gap-2 bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           onClick={() => onNewSession(project)}
         >
-          <Plus className="h-3 w-3" />
+          <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} />
           {t('sessions.newSession')}
         </Button>
       )}
@@ -489,7 +489,7 @@ export default function SidebarProjectSessions({
                 onClick={() => onDeleteSelectedSessions(effectiveSelectedIds)}
                 disabled={effectiveSelectedIds.length === 0}
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-[18px] w-[18px]" strokeWidth={2.25} />
                 {t('sessions.deleteSelected', { count: effectiveSelectedIds.length })}
               </Button>
             </>
@@ -503,7 +503,7 @@ export default function SidebarProjectSessions({
                   onSetSessionSelection({ projectId: project.projectId, sessionIds: new Set() })
                 }
               >
-                <CheckSquare className="h-3 w-3" />
+                <CheckSquare className="h-[18px] w-[18px]" strokeWidth={2.25} />
                 {t('sessions.select')}
               </Button>
             </div>

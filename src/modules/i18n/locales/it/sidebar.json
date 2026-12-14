@@ -173,5 +173,25 @@
     "archiveSessions_other": "Archivia {{count}} sessioni",
     "archiveSessionsNotice_one": "L'archiviazione rimuove la sessione dall'elenco attivo mantenendone la cronologia.",
     "archiveSessionsNotice_other": "L'archiviazione rimuove le sessioni dall'elenco attivo mantenendone la cronologia."
+  },
+  "contextMenu": {
+    "open": "Apri",
+    "rename": "Rinomina",
+    "pin": "Fissa",
+    "unpin": "Sblocca",
+    "openTerminal": "Apri terminale",
+    "delete": "Elimina",
+    "sessionLabel": "Azioni della sessione",
+    "newSession": "Nuova sessione",
+    "collapse": "Chiudi",
+    "expand": "Apri",
+    "favorite": "Aggiungi ai preferiti",
+    "unfavorite": "Rimuovi dai preferiti",
+    "copyPath": "Copia percorso",
+    "removeFromList": "Rimuovi dalla lista",
+    "projectLabel": "Azioni del progetto",
+    "copyAgentId": "Copia id agente",
+    "goToParent": "Vai alla sessione madre",
+    "subagentLabel": "Azioni del subagente"
   }
 }

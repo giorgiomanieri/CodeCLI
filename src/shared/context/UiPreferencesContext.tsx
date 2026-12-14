@@ -93,6 +93,11 @@ export function useOptionalUiPreferences(): UiPreferences | null {
 }
 
 /** Stable setter, so writers never re-render on a preference change. */
+/** The setter, or null outside a UiPreferencesProvider, for controls that only offer an action when it can be applied. */
+export function useOptionalSetUiPreference(): UiPreferenceActions['setPreference'] | null {
+  return useContext(UiPreferencesActionsContext)?.setPreference ?? null;
+}
+
 export function useSetUiPreference(): UiPreferenceActions['setPreference'] {
   const actions = useContext(UiPreferencesActionsContext);
   if (!actions) {

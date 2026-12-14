@@ -1,9 +1,10 @@
 import { memo, useEffect, useRef } from 'react';
-import { Check, ChevronDown, ChevronRight, Edit3, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, Edit3, FolderMinus, Plus, Star, X, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
-import { cn } from '@/shared/utils';
+import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
+import { copyTextToClipboard, cn } from '@/shared/utils';
 import type { LLMProvider, MCPServerStatus, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import { getTaskIndicatorStatus } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import TaskIndicator from '@/modules/sidebar/TaskIndicator';
@@ -158,8 +159,57 @@ function SidebarProjectItem({
     toggleProject();
   };
 
+  const contextMenuItems: ContextMenuItem[] = [
+    {
+      key: 'newSession',
+      label: t('contextMenu.newSession', { defaultValue: 'New session' }),
+      icon: Plus,
+      onSelect: () => {
+        onProjectSelect(project);
+        onNewSession(project);
+      },
+    },
+    {
+      key: 'toggle',
+      label: isExpanded
+        ? t('contextMenu.collapse', { defaultValue: 'Close' })
+        : t('contextMenu.expand', { defaultValue: 'Open' }),
+      icon: isExpanded ? ChevronDown : ChevronRight,
+      onSelect: selectAndToggleProject,
+    },
+    {
+      key: 'favorite',
+      label: isStarred
+        ? t('contextMenu.unfavorite', { defaultValue: 'Remove from favorites' })
+        : t('contextMenu.favorite', { defaultValue: 'Add to favorites' }),
+      icon: Star,
+      onSelect: toggleStarProject,
+    },
+    {
+      key: 'copyPath',
+      label: t('contextMenu.copyPath', { defaultValue: 'Copy path' }),
+      icon: Copy,
+      onSelect: () => { void copyTextToClipboard(project.fullPath); },
+    },
+    {
+      key: 'rename',
+      label: t('contextMenu.rename', { defaultValue: 'Rename' }),
+      icon: Edit3,
+      showDividerBefore: true,
+      onSelect: () => onStartEditingProject(project),
+    },
+    {
+      key: 'remove',
+      label: t('contextMenu.removeFromList', { defaultValue: 'Remove from list' }),
+      icon: FolderMinus,
+      isDanger: true,
+      onSelect: () => onDeleteProject(project),
+    },
+  ];
+
   return (
     <div className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}>
+      <ContextMenu menuLabel={t('contextMenu.projectLabel', { defaultValue: 'Project actions' })} items={contextMenuItems} disabled={isEditing}>
       <div className="sticky top-0 z-10 md:group group">
         {isCompact && (
         <div className="bg-background">
@@ -183,10 +233,11 @@ function SidebarProjectItem({
                   title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
                 >
                   <Star
+                strokeWidth={2.25}
                     className={cn(
-                      'w-4 h-4 transition-colors',
+                      'h-[18px] w-[18px] transition-colors',
                       isStarred
-                        ? 'text-yellow-600 dark:text-yellow-400 fill-current'
+                        ? 'text-primary fill-current'
                         : 'text-muted-foreground',
                     )}
                   />
@@ -270,7 +321,7 @@ function SidebarProjectItem({
                         onDeleteProject(project);
                       }}
                     >
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                      <Trash2 className="h-[18px] w-[18px] text-destructive" strokeWidth={2.25} />
                     </button>
 
                     <button
@@ -280,14 +331,14 @@ function SidebarProjectItem({
                         onStartEditingProject(project);
                       }}
                     >
-                      <Edit3 className="h-4 w-4 text-primary" />
+                      <Edit3 className="h-[18px] w-[18px] text-primary" strokeWidth={2.25} />
                     </button>
 
                     <div className="flex h-6 w-6 items-center justify-center rounded-md bg-muted/30">
                       {isExpanded ? (
-                        <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                        <ChevronDown className="h-4 w-4 text-muted-foreground" strokeWidth={2.5} />
                       ) : (
-                        <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" strokeWidth={2.5} />
                       )}
                     </div>
                   </>
@@ -302,7 +353,7 @@ function SidebarProjectItem({
         <Button
           variant="ghost"
           className={cn(
-            'sticky top-0 z-10 flex w-full justify-between px-2 py-1.5 h-auto font-normal hover:bg-accent/50',
+            'sticky top-0 z-10 flex w-full min-h-9 justify-between px-2 py-1.5 h-auto font-normal hover:bg-accent/50 touch:min-h-11',
             isSelected ? 'bg-accent text-accent-foreground' : 'bg-background',
           )}
           onClick={selectAndToggleProject}
@@ -310,9 +361,9 @@ function SidebarProjectItem({
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
               className={cn(
-                'w-6 h-6 flex items-center justify-center rounded cursor-pointer transition-all duration-200',
+                'w-7 h-7 flex items-center justify-center rounded cursor-pointer transition-all duration-200',
                 isStarred
-                  ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/20'
+                  ? 'hover:bg-accent'
                   : 'opacity-40 hover:opacity-100 hover:bg-accent',
               )}
               onClick={(event) => {
@@ -322,10 +373,11 @@ function SidebarProjectItem({
               title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
             >
               <Star
+                strokeWidth={2.25}
                 className={cn(
-                  'w-3 h-3 transition-colors',
+                  'h-[18px] w-[18px] transition-colors',
                   isStarred
-                    ? 'text-yellow-600 dark:text-yellow-400 fill-current'
+                    ? 'text-primary fill-current'
                     : 'text-muted-foreground',
                 )}
               />
@@ -399,29 +451,29 @@ function SidebarProjectItem({
             ) : (
               <>
                 <div
-                  className="touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-accent group-hover:opacity-100"
+                  className="touch:opacity-100 flex h-7 w-7 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-accent group-hover:opacity-100"
                   onClick={(event) => {
                     event.stopPropagation();
                     onStartEditingProject(project);
                   }}
                   title={t('tooltips.renameProject')}
                 >
-                  <Edit3 className="h-3 w-3" />
+                  <Edit3 className="h-[18px] w-[18px]" strokeWidth={2.25} />
                 </div>
                 <div
-                  className="touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-red-50 group-hover:opacity-100 dark:hover:bg-red-900/20"
+                  className="touch:opacity-100 flex h-7 w-7 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-destructive/10 group-hover:opacity-100"
                   onClick={(event) => {
                     event.stopPropagation();
                     onDeleteProject(project);
                   }}
                   title={t('tooltips.deleteProject')}
                 >
-                  <Trash2 className="h-3 w-3 text-red-600 dark:text-red-400" />
+                  <Trash2 className="h-[18px] w-[18px] text-destructive" strokeWidth={2.25} />
                 </div>
                 {isExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={2.5} />
                 ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={2.5} />
                 )}
               </>
             )}
@@ -429,6 +481,7 @@ function SidebarProjectItem({
         </Button>
         )}
       </div>
+      </ContextMenu>
 
       <SidebarProjectSessions
         project={project}
