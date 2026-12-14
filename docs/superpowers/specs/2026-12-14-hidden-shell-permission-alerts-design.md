@@ -53,7 +53,7 @@ Nella vista affiancata chat + Shell l'utente vuole poter lavorare solo dalla cha
 - La chat mostra: "🔐 Claude chiede di usare <tool>: <riassunto dell'input>" con **Consenti**, **Nega** e **Rispondi nel terminale**. Nega manda `message: "Negato dall'utente dalla chat"`. Rispondi nel terminale libera l'hook senza decisione e mostra il terminale. Un clic vale una volta; più client aperti: vince il primo, gli altri vedono l'esito.
 - Se l'hook scade o Claude Code lo interrompe (per esempio Esc), la richiesta nel server si chiude e il riquadro sparisce.
 - Prima versione: solo allow/deny, senza `updatedPermissions` ("consenti sempre").
-- Da verificare nel primo passo del piano: che con exit 0 senza output compaia la richiesta normale (la documentazione lo lascia intendere ma non lo dice per questo evento).
+- Verificato il 14/12 (Claude Code nel terminale, modalità default): con exit 0 senza output compare la richiesta normale. Campi visti su `PermissionRequest`: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `tool_name`, `tool_input` (per Bash `command` e `description`), `permission_suggestions`; su `Notification`: `message` ("Claude needs your permission"), `notification_type` (`permission_prompt`), arrivato dopo circa 6 s.
 
 ### 3. App desktop
 - L'app carica l'interfaccia dal server locale e accetta un server diverso con la variabile d'ambiente `ELECTRON_SERVER_ENTRY` (`electron/localServer.js`). Si compila il fork in `D:\\Claude\\claudecodeui` e si imposta per l'utente `ELECTRON_SERVER_ENTRY=D:\\Claude\\claudecodeui\\dist-server\\server\\index.js`. Per tornare al server ufficiale basta togliere la variabile.
