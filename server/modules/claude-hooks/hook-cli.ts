@@ -17,9 +17,21 @@ import { pathToFileURL } from 'node:url';
 import { CLOUDCLI_SDK_RUN_ENV } from '@/shared/claude-cli-path.js';
 
 export type HookCliDependencies = {
-  readDescriptor(): Promise<{ port: number; token: string } | null>;
+  readDescriptor(): Promise<{ port: number; token: string; pid?: number } | null>;
   post(url: string, body: unknown, token: string, timeoutMs: number): Promise<unknown>;
+  /** Defaults to true when absent. */
+  isProcessAlive?(pid: number): boolean;
 };
+
+/** process.kill(pid, 0) checks without signalling; EPERM still means the process exists. */
+export function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException)?.code === 'EPERM';
+  }
+}
 
 export const NOTIFICATION_TIMEOUT_MS = 2000;
 export const PERMISSION_TIMEOUT_MS = 590000;
@@ -56,6 +68,9 @@ export async function runHook(
 
     const descriptor = await deps.readDescriptor();
     if (!descriptor) return '';
+    // A descriptor left by a server that died: its port may now belong to a
+    // process that never answers, so do not call it.
+    if (typeof descriptor.pid === 'number' && deps.isProcessAlive && !deps.isProcessAlive(descriptor.pid)) return '';
     const base = `http://127.0.0.1:${descriptor.port}/api/claude-hooks`;
 
     if (event === 'Notification') {
@@ -73,10 +88,11 @@ const realDependencies: HookCliDependencies = {
   async readDescriptor() {
     try {
       const raw = await fs.readFile(path.join(os.homedir(), '.cloudcli', 'claude-hooks.json'), 'utf8');
-      const parsed = JSON.parse(raw) as { port?: unknown; token?: unknown };
-      return typeof parsed.port === 'number' && typeof parsed.token === 'string'
-        ? { port: parsed.port, token: parsed.token }
-        : null;
+      const parsed = JSON.parse(raw) as { port?: unknown; token?: unknown; pid?: unknown };
+      if (typeof parsed.port !== 'number' || typeof parsed.token !== 'string') return null;
+      return typeof parsed.pid === 'number'
+        ? { port: parsed.port, token: parsed.token, pid: parsed.pid }
+        : { port: parsed.port, token: parsed.token };
     } catch {
       return null;
     }
@@ -92,6 +108,7 @@ const realDependencies: HookCliDependencies = {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   },
+  isProcessAlive,
 };
 
 async function readStdin(): Promise<string> {

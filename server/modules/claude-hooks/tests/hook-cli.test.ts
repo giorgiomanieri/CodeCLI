@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { runHook, type HookCliDependencies } from '../hook-cli.js';
+import { spawn } from 'node:child_process';
+
+import { isProcessAlive, runHook, type HookCliDependencies } from '../hook-cli.js';
 
 const descriptor = { port: 3001, token: 't'.repeat(64) };
 const ALLOW = '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}';
@@ -40,6 +42,30 @@ test('hook-cli: PermissionRequest allow prints the allow decision', async () => 
 test('hook-cli: PermissionRequest deny prints the deny decision with its message', async () => {
   const out = await runHook(permission, deps({ decision: { behavior: 'deny', message: "Negato dall'utente dalla chat" } }));
   assert.equal(out, DENY);
+});
+
+test('hook-cli: a descriptor whose server process is gone is ignored without calling it', async () => {
+  const calls: any[] = [];
+  const dead: HookCliDependencies = {
+    ...deps({ decision: { behavior: 'allow' } }, calls),
+    readDescriptor: async () => ({ ...descriptor, pid: 4242 }),
+    isProcessAlive: (pid) => pid !== 4242,
+  };
+  assert.equal(await runHook(permission, dead), '');
+  assert.equal(await runHook(notification, dead), '');
+  assert.equal(calls.length, 0);
+
+  const alive: HookCliDependencies = { ...dead, isProcessAlive: () => true };
+  assert.equal(await runHook(permission, alive), ALLOW);
+  assert.equal(calls.length, 1);
+});
+
+test('hook-cli: isProcessAlive knows this process and a process that has exited', async () => {
+  assert.equal(isProcessAlive(process.pid), true);
+  const child = spawn(process.execPath, ['-e', '']);
+  const pid = child.pid!;
+  await new Promise((r) => child.once('exit', r));
+  assert.equal(isProcessAlive(pid), false);
 });
 
 test('hook-cli: inside a CloudCLI SDK run it prints nothing and calls no one', async () => {

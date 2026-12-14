@@ -1,7 +1,12 @@
 export { claudeHooksRegistry, createClaudeHooksRegistry } from './claude-hooks.registry.js';
 export type { ClaudeHooksRegistry, HookDecision, WatcherClient } from './claude-hooks.registry.js';
 export { createClaudeHooksRouter } from './claude-hooks.routes.js';
-export { getOrCreateClaudeHooksToken, writeClaudeHooksDescriptor, claudeHooksDescriptorPath } from './claude-hooks.token.js';
+export {
+  claudeHooksDescriptorPath,
+  getOrCreateClaudeHooksToken,
+  removeClaudeHooksDescriptor,
+  writeClaudeHooksDescriptor,
+} from './claude-hooks.token.js';
 export { getHookStatus, installHooks, uninstallHooks } from './claude-hooks.installer.js';
 export { createClaudeHooksSettingsRouter } from './claude-hooks.settings.routes.js';
 export { handleHookPermissionResponse, handleTerminalHooksWatch } from './claude-hooks.websocket.js';
