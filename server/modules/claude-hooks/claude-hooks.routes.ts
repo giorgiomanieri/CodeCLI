@@ -49,7 +49,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
         sessionId,
         notificationType: str(body.notification_type),
         message: str(body.message),
-        timestamp: new Date().toISOString(),
+        timestamp: Date.now(),
       });
     }
     res.status(204).end();

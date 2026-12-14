@@ -125,5 +125,6 @@ test('claude-hooks routes: notification reaches the watcher as terminal_attentio
     assert.equal(client.sent[0].sessionId, 'app-1');
     assert.equal(client.sent[0].notificationType, 'permission_prompt');
     assert.equal(client.sent[0].message, 'Claude needs your permission');
+    assert.equal(typeof client.sent[0].timestamp, 'number');
   });
 });
