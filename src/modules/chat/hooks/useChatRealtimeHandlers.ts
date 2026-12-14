@@ -19,8 +19,6 @@ const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown }>
 
 type UseChatRealtimeHandlersArgs = {
   isActive: boolean;
-  /** Split view: the conversation is driven from the terminal, so transcript changes on disk refresh the viewed session. */
-  mirrorActive?: boolean;
   subscribe: (listener: (event: ServerEvent) => void) => () => void;
   provider: LLMProvider;
   selectedSession: ProjectSession | null;
@@ -70,7 +68,6 @@ type UseChatRealtimeHandlersArgs = {
  */
 export function useChatRealtimeHandlers({
   isActive,
-  mirrorActive = false,
   subscribe,
   provider,
   selectedSession,
@@ -99,9 +96,6 @@ export function useChatRealtimeHandlers({
   activeViewSessionIdRef.current = selectedSession?.id || currentSessionId || null;
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
-  // Read by the long-lived socket listener, which is not re-bound on every render.
-  const mirrorActiveRef = useRef(mirrorActive);
-  mirrorActiveRef.current = mirrorActive;
 
   // Keep the latest pending-permission snapshot available to the websocket
   // listener so back-to-back permission events can dedupe and re-arm the
@@ -264,20 +258,8 @@ export function useChatRealtimeHandlers({
           return;
         }
 
-        // Sidebar/global event, owned by useProjectsState. In split view it is
-        // also the only signal that the terminal wrote to the viewed session's
-        // transcript, since no chat frames are sent for a terminal-driven turn.
-        case 'session_upserted': {
-          const viewedSessionId = activeViewSessionIdRef.current;
-          const namesViewedSession = viewedSessionId !== null
-            && (msg.sessionId === viewedSessionId || msg.providerSessionId === viewedSessionId);
-          if (mirrorActiveRef.current && namesViewedSession) {
-            void requestLatestMessages(viewedSessionId, isActiveRef.current);
-          }
-          return;
-        }
-
         // Sidebar/global events — owned by useProjectsState.
+        case 'session_upserted':
         case 'loading_progress':
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
