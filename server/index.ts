@@ -53,6 +53,7 @@ import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
+import { claudeHooksRegistry, createClaudeHooksRouter, getOrCreateClaudeHooksToken, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, sessionsDb } from './modules/database/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
@@ -202,6 +203,15 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 
 // Browser MCP bridge API (local token protected)
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
+
+// Claude Code hook bridge (loopback + local token protected)
+app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
+    getToken: getOrCreateClaudeHooksToken,
+    registry: claudeHooksRegistry,
+    resolveAppSessionId: (claudeSessionId) => (claudeSessionId
+        ? (sessionsDb.getSessionByProviderSessionId(claudeSessionId) ?? sessionsDb.getSessionById(claudeSessionId))?.session_id ?? null
+        : null),
+}));
 
 // Browser API Routes (protected)
 app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUseRoutes);
@@ -381,6 +391,9 @@ async function startServer() {
    
         server.listen(SERVER_PORT, HOST, async () => {
             const appInstallPath = APP_ROOT;
+            await writeClaudeHooksDescriptor(Number(SERVER_PORT)).catch((error) => {
+                console.warn('[WARN] Could not write Claude hooks descriptor:', error.message);
+            });
             await writeLocalServerMarker().catch((error) => {
                 console.warn('[WARN] Could not write local server marker:', error.message);
             });

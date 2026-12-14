@@ -30,6 +30,7 @@ import type {
   SideQuestionRuntime,
 } from '@/shared/types.js';
 import { parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN } from '@/shared/utils.js';
+import { claudeHooksRegistry, handleHookPermissionResponse, handleTerminalHooksWatch } from '@/modules/claude-hooks/index.js';
 
 /**
  * Trust boundary for client-supplied image attachments: chat.send options come
@@ -843,7 +844,8 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
  * - `chat.abort`               { sessionId }
  * - `chat.stop-task`           { sessionId, taskId }
  * - `chat.subscribe`           { sessions: [{ sessionId, lastSeq? }] }
- * - `chat.permission-response` { requestId, allow, updatedInput?, message?, rememberEntry? }
+ * - `chat.permission-response` { requestId, allow, updatedInput?, message?, rememberEntry?, deferToTerminal? }
+ * - `terminal-hooks.watch`     { sessionId: string | null } (split view: the session whose terminal hooks this client shows)
  *
  * Outbound protocol (server to client): every frame is `kind`-based — either
  * a provider `NormalizedMessage` (with `seq`) or a gateway event
@@ -958,7 +960,14 @@ export function handleChatConnection(
           handleChatSubscribe(ws, data, dependencies);
           return;
         case 'chat.permission-response':
-          handlePermissionResponse(data, dependencies);
+          // Requests held by a Claude Code hook in the terminal are answered here;
+          // every other id belongs to a chat run.
+          if (!handleHookPermissionResponse(claudeHooksRegistry, data)) {
+            handlePermissionResponse(data, dependencies);
+          }
+          return;
+        case 'terminal-hooks.watch':
+          handleTerminalHooksWatch(claudeHooksRegistry, ws, data);
           return;
         default:
           sendProtocolError(ws, 'UNKNOWN_MESSAGE_TYPE', `Unknown message type "${messageType}".`);
@@ -974,5 +983,6 @@ export function handleChatConnection(
   ws.on('close', () => {
     console.log('[INFO] Chat client disconnected');
     connectedClients.delete(ws);
+    claudeHooksRegistry.removeClient(ws);
   });
 }

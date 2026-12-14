@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createClaudeHooksRegistry, type WatcherClient } from '../claude-hooks.registry.js';
+import { handleHookPermissionResponse, handleTerminalHooksWatch } from '../claude-hooks.websocket.js';
+
+function fakeClient(): WatcherClient & { sent: any[] } {
+  const sent: any[] = [];
+  return { sent, readyState: 1, send(data: string) { sent.push(JSON.parse(data)); } };
+}
+
+test('claude-hooks ws: terminal-hooks.watch sets and clears the watched session', () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  handleTerminalHooksWatch(registry, client, { sessionId: 'app-1' });
+  assert.equal(registry.hasWatcher('app-1'), true);
+  handleTerminalHooksWatch(registry, client, { sessionId: null });
+  assert.equal(registry.hasWatcher('app-1'), false);
+});
+
+test('claude-hooks ws: allow, deny and deferToTerminal map to hook decisions', async () => {
+  const registry = createClaudeHooksRegistry();
+  const cases: Array<[Record<string, unknown>, unknown]> = [
+    [{ allow: true }, { behavior: 'allow' }],
+    [{ allow: false }, { behavior: 'deny', message: "Negato dall'utente dalla chat" }],
+    [{ allow: false, deferToTerminal: true }, null],
+  ];
+  for (const [fields, expected] of cases) {
+    const { requestId, decision } = registry.openPermission({ sessionId: 'app-1', toolName: 'Bash', input: {} });
+    assert.equal(handleHookPermissionResponse(registry, { requestId, ...fields }), true);
+    assert.deepEqual(await decision, expected);
+  }
+});
+
+test('claude-hooks ws: an answer tells every watcher once, a second answer is ignored', () => {
+  const registry = createClaudeHooksRegistry();
+  const a = fakeClient();
+  const b = fakeClient();
+  registry.watchSession(a, 'app-1');
+  registry.watchSession(b, 'app-1');
+  const { requestId } = registry.openPermission({ sessionId: 'app-1', toolName: 'Bash', input: {} });
+  handleHookPermissionResponse(registry, { requestId, allow: true });
+  handleHookPermissionResponse(registry, { requestId, allow: false });
+  for (const client of [a, b]) {
+    assert.deepEqual(client.sent, [{ kind: 'permission_resolved', sessionId: 'app-1', requestId }]);
+  }
+});
+
+test('claude-hooks ws: ids it does not own are left to the chat runtime', () => {
+  const registry = createClaudeHooksRegistry();
+  assert.equal(handleHookPermissionResponse(registry, { requestId: 'perm_1', allow: true }), false);
+});

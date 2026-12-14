@@ -337,7 +337,8 @@ export type GatewayEventKind =
   | 'loading_progress'
   | 'protocol_error'
   | 'side_question'
-  | 'scheduled_messages_changed';
+  | 'scheduled_messages_changed'
+  | 'terminal_attention';
 
 /**
  * Complete set of `kind` values emitted to websocket clients.
