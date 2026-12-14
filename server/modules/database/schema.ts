@@ -145,6 +145,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- normally. Informational only: a fork is a fully independent provider
     -- session, and deleting the source does not affect it.
     forked_from_session_id TEXT,
+    -- The session that started this one with start_session, NULL when none
+    -- was recognised. Derived on every scan from launched_title (this
+    -- session's agentName when it was opened by a cross-session message) and
+    -- the launchers' started_titles (JSON array of { title, at }).
+    launched_by_session_id TEXT,
+    launched_title TEXT,
+    started_titles TEXT,
     isArchived BOOLEAN DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,

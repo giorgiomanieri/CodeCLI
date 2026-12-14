@@ -11,6 +11,7 @@ import {
   readFileTimestamps,
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
+import { assignLaunchParents, extractLaunchFacts } from '@/modules/providers/list/claude/claude-launched-sessions.js';
 
 type ParsedSession = {
   sessionId: string;
@@ -65,7 +66,7 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
       }
 
       const timestamps = await readFileTimestamps(filePath);
-      sessionsDb.createSession(
+      const sessionId = sessionsDb.createSession(
         parsed.sessionId,
         this.provider,
         parsed.projectPath,
@@ -74,9 +75,11 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
         timestamps.updatedAt,
         filePath
       );
+      await this.recordLaunchFacts(sessionId, filePath);
       processed += 1;
     }
 
+    this.linkLaunchedSessions();
     return processed;
   }
 
@@ -98,7 +101,7 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
     }
 
     const timestamps = await readFileTimestamps(filePath);
-    return sessionsDb.createSession(
+    const sessionId = sessionsDb.createSession(
       parsed.sessionId,
       this.provider,
       parsed.projectPath,
@@ -107,6 +110,44 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
       timestamps.updatedAt,
       filePath
     );
+    await this.recordLaunchFacts(sessionId, filePath);
+    this.linkLaunchedSessions(sessionsDb.getSessionById(sessionId)?.project_path ?? null);
+    return sessionId;
+  }
+
+  /**
+   * Stores what one transcript says about `start_session` launches on its
+   * session row. An unreadable file keeps the facts already on record.
+   */
+  private async recordLaunchFacts(sessionId: string, filePath: string): Promise<void> {
+    let content: string;
+    try {
+      content = await readFile(filePath, 'utf8');
+    } catch {
+      return;
+    }
+    sessionsDb.setSessionLaunchFacts(sessionId, extractLaunchFacts(content.split(/\r?\n/)));
+  }
+
+  /**
+   * Re-resolves which session launched which, for one project or for all.
+   *
+   * Runs over every recorded fact rather than the changed file alone: a
+   * launcher indexed after its children, or a newer launch of the same
+   * title, changes the parent of rows other than the one just synchronized.
+   */
+  private linkLaunchedSessions(projectPath?: string | null): void {
+    if (projectPath === null) {
+      return;
+    }
+    const rows = sessionsDb.getLaunchFactRows(this.provider, projectPath);
+    const parents = assignLaunchParents(rows);
+    for (const row of rows) {
+      const parent = parents.get(row.sessionId) ?? null;
+      if (parent !== row.launchedBySessionId) {
+        sessionsDb.setLaunchedBySessionId(row.sessionId, parent);
+      }
+    }
   }
 
   /**

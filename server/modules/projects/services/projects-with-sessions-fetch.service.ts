@@ -15,6 +15,8 @@ type SessionSummary = {
   lastActivity: string;
   forkedFromSessionId: string | null;
   forkAncestors: SessionForkAncestor[];
+  /** The session that started this one with `start_session`; null when none was recognised. */
+  launchedBySessionId: string | null;
 };
 
 type SessionRepositoryRow = {
@@ -24,6 +26,7 @@ type SessionRepositoryRow = {
   updated_at?: string | null;
   created_at?: string | null;
   forked_from_session_id?: string | null;
+  launched_by_session_id?: string | null;
 };
 
 export type ProjectListItem = {
@@ -129,6 +132,7 @@ function mapSessionRowToSummary(row: SessionRepositoryRow): SessionSummary {
     lastActivity: row.updated_at ?? row.created_at ?? new Date().toISOString(),
     forkedFromSessionId: row.forked_from_session_id ?? null,
     forkAncestors: row.forked_from_session_id ? sessionsDb.getForkAncestors(row.session_id) : [],
+    launchedBySessionId: row.launched_by_session_id ?? null,
   };
 }
 

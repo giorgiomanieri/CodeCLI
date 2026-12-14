@@ -18,6 +18,8 @@ type SessionRow = {
   permission_mode: string | null;
   /** The app session this one was branched from; NULL unless it is a fork. */
   forked_from_session_id: string | null;
+  /** The app session that started this one with `start_session`; NULL when none was recognised. */
+  launched_by_session_id: string | null;
   isArchived: number;
   created_at: string;
   updated_at: string;
@@ -41,7 +43,7 @@ function preservePinsOnReplacement(sourceId: string, targetId: string, replace: 
 }
 
 const SESSION_ROW_COLUMNS =
-  'session_id, provider, provider_session_id, project_path, jsonl_path, custom_name, model, effort, permission_mode, forked_from_session_id, isArchived, created_at, updated_at';
+  'session_id, provider, provider_session_id, project_path, jsonl_path, custom_name, model, effort, permission_mode, forked_from_session_id, launched_by_session_id, isArchived, created_at, updated_at';
 
 const SQLITE_UTC_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -614,6 +616,83 @@ export const sessionsDb = {
        SET custom_name = ?
        WHERE session_id = ?`
     ).run(customName, sessionId);
+  },
+
+  /**
+   * Records what one transcript says about `start_session` launches: the
+   * session's own launched title, and the titles it started.
+   */
+  setSessionLaunchFacts(
+    sessionId: string,
+    facts: { launchedTitle: string | null; startedTitles: Array<{ title: string; at: string }> },
+  ): void {
+    getConnection().prepare(
+      'UPDATE sessions SET launched_title = ?, started_titles = ? WHERE session_id = ?'
+    ).run(
+      facts.launchedTitle,
+      facts.startedTitles.length > 0 ? JSON.stringify(facts.startedTitles) : null,
+      sessionId,
+    );
+  },
+
+  /**
+   * Returns the launch facts of every session of one provider that takes part
+   * in a launch link (launched, launcher, or currently linked), optionally
+   * narrowed to one project.
+   */
+  getLaunchFactRows(provider: string, projectPath?: string | null): Array<{
+    sessionId: string;
+    projectPath: string;
+    createdAt: string;
+    launchedTitle: string | null;
+    startedTitles: Array<{ title: string; at: string }>;
+    launchedBySessionId: string | null;
+  }> {
+    const rows = getConnection().prepare(
+      `SELECT session_id, project_path, created_at, launched_title, started_titles, launched_by_session_id
+       FROM sessions
+       WHERE provider = ?
+         AND project_path IS NOT NULL
+         AND (? IS NULL OR project_path = ?)
+         AND (launched_title IS NOT NULL OR started_titles IS NOT NULL OR launched_by_session_id IS NOT NULL)`
+    ).all(provider, projectPath ?? null, projectPath ?? null) as Array<{
+      session_id: string;
+      project_path: string;
+      created_at: string;
+      launched_title: string | null;
+      started_titles: string | null;
+      launched_by_session_id: string | null;
+    }>;
+
+    return rows.map((row) => {
+      let startedTitles: Array<{ title: string; at: string }> = [];
+      if (row.started_titles) {
+        try {
+          const parsed = JSON.parse(row.started_titles) as unknown;
+          if (Array.isArray(parsed)) {
+            startedTitles = parsed.filter((entry): entry is { title: string; at: string } =>
+              Boolean(entry) && typeof entry.title === 'string' && typeof entry.at === 'string');
+          }
+        } catch {
+          // A damaged value only drops this session's launches.
+        }
+      }
+      return {
+        sessionId: row.session_id,
+        projectPath: row.project_path,
+        createdAt: normalizeTimestamp(row.created_at) ?? row.created_at,
+        launchedTitle: row.launched_title,
+        startedTitles,
+        launchedBySessionId: row.launched_by_session_id,
+      };
+    });
+  },
+
+  /** Records (or clears, with null) the session that launched this one. */
+  setLaunchedBySessionId(sessionId: string, parentSessionId: string | null): void {
+    getConnection().prepare(
+      'UPDATE sessions SET launched_by_session_id = ? WHERE session_id = ?'
+    ).run(parentSessionId, sessionId);
   },
 
   getSessionById(sessionId: string): SessionRow | null {

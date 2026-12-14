@@ -507,6 +507,8 @@ export type SessionUpsertedEvent = {
     forkedFromSessionId?: string | null;
     /** Active ancestors outside the current page, for the Projects tree only. */
     forkAncestors?: SessionForkAncestor[];
+    /** App-facing id of the session that started this one with `start_session`; null when none. */
+    launchedBySessionId?: string | null;
   };
   project: SessionUpsertedProject | null;
   timestamp: string;
