@@ -15,7 +15,12 @@ import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBrid
  * mobile. Sessions of other providers keep the chat as it was, with no pty.
  */
 
-type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null; onShowShell?: () => void };
+type ChatProps = {
+  isActive: boolean;
+  terminalInput?: ChatTerminalInput | null;
+  newSessionTerminal?: { bridge: ShellInputBridge } | null;
+  onShowShell?: () => void;
+};
 type ShellProps = { isActive?: boolean; isVisible?: boolean; inputBridge?: ShellInputBridge | null; role?: string };
 type HeaderProps = {
   isTerminalPanelOpen?: boolean;
@@ -241,4 +246,30 @@ test('other providers get no bridge, no panel and no terminal button', () => {
   assert.equal(captured.chat?.terminalInput ?? null, null);
   assert.equal(captured.header?.isTerminalPanelOpen, false);
   assert.equal(captured.header?.onToggleTerminalPanel, undefined);
+});
+
+test('a new-session screen mounts no bridge, so no bare claude starts before the first message', () => {
+  renderWorkspace({ activeTab: 'chat', session: null });
+
+  assert.equal(captured.shells.bridge, undefined, 'nothing connects to the server for a session that does not exist yet');
+  assert.ok(captured.chat?.newSessionTerminal?.bridge, 'the first message still creates the session in the terminal');
+  assert.equal(captured.chat?.newSessionTerminal?.bridge.isReady(), false);
+});
+
+test('once the first message created the session, the bridge mounts for it', () => {
+  const view = renderWorkspace({ activeTab: 'chat', session: null });
+  const bridge = captured.chat?.newSessionTerminal?.bridge;
+  view.unmount();
+  renderWorkspace({ activeTab: 'chat', session: SESSION });
+  assert.equal(captured.shells.bridge?.role, 'bridge');
+  assert.ok(bridge);
+});
+
+test('with new sessions outside the terminal, a new-session screen writes to no terminal at all', () => {
+  state.preferences = { ...state.preferences, newSessionsInTerminal: false };
+  renderWorkspace({ activeTab: 'chat', session: null });
+
+  assert.equal(captured.shells.bridge, undefined);
+  assert.equal(captured.chat?.terminalInput ?? null, null, 'the first message goes to a chat session, not into a bare claude');
+  assert.equal(captured.chat?.newSessionTerminal ?? null, null);
 });

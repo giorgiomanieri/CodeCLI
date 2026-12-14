@@ -86,6 +86,11 @@ function WorkspaceMain({
   const isClaude = sessionProvider === 'claude' && !routeAgentId;
   const readOnly = useMemo(() => (routeAgentId ? { agentId: routeAgentId } : null), [routeAgentId]);
   const isTerminalPanelOpen = terminalPanelOpen && isClaude && activeTab === 'chat';
+  // A screen for a session that does not exist yet ("Nuova sessione", a project with none
+  // selected) gets no bridge: it would start a bare `claude` nobody ever closes. The first
+  // message creates the session, and the bridge then starts it with its own id.
+  const hasSession = Boolean(selectedSession?.id);
+  const hasBridge = isClaude && hasSession;
   const shellInputBridge = useShellInputBridge();
   // The chat pane's share of the row when the terminal panel is beside it, in
   // percent, set by dragging the divider.
@@ -93,13 +98,13 @@ function WorkspaceMain({
   const splitContainerRef = useRef<HTMLDivElement>(null);
   // Memoized so React.memo(ChatInterface) is not re-rendered by a new object every render.
   const chatTerminalInput = useMemo<ChatTerminalInput | null>(
-    () => (isClaude ? { bridge: shellInputBridge, enabled: true } : null),
-    [isClaude, shellInputBridge],
+    () => (hasBridge ? { bridge: shellInputBridge, enabled: true } : null),
+    [hasBridge, shellInputBridge],
   );
 
   // New Claude Code sessions start as `claude` in the terminal: the composer
   // creates the session and types the first message into the bridge Shell,
-  // which is already mounted.
+  // which mounts once the session exists.
   const newSessionTerminal = useMemo<ChatNewSessionTerminal | null>(
     () => (newSessionsInTerminal && isClaude ? { bridge: shellInputBridge } : null),
     [isClaude, newSessionsInTerminal, shellInputBridge],
@@ -336,8 +341,8 @@ function WorkspaceMain({
           )}
         </div>
 
-        {isClaude && (
-          // Hidden, never unmounted: it keeps the shared pty connected so the composer can always write to it.
+        {hasBridge && (
+          // Hidden, never unmounted while the session is open: it keeps the shared pty connected so the composer can always write to it.
           <div className="hidden">
             <StandaloneShell
               project={selectedProject}
