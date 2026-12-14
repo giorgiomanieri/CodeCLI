@@ -451,6 +451,10 @@ export function mapCliOptionsToSDK(options: AnyRecord = {}) {
 
   sdkOptions.settingSources = ['project', 'user', 'local'];
 
+  // Text deltas and tool progress stream to the chat while a message is
+  // still being written, as in the terminal.
+  sdkOptions.includePartialMessages = true;
+
   // The SDK resumes with the provider-native session id, never the app id.
   // `resumeFromScratch` is set when the very first prompt of a conversation was
   // edited: there is nothing before it to resume through, so the turn has to
@@ -617,6 +621,51 @@ function getAllSessions() {
  * @param {Object} sdkMessage - SDK message object
  * @returns {Object} Transformed message ready for WebSocket
  */
+/**
+ * Turns a partial SDK event into chat frames: `stream_delta`/`stream_end`
+ * for text being written, `status` with the tool that is running.
+ * `textBlocks` holds the indexes of the text blocks still open.
+ */
+export function readClaudeLiveProgress(message: AnyRecord, textBlocks: Set<number>, sessionId: string | null) {
+  if (message.parent_tool_use_id) {
+    return [];
+  }
+  const frames: AnyRecord[] = [];
+  if (message.type === 'tool_progress') {
+    const seconds = Math.round(Number(message.elapsed_time_seconds) || 0);
+    if (typeof message.tool_name === 'string' && message.tool_name) {
+      frames.push(createNormalizedMessage({
+        kind: 'status', text: `${message.tool_name} · ${seconds} s`, sessionId, provider: 'claude',
+      }));
+    }
+    return frames;
+  }
+  const event = message.event as AnyRecord | undefined;
+  if (!event) {
+    return frames;
+  }
+  const index = typeof event.index === 'number' ? event.index : -1;
+  if (event.type === 'message_start') {
+    textBlocks.clear();
+  } else if (event.type === 'content_block_start') {
+    const block = event.content_block as AnyRecord | undefined;
+    if (block?.type === 'text') {
+      textBlocks.add(index);
+    } else if (block?.type === 'tool_use' && typeof block.name === 'string') {
+      frames.push(createNormalizedMessage({ kind: 'status', text: block.name, sessionId, provider: 'claude' }));
+    }
+  } else if (event.type === 'content_block_delta') {
+    const delta = event.delta as AnyRecord | undefined;
+    if (delta?.type === 'text_delta' && typeof delta.text === 'string' && delta.text && textBlocks.has(index)) {
+      frames.push(createNormalizedMessage({ kind: 'stream_delta', content: delta.text, sessionId, provider: 'claude' }));
+    }
+  } else if (event.type === 'content_block_stop' && textBlocks.has(index)) {
+    textBlocks.delete(index);
+    frames.push(createNormalizedMessage({ kind: 'stream_end', sessionId, provider: 'claude' }));
+  }
+  return frames;
+}
+
 function transformMessage(sdkMessage: AnyRecord): AnyRecord {
   // Extract parent_tool_use_id for subagent tool grouping
   if (sdkMessage.parent_tool_use_id) {
@@ -1631,6 +1680,7 @@ async function queryClaudeSDK(
 
     // Process streaming messages
     console.log('Starting async generator loop for session:', capturedSessionId || 'NEW');
+    const streamingTextBlocks = new Set<number>();
     for await (const rawMessage of queryInstance) {
       const message = rawMessage as AnyRecord;
       // Capture session ID from first message
@@ -1676,6 +1726,16 @@ async function queryClaudeSDK(
             delete steered.transcriptAnchorId;
             ws.send(steered);
           }
+        }
+        continue;
+      }
+
+      // Live progress: text deltas of the main thread and the running tool.
+      // Subagent traffic (parent_tool_use_id) keeps its own cards.
+      if (message.type === 'stream_event' || message.type === 'tool_progress') {
+        const liveSid = capturedSessionId || sessionId || null;
+        for (const live of readClaudeLiveProgress(message, streamingTextBlocks, liveSid)) {
+          ws.send(live);
         }
         continue;
       }
