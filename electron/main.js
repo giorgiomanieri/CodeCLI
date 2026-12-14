@@ -7,7 +7,7 @@ import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
-import { decideAllWindowsClosed, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
+import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,6 +111,8 @@ function createServerSupervisor({ onState }) {
     checkHealth: checkServerHealth,
     restart: () => localServer.restartOwnedServer(),
     canRestart: () => localServer.isOwnedServer(),
+    isProcessAlive: () => localServer.isServerProcessAlive(),
+    canConnect: () => localServer.canConnectToServerPort(),
     onState: (state) => {
       setServerStatus(state.status);
       onState(state);
@@ -176,8 +178,8 @@ async function retryStartup() {
 
 /**
  * Chiudere il proprio server chiude anche i terminali: con agenti al lavoro
- * si chiede prima. `endsServer` falso (nessun server proprio, o il server
- * resta acceso) non chiede nulla.
+ * si chiede prima. `endsServer` falso (nessun server proprio) non chiede nulla.
+ * Uscendo si chiede anche col server lasciato acceso (decideQuitAsksAboutAgents).
  */
 function confirmEndOfServer(endsServer) {
   return confirmIfAgentsBusy({
@@ -198,8 +200,11 @@ function confirmEndOfServer(endsServer) {
 }
 
 async function quitApp() {
-  const endsServer = Boolean(localServer?.hasOwnedServer()) && !localServer.getSettings().keepLocalServerRunning;
-  if (await confirmEndOfServer(endsServer)) app.quit();
+  const asks = decideQuitAsksAboutAgents({
+    ownsServer: Boolean(localServer?.hasOwnedServer()),
+    keepServerRunning: Boolean(localServer?.getSettings().keepLocalServerRunning),
+  });
+  if (await confirmEndOfServer(asks)) app.quit();
 }
 
 async function restartServer() {

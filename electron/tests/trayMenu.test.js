@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { buildTrayMenuTemplate } from '../trayMenu.js';
+import { buildAppQuitMenuItem, buildTrayMenuTemplate } from '../trayMenu.js';
 
 const baseState = {
   lanUrl: 'http://192.168.1.10:3001',
@@ -48,7 +48,13 @@ describe('buildTrayMenuTemplate', () => {
   });
 
   it('statusLineFollowsServerStatus', () => {
-    const labels = { ok: 'Server: attivo', restarting: 'Server: riavvio…', down: 'Server: non risponde', failed: 'Server: errore' };
+    const labels = {
+      ok: 'Server: attivo',
+      restarting: 'Server: riavvio…',
+      down: 'Server: non risponde',
+      failed: 'Server: errore',
+      slow: 'Server: occupato, in attesa…',
+    };
     for (const [status, label] of Object.entries(labels)) {
       const template = buildTrayMenuTemplate({ ...baseState, serverStatus: status }, makeActions().actions);
       assert.equal(template[0].label, label);
@@ -90,5 +96,22 @@ describe('buildTrayMenuTemplate', () => {
       find(template, label).click();
     }
     assert.deepEqual(calls.map((call) => call[0]), actionNames);
+  });
+});
+
+describe('buildAppQuitMenuItem', () => {
+  it('quitsThroughTheSameConfirmedPathAsTheTray', () => {
+    const calls = [];
+    const item = buildAppQuitMenuItem('CloudCLI', () => calls.push('quit'));
+    assert.equal(item.label, 'Esci da CloudCLI');
+    assert.equal(item.role, undefined, "role 'quit' would end the app without asking");
+    assert.equal(item.accelerator, 'CmdOrCtrl+Q');
+    item.click();
+    assert.deepEqual(calls, ['quit']);
+  });
+
+  it('slowServerStillAllowsARestart', () => {
+    const template = buildTrayMenuTemplate({ ...baseState, serverStatus: 'slow' }, makeActions().actions);
+    assert.equal(find(template, 'Riavvia server').enabled, true);
   });
 });

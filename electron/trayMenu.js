@@ -3,7 +3,16 @@ const STATUS_LABELS = {
   restarting: 'Server: riavvio…',
   down: 'Server: non risponde',
   failed: 'Server: errore',
+  slow: 'Server: occupato, in attesa…',
 };
+
+/**
+ * "Esci" del menu applicazione: passa da quit (la stessa conferma del tray, "agenti al
+ * lavoro"), mai da role 'quit', che chiuderebbe l'app senza chiedere.
+ */
+export function buildAppQuitMenuItem(appName, quit) {
+  return { label: `Esci da ${appName}`, accelerator: 'CmdOrCtrl+Q', click: () => quit() };
+}
 
 /**
  * Pure builder for the tray context menu.

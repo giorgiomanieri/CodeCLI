@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   decideAllWindowsClosed,
+  decideQuitAsksAboutAgents,
   decideReveal,
   decideWindowClose,
   runStartup,
@@ -114,4 +115,11 @@ test('anExistingWindowIsShownOrFocused', () => {
 test('closingTheLastWindowKeepsTheAppInTheTray', () => {
   assert.equal(decideAllWindowsClosed({ quitRequested: false }), 'stay');
   assert.equal(decideAllWindowsClosed({ quitRequested: true }), 'quit');
+});
+
+test('quittingAsksAboutAgentsWheneverTheServerIsTheAppsEvenIfKeptOn', () => {
+  assert.equal(decideQuitAsksAboutAgents({ ownsServer: true, keepServerRunning: false }), true);
+  // Kept on, the server outlives the app, but quitting is still where sessions can be lost.
+  assert.equal(decideQuitAsksAboutAgents({ ownsServer: true, keepServerRunning: true }), true);
+  assert.equal(decideQuitAsksAboutAgents({ ownsServer: false, keepServerRunning: false }), false);
 });

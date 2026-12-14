@@ -1,7 +1,7 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
 import { decideReveal } from './startup/flow.js';
-import { buildTrayMenuTemplate } from './trayMenu.js';
+import { buildAppQuitMenuItem, buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
 
 const LOCAL_VIEW_ID = 'local';
@@ -174,7 +174,7 @@ export class DesktopWindowManager {
             role: 'hide',
             visible: process.platform === 'darwin',
           },
-          { label: `Esci da ${this.appName}`, role: 'quit' },
+          buildAppQuitMenuItem(this.appName, () => this.actions.tray.quit()),
         ],
       },
       {

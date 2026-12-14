@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { ServerSupervisor } from '../serverSupervisor.js';
 
-function makeHarness({ health = [], restart, canRestart = () => true, now, onState } = {}) {
+function makeHarness({ health = [], restart, canRestart = () => true, now, onState, isProcessAlive, canConnect } = {}) {
   const queue = [...health];
   const states = [];
   const calls = { restart: 0 };
@@ -30,6 +30,8 @@ function makeHarness({ health = [], restart, canRestart = () => true, now, onSta
     },
     timers,
     ...(now ? { now } : {}),
+    ...(isProcessAlive ? { isProcessAlive } : {}),
+    ...(canConnect ? { canConnect } : {}),
   });
   supervisor.start();
   const tick = async (n = 1) => {
@@ -121,4 +123,61 @@ test('aThrowingStateListenerDoesNotBreakTheTick', async () => {
   }
   assert.equal(h.supervisor.busy, false);
   await h.tick(1);
+});
+
+test('aLiveButSlowServerIsNeverRestartedWhileItsPortAccepts', async () => {
+  let clock = 0;
+  const h = makeHarness({
+    health: Array(30).fill(false),
+    now: () => clock,
+    isProcessAlive: async () => true,
+    canConnect: async () => true,
+  });
+  for (let i = 0; i < 30; i += 1) {
+    await h.tick(1);
+    clock += 5000;
+  }
+  assert.equal(h.calls.restart, 0, 'busy but alive: its terminals are not killed');
+  assert.deepEqual(h.states.map((s) => s.status), ['slow']);
+});
+
+test('aLiveServerSilentForAMinuteWithAClosedPortIsRestarted', async () => {
+  let clock = 0;
+  const h = makeHarness({
+    health: Array(30).fill(false),
+    now: () => clock,
+    isProcessAlive: async () => true,
+    canConnect: async () => false,
+  });
+  // Checks at 0, 5 s, ... 55 s: not yet a minute of failures.
+  for (let i = 0; i < 12; i += 1) {
+    await h.tick(1);
+    clock += 5000;
+  }
+  assert.equal(h.calls.restart, 0);
+  assert.equal(h.states.at(-1).status, 'slow');
+  await h.tick(1); // 60 s
+  assert.equal(h.calls.restart, 1);
+  assert.deepEqual(h.states.slice(-2).map((s) => s.status), ['restarting', 'ok']);
+});
+
+test('aSlowServerThatAnswersAgainIsOkWithoutARestart', async () => {
+  const h = makeHarness({
+    health: [false, false, false, true],
+    isProcessAlive: async () => true,
+    canConnect: async () => true,
+  });
+  await h.tick(4);
+  assert.equal(h.calls.restart, 0);
+  assert.deepEqual(h.states.map((s) => s.status), ['slow', 'ok']);
+});
+
+test('aDeadProcessIsRestartedAfterThreeFailedChecks', async () => {
+  const h = makeHarness({
+    health: [false, false, false],
+    isProcessAlive: async () => false,
+    canConnect: async () => true,
+  });
+  await h.tick(3);
+  assert.equal(h.calls.restart, 1);
 });

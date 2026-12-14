@@ -6,6 +6,7 @@
  * Stati emessi tramite onState:
  *  - ok:         il server risponde (emesso solo dopo un cambio di stato)
  *  - restarting: riavvio in corso
+ *  - slow:       /health non risponde ma il processo è vivo: si aspetta, non si riavvia
  *  - down:       server non proprio che non risponde (non si riavvia)
  *  - failed:     superati maxRestarts riavvii in restartWindowMs (anche riusciti: un server
  *                che riparte e ricade è in un ciclo di crash); serve resetFailures()
@@ -15,6 +16,10 @@ export class ServerSupervisor {
     checkHealth,
     restart,
     canRestart,
+    // Un server vivo ma occupato non è morto: riavviarlo chiuderebbe tutti i terminali.
+    isProcessAlive = async () => false,
+    canConnect = async () => false,
+    slowRestartAfterMs = 60 * 1000,
     intervalMs = 5000,
     failuresBeforeRestart = 3,
     maxRestarts = 3,
@@ -26,6 +31,11 @@ export class ServerSupervisor {
     this.checkHealth = checkHealth;
     this.restart = restart;
     this.canRestart = canRestart;
+    this.isProcessAlive = isProcessAlive;
+    this.canConnect = canConnect;
+    this.slowRestartAfterMs = slowRestartAfterMs;
+    // Istante del primo /health fallito della serie in corso.
+    this.failingSince = null;
     this.intervalMs = intervalMs;
     this.failuresBeforeRestart = failuresBeforeRestart;
     this.maxRestarts = maxRestarts;
@@ -57,6 +67,7 @@ export class ServerSupervisor {
 
   resetFailures() {
     this.failures = 0;
+    this.failingSince = null;
     this.attempts = 0;
     this.restartTimes = [];
     this.gaveUp = false;
@@ -91,16 +102,28 @@ export class ServerSupervisor {
 
     if (healthy) {
       this.failures = 0;
+      this.failingSince = null;
       if (this.status !== 'ok') this.emit('ok');
       return;
     }
 
+    if (this.failingSince === null) this.failingSince = this.now();
     this.failures += 1;
     if (this.failures < this.failuresBeforeRestart) return;
 
     if (!this.canRestart()) {
       if (this.status !== 'down') this.emit('down');
       return;
+    }
+
+    // Processo vivo: si riavvia solo dopo un minuto intero di /health falliti e se la porta non
+    // accetta nemmeno una connessione TCP. Altrimenti è solo lento.
+    if (await this.isProcessAlive()) {
+      const failingForMs = this.now() - this.failingSince;
+      if (failingForMs < this.slowRestartAfterMs || await this.canConnect()) {
+        if (this.status !== 'slow') this.emit('slow');
+        return;
+      }
     }
 
     const now = this.now();
@@ -117,6 +140,7 @@ export class ServerSupervisor {
     try {
       const url = await this.restart();
       this.failures = 0;
+      this.failingSince = null;
       this.emit('ok', { url });
     } catch {
       if (this.attempts >= this.maxRestarts) {

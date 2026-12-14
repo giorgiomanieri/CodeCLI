@@ -26,6 +26,14 @@ export function decideAllWindowsClosed({ quitRequested }) {
   return quitRequested ? 'quit' : 'stay';
 }
 
+/**
+ * Uscendo si chiede "agenti al lavoro" ogni volta che il server è dell'app, anche se resta
+ * acceso: uscire è comunque il punto in cui le sessioni si possono perdere.
+ */
+export function decideQuitAsksAboutAgents({ ownsServer }) {
+  return Boolean(ownsServer);
+}
+
 function logAsyncError(error) {
   console.error('[Startup] errore:', error?.message || error);
 }
