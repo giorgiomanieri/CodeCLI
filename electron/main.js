@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { confirmIfAgentsBusy, fetchBusyAgentCount } from './agentsBusy.js';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
-import { LocalServerController } from './localServer.js';
+import { getNodeRuntime, LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
 import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
-import { offerLegacyImport } from './startup/legacyImport.js';
+import { backupSqliteDatabase, findLegacyLoginItems, IMPORT_DONE_MESSAGE, offerLegacyImport } from './startup/legacyImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -164,24 +164,59 @@ async function runServerStartup() {
   }
 }
 
-/** Primo avvio con CloudCLI sul PC: si chiede se portare login e impostazioni (copia). */
-function offerCloudCliImport() {
-  return offerLegacyImport({
-    dataDir: appDataDir(),
-    legacyDir: legacyAppDataDir(),
-    ask: async () => {
-      const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
-        type: 'question',
-        buttons: ['Importa', 'Non importare'],
-        defaultId: 0,
-        cancelId: 1,
-        title: APP_NAME,
-        message: 'Importare login e impostazioni da CloudCLI?',
-        detail: `È il primo avvio di CodeCLI. I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi.`,
-      });
-      return response === 0;
-    },
-  });
+/**
+ * Primo avvio con CloudCLI sul PC: si chiede se portare login e impostazioni (copia).
+ * Se la copia fallisce lo si dice, e la domanda torna al prossimo avvio.
+ */
+async function offerCloudCliImport() {
+  const parent = () => desktopWindow?.getMainWindow() || undefined;
+  let result;
+  try {
+    result = await offerLegacyImport({
+      dataDir: appDataDir(),
+      legacyDir: legacyAppDataDir(),
+      backupDatabase: (source, target) => backupSqliteDatabase(source, target, getNodeRuntime(app.isPackaged)),
+      ask: async () => {
+        const { response } = await dialog.showMessageBox(parent(), {
+          type: 'question',
+          buttons: ['Importa', 'Non importare'],
+          defaultId: 0,
+          cancelId: 1,
+          title: APP_NAME,
+          message: 'Importare login e impostazioni da CloudCLI?',
+          detail: `È il primo avvio di CodeCLI. I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi.`,
+        });
+        return response === 0;
+      },
+    });
+  } catch (error) {
+    await showError('Importazione da CloudCLI non riuscita', error);
+    return;
+  }
+  if (result === 'imported') {
+    await dialog.showMessageBox(parent(), {
+      type: 'info',
+      title: APP_NAME,
+      message: IMPORT_DONE_MESSAGE,
+    });
+  }
+}
+
+/**
+ * "Avvia con Windows" registrato quando l'app si chiamava ancora ai.cloudcli.desktop:
+ * la voce si toglie solo se avvia questo eseguibile (quella di CloudCLI resta sua)
+ * e, se era attiva, si riattiva col nome nuovo.
+ */
+function migrateLegacyLoginItem() {
+  if (process.platform !== 'win32') return;
+  const { launchItems } = app.getLoginItemSettings({ args: LOGIN_ITEM_ARGS });
+  const legacy = findLegacyLoginItems(launchItems, process.execPath);
+  for (const item of legacy) {
+    app.setLoginItemSettings({ openAtLogin: false, name: item.name, path: item.path, args: item.args });
+  }
+  if (legacy.some((item) => item.enabled) && !getOpenAtLogin()) {
+    app.setLoginItemSettings({ openAtLogin: true, args: LOGIN_ITEM_ARGS });
+  }
 }
 
 async function retryStartup() {
@@ -546,6 +581,11 @@ async function bootstrap() {
   process.title = APP_NAME;
 
   await app.whenReady();
+  try {
+    migrateLegacyLoginItem();
+  } catch (error) {
+    console.error('[Startup] vecchia voce di avvio con Windows non aggiornata:', error?.message || error);
+  }
   app.setName(APP_NAME);
   app.setAboutPanelOptions({
     applicationName: APP_NAME,

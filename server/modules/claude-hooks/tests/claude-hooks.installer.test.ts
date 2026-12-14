@@ -251,3 +251,36 @@ test('claude-hooks installer: CloudCLI\'s hook entries are never counted, change
     assert.deepEqual(await readJson(settingsPath), original);
   });
 });
+
+test('claude-hooks installer: upgrade replaces the cloudcli-claude-hook entries this app wrote before the rename, and only those', async () => {
+  await withTemp(async (settingsPath) => {
+    const hookCliPath = 'D:\\Claude\\CodeCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
+    // Same file, written with other slashes and case (Windows paths are case-insensitive).
+    const ownLegacy = { matcher: '*', hooks: [{ type: 'command', command: '"C:\\node.exe" "d:/claude/codecli/dist-server/server/modules/claude-hooks/hook-cli.js" cloudcli-claude-hook', timeout: 10 }] };
+    const otherFork = { matcher: '*', hooks: [{ type: 'command', command: '"C:\\node.exe" "D:\\Claude\\claudecodeui\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js" cloudcli-claude-hook', timeout: 10 }] };
+    const user = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
+    await writeFile(settingsPath, JSON.stringify({ hooks: { Notification: [ownLegacy, otherFork], PreToolUse: [ownLegacy, user] } }));
+
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath }), true);
+    const json = await readJson(settingsPath);
+    const commands = (event: string) => json.hooks[event].flatMap((entry: any) => entry.hooks.map((hook: any) => hook.command));
+    assert.deepEqual(json.hooks.Notification.slice(0, 1), [otherFork]);
+    assert.deepEqual(json.hooks.PreToolUse.slice(0, 1), [user]);
+    for (const event of ['Notification', 'PreToolUse', 'PermissionRequest']) {
+      assert.equal(commands(event).filter((c: string) => c.includes('codecli-claude-hook')).length, 1, event);
+      assert.equal(commands(event).some((c: string) => c.includes('d:/claude/codecli')), false, event);
+    }
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: true });
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath }), false, 'done once');
+  });
+});
+
+test('claude-hooks installer: upgrade leaves cloudcli-claude-hook entries of another install alone', async () => {
+  await withTemp(async (settingsPath) => {
+    const hookCliPath = 'D:\\Claude\\CodeCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
+    const original = { hooks: { Notification: [{ matcher: '*', hooks: [{ type: 'command', command: '"node" "D:\\Claude\\claudecodeui\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js" cloudcli-claude-hook' }] }] } };
+    await writeFile(settingsPath, JSON.stringify(original));
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath }), false);
+    assert.deepEqual(await readJson(settingsPath), original);
+  });
+});

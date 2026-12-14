@@ -6,6 +6,8 @@ import { findApplicationRoot, getModuleDirectory, resolveClaudeUserSettingsPath 
 
 /** Substring that identifies the hook entries this app wrote. */
 export const HOOK_MARKER = 'codecli-claude-hook';
+/** The marker this app used before the rename to CodeCLI (and CloudCLI still uses). */
+const LEGACY_HOOK_MARKER = 'cloudcli-claude-hook';
 
 // The tool-activity events only report which tool runs to the chat's status
 // line: `async` lets Claude Code run them in the background, so they never
@@ -164,12 +166,20 @@ export async function installHooks(
  * are complete, were never installed or were removed, or the file is not
  * readable JSON. True when the settings were rewritten.
  */
-export async function upgradeInstalledHooks(settingsPath: string = resolveClaudeUserSettingsPath()): Promise<boolean> {
+export async function upgradeInstalledHooks(
+  settingsPath: string = resolveClaudeUserSettingsPath(),
+  options: { hookCliPath?: string } = {},
+): Promise<boolean> {
   let settings: JsonObject;
+  let existed: boolean;
   try {
-    ({ settings } = await readSettings(settingsPath));
+    ({ settings, existed } = await readSettings(settingsPath));
   } catch {
     return false;
+  }
+  const hookCliPath = options.hookCliPath ?? resolveHookCliPath();
+  if (await migrateLegacyEntries(settingsPath, settings, existed, hookCliPath)) {
+    return true;
   }
   const hooks = hooksOf(settings);
   const hasOurs = ({ event }: { event: string }) => Array.isArray(hooks[event]) && (hooks[event] as unknown[]).some(isOurEntry);
@@ -180,7 +190,48 @@ export async function upgradeInstalledHooks(settingsPath: string = resolveClaude
   if (!HOOK_EVENTS.some(hasOurs) || (HOOK_EVENTS.every(hasOurs) && HOOK_EVENTS.every(hasCurrentTimeout))) {
     return false;
   }
-  await installHooks(settingsPath);
+  await installHooks(settingsPath, { hookCliPath });
+  return true;
+}
+
+/** Windows paths compare without case and with either slash. */
+const normalizePath = (value: string) => value.replace(/\\/g, '/').toLowerCase();
+
+/** An entry with the old marker that runs this app's own hook-cli: written by this app before the rename. */
+function isOwnLegacyEntry(entry: unknown, hookCliPath: string): boolean {
+  if (!isObject(entry) || !Array.isArray(entry.hooks)) {
+    return false;
+  }
+  const ownScript = normalizePath(hookCliPath);
+  return entry.hooks.some((hook) => isObject(hook)
+    && typeof hook.command === 'string'
+    && hook.command.includes(LEGACY_HOOK_MARKER)
+    && normalizePath(hook.command).includes(ownScript));
+}
+
+/**
+ * One-time migration: the entries this app wrote as `cloudcli-claude-hook`
+ * would run beside the new ones and every hook would fire twice. They are
+ * replaced by CodeCLI's own entries; `cloudcli-claude-hook` entries that run
+ * another install's script (CloudCLI, another copy of the app) stay. True when
+ * the settings were rewritten.
+ */
+async function migrateLegacyEntries(settingsPath: string, settings: JsonObject, existed: boolean, hookCliPath: string): Promise<boolean> {
+  const hooks = { ...hooksOf(settings) };
+  let found = false;
+  for (const [event, entries] of Object.entries(hooks)) {
+    if (!Array.isArray(entries)) continue;
+    const kept = entries.filter((entry) => !isOwnLegacyEntry(entry, hookCliPath));
+    if (kept.length === entries.length) continue;
+    found = true;
+    if (kept.length > 0) hooks[event] = kept;
+    else delete hooks[event];
+  }
+  if (!found) {
+    return false;
+  }
+  await writeSettings(settingsPath, { ...settings, hooks }, existed);
+  await installHooks(settingsPath, { hookCliPath });
   return true;
 }
 

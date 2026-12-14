@@ -21,6 +21,8 @@ type SystemUpdateDependencies = {
   logError(message: string, detail?: string): void;
 };
 
+export const MANUAL_UPDATE_MESSAGE = 'Per aggiornare CodeCLI: git pull nella cartella del progetto, poi npm ci && npm run build';
+
 /**
  * Creates the update workflow used by the system module and its focused tests.
  * Runtime-specific process spawning stays behind the injected command adapter.
@@ -29,14 +31,15 @@ export function createSystemUpdateService(dependencies: SystemUpdateDependencies
   return {
     /** Selects and executes the correct update workflow for this installation. */
     async updateSystem() {
+      // CodeCLI is not on npm (the npm package is CloudCLI's): a copy without git
+      // is never updated by installing it.
+      if (!dependencies.isPlatform && dependencies.installMode !== 'git') {
+        return { success: false as const, error: MANUAL_UPDATE_MESSAGE };
+      }
       const updateCommand = dependencies.isPlatform
         ? 'npm run update:platform'
-        : dependencies.installMode === 'git'
-          ? 'git checkout main && git pull && npm install'
-          : 'npm install -g @cloudcli-ai/cloudcli@latest';
-      const workingDirectory = dependencies.isPlatform || dependencies.installMode === 'git'
-        ? dependencies.appRoot
-        : dependencies.homeDirectory;
+        : 'git checkout main && git pull && npm install';
+      const workingDirectory = dependencies.appRoot;
 
       dependencies.logInfo('Starting system update from directory:', workingDirectory);
 

@@ -6,8 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import { appDataDir, appEnvKeys, DEFAULT_PORT, readAppEnv } from './appIdentity.js';
-import { ServerInstaller } from './serverInstaller.js';
+import { appDataDir, appEnvKeys, DEFAULT_PORT } from './appIdentity.js';
 
 const HOST = '127.0.0.1';
 const DISPLAY_HOST = 'localhost';
@@ -261,20 +260,6 @@ async function pathExists(filePath) {
   }
 }
 
-async function readServerBundleConfig(appRoot) {
-  try {
-    const raw = await fs.readFile(path.join(appRoot, 'electron', 'server-bundle-config.json'), 'utf8');
-    const config = JSON.parse(raw);
-    return {
-      releaseTag: typeof config.releaseTag === 'string' && config.releaseTag.trim()
-        ? config.releaseTag.trim()
-        : '',
-    };
-  } catch {
-    return { releaseTag: '' };
-  }
-}
-
 function getServerCwd(appRoot, serverEntry) {
   const normalizedEntry = path.resolve(serverEntry);
   const bundledEntry = path.resolve(appRoot, 'dist-server', 'server', 'index.js');
@@ -468,27 +453,23 @@ export class LocalServerController {
     return { desktopSettings: this.desktopSettings };
   }
 
-  /** Resolves the local server entry, installing the matching runtime if needed. */
+  /**
+   * The server built in the app folder (dist-server). Nothing is ever downloaded:
+   * the only published server bundles are CloudCLI's.
+   */
   async resolveServerEntry() {
     if (process.env.ELECTRON_SERVER_ENTRY) {
       return process.env.ELECTRON_SERVER_ENTRY;
     }
 
     const bundledEntry = path.join(this.appRoot, 'dist-server', 'server', 'index.js');
-    if (readAppEnv('USE_INSTALLED_SERVER') !== '1' && await pathExists(bundledEntry)) {
+    if (await pathExists(bundledEntry)) {
       return bundledEntry;
     }
-
-    if (!this.appVersion) {
-      throw new Error('Cannot install local server: app version is unknown.');
-    }
-    const bundleConfig = await readServerBundleConfig(this.appRoot);
-    const installer = new ServerInstaller({
-      version: this.appVersion,
-      bundleReleaseTag: bundleConfig.releaseTag,
-      onLog: (line) => this.appendStartupLog(line),
-    });
-    return installer.ensureInstalled();
+    throw new Error(
+      `Il server di CodeCLI non è stato compilato (manca ${bundledEntry}). `
+      + 'Esegui npm ci && npm run build nella cartella del progetto, poi riavvia l\'app.',
+    );
   }
 
   startBundledServer(port, serverEntry) {
@@ -982,4 +963,4 @@ export class LocalServerController {
   }
 }
 
-export { DEFAULT_PORT, HOST };
+export { DEFAULT_PORT, getNodeRuntime, HOST };

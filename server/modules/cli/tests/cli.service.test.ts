@@ -36,8 +36,6 @@ function createHarness() {
         return 7;
       },
     },
-    getLatestPackageVersion: async () => '1.2.3',
-    updateGlobalPackage: () => undefined,
     startServer: async () => {
       serverStarts += 1;
     },
@@ -67,6 +65,20 @@ test('applies CLI options to the injected environment before starting the server
   assert.equal(harness.environment.SERVER_PORT, '8080');
   assert.equal(harness.environment.DATABASE_PATH, '/data/app.db');
   assert.equal(harness.getServerStarts(), 1);
+});
+
+test('update only says how to update CodeCLI from git: it never installs the npm package (CloudCLI)', async () => {
+  const harness = createHarness();
+
+  const exitCode = await harness.service.run(['update']);
+
+  assert.equal(exitCode, 0);
+  assert.ok(harness.logMessages.some((line) => line.includes(
+    'Per aggiornare CodeCLI: git pull nella cartella del progetto, poi npm ci && npm run build',
+  )));
+  assert.equal(harness.logMessages.some((line) => line.includes('@cloudcli-ai')), false);
+  assert.deepEqual(harness.errorMessages, []);
+  assert.equal(harness.getServerStarts(), 0);
 });
 
 test('passes only sandbox arguments to the injected sandbox service', async () => {

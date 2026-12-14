@@ -45,7 +45,7 @@ test('git installations update from the application root', async () => {
   });
 });
 
-test('global npm installations update from the user home directory', async () => {
+test('a copy without git never installs the npm package (CloudCLI): it says how to update from git', async () => {
   const calls: unknown[][] = [];
   const dependencies = createDependencies({
     installMode: 'npm',
@@ -58,12 +58,9 @@ test('global npm installations update from the user home directory', async () =>
 
   const result = await service.updateSystem();
 
-  assert.deepEqual(calls, [[
-    'npm install -g @cloudcli-ai/cloudcli@latest',
-    '/home/cloudcli',
-    dependencies.environment,
-  ]]);
-  assert.equal(result.output, 'Update completed successfully');
+  assert.deepEqual(calls, []);
+  assert.equal(result.success, false);
+  assert.equal(result.error, 'Per aggiornare CodeCLI: git pull nella cartella del progetto, poi npm ci && npm run build');
 });
 
 test('platform installations use the platform workflow regardless of install mode', async () => {

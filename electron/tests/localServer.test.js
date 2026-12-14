@@ -85,6 +85,28 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
   return { dir, state, controller, ownedServerPath, serverLogPath, ownRecord };
 }
 
+test('withoutTheBundledServerItFailsClearlyAndNeverDownloadsOne', async (t) => {
+  const { dir, controller } = await makeHarness(t);
+  const previousEntry = process.env.ELECTRON_SERVER_ENTRY;
+  delete process.env.ELECTRON_SERVER_ENTRY;
+  t.after(() => { process.env.ELECTRON_SERVER_ENTRY = previousEntry; });
+
+  await assert.rejects(controller.resolveServerEntry(), /npm run build/);
+
+  // With dist-server built it is the entry, whatever CODECLI_USE_INSTALLED_SERVER says.
+  const entry = path.join(dir, 'dist-server', 'server', 'index.js');
+  await fs.mkdir(path.dirname(entry), { recursive: true });
+  await fs.writeFile(entry, '');
+  assert.equal(await controller.resolveServerEntry(), entry);
+});
+
+test('noServerBundleDownloader', async () => {
+  // Updates never install CloudCLI: the app ships no downloader of cloudcli-local-server bundles.
+  const source = await fs.readFile(new URL('../localServer.js', import.meta.url), 'utf8');
+  assert.equal(/serverInstaller|cloudcli-local-server|releases\/download/.test(source), false);
+  await assert.rejects(fs.access(new URL('../serverInstaller.js', import.meta.url)));
+});
+
 test('bindHostIsAlwaysLan', async (t) => {
   const { dir, controller } = await makeHarness(t);
   await fs.writeFile(
