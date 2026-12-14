@@ -288,3 +288,58 @@ test('aServerThatExitsAtLaunchFailsAtOnceAndCanBeRetried', async (t) => {
   const url = await controller.ensureLocalServer();
   assert.equal(url, 'http://localhost:3001');
 });
+
+test('anUnhealthyAdoptedServerThatOutlivesTheStopIsKilledHarderAndNeverRunsBesideANewOne', async (t) => {
+  const signals = [];
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: {
+      healthRetryDelaysMs: [0],
+      stopTimeoutMs: 20,
+      // Ignores every signal: still there after the stop.
+      killPid: (pid, signal) => { signals.push([pid, signal ?? 'SIGTERM']); },
+    },
+  });
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  await assert.rejects(() => controller.ensureLocalServer(), /still running/);
+
+  assert.deepEqual(signals, [[1234, 'SIGTERM'], [1234, 'SIGKILL']]);
+  assert.equal(state.spawns.length, 0, 'no second server while the old one lives');
+  await fs.access(ownedServerPath);
+});
+
+test('anAdoptedServerThatOnlyDiesOnTheHardKillIsReplacedOnItsPort', async (t) => {
+  const signals = [];
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: {
+      healthRetryDelaysMs: [0],
+      stopTimeoutMs: 20,
+      killPid: (pid, signal) => {
+        signals.push(signal ?? 'SIGTERM');
+        if (signal === 'SIGKILL') state.alive.delete(pid);
+      },
+    },
+  });
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  const url = await controller.ensureLocalServer();
+
+  assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
+  assert.equal(state.spawns.length, 1);
+  assert.equal(url, 'http://localhost:4555');
+});
+
+test('aRestartWhoseChildOutlivesTheStopFailsInsteadOfStartingASecondServer', async (t) => {
+  const { state, controller } = await makeHarness(t, { depsOverride: { stopTimeoutMs: 20 } });
+  await controller.ensureLocalServer();
+  const [{ child }] = state.spawns;
+  const signals = [];
+  child.kill = (signal) => { signals.push(signal); };
+
+  await assert.rejects(() => controller.restartOwnedServer(), /still running/);
+
+  assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
+  assert.equal(state.spawns.length, 1);
+});

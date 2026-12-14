@@ -112,8 +112,8 @@ function isPidAlive(pid) {
   }
 }
 
-function killPid(pid) {
-  process.kill(pid, 'SIGTERM');
+function killPid(pid, signal = 'SIGTERM') {
+  process.kill(pid, signal);
 }
 
 function sleep(ms) {
@@ -526,7 +526,10 @@ export class LocalServerController {
     // share the same database. The new one takes its port back.
     this.appendStartupLog(`Local CloudCLI started by the app (pid ${record.pid}) does not answer: stopping it`);
     this.adoptedPid = record.pid;
-    await this.stopOwnedProcess();
+    if (!(await this.stopOwnedProcess())) {
+      // Still alive after the hard kill: a second server must not start beside it.
+      throw new Error(`The previous Local CloudCLI (pid ${record.pid}) is still running and could not be stopped`);
+    }
     return { relaunchPort: record.port };
   }
 
@@ -678,29 +681,55 @@ export class LocalServerController {
     this.ownedServerProcess = null;
     this.adoptedPid = null;
 
+    const stopTimeoutMs = this.deps.stopTimeoutMs ?? STOP_TIMEOUT_MS;
     if (child) {
-      const exited = new Promise((resolve) => {
-        const timeout = setTimeout(resolve, STOP_TIMEOUT_MS);
+      let childExited = child.exitCode !== null && child.exitCode !== undefined;
+      const exited = () => new Promise((resolve) => {
+        if (childExited) return resolve();
+        const timeout = setTimeout(resolve, stopTimeoutMs);
         child.once('exit', () => {
+          childExited = true;
           clearTimeout(timeout);
           resolve();
         });
       });
-      child.kill('SIGTERM');
-      await exited;
-    } else if (adoptedPid !== null) {
-      try {
-        this.deps.killPid(adoptedPid);
-      } catch {
-        // Already gone.
+      // Politely, then for good; never on to a new server while it lives.
+      for (const signal of ['SIGTERM', 'SIGKILL']) {
+        if (childExited) break;
+        try {
+          child.kill(signal);
+        } catch {
+          // Already gone.
+        }
+        await exited();
       }
-      const deadline = Date.now() + STOP_TIMEOUT_MS;
-      while (this.deps.isPidAlive(adoptedPid) && Date.now() < deadline) {
-        await sleep(100);
+      if (!childExited) {
+        this.appendStartupLog(`Local CloudCLI (pid ${child.pid}) did not stop`);
+        return false;
+      }
+    } else if (adoptedPid !== null) {
+      for (const signal of ['SIGTERM', 'SIGKILL']) {
+        if (!this.deps.isPidAlive(adoptedPid)) break;
+        try {
+          this.deps.killPid(adoptedPid, signal);
+        } catch {
+          // Already gone.
+        }
+        const deadline = Date.now() + stopTimeoutMs;
+        while (this.deps.isPidAlive(adoptedPid) && Date.now() < deadline) {
+          await sleep(Math.min(100, stopTimeoutMs));
+        }
+      }
+      if (this.deps.isPidAlive(adoptedPid)) {
+        // Still ours: the ownership file stays, so the next start finds it again.
+        this.adoptedPid = adoptedPid;
+        this.appendStartupLog(`Local CloudCLI (pid ${adoptedPid}) did not stop`);
+        return false;
       }
     }
 
     await fs.rm(this.ownedServerPath, { force: true });
+    return true;
   }
 
   async shutdownOwnedServer() {
@@ -718,7 +747,9 @@ export class LocalServerController {
     }
 
     return this.runExclusive(async () => {
-      await this.stopOwnedProcess();
+      if (!(await this.stopOwnedProcess())) {
+        throw new Error('The Local CloudCLI is still running and could not be stopped');
+      }
       this.localServerUrl = null;
       this.localServerPort = null;
       this.localServerUrl = await this.launchOwnedServer();
