@@ -18,6 +18,8 @@ export type UiPreferences = {
   voiceEnabled: boolean;
   /** Says the project and session name after the notification sound. */
   speakSessionNames: boolean;
+  /** Shows the chat and the Shell side by side on the chat and shell tabs (Claude Code, desktop only). */
+  chatShellSplit: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -34,6 +36,7 @@ const DEFAULTS: UiPreferences = {
   keepProjectsExpanded: false,
   voiceEnabled: false,
   speakSessionNames: false,
+  chatShellSplit: false,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

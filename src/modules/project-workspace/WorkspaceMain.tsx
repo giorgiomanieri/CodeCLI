@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, type Dispatch, type SetStateAction, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction, useState } from 'react';
 
 import { ChatInterface } from '@/modules/chat';
 import { FileTree } from '@/modules/file-tree';
@@ -8,8 +8,10 @@ import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
-import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
-import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import type { AppTab, ChatTerminalInput, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
+import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import { readSelectedProvider } from '@/shared/selectedProvider';
+import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
@@ -66,7 +68,57 @@ function WorkspaceMain({
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit } = preferences;
+  const setPreference = useSetUiPreference();
+
+  // Split view: the chat beside the Shell on one session. Only Claude Code
+  // runs in it, and only on desktop, where there is room for both panes.
+  const sessionProvider = selectedSession?.__provider || readSelectedProvider();
+  const canSplitView = !isMobile && sessionProvider === 'claude';
+  const isSplitView = chatShellSplit && canSplitView && (activeTab === 'chat' || activeTab === 'shell');
+  const shellInputBridge = useShellInputBridge();
+  // The person's "send to terminal" switch for split view. On by default so the
+  // composer writes to the CLI; off leaves the chat mirroring with its usual composer.
+  const [sendsToTerminal, setSendsToTerminal] = useState(true);
+  // The chat pane's share of the split, in percent, set by dragging the divider.
+  const [chatPanePercent, setChatPanePercent] = useState(50);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+  // Memoized so React.memo(ChatInterface) is not re-rendered by a new object every render.
+  const chatTerminalInput = useMemo<ChatTerminalInput | null>(
+    () => (isSplitView ? { bridge: shellInputBridge, enabled: sendsToTerminal } : null),
+    [isSplitView, sendsToTerminal, shellInputBridge],
+  );
+
+  const toggleSplitView = useCallback(() => {
+    setPreference('chatShellSplit', !chatShellSplit);
+  }, [chatShellSplit, setPreference]);
+
+  const toggleSendsToTerminal = useCallback(() => {
+    setSendsToTerminal((current) => !current);
+  }, []);
+
+  const handleSplitDividerPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const container = splitContainerRef.current;
+    if (!container) {
+      return;
+    }
+    event.preventDefault();
+    const handleMove = (moveEvent: PointerEvent) => {
+      const bounds = container.getBoundingClientRect();
+      if (bounds.width <= 0) {
+        return;
+      }
+      const percent = ((moveEvent.clientX - bounds.left) / bounds.width) * 100;
+      // Neither pane may shrink below a usable quarter of the width.
+      setChatPanePercent(Math.min(75, Math.max(25, percent)));
+    };
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+  }, []);
 
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const browserUseEnabled = useBrowserUseEnabled();
@@ -159,14 +211,28 @@ function WorkspaceMain({
         isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
+        canSplitView={canSplitView && (activeTab === 'chat' || activeTab === 'shell')}
+        isSplitView={isSplitView}
+        sendsToTerminal={sendsToTerminal}
+        onToggleSplitView={toggleSplitView}
+        onToggleSendsToTerminal={toggleSendsToTerminal}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
-          <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
+          {/* Split view lays chat and shell out in a row; otherwise this wrapper
+              is `contents` and the two stay exclusive tabs as before. The
+              wrapper is always rendered so toggling split never remounts either. */}
+          <div ref={splitContainerRef} className={isSplitView ? 'flex h-full min-h-0' : 'contents'}>
+          <div
+            className={`h-full ${activeTab === 'chat' || isSplitView ? 'block' : 'hidden'} ${isSplitView ? 'min-w-0 shrink-0' : ''}`}
+            style={isSplitView ? { width: `${chatPanePercent}%` } : undefined}
+          >
             <WorkspaceErrorBoundary showDetails>
               <ChatInterface
-                isActive={activeTab === 'chat'}
+                isActive={activeTab === 'chat' || isSplitView}
+                terminalInput={chatTerminalInput}
+                mirrorActive={isSplitView}
                 selectedProject={selectedProject}
                 selectedSession={selectedSession}
                 routeSessionId={routeSessionId}
@@ -187,23 +253,35 @@ function WorkspaceMain({
             </WorkspaceErrorBoundary>
           </div>
 
+          {isSplitView && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-valuenow={Math.round(chatPanePercent)}
+              className="w-1 shrink-0 cursor-col-resize bg-border transition-colors hover:bg-primary/40"
+              onPointerDown={handleSplitDividerPointerDown}
+            />
+          )}
+
+          {(activeTab === 'shell' || isSplitView) && (
+            <div className={isSplitView ? 'h-full min-w-0 flex-1 overflow-hidden' : 'h-full w-full overflow-hidden'}>
+              <StandaloneShell
+                project={selectedProject}
+                session={selectedSession}
+                showHeader={false}
+                isActive={activeTab === 'shell' || isSplitView}
+                inputBridge={isSplitView ? shellInputBridge : null}
+              />
+            </div>
+          )}
+          </div>
+
           {activeTab === 'files' && (
             <div className="h-full overflow-hidden">
               <FileTree
                 selectedProject={selectedProject}
                 onFileOpen={handleFileOpen}
                 revealDirectory={revealDirectory}
-              />
-            </div>
-          )}
-
-          {activeTab === 'shell' && (
-            <div className="h-full w-full overflow-hidden">
-              <StandaloneShell
-                project={selectedProject}
-                session={selectedSession}
-                showHeader={false}
-                isActive={activeTab === 'shell'}
               />
             </div>
           )}

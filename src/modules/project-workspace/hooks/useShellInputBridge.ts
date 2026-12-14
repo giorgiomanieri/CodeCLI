@@ -42,5 +42,5 @@ export function createShellInputBridge(): ShellInputBridge {
 
 /** Used by the workspace main region to share one terminal-input bridge between the Shell and the chat composer. */
 export function useShellInputBridge(): ShellInputBridge {
-  return useMemo(createShellInputBridge, []);
+  return useMemo(() => createShellInputBridge(), []);
 }

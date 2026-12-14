@@ -26,6 +26,11 @@
     "browser": "Browser",
     "computer": "Computer"
   },
+  "splitView": {
+    "toggle": "Affianca",
+    "sendToTerminal": "Invia al terminale",
+    "sendToTerminalHint": "I messaggi della chat vengono scritti nel terminale accanto"
+  },
   "status": {
     "loading": "Caricamento...",
     "success": "Completato",

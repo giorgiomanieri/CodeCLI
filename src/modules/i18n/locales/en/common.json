@@ -27,6 +27,11 @@
     "computer": "Computer",
     "views": "Workspace views"
   },
+  "splitView": {
+    "toggle": "Side by side",
+    "sendToTerminal": "Send to terminal",
+    "sendToTerminalHint": "Messages from the chat are typed into the terminal beside it"
+  },
   "status": {
     "loading": "Loading...",
     "success": "Success",

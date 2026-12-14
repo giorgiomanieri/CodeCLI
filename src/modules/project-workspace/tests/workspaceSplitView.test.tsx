@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, test, vi } from 'vitest';
+
+import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBridge } from '@/shared/types';
+
+/**
+ * Split view puts the chat and the Shell side by side on the same session: the
+ * chat mirrors the transcript and its composer writes to the terminal. It is
+ * a Claude-only, desktop-only layout of the chat and shell tabs; everywhere
+ * else the workspace renders exactly as before.
+ */
+
+type ChatProps = { isActive: boolean; terminalInput?: ChatTerminalInput | null; mirrorActive?: boolean };
+type ShellProps = { isActive?: boolean; inputBridge?: ShellInputBridge | null };
+type HeaderProps = {
+  canSplitView?: boolean;
+  isSplitView?: boolean;
+  sendsToTerminal?: boolean;
+  onToggleSplitView?: () => void;
+  onToggleSendsToTerminal?: () => void;
+};
+
+const captured: { chat: ChatProps | null; shell: ShellProps | null; header: HeaderProps | null } = {
+  chat: null,
+  shell: null,
+  header: null,
+};
+const state = {
+  preferences: { chatShellSplit: true, showRawParameters: false, showThinking: true, sendByCtrlEnter: false },
+  provider: 'claude',
+  setPreference: vi.fn(),
+};
+
+vi.mock('@/modules/chat', () => ({
+  ChatInterface: (props: ChatProps) => {
+    captured.chat = props;
+    return <div data-testid="chat" />;
+  },
+}));
+vi.mock('@/modules/standalone-shell', () => ({
+  StandaloneShell: (props: ShellProps) => {
+    captured.shell = props;
+    return <div data-testid="shell" />;
+  },
+}));
+vi.mock('@/modules/project-workspace/WorkspaceHeader', () => ({
+  default: (props: HeaderProps) => {
+    captured.header = props;
+    return null;
+  },
+}));
+vi.mock('@/modules/file-tree', () => ({ FileTree: () => null }));
+vi.mock('@/modules/git-panel', () => ({ GitPanel: () => null }));
+vi.mock('@/modules/plugins', () => ({ PluginTabContent: () => null }));
+vi.mock('@/modules/browser-use', () => ({ BrowserUsePanel: () => null, useBrowserUseEnabled: () => false }));
+vi.mock('@/modules/command-palette', () => ({ usePaletteOpsRegister: () => undefined }));
+vi.mock('@/modules/task-master', () => ({
+  TaskMasterPanel: () => null,
+  useTaskMasterProjectSync: () => undefined,
+  useTasksSettings: () => ({ tasksEnabled: false, isTaskMasterInstalled: false }),
+}));
+vi.mock('@/modules/code-editor', () => ({
+  EditorSidebar: () => null,
+  useEditorSidebar: () => ({
+    editingFile: null,
+    editorWidth: 0,
+    editorExpanded: false,
+    hasManualWidth: false,
+    resizeHandleRef: { current: null },
+    handleFileOpen: () => false,
+    handleCloseEditor: () => undefined,
+    handleToggleEditorExpand: () => undefined,
+    handleResizeStart: () => undefined,
+    handleUnsavedChangesChange: () => undefined,
+  }),
+}));
+vi.mock('@/modules/project-workspace/hooks/useFileOpenResolver', () => ({ useFileOpenResolver: () => () => undefined }));
+vi.mock('@/shared/context/UiPreferencesContext', () => ({
+  useUiPreferences: () => state.preferences,
+  useSetUiPreference: () => state.setPreference,
+}));
+vi.mock('@/shared/selectedProvider', () => ({ readSelectedProvider: () => state.provider }));
+
+const { default: WorkspaceMain } = await import('@/modules/project-workspace/WorkspaceMain');
+
+const PROJECT: Project = { projectId: 'project-1', displayName: 'Project One', fullPath: '/tmp/project-one', path: '/tmp/project-one' };
+const SESSION = { id: 'session-1', __provider: 'claude' } as ProjectSession;
+
+const renderWorkspace = (options: { activeTab: AppTab; isMobile?: boolean; session?: ProjectSession | null }) => render(
+  <WorkspaceMain
+    selectedProject={PROJECT}
+    selectedSession={options.session === undefined ? SESSION : options.session}
+    activeTab={options.activeTab}
+    setActiveTab={() => undefined}
+    ws={null}
+    sendMessage={() => undefined}
+    isMobile={options.isMobile ?? false}
+    onMenuClick={() => undefined}
+    isLoading={false}
+    onNavigateToSession={() => undefined}
+    onNewSession={() => undefined}
+    onSessionEstablished={() => undefined}
+    onShowSettings={() => undefined}
+    externalMessageUpdate={0}
+    newSessionTrigger={0}
+    onProjectSelect={() => undefined}
+    onProjectsRefresh={() => undefined}
+    onRenameSession={async () => true}
+  />,
+);
+
+beforeEach(() => {
+  captured.chat = null;
+  captured.shell = null;
+  captured.header = null;
+  state.preferences = { chatShellSplit: true, showRawParameters: false, showThinking: true, sendByCtrlEnter: false };
+  state.provider = 'claude';
+  state.setPreference = vi.fn();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+test('split view renders chat and shell together when enabled on chat or shell tab', () => {
+  for (const activeTab of ['chat', 'shell'] as AppTab[]) {
+    const view = renderWorkspace({ activeTab });
+    assert.ok(screen.getByTestId('chat'));
+    assert.ok(screen.getByTestId('shell'));
+    assert.equal(captured.chat?.isActive, true, `chat is live on the ${activeTab} tab`);
+    assert.equal(captured.shell?.isActive, true, `shell is live on the ${activeTab} tab`);
+    view.unmount();
+  }
+});
+
+test('split view is ignored on mobile', () => {
+  renderWorkspace({ activeTab: 'chat', isMobile: true });
+
+  assert.equal(screen.queryByTestId('shell'), null);
+  assert.equal(captured.chat?.terminalInput ?? null, null);
+  assert.equal(captured.chat?.mirrorActive ?? false, false);
+  assert.equal(captured.header?.canSplitView, false);
+});
+
+test('split view is ignored on other tabs', () => {
+  renderWorkspace({ activeTab: 'files' });
+
+  assert.equal(screen.queryByTestId('shell'), null);
+  assert.equal(captured.chat?.isActive, false);
+  assert.equal(captured.chat?.mirrorActive ?? false, false);
+});
+
+test('split view passes terminalInput enabled and mirrorActive to the chat', () => {
+  renderWorkspace({ activeTab: 'chat' });
+
+  assert.equal(captured.chat?.mirrorActive, true);
+  assert.equal(captured.chat?.terminalInput?.enabled, true);
+  assert.ok(captured.shell?.inputBridge, 'the shell lends its input');
+  assert.equal(captured.chat?.terminalInput?.bridge, captured.shell?.inputBridge, 'chat and shell share one bridge');
+});
+
+test('split view is off for providers other than claude', () => {
+  state.provider = 'codex';
+  renderWorkspace({ activeTab: 'chat', session: { id: 'codex-session', __provider: 'codex' } as ProjectSession });
+
+  assert.equal(screen.queryByTestId('shell'), null);
+  assert.equal(captured.chat?.terminalInput ?? null, null);
+  assert.equal(captured.header?.canSplitView, false);
+});
+
+test('split preference off keeps the tabs exclusive', () => {
+  state.preferences = { ...state.preferences, chatShellSplit: false };
+  renderWorkspace({ activeTab: 'chat' });
+
+  assert.equal(screen.queryByTestId('shell'), null);
+  assert.equal(captured.chat?.terminalInput ?? null, null);
+  assert.equal(captured.header?.isSplitView, false);
+  assert.equal(captured.header?.canSplitView, true);
+});
+
+test('the header toggles the split preference', () => {
+  renderWorkspace({ activeTab: 'chat' });
+
+  act(() => { captured.header?.onToggleSplitView?.(); });
+
+  assert.deepEqual(state.setPreference.mock.calls[0], ['chatShellSplit', false]);
+});
+
+test('turning off send to terminal leaves the chat mirroring with its usual composer', () => {
+  renderWorkspace({ activeTab: 'chat' });
+
+  act(() => { captured.header?.onToggleSendsToTerminal?.(); });
+
+  assert.equal(captured.chat?.terminalInput?.enabled, false);
+  assert.equal(captured.chat?.mirrorActive, true);
+  assert.equal(captured.header?.sendsToTerminal, false);
+});
