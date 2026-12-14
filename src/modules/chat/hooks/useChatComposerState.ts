@@ -2270,11 +2270,16 @@ export function useChatComposerState({
         });
       });
 
+      // Offline, the socket keeps the answer until it reconnects: the card stays until the
+      // server resolves or cancels the request, so nothing typed in it is lost.
+      if (!isConnected) {
+        return;
+      }
       setPendingPermissionRequests((previous) =>
         previous.filter((request) => !validIds.includes(request.requestId)),
       );
     },
-    [sendMessage, setPendingPermissionRequests],
+    [isConnected, sendMessage, setPendingPermissionRequests],
   );
 
   const [isInputFocused, setIsInputFocused] = useState(false);

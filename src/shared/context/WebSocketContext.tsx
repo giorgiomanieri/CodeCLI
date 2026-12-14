@@ -4,6 +4,7 @@ import { useAuth } from '@/modules/auth';
 import { IS_PLATFORM } from '@/shared/utils';
 import { expireAuthSession, isAuthTokenExpired } from '@/shared/authToken';
 import type { ServerEvent } from '@/shared/types';
+import { createSocketOutbox } from '@/shared/socketOutbox';
 
 
 type ServerEventListener = (event: ServerEvent) => void;
@@ -75,6 +76,8 @@ const useWebSocketProviderState = (): WebSocketContextType => {
   // not read as a lost connection, or every page load would flash the indicator.
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Card answers given while the socket is closed, sent as soon as it opens.
+  const outboxRef = useRef(createSocketOutbox());
   const { isLoading: isAuthLoading, token, user } = useAuth();
 
   const dispatch = useCallback((event: ServerEvent) => {
@@ -105,6 +108,7 @@ const useWebSocketProviderState = (): WebSocketContextType => {
 
       websocket.onopen = () => {
         setConnectionStatus('connected');
+        outboxRef.current.flush((message) => websocket.send(JSON.stringify(message)));
         if (hasConnectedRef.current) {
           // This is a reconnect — signal so components can catch up on missed messages
           dispatch({ kind: 'websocket_reconnected', timestamp: Date.now() });
@@ -189,7 +193,7 @@ const useWebSocketProviderState = (): WebSocketContextType => {
     const socket = wsRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(message));
-    } else {
+    } else if (!outboxRef.current.keep(message)) {
       console.warn('WebSocket not connected');
     }
   }, []);
