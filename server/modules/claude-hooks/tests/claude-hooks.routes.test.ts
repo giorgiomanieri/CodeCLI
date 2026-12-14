@@ -247,3 +247,18 @@ test('claude-hooks routes: a SessionEnd with reason clear lets the next new id s
   });
   assert.deepEqual(ends, [[KNOWN, 'clear']]);
 });
+
+test('claude-hooks routes: a question for a session watched only from a subagent view still notifies', async () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1', { viewingSubagent: true });
+  const notified: string[] = [];
+  await withServer(registry, async (url) => {
+    const pending = post(`${url}/permission-request`, permissionBody);
+    await waitFor(() => client.sent.length > 0 && notified.length > 0);
+    assert.equal(client.sent[0].kind, 'permission_request', 'the subagent view still gets the card, for its banner');
+    assert.deepEqual(notified, ['app-1']);
+    registry.resolvePermission(client.sent[0].requestId, { behavior: 'allow' });
+    await pending;
+  }, { notifyUnwatched: (sessionId) => notified.push(sessionId) });
+});

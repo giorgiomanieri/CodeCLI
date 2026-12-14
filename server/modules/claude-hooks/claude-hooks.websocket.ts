@@ -41,14 +41,14 @@ function decisionFromChat(
   return { behavior: 'deny', message: message || DENIED_FROM_CHAT_MESSAGE };
 }
 
-/** `terminal-hooks.watch` { sessionId: string | null }: the session this client shows in split view. */
+/** `terminal-hooks.watch` { sessionId: string | null, viewingSubagent?: boolean }: the session this client shows in split view, or whose subagent it shows. */
 export function handleTerminalHooksWatch(
   registry: ClaudeHooksRegistry,
   client: WatcherClient,
   data: Record<string, unknown>,
 ): void {
   const sessionId = typeof data.sessionId === 'string' && data.sessionId ? data.sessionId : null;
-  registry.watchSession(client, sessionId);
+  registry.watchSession(client, sessionId, { viewingSubagent: data.viewingSubagent === true });
 }
 
 /**

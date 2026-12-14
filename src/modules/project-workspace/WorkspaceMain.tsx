@@ -115,7 +115,13 @@ function WorkspaceMain({
   const watchViewKey = routeAgentId ?? '';
   useEffect(() => {
     if (!watchedSessionId || !isConnected) return undefined;
-    sendMessage({ type: 'terminal-hooks.watch', sessionId: watchedSessionId });
+    // From a subagent view the watch says so: the server still notifies the
+    // parent's questions, since nobody reads them here (only a banner shows).
+    sendMessage({
+      type: 'terminal-hooks.watch',
+      sessionId: watchedSessionId,
+      ...(watchViewKey ? { viewingSubagent: true } : {}),
+    });
     return () => {
       sendMessage({ type: 'terminal-hooks.watch', sessionId: null });
     };

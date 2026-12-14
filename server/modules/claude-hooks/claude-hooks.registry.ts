@@ -45,6 +45,9 @@ const OPEN_STATE = 1;
 export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers } = {}) {
   // Each client watches at most one session.
   const watchedSession = new Map<WatcherClient, string>();
+  // Clients that watch their session from one of its subagent views: they get
+  // its cards (for the "question waiting" banner) but nobody reads them there.
+  const viewingSubagent = new Set<WatcherClient>();
   const pending = new Map<string, PendingPermission>();
 
   function sendToWatchers(sessionId: string, payload: unknown): void {
@@ -71,11 +74,21 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     tools.endSession(sessionId, { notify: false });
   }
 
+  /** Whether someone looks at the session itself (not only at one of its subagents). */
+  function isAttended(sessionId: string): boolean {
+    for (const [client, watched] of watchedSession) {
+      if (watched === sessionId && client.readyState === OPEN_STATE && !viewingSubagent.has(client)) return true;
+    }
+    return false;
+  }
+
   return {
-    watchSession(client: WatcherClient, sessionId: string | null): void {
+    watchSession(client: WatcherClient, sessionId: string | null, options: { viewingSubagent?: boolean } = {}): void {
       const previous = watchedSession.get(client);
       if (sessionId) watchedSession.set(client, sessionId);
       else watchedSession.delete(client);
+      if (sessionId && options.viewingSubagent) viewingSubagent.add(client);
+      else viewingSubagent.delete(client);
       if (previous === sessionId) return;
       releaseIfUnwatched(previous);
       if (sessionId && client.readyState === OPEN_STATE) {
@@ -87,9 +100,11 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     removeClient(client: WatcherClient): void {
       const previous = watchedSession.get(client);
       watchedSession.delete(client);
+      viewingSubagent.delete(client);
       releaseIfUnwatched(previous);
     },
     hasWatcher,
+    isAttended,
     sendToWatchers,
     /** PreToolUse in a watched terminal: its status line names the tool and counts its seconds. */
     toolStarted(sessionId: string, toolUseId: string, toolName: string): void {

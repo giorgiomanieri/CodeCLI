@@ -146,7 +146,9 @@
   "openTerminal": "Apri terminale",
   "subagentView": {
     "title": "Subagente",
-    "backToSession": "Torna alla sessione"
+    "backToSession": "Torna alla sessione",
+    "parentQuestion": "Domanda in attesa nella sessione principale",
+    "openParent": "Vai alla sessione principale"
   },
   "input": {
     "placeholder": "Digita / per i comandi, @ per i file, o chiedi qualcosa a {{provider}}...",

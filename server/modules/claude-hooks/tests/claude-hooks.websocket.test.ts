@@ -18,6 +18,18 @@ test('claude-hooks ws: terminal-hooks.watch sets and clears the watched session'
   assert.equal(registry.hasWatcher('app-1'), false);
 });
 
+test('claude-hooks ws: a watch from a subagent view still gets the cards but does not count as someone looking at the session', () => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  handleTerminalHooksWatch(registry, client, { sessionId: 'app-1', viewingSubagent: true });
+  assert.equal(registry.hasWatcher('app-1'), true);
+  assert.equal(registry.isAttended('app-1'), false);
+  handleTerminalHooksWatch(registry, client, { sessionId: 'app-1' });
+  assert.equal(registry.isAttended('app-1'), true);
+  handleTerminalHooksWatch(registry, client, { sessionId: null });
+  assert.equal(registry.isAttended('app-1'), false);
+});
+
 test('claude-hooks ws: allow, deny and deferToTerminal map to hook decisions', async () => {
   const registry = createClaudeHooksRegistry();
   const cases: Array<[Record<string, unknown>, unknown]> = [

@@ -172,7 +172,9 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     });
 
     deps.registry.sendToWatchers(sessionId, permissionRequestEvent(requestId, { sessionId, toolName, input: body.tool_input }));
-    if (!deps.registry.hasWatcher(sessionId)) {
+    // Watched only from a subagent view counts as unwatched: the question is
+    // for the main session, which nobody has in front of them.
+    if (!deps.registry.isAttended(sessionId)) {
       try {
         deps.notifyUnwatched?.(sessionId, toolName);
       } catch (error) {

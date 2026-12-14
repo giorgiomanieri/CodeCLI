@@ -42,6 +42,8 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
+import ParentQuestionNotice from '@/modules/chat/composer/ParentQuestionNotice';
+import { useParentSessionQuestions } from '@/modules/chat/hooks/useParentSessionQuestions';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
 type ChatInterfaceProps = {
@@ -668,6 +670,8 @@ function ChatInterface({
       unsubscribe();
     };
   }, [parentSessionId, readOnlyAgentId, sessionStore, subagentKey, subscribe]);
+  // The main session's terminal questions are answered there: here a banner says one waits.
+  const parentQuestionCount = useParentSessionQuestions(subscribe, subagentKey ? parentSessionId : null);
   const subagentInfo = parentSubagents.find((subagent) => subagent.agentId === readOnlyAgentId);
   const subagentLabel = subagentInfo?.description || subagentInfo?.subagentType || readOnlyAgentId || '';
 
@@ -749,6 +753,11 @@ function ChatInterface({
             >
               {t('subagentView.backToSession', { defaultValue: 'Back to session' })}
             </button>
+          </div>
+        )}
+        {readOnly && parentQuestionCount > 0 && (
+          <div className="flex-shrink-0 pt-3">
+            <ParentQuestionNotice onOpenParent={() => { if (parentSessionId) onNavigateToSession?.(parentSessionId); }} />
           </div>
         )}
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>

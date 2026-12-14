@@ -187,7 +187,9 @@
   "openTerminal": "Open terminal",
   "subagentView": {
     "title": "Subagent",
-    "backToSession": "Back to session"
+    "backToSession": "Back to session",
+    "parentQuestion": "A question is waiting in the main session",
+    "openParent": "Go to the main session"
   },
   "input": {
     "placeholder": "Type / for commands, @ for files, or ask {{provider}} anything...",

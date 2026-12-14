@@ -221,9 +221,16 @@ test('a subagent view keeps watching its parent session, and going back watches 
 
   view.rerender(workspace({ activeTab: 'chat', sendMessage, agentId: 'agent-1' }));
   assert.equal(watchMessages(sendMessage).at(-1), 'session-1', 'the parent stays watched in the subagent view');
+  const flags = () => sendMessage.mock.calls
+    .map(([message]) => message as { type?: string; sessionId?: unknown; viewingSubagent?: unknown })
+    .filter((message) => message.type === 'terminal-hooks.watch' && message.sessionId)
+    .map((message) => message.viewingSubagent === true);
+  // The server then still notifies a question for the parent: nobody reads it here.
+  assert.equal(flags().at(-1), true, 'the watch says it comes from a subagent view');
 
   view.rerender(workspace({ activeTab: 'chat', sendMessage }));
   // A fresh watch on return: the server replays the parent's open questions.
   const watches = watchMessages(sendMessage);
   assert.deepEqual(watches.slice(-2), [null, 'session-1']);
+  assert.equal(flags().at(-1), false, 'back on the parent the watch is a plain one');
 });
