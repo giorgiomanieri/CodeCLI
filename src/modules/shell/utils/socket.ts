@@ -34,6 +34,8 @@ type ShellResizeMessage = {
 type ShellInputMessage = {
   type: 'input';
   data: string;
+  /** Asks the server to acknowledge the write (`input_ack`) or refuse it (`input_error`) under this id. */
+  id?: string;
 };
 
 type ShellOutgoingMessage = ShellInitMessage | ShellResizeMessage | ShellInputMessage;

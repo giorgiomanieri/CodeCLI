@@ -14,6 +14,56 @@ type UseShellBridgeLinkOptions = {
   disconnectFromShell: () => void;
 };
 
+/** How long a write waits for the server's ack before it counts as not delivered. */
+const INPUT_ACK_TIMEOUT_MS = 10000;
+
+let nextInputId = 0;
+
+/**
+ * Writes `data` with an id and resolves true once the server acknowledges it
+ * reached a live pty; false on its refusal, on a closed socket or after the
+ * timeout, so the composer never takes an unconfirmed write for a sent message.
+ */
+function deliverThrough(socket: WebSocket | null, data: string): Promise<boolean> {
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    return Promise.resolve(false);
+  }
+  nextInputId += 1;
+  const id = `input-${Date.now().toString(36)}-${nextInputId}`;
+  return new Promise<boolean>((resolve) => {
+    const finish = (delivered: boolean) => {
+      window.clearTimeout(timer);
+      socket.removeEventListener('message', onMessage);
+      socket.removeEventListener('close', onClose);
+      resolve(delivered);
+    };
+    const onMessage = (event: MessageEvent | { data: unknown }) => {
+      if (typeof event.data !== 'string') {
+        return;
+      }
+      let message: { type?: unknown; id?: unknown } | null = null;
+      try {
+        message = JSON.parse(event.data) as { type?: unknown; id?: unknown };
+      } catch {
+        return;
+      }
+      if (message?.id !== id) {
+        return;
+      }
+      if (message.type === 'input_ack') {
+        finish(true);
+      } else if (message.type === 'input_error') {
+        finish(false);
+      }
+    };
+    const onClose = () => finish(false);
+    const timer = window.setTimeout(() => finish(false), INPUT_ACK_TIMEOUT_MS);
+    socket.addEventListener('message', onMessage as EventListener);
+    socket.addEventListener('close', onClose);
+    sendSocketMessage(socket, { type: 'input', data, id });
+  });
+}
+
 /**
  * Links the Shell's connection to the chat composer's input bridge.
  *
@@ -48,7 +98,7 @@ export function useShellBridgeLink({
       }
       sendSocketMessage(socket, { type: 'input', data });
       return true;
-    });
+    }, (data) => deliverThrough(wsRef.current, data));
   }, [inputBridge, isConnected, isPtyLive, wsRef]);
 
   // Read through a ref so the handler registered once always sees current state.
@@ -63,9 +113,12 @@ export function useShellBridgeLink({
       if (state.isConnecting) {
         return;
       }
+      // Called only while the bridge has no sender: either the pty ended, or
+      // a write was just refused and its exit notice has not arrived yet. An
+      // open socket is dropped either way, and the auto-connect resumes.
       if (!state.isConnected) {
         state.connectToShell();
-      } else if (!state.isPtyLive) {
+      } else {
         state.disconnectFromShell();
       }
     });

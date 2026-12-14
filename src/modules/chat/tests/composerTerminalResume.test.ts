@@ -185,3 +185,49 @@ test('keepsDraftWhenResumeFails', async () => {
   assert.equal(view.result.current.resumeFailed, true);
   assert.deepEqual(bridge.written, []);
 });
+
+/** A ready bridge whose acknowledged writes follow `outcomes` (true: acknowledged, false: refused). */
+const createAckBridge = (outcomes: boolean[]) => {
+  const bridge = createFakeBridge(true) as FakeBridge & { delivered: string[]; deliverCalls: number };
+  bridge.delivered = [];
+  bridge.deliverCalls = 0;
+  bridge.deliver = async (data: string) => {
+    bridge.deliverCalls += 1;
+    const ok = outcomes.shift() ?? false;
+    if (ok) bridge.delivered.push(data);
+    return ok;
+  };
+  bridge.ensureReady = () => {
+    bridge.ensureReadyCalls += 1;
+    return Promise.resolve(true);
+  };
+  return bridge;
+};
+
+test('a write refused because the terminal ended just before (no exit notice yet) resumes and is delivered once', async () => {
+  const bridge = createAckBridge([false, true]);
+  const { view, messages } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  await submit(view);
+
+  assert.equal(bridge.deliverCalls, 2);
+  assert.equal(bridge.ensureReadyCalls, 1, 'the session is resumed before the second try');
+  assert.equal(bridge.delivered.filter((chunk) => chunk.includes('ciao')).length, 1);
+  assert.equal(view.result.current.input, '');
+  assert.deepEqual(messages.filter((message) => message.type === 'error'), []);
+});
+
+test('a write still refused after the resume keeps the draft and says so', async () => {
+  const bridge = createAckBridge([false, false]);
+  const { view, messages } = renderComposer({ bridge, enabled: true });
+  await type(view, 'ciao');
+
+  await submit(view);
+
+  assert.equal(view.result.current.input, 'ciao', 'the draft is restored, never lost');
+  assert.equal(bridge.written.filter((chunk) => chunk === '\r').length, 0, 'no Enter after a refused write');
+  const errors = messages.filter((message) => message.type === 'error');
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0].content), /not delivered|non è stato consegnato/);
+});

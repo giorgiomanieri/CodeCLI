@@ -32,6 +32,7 @@ class FakeSocket {
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
   sent: string[] = [];
+  listeners = new Set<(event: { data: string }) => void>();
 
   constructor() {
     FakeSocket.all.push(this);
@@ -45,6 +46,25 @@ class FakeSocket {
     this.readyState = 3;
   }
 
+  addEventListener(type: string, listener: (event: { data: string }) => void) {
+    if (type === 'message') this.listeners.add(listener);
+  }
+
+  removeEventListener(type: string, listener: (event: { data: string }) => void) {
+    if (type === 'message') this.listeners.delete(listener);
+  }
+
+  /** A frame from the server, seen by the connection and by any listener. */
+  receive(message: unknown) {
+    const event = { data: JSON.stringify(message) };
+    this.onmessage?.(event);
+    this.listeners.forEach((listener) => listener(event));
+  }
+
+  inputs() {
+    return this.sent.map((p) => JSON.parse(p)).filter((m) => m.type === 'input');
+  }
+
   inits() {
     return this.sent.map((p) => JSON.parse(p)).filter((m) => m.type === 'init');
   }
@@ -53,21 +73,36 @@ class FakeSocket {
 /** The bridge's contract in miniature (the real one has its own tests, in another module). */
 function createShellInputBridge(): ShellInputBridge {
   let sender: ((data: string) => boolean) | null = null;
+  let deliverer: ((data: string) => Promise<boolean>) | null = null;
   let resume: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
   return {
-    attach(next) {
+    attach(next, nextDeliverer) {
       sender = next;
+      deliverer = nextDeliverer ?? null;
       notify();
       return () => {
         if (sender === next) {
           sender = null;
+          deliverer = null;
           notify();
         }
       };
     },
     send: (data) => (sender ? sender(data) : false),
+    async deliver(data) {
+      const current = sender;
+      if (!current || !deliverer) return false;
+      const delivered = await deliverer(data);
+      // A refusal detaches the terminal, as the real bridge does.
+      if (!delivered && sender === current) {
+        sender = null;
+        deliverer = null;
+        notify();
+      }
+      return delivered;
+    },
     isReady: () => sender !== null,
     subscribe(listener) {
       listeners.add(listener);
@@ -199,6 +234,48 @@ describe('shell bridge link', () => {
     expect(latest().inits()[0].hasSession).toBe(true);
 
     output();
+    await act(async () => { expect(await pending).toBe(true); });
+  });
+
+  it('delivers with an id and resolves on the matching ack', async () => {
+    const { bridge } = mount();
+    openSocket();
+    output();
+
+    let pending: Promise<boolean> = Promise.resolve(false);
+    act(() => { pending = bridge.deliver!('ciao'); });
+    const [input] = latest().inputs();
+    expect(input.data).toBe('ciao');
+    expect(typeof input.id).toBe('string');
+    act(() => { latest().receive({ type: 'input_ack', id: 'someone-else' }); });
+    act(() => { latest().receive({ type: 'input_ack', id: input.id }); });
+    await act(async () => { expect(await pending).toBe(true); });
+    expect(bridge.isReady()).toBe(true);
+  });
+
+  it('a write refused before the exit notice arrives resumes the session and the retry is delivered', async () => {
+    const { bridge } = mount();
+    openSocket();
+    output();
+    const first = latest();
+
+    let pending: Promise<boolean> = Promise.resolve(true);
+    act(() => { pending = bridge.deliver!('ciao'); });
+    act(() => { first.receive({ type: 'input_error', id: first.inputs()[0].id }); });
+    await act(async () => { expect(await pending).toBe(false); });
+    expect(bridge.isReady()).toBe(false);
+
+    let resumed: Promise<boolean> = Promise.resolve(false);
+    act(() => { resumed = bridge.ensureReady(); });
+    expect(first.readyState).toBe(3);
+    openSocket();
+    expect(latest()).not.toBe(first);
+    expect(latest().inits()[0].hasSession).toBe(true);
+    output();
+    await act(async () => { expect(await resumed).toBe(true); });
+
+    act(() => { pending = bridge.deliver!('ciao'); });
+    act(() => { latest().receive({ type: 'input_ack', id: latest().inputs()[0].id }); });
     await act(async () => { expect(await pending).toBe(true); });
   });
 

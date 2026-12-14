@@ -10,25 +10,49 @@ export function createShellInputBridge(): ShellInputBridge {
   // The function that writes to the terminal while one is attached; the single
   // source of truth for `isReady`, so there is no separate flag to drift.
   let currentSender: ((data: string) => boolean) | null = null;
+  // The acknowledged write of the same terminal, when it has one.
+  let currentDeliverer: ((data: string) => Promise<boolean>) | null = null;
   const listeners = new Set<() => void>();
   let resumeHandler: (() => void) | null = null;
 
   const notify = () => listeners.forEach((listener) => listener());
 
   return {
-    attach(sender) {
+    attach(sender, deliverer) {
       currentSender = sender;
+      currentDeliverer = deliverer ?? null;
       notify();
       return () => {
         // A replaced sender's late detach must not unplug the sender that replaced it.
         if (currentSender === sender) {
           currentSender = null;
+          currentDeliverer = null;
           notify();
         }
       };
     },
     send(data) {
       return currentSender ? currentSender(data) : false;
+    },
+    async deliver(data) {
+      const sender = currentSender;
+      if (!sender) {
+        return false;
+      }
+      let delivered = false;
+      try {
+        delivered = currentDeliverer ? await currentDeliverer(data) : sender(data);
+      } catch {
+        delivered = false;
+      }
+      // Refused: the terminal behind this sender is gone even if its exit notice
+      // is still on its way, so stop counting it as ready.
+      if (!delivered && currentSender === sender) {
+        currentSender = null;
+        currentDeliverer = null;
+        notify();
+      }
+      return delivered;
     },
     isReady: () => currentSender !== null,
     setResumeHandler(handler) {

@@ -1468,13 +1468,45 @@ export function useChatComposerState({
           return;
         }
 
-        const wasWritten = terminalInput.bridge.send(buildTerminalInput({
+        const terminalPayload = buildTerminalInput({
           text: currentInput,
           attachments: terminalAttachments as ChatAttachment[],
           projectPath: selectedProject.fullPath || selectedProject.path || '',
-        }));
-        if (!wasWritten) {
-          refuse('input.terminalNotReady');
+        });
+        // A message is never lost: it counts as sent only once the server says it
+        // reached a live terminal. A refusal (the terminal ended just before, its
+        // exit notice still on the way) resumes the session and tries once more;
+        // if that fails too the draft stays in the composer with an error.
+        const bridge = terminalInput.bridge;
+        const deliverOnce = async () => {
+          try {
+            return bridge.deliver ? await bridge.deliver(terminalPayload) : bridge.send(terminalPayload);
+          } catch {
+            return false;
+          }
+        };
+        let delivered = await deliverOnce();
+        if (!delivered && draftScopeRef.current === submittedScope && !resumingRef.current) {
+          resumingRef.current = true;
+          setResumeState('resuming');
+          let resumed = false;
+          try {
+            resumed = await bridge.ensureReady();
+          } catch {
+            resumed = false;
+          } finally {
+            resumingRef.current = false;
+          }
+          setResumeState('idle');
+          if (resumed && draftScopeRef.current === submittedScope) {
+            delivered = await deliverOnce();
+          }
+        }
+        if (draftScopeRef.current !== submittedScope) {
+          return;
+        }
+        if (!delivered) {
+          refuse('input.terminalNotDelivered');
           return;
         }
         // Enter as a write of its own, a moment later, so the CLI reads it as a

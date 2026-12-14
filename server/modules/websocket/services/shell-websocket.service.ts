@@ -18,6 +18,8 @@ type ShellIncomingMessage = {
   sessionId?: string;
   hasSession?: boolean;
   role?: string;
+  /** On an input from the chat bridge: the id the server acknowledges or refuses the write under. */
+  id?: string;
   provider?: string;
   initialCommand?: string;
   isPlainShell?: boolean;
@@ -1023,9 +1025,18 @@ export function handleShellConnection(
         // The map is the only truth about which pty a socket feeds: a restart
         // or a respawn replaces the entry, and a pty that ended has none.
         const livePty = livePtyOf(ptySessionKey, ws);
+        // The chat bridge numbers its writes: each one is acknowledged once it
+        // reached a live pty, or refused, so the chat keeps the message until then.
+        const inputId = readString(data.id);
         if (livePty) {
           livePty.write(readString(data.data));
+          if (inputId && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'input_ack', id: inputId }));
+          }
         } else {
+          if (inputId && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'input_error', id: inputId }));
+          }
           // Never drop input silently: the client marks the pty as ended and
           // brings the session back before its next write.
           sendPtyEndedNotice(ws, 1);

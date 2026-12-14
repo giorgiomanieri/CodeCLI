@@ -101,3 +101,23 @@ test('ensureReady resolves false when no terminal attaches in time', async () =>
 
   assert.equal(await bridge.ensureReady(20), false);
 });
+
+test('deliver resolves what the deliverer reports and a refusal detaches the terminal', async () => {
+  const bridge = createShellInputBridge();
+  const outcomes = [true, false];
+  const delivered: string[] = [];
+  bridge.attach(() => true, async (data) => { delivered.push(data); return outcomes.shift() ?? false; });
+
+  assert.equal(await bridge.deliver?.('one'), true);
+  assert.equal(bridge.isReady(), true);
+  assert.equal(await bridge.deliver?.('two'), false);
+  assert.deepEqual(delivered, ['one', 'two']);
+  assert.equal(bridge.isReady(), false, 'a refused write means the terminal is gone, even before its exit notice');
+});
+
+test('deliver without a deliverer falls back to the sender, and is false with nothing attached', async () => {
+  const bridge = createShellInputBridge();
+  assert.equal(await bridge.deliver?.('x'), false);
+  bridge.attach(() => true);
+  assert.equal(await bridge.deliver?.('x'), true);
+});

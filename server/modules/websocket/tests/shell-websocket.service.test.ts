@@ -1340,3 +1340,29 @@ test('a Claude terminal carries the app session id, so hooks name the session wh
   assert.equal(calls[0].env.CLOUDCLI_APP_SESSION_ID, 'app-session-7');
   assert.equal('CLOUDCLI_APP_SESSION_ID' in calls[1].env, false);
 });
+
+test('an input with an id is acknowledged once it is written to the live pty', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const [pty] = shell.spawned;
+  bridge.frames.length = 0;
+
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'hello', id: 'in-1' }));
+
+  assert.deepEqual(pty.writes, ['hello']);
+  assert.deepEqual(bridge.frames.map((frame) => JSON.parse(frame)), [{ type: 'input_ack', id: 'in-1' }]);
+});
+
+test('an input with an id and no live pty gets an input_error with that id, never a silent drop', (t) => {
+  const shell = startRestartableShell(t);
+  const bridge = shell.attach('bridge');
+  const [pty] = shell.spawned;
+  pty.emitExit();
+  bridge.frames.length = 0;
+
+  bridge.emit('message', JSON.stringify({ type: 'input', data: 'lost?', id: 'in-2' }));
+
+  assert.deepEqual(pty.writes, []);
+  const frames = bridge.frames.map((frame) => JSON.parse(frame));
+  assert.deepEqual(frames.filter((frame) => frame.type === 'input_error'), [{ type: 'input_error', id: 'in-2' }]);
+});

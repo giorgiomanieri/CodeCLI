@@ -171,6 +171,7 @@
     },
     "routeSessionUnresolved": "Questa conversazione è ancora in caricamento. Attendi un momento o riaprila dalla barra laterale, poi invia di nuovo.",
     "terminalNotReady": "Il terminale non è attivo. Avvia la sessione nella scheda Shell, poi invia di nuovo.",
+    "terminalNotDelivered": "Il messaggio non è stato consegnato: il terminale non è ripartito. È ancora qui, invialo di nuovo.",
     "terminalReadOnly": "Invia al terminale è spento: la chat mostra solo ciò che accade nel terminale. Accendilo per inviare da qui.",
     "terminalBusy": "In questa sessione è ancora in corso una risposta della chat. Attendi che finisca, poi invia al terminale."
   },
