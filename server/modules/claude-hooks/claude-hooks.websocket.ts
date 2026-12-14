@@ -5,19 +5,23 @@ export const DENIED_FROM_CHAT_MESSAGE = "Negato dall'utente dalla chat";
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+/** Where an added rule lasts beyond this session; the user's own file is replaced by the project's local one. */
+const LASTING_DESTINATIONS = new Set(['localSettings', 'projectSettings', 'userSettings']);
+
 /**
- * The rules "Consenti sempre" adds: Claude Code's own suggestions for this
- * request (what its "don't ask again" would add), else one rule for the tool
- * (for Bash, for the exact command). A rule never goes to the user's own
- * settings file: what would land there goes to the project's local settings.
+ * The rules "Consenti sempre" adds: Claude Code's own `addRules` suggestions
+ * that last (saved to a settings file), else one rule for the tool (for Bash,
+ * for the exact command). Never a `setMode` (it would switch the whole
+ * session, e.g. to acceptEdits), never a session-only suggestion (it would
+ * not be "always"), and never the user's own settings file: what would land
+ * there goes to the project's local settings.
  */
 function alwaysAllowRules(request: { toolName: string; input: unknown; permissionSuggestions?: unknown[] }): unknown[] {
-  const suggestions = (request.permissionSuggestions ?? []).filter(isPlainObject);
-  if (suggestions.length > 0) {
-    return suggestions.map((suggestion) => (suggestion.destination === 'userSettings'
-      ? { ...suggestion, destination: 'localSettings' }
-      : suggestion));
-  }
+  const lasting = (request.permissionSuggestions ?? [])
+    .filter(isPlainObject)
+    .filter((suggestion) => suggestion.type === 'addRules' && LASTING_DESTINATIONS.has(String(suggestion.destination)))
+    .map((suggestion) => (suggestion.destination === 'userSettings' ? { ...suggestion, destination: 'localSettings' } : suggestion));
+  if (lasting.length > 0) return lasting;
   const command = isPlainObject(request.input) && typeof request.input.command === 'string' ? request.input.command.trim() : '';
   const rule = request.toolName === 'Bash' && command
     ? { toolName: 'Bash', ruleContent: command }

@@ -131,3 +131,36 @@ test('claude-hooks ws: "Consenti sempre" without suggestions adds a rule for the
     assert.deepEqual(await decision, { behavior: 'allow', updatedPermissions: rules });
   }
 });
+
+test('claude-hooks ws: "Consenti sempre" on the Bash mkdir suggestions of Q4 never switches mode and adds a lasting rule instead', async () => {
+  const registry = createClaudeHooksRegistry();
+  // Exactly what Claude Code sent for `mkdir` in the Q4 run: nothing that lasts, and a mode switch.
+  const suggestions = [
+    { type: 'addDirectories', directories: ['C:\\work\\proj-bash-manual'], destination: 'session' },
+    { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+  ];
+  const { requestId, decision } = registry.openPermission({
+    sessionId: 'app-1', toolName: 'Bash', input: { command: 'mkdir x' }, permissionSuggestions: suggestions,
+  });
+  handleHookPermissionResponse(registry, { requestId, allow: true, alwaysAllow: true });
+  assert.deepEqual(await decision, {
+    behavior: 'allow',
+    updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'mkdir x' }], behavior: 'allow', destination: 'localSettings' }],
+  });
+});
+
+test('claude-hooks ws: "Consenti sempre" keeps only lasting addRules suggestions, never setMode or session ones', async () => {
+  const registry = createClaudeHooksRegistry();
+  const lasting = { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'projectSettings' };
+  const suggestions = [
+    lasting,
+    { type: 'addRules', rules: [{ toolName: 'Read' }], behavior: 'allow', destination: 'session' },
+    { type: 'setMode', mode: 'acceptEdits', destination: 'localSettings' },
+    { type: 'addDirectories', directories: ['/tmp'], destination: 'localSettings' },
+  ];
+  const { requestId, decision } = registry.openPermission({
+    sessionId: 'app-1', toolName: 'Bash', input: { command: 'npm test' }, permissionSuggestions: suggestions,
+  });
+  handleHookPermissionResponse(registry, { requestId, allow: true, alwaysAllow: true });
+  assert.deepEqual(await decision, { behavior: 'allow', updatedPermissions: [lasting] });
+});
