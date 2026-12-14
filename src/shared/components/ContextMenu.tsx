@@ -186,8 +186,17 @@ export default function ContextMenu({ children, items, menuLabel, onOpenChange, 
       tabIndex={-1}
       data-escape-layer
       data-context-menu=""
-      onKeyDown={handleMenuKeyDown}
-      onContextMenu={(event) => event.preventDefault()}
+      // Portaled, yet React bubbles its events through the component tree: they stop here so a
+      // key, touch or right click in the menu never reaches the row (or an outer menu) around it.
+      onKeyDown={(event) => {
+        handleMenuKeyDown(event);
+        event.stopPropagation();
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onTouchStart={(event) => event.stopPropagation()}
       className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 fixed z-[9999] min-w-[200px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg focus:outline-none"
       style={{ left: position.x, top: position.y }}
     >
