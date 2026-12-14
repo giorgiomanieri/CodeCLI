@@ -4,15 +4,11 @@ import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {
-  readCodeEditorSettings,
-  writeCodeEditorSettings,
-} from '@/shared/codeEditorSettings';
-import {
   readUserPreference,
   writeUserPreferences,
 } from '@/shared/userSettings';
 import { useProviderAuthStatus } from '@/modules/provider-auth';
-import type { AgentProvider, ClaudePermissionsState, CodeEditorSettingsState, CodexPermissionMode, CursorPermissionsState, NotificationPreferencesState, ProjectSortOrder, SettingsMainTab } from '@/shared/types';
+import type { AgentProvider, ClaudePermissionsState, CodexPermissionMode, CursorPermissionsState, NotificationPreferencesState, ProjectSortOrder, SettingsMainTab } from '@/shared/types';
 
 const DEFAULT_CURSOR_PERMISSIONS: CursorPermissionsState = {
   allowedCommands: [],
@@ -126,9 +122,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
   const [activeTab, setActiveTab] = useState<SettingsMainTab>(() => normalizeMainTab(initialTab));
   const [saveStatus, setSaveStatus] = useState<'success' | 'error' | null>(null);
   const [projectSortOrder, setProjectSortOrder] = useState<ProjectSortOrder>('name');
-  const [codeEditorSettings, setCodeEditorSettings] = useState<CodeEditorSettingsState>(() => (
-    readCodeEditorSettings()
-  ));
 
   const [claudePermissions, setClaudePermissions] = useState<ClaudePermissionsState>(() => (
     createEmptyClaudePermissions()
@@ -263,25 +256,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     projectSortOrder,
   ]);
 
-  // Persist on the user's edit rather than in an effect keyed on the settings
-  // object. The effect form also ran on mount, so merely opening this dialog
-  // rewrote all four keys — which reset the editor's font size for anyone who
-  // had never changed it.
-  //
-  // The other three keys are merged from storage rather than from the rendered
-  // state, so two edits landing in one React batch cannot write the second one
-  // on top of a pre-first-edit snapshot. Storage is the newest value because
-  // this is the only writer that can be behind — the editor's own wordWrap
-  // mirror in useCodeEditorSettings only ever writes back what it just read.
-  const updateCodeEditorSetting = useCallback(
-    <K extends keyof CodeEditorSettingsState>(key: K, value: CodeEditorSettingsState[K]) => {
-      const next = { ...readCodeEditorSettings(), [key]: value };
-      setCodeEditorSettings(next);
-      writeCodeEditorSettings(next);
-    },
-    [],
-  );
-
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -358,8 +332,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     saveStatus,
     projectSortOrder,
     setProjectSortOrder,
-    codeEditorSettings,
-    updateCodeEditorSetting,
     claudePermissions,
     setClaudePermissions,
     cursorPermissions,

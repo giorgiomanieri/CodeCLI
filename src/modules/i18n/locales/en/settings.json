@@ -253,33 +253,62 @@
       "alphabetical": "Alphabetical",
       "recentActivity": "Recent Activity"
     },
-    "codeEditor": {
-      "title": "Code Editor",
-      "theme": {
-        "label": "Editor Theme",
-        "description": "Default theme for the code editor"
-      },
-      "wordWrap": {
-        "label": "Word Wrap",
-        "description": "Enable word wrapping by default in the editor"
-      },
-      "showMinimap": {
-        "label": "Show Minimap",
-        "description": "Display a minimap for easier navigation in diff view"
-      },
-      "lineNumbers": {
-        "label": "Show Line Numbers",
-        "description": "Display line numbers in the editor"
-      },
-      "fontSize": {
-        "label": "Font Size",
-        "description": "Editor font size in pixels"
-      }
-    },
     "keepProjectsExpanded": {
       "section": "Sidebar",
       "label": "Keep projects expanded",
       "description": "Open several projects together and remember them after reloading."
+    },
+    "palette": {
+      "title": "Palette",
+      "description": "The colours of backgrounds, cards and text.",
+      "options": {
+        "avorio": "Ivory",
+        "grafite": "Graphite",
+        "salvia": "Sage",
+        "notte": "Night"
+      }
+    },
+    "accent": {
+      "title": "Accent colour",
+      "description": "Used for buttons, links and highlights.",
+      "default": "Default",
+      "custom": "Custom colour",
+      "colors": {
+        "blue": "Blue",
+        "violet": "Violet",
+        "pink": "Pink",
+        "orange": "Orange",
+        "green": "Green",
+        "teal": "Teal"
+      }
+    },
+    "fonts": {
+      "title": "Fonts",
+      "ui": {
+        "label": "Interface",
+        "family": "Interface font",
+        "size": "Interface size",
+        "preview": "Menus, buttons and settings look like this."
+      },
+      "chat": {
+        "label": "Chat",
+        "family": "Chat font",
+        "size": "Chat size",
+        "preview": "Messages in the conversation look like this."
+      },
+      "terminal": {
+        "label": "Terminal",
+        "family": "Terminal font",
+        "size": "Terminal size",
+        "preview": "$ npm run build  # terminal text"
+      }
+    },
+    "device": {
+      "title": "On this device",
+      "textSize": {
+        "label": "Text size",
+        "description": "Scales the text on this device only, such as this phone or this PC."
+      }
     }
   },
   "mcpForm": {

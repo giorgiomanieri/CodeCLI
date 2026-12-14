@@ -223,27 +223,56 @@
       "alphabetical": "Alfabetico",
       "recentActivity": "Attività recente"
     },
-    "codeEditor": {
-      "title": "Editor codice",
-      "theme": {
-        "label": "Tema editor",
-        "description": "Tema predefinito per l'editor di codice"
+    "palette": {
+      "title": "Palette",
+      "description": "I colori di sfondi, schede e testo.",
+      "options": {
+        "avorio": "Avorio",
+        "grafite": "Grafite",
+        "salvia": "Salvia",
+        "notte": "Notte"
+      }
+    },
+    "accent": {
+      "title": "Colore di accento",
+      "description": "Usato per pulsanti, collegamenti ed elementi in evidenza.",
+      "default": "Predefinito",
+      "custom": "Colore personalizzato",
+      "colors": {
+        "blue": "Blu",
+        "violet": "Viola",
+        "pink": "Rosa",
+        "orange": "Arancione",
+        "green": "Verde",
+        "teal": "Verde acqua"
+      }
+    },
+    "fonts": {
+      "title": "Caratteri",
+      "ui": {
+        "label": "Interfaccia",
+        "family": "Carattere interfaccia",
+        "size": "Dimensione interfaccia",
+        "preview": "Menu, pulsanti e impostazioni hanno questo aspetto."
       },
-      "wordWrap": {
-        "label": "A capo automatico",
-        "description": "Abilita il ritorno a capo automatico nell'editor"
+      "chat": {
+        "label": "Chat",
+        "family": "Carattere chat",
+        "size": "Dimensione chat",
+        "preview": "I messaggi della conversazione hanno questo aspetto."
       },
-      "showMinimap": {
-        "label": "Mostra minimappa",
-        "description": "Visualizza una minimappa per facilitare la navigazione nella vista differenze"
-      },
-      "lineNumbers": {
-        "label": "Mostra numeri di riga",
-        "description": "Visualizza i numeri di riga nell'editor"
-      },
-      "fontSize": {
-        "label": "Dimensione carattere",
-        "description": "Dimensione del carattere dell'editor in pixel"
+      "terminal": {
+        "label": "Terminale",
+        "family": "Carattere terminale",
+        "size": "Dimensione terminale",
+        "preview": "$ npm run build  # testo del terminale"
+      }
+    },
+    "device": {
+      "title": "Su questo dispositivo",
+      "textSize": {
+        "label": "Dimensione testo",
+        "description": "Ingrandisce o riduce il testo solo su questo dispositivo, ad esempio questo telefono o questo PC."
       }
     }
   },

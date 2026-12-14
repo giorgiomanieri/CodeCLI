@@ -7,16 +7,21 @@ import {
   clampDeviceFontScale,
   normalizeAppearance,
 } from '@/shared/appearance';
-import type { AppearancePreferences } from '@/shared/appearance';
+import type { AppearancePreferences, FontKind, FontSetting } from '@/shared/appearance';
 import {
   readUserPreference,
   subscribeToUserPreferences,
   writeUserPreference,
 } from '@/shared/userSettings';
 
+/** A partial update: each surface font may be patched on its own (family or size) without touching the others. */
+export type AppearancePatch = Partial<Omit<AppearancePreferences, 'fonts'>> & {
+  fonts?: Partial<Record<FontKind, Partial<FontSetting>>>;
+};
+
 type AppearanceContextValue = {
   prefs: AppearancePreferences;
-  setPrefs: (patch: Partial<AppearancePreferences>) => void;
+  setPrefs: (patch: AppearancePatch) => void;
   deviceFontScale: number;
   setDeviceFontScale: (scale: number) => void;
 };
@@ -71,8 +76,13 @@ export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [prefs, isDarkMode, deviceFontScale]);
 
-  const setPrefs = useCallback((patch: Partial<AppearancePreferences>) => {
-    const next = normalizeAppearance({ ...readStoredPrefs(), ...patch });
+  const setPrefs = useCallback((patch: AppearancePatch) => {
+    const current = readStoredPrefs();
+    const fonts = { ...current.fonts };
+    for (const kind of Object.keys(patch.fonts ?? {}) as FontKind[]) {
+      fonts[kind] = { ...fonts[kind], ...patch.fonts?.[kind] };
+    }
+    const next = normalizeAppearance({ ...current, ...patch, fonts });
     writeUserPreference('appearance', next);
     setPrefsState(next);
   }, []);

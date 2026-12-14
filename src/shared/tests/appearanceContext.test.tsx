@@ -68,6 +68,23 @@ test('paletteFollowsThemeMode: the dark variant is used when the theme is dark',
   assert.equal(rootVar('--background'), PALETTES.notte.dark.background);
 });
 
+test('patching one surface font keeps the other fonts and the rest of that font', () => {
+  const { result } = renderHook(() => useAppearance(), { wrapper });
+
+  act(() => {
+    result.current.setPrefs({ fonts: { ui: { family: 'IBM Plex Sans' } } });
+  });
+  act(() => {
+    result.current.setPrefs({ fonts: { terminal: { size: 18 } } });
+  });
+
+  assert.deepEqual(result.current.prefs.fonts, {
+    ui: { family: 'IBM Plex Sans', size: 14 },
+    chat: { family: 'Source Serif 4', size: 16 },
+    terminal: { family: 'JetBrains Mono', size: 18 },
+  });
+});
+
 test('deviceScaleMultipliesSizesOnlyLocally: the scale is never sent to the preference store', () => {
   const { result } = renderHook(() => useAppearance(), { wrapper });
 
