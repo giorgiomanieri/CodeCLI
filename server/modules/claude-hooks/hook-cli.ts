@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+/**
+ * `cloudcli-claude-hook`: the command Claude Code runs for its Notification and
+ * PermissionRequest hooks (installed by claude-hooks.installer.ts). It hands
+ * the hook input to the local CloudCLI server, which shows it in the chat of
+ * the session in split view.
+ *
+ * It never decides on its own: whenever no answer comes back (server off, no
+ * one watching, an error, a timeout) it prints nothing and exits 0, so Claude
+ * Code shows its usual prompt.
+ */
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export type HookCliDependencies = {
+  readDescriptor(): Promise<{ port: number; token: string } | null>;
+  post(url: string, body: unknown, token: string, timeoutMs: number): Promise<unknown>;
+};
+
+export const NOTIFICATION_TIMEOUT_MS = 2000;
+export const PERMISSION_TIMEOUT_MS = 590000;
+
+function decisionOutput(answer: unknown): string {
+  const decision = (answer as { decision?: unknown } | null)?.decision as Record<string, unknown> | null | undefined;
+  if (!decision) return '';
+  if (decision.behavior === 'allow') {
+    return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+  }
+  if (decision.behavior === 'deny' && typeof decision.message === 'string') {
+    return JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: decision.message } },
+    });
+  }
+  return '';
+}
+
+/** Returns what to print on stdout ('' for nothing). Never throws. */
+export async function runHook(stdinText: string, deps: HookCliDependencies): Promise<string> {
+  try {
+    const input = JSON.parse(stdinText) as Record<string, unknown>;
+    const event = input?.hook_event_name;
+    if (event !== 'Notification' && event !== 'PermissionRequest') return '';
+
+    const descriptor = await deps.readDescriptor();
+    if (!descriptor) return '';
+    const base = `http://127.0.0.1:${descriptor.port}/api/claude-hooks`;
+
+    if (event === 'Notification') {
+      await deps.post(`${base}/notification`, input, descriptor.token, NOTIFICATION_TIMEOUT_MS);
+      return '';
+    }
+    const answer = await deps.post(`${base}/permission-request`, input, descriptor.token, PERMISSION_TIMEOUT_MS);
+    return decisionOutput(answer);
+  } catch {
+    return '';
+  }
+}
+
+const realDependencies: HookCliDependencies = {
+  async readDescriptor() {
+    try {
+      const raw = await fs.readFile(path.join(os.homedir(), '.cloudcli', 'claude-hooks.json'), 'utf8');
+      const parsed = JSON.parse(raw) as { port?: unknown; token?: unknown };
+      return typeof parsed.port === 'number' && typeof parsed.token === 'string'
+        ? { port: parsed.port, token: parsed.token }
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  async post(url, body, token, timeoutMs) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cloudcli-hook-token': token },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status === 204) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+};
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isEntrypoint) {
+  const out = await runHook(await readStdin().catch(() => ''), realDependencies);
+  if (out) process.stdout.write(out);
+  process.exit(0);
+}
