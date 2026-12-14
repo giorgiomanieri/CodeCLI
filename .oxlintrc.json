@@ -105,7 +105,8 @@
           "src/shared/spokenSessionNames.ts",
           "src/shared/sessionCache.ts",
           "src/shared/socketOutbox.ts",
-          "src/shared/secondTicker.ts"
+          "src/shared/secondTicker.ts",
+          "src/shared/runningShellMode.ts"
         ],
         "mode": "file"
       },

@@ -12,6 +12,8 @@ import {
   type ShellClientRole,
 } from '@/modules/shell/utils/socket';
 import { readSelectedProvider } from '@/shared/selectedProvider';
+import { publishRunningBypassPermissions } from '@/shared/runningShellMode';
+import { pendingUserPreferencesHydration } from '@/shared/userSettings';
 
 const ANSI_ESCAPE_REGEX =
   /(?:\u001B\[[0-?]*[ -/]*[@-~]|\u009B[0-?]*[ -/]*[@-~]|\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u009D[^\u0007\u009C]*(?:\u0007|\u009C)|\u001B[PX^_][^\u001B]*\u001B\\|[\u0090\u0098\u009E\u009F][^\u009C]*\u009C|\u001B[@-Z\\-_])/g;
@@ -78,6 +80,8 @@ type UseShellConnectionResult = {
   isPtyLive: boolean;
   isConnecting: boolean;
   claudeLaunchColorScheme: 'light' | 'dark' | null;
+  /** Whether the claude in the pty runs with --dangerously-skip-permissions, as the server says; null until it has. */
+  launchBypassPermissions: boolean | null;
   closeSocket: () => void;
   connectToShell: (options?: { forceRestart?: boolean }) => void;
   disconnectFromShell: (options?: { suppressAutoConnect?: boolean }) => void;
@@ -112,6 +116,19 @@ export function useShellConnection({
   // the server knows it: a reconnect can reattach to a CLI started in another
   // theme. Null when the pty runs anything else or no socket is open.
   const [claudeLaunchColorScheme, setClaudeLaunchColorScheme] = useState<'light' | 'dark' | null>(null);
+  // The mode the claude in this pty runs in (shell_state), shared with the chat of its session.
+  const [launchBypassPermissions, setLaunchBypassPermissions] = useState<boolean | null>(null);
+  const [modeOwner] = useState(() => Symbol('shell-connection'));
+  const publishedSessionRef = useRef<string | null>(null);
+  const setRunningMode = useCallback((value: boolean | null) => {
+    setLaunchBypassPermissions(value);
+    publishRunningBypassPermissions(publishedSessionRef.current, modeOwner, null);
+    publishedSessionRef.current = isPlainShellRef.current ? null : selectedSessionRef.current?.id ?? null;
+    if (value !== null && !isPlainShellRef.current) {
+      publishRunningBypassPermissions(publishedSessionRef.current, modeOwner, value);
+    }
+  }, [isPlainShellRef, modeOwner, selectedSessionRef]);
+  useEffect(() => () => publishRunningBypassPermissions(publishedSessionRef.current, modeOwner, null), [modeOwner]);
   const connectingRef = useRef(false);
   const forceRestartOnInitRef = useRef(false);
   const suppressAutoConnectRef = useRef(false);
@@ -204,9 +221,14 @@ export function useShellConnection({
       if (message.type === 'claude_theme') {
         const { colorScheme } = message;
         setClaudeLaunchColorScheme(colorScheme === 'light' || colorScheme === 'dark' ? colorScheme : null);
+        return;
+      }
+
+      if (message.type === 'shell_state') {
+        setRunningMode(typeof message.bypassPermissions === 'boolean' ? message.bypassPermissions : null);
       }
     },
-    [handleProcessCompletion, onOutputRef, terminalRef],
+    [handleProcessCompletion, onOutputRef, setRunningMode, terminalRef],
   );
 
   const connectWebSocket = useCallback(
@@ -235,7 +257,9 @@ export function useShellConnection({
           connectingRef.current = false;
           reconnectAttemptRef.current = 0;
 
-          window.setTimeout(() => {
+          // The first launch waits for the server's preferences under way: the one-time reset of
+          // an inherited "skip permissions" decides its flag. Nothing under way: no delay.
+          const scheduleInit = () => window.setTimeout(() => {
             const currentTerminal = terminalRef.current;
             const currentFitAddon = fitAddonRef.current;
             const currentProject = selectedProjectRef.current;
@@ -278,6 +302,12 @@ export function useShellConnection({
               colorScheme: isDarkModeRef.current ? 'dark' : 'light',
             });
           }, TERMINAL_INIT_DELAY_MS);
+          const hydration = pendingUserPreferencesHydration();
+          if (hydration) {
+            void hydration.then(scheduleInit, scheduleInit);
+          } else {
+            scheduleInit();
+          }
         };
 
         socket.onmessage = (event) => {
@@ -290,6 +320,7 @@ export function useShellConnection({
           setIsPtyLive(false);
           setIsConnecting(false);
           setClaudeLaunchColorScheme(null);
+          setRunningMode(null);
           connectingRef.current = false;
           clearTerminalScreen();
           if (intentionalCloseRef.current) {
@@ -328,6 +359,7 @@ export function useShellConnection({
       scheduleReconnect,
       selectedProjectRef,
       selectedSessionRef,
+      setRunningMode,
       terminalContainerRef,
       terminalRef,
       wsRef,
@@ -361,9 +393,10 @@ export function useShellConnection({
     setIsPtyLive(false);
     setIsConnecting(false);
     setClaudeLaunchColorScheme(null);
+    setRunningMode(null);
     connectingRef.current = false;
     forceRestartOnInitRef.current = false;
-  }, [cancelReconnectWait, clearTerminalScreen, closeSocket]);
+  }, [cancelReconnectWait, clearTerminalScreen, closeSocket, setRunningMode]);
 
   useEffect(() => {
     if (
@@ -385,6 +418,7 @@ export function useShellConnection({
     isPtyLive,
     isConnecting,
     claudeLaunchColorScheme,
+    launchBypassPermissions,
     closeSocket,
     connectToShell,
     disconnectFromShell,

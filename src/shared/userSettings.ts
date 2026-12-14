@@ -284,6 +284,9 @@ function readLegacyCodeEditorSettings(): unknown {
   }
 }
 
+// The hydration under way, if any: a terminal launching now waits for it.
+let hydrationInFlight: Promise<void> | null = null;
+
 /**
  * Loads the server's copy and adopts it as the source of truth.
  *
@@ -291,7 +294,23 @@ function readLegacyCodeEditorSettings(): unknown {
  * seeded from wherever it used to live in localStorage and pushed up, so the
  * settings an existing install already had survive the move.
  */
-export async function hydrateUserPreferences(): Promise<void> {
+export function hydrateUserPreferences(): Promise<void> {
+  const run: Promise<void> = hydrateFromServer().finally(() => {
+    if (hydrationInFlight === run) hydrationInFlight = null;
+  });
+  hydrationInFlight = run;
+  return run;
+}
+
+/**
+ * The hydration under way, or null. The terminal's first launch waits for it, so the one-time
+ * reset of an inherited "skip permissions" happens before that launch, not after it.
+ */
+export function pendingUserPreferencesHydration(): Promise<void> | null {
+  return hydrationInFlight;
+}
+
+async function hydrateFromServer(): Promise<void> {
   let serverPreferences: PreferenceRecord = {};
 
   try {

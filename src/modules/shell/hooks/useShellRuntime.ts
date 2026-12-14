@@ -36,6 +36,8 @@ type UseShellRuntimeResult = {
   // A live Claude CLI was launched in the other theme and keeps those colours
   // until it is restarted.
   isClaudeThemeOutdated: boolean;
+  /** The mode the claude in the pty runs in, as the server says; null until it has. */
+  launchBypassPermissions: boolean | null;
   connectToShell: (options?: { forceRestart?: boolean }) => void;
   disconnectFromShell: (options?: { suppressAutoConnect?: boolean }) => void;
 };
@@ -117,6 +119,7 @@ export function useShellRuntime({
     isPtyLive,
     isConnecting,
     claudeLaunchColorScheme,
+    launchBypassPermissions,
     connectToShell,
     disconnectFromShell,
   } = useShellConnection({
@@ -181,6 +184,7 @@ export function useShellRuntime({
     isInitialized,
     isConnecting,
     isClaudeThemeOutdated,
+    launchBypassPermissions,
     connectToShell,
     disconnectFromShell,
   };

@@ -11,6 +11,7 @@ import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/s
 import { getSessionTitle } from '@/shared/utils';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useStoredBypassPermissions } from '@/modules/shell/hooks/useStoredBypassPermissions';
+import { displayedBypassPermissions, nextBypassPermissionsWish } from '@/modules/shell/utils/bypassToggle';
 import ShellConnectionOverlay from '@/modules/shell/ShellConnectionOverlay';
 import ShellEmptyState from '@/modules/shell/ShellEmptyState';
 import ShellHeader from '@/modules/shell/ShellHeader';
@@ -79,6 +80,7 @@ export default function Shell({
     isInitialized,
     isConnecting,
     isClaudeThemeOutdated,
+    launchBypassPermissions,
     connectToShell,
     disconnectFromShell,
   } = useShellRuntime({
@@ -260,6 +262,8 @@ export default function Shell({
     ? 'plain-shell'
     : selectedSession?.__provider || readSelectedProvider();
 
+  // The toggle shows the mode the running claude really has (the server says it), else the wish.
+  const shownBypassPermissions = displayedBypassPermissions(isConnected ? launchBypassPermissions : null, bypassPermissions);
   const handleToggleBypassPermissions = useCallback(() => {
     if (!isConnected) {
       setBypassPermissions((enabled) => !enabled);
@@ -268,10 +272,10 @@ export default function Shell({
     // The flag only applies at launch, so a running CLI must be restarted.
     void confirmEndOfTerminal().then((confirmed) => {
       if (!confirmed) return;
-      setBypassPermissions((enabled) => !enabled);
+      setBypassPermissions((enabled) => nextBypassPermissionsWish(launchBypassPermissions, enabled));
       restartShellNow();
     });
-  }, [confirmEndOfTerminal, isConnected, restartShellNow]);
+  }, [confirmEndOfTerminal, isConnected, launchBypassPermissions, restartShellNow]);
 
   const handleDisconnectShell = useCallback(() => {
     restartAfterInitRef.current = false;
@@ -361,11 +365,11 @@ export default function Shell({
         restartTitle={t('shell.actions.restartTitle')}
         disableRestart={isRestarting || !isInitialized}
         showBypassToggle={shellProvider === 'claude'}
-        bypassEnabled={bypassPermissions}
+        bypassEnabled={shownBypassPermissions}
         onToggleBypass={handleToggleBypassPermissions}
         bypassLabel={t('shell.actions.bypass')}
         bypassTitle={t(
-          bypassPermissions ? 'shell.actions.bypassOnTitle' : 'shell.actions.bypassOffTitle',
+          shownBypassPermissions ? 'shell.actions.bypassOnTitle' : 'shell.actions.bypassOffTitle',
         )}
       />
 

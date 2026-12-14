@@ -146,7 +146,8 @@
   "openTerminal": "Apri terminale",
   "bypassNotice": {
     "text": "Modalità senza conferme attiva: alcune domande potrebbero comparire solo nel terminale",
-    "disable": "Disattiva"
+    "disable": "Disattiva",
+    "offFromNextStart": "Modalità senza conferme ancora attiva in questo terminale: si spegne al prossimo avvio"
   },
   "terminalNotice": {
     "tuiDialog": "Il terminale chiede una scelta: rispondi lì. Il messaggio resta nel campo di scrittura.",

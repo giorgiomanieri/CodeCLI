@@ -264,3 +264,27 @@ test('with skip-permissions already off the reset only records that it ran', asy
   await vi.advanceTimersByTimeAsync(500);
   assert.deepEqual(saved, [{ skipPermissionsResetDone: true }]);
 });
+
+test('a hydration under way can be awaited before a launch, and none is pending once it is done', async () => {
+  serverPreferences = { claudePermissions: { allowedTools: [], disallowedTools: [], skipPermissions: true } };
+  const store = await loadStore();
+  assert.equal(store.pendingUserPreferencesHydration(), null);
+
+  const run = store.hydrateUserPreferences();
+  const pending = store.pendingUserPreferencesHydration();
+  assert.ok(pending, 'a terminal that opens now waits for it');
+  await pending;
+  // The one-time reset has run by then: the first launch has no bypass.
+  assert.equal((store.readUserPreference<{ skipPermissions: boolean } | null>('claudePermissions', null))?.skipPermissions, false);
+  await run;
+  assert.equal(store.pendingUserPreferencesHydration(), null);
+});
+
+test('a failed hydration does not keep a launch waiting', async () => {
+  preferencesRequestFailed = true;
+  const store = await loadStore();
+  const run = store.hydrateUserPreferences();
+  await store.pendingUserPreferencesHydration();
+  await run;
+  assert.equal(store.pendingUserPreferencesHydration(), null);
+});

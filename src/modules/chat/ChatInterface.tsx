@@ -929,7 +929,7 @@ function ChatInterface({
               </div>
             </div>
           )}
-          {!readOnly && provider === 'claude' && <BypassPermissionsNotice />}
+          {!readOnly && provider === 'claude' && <BypassPermissionsNotice sessionId={selectedSession?.id || currentSessionId || null} />}
           {!readOnly && terminalNotice && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div

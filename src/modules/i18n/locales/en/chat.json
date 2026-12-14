@@ -187,7 +187,8 @@
   "openTerminal": "Open terminal",
   "bypassNotice": {
     "text": "No-confirmation mode is on: some questions may only show in the terminal",
-    "disable": "Turn off"
+    "disable": "Turn off",
+    "offFromNextStart": "No-confirmation mode is still on in this terminal: it turns off at its next start"
   },
   "terminalNotice": {
     "tuiDialog": "The terminal is asking for a choice: answer it there. Your message is still in the input.",
