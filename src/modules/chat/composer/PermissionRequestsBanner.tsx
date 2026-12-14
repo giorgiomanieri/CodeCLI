@@ -160,8 +160,10 @@ export default function PermissionRequestsBanner({
         const matchingRequestIds = permissionEntry
           ? pendingPermissionRequests
               .filter(
+                // A terminal hook's request is answered only from its own card.
                 (item) =>
-                  buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry,
+                  !isTerminalHookRequest(item)
+                  && buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry,
               )
               .map((item) => item.requestId)
           : [request.requestId];

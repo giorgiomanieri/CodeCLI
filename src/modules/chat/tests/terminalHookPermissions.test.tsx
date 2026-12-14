@@ -32,9 +32,9 @@ afterEach(() => {
   resetChatDrafts();
 });
 
-const renderHandlers = () => {
+const renderHandlers = (initialPending: PendingPermissionRequest[] = []) => {
   let listener: ((event: ServerEvent) => void) | null = null;
-  let pending: PendingPermissionRequest[] = [];
+  let pending: PendingPermissionRequest[] = initialPending;
   const attentions: unknown[] = [];
   const appended: unknown[] = [];
   const processing: string[] = [];
@@ -49,7 +49,7 @@ const renderHandlers = () => {
     selectedSession: { id: 'viewed-session' } as ProjectSession,
     currentSessionId: 'viewed-session',
     setTokenBudget: () => {},
-    pendingPermissionRequests: [],
+    pendingPermissionRequests: initialPending,
     setPendingPermissionRequests: (next) => {
       pending = typeof next === 'function' ? next(pending) : next;
     },
@@ -106,6 +106,36 @@ test('a chat.subscribe ack does not drop hook requests it does not know about', 
   dispatch({ kind: 'chat_subscribed', sessionId: 'viewed-session', isProcessing: false, pendingPermissions: [] });
 
   assert.deepEqual(getPending().map((request) => request.requestId), ['hook_1']);
+});
+
+const storedHookRequest = (requestId: string, sessionId: string): PendingPermissionRequest => ({
+  requestId,
+  toolName: 'Bash',
+  input: { command: 'rm -rf build' },
+  context: { source: 'terminal-hook' },
+  sessionId,
+});
+
+test('a chat.subscribe ack keeps only the hook requests of the viewed session', () => {
+  const { dispatch, getPending } = renderHandlers([
+    storedHookRequest('hook_mine', 'viewed-session'),
+    storedHookRequest('hook_other', 'other-session'),
+  ]);
+
+  dispatch({ kind: 'chat_subscribed', sessionId: 'viewed-session', isProcessing: false, pendingPermissions: [] });
+
+  assert.deepEqual(getPending().map((request) => request.requestId), ['hook_mine']);
+});
+
+test('a complete event keeps only the hook requests of the viewed session', () => {
+  const { dispatch, getPending } = renderHandlers([
+    storedHookRequest('hook_mine', 'viewed-session'),
+    storedHookRequest('hook_other', 'other-session'),
+  ]);
+
+  dispatch({ kind: 'complete', sessionId: 'viewed-session' });
+
+  assert.deepEqual(getPending().map((request) => request.requestId), ['hook_mine']);
 });
 
 test('permission_resolved and permission_cancelled remove a hook request', () => {
@@ -245,6 +275,24 @@ test('the Italian card texts', async () => {
   screen.getByRole('button', { name: 'Consenti' });
   screen.getByRole('button', { name: 'Nega' });
   screen.getByRole('button', { name: 'Rispondi nel terminale' });
+});
+
+test('Allow & remember on a chat request does not answer a hook request with the same rule', () => {
+  const decisions: Array<{ ids: string | string[]; decision: Record<string, unknown> }> = [];
+  render(
+    <PermissionRequestsBanner
+      pendingPermissionRequests={[
+        { requestId: 'req-1', toolName: 'Bash', input: { command: 'ls' }, sessionId: 'viewed-session' },
+        { requestId: 'hook_1', toolName: 'Bash', input: { command: 'ls' }, context: { source: 'terminal-hook' }, sessionId: 'viewed-session' },
+      ]}
+      handlePermissionDecision={(ids, decision) => decisions.push({ ids, decision })}
+      handleGrantToolPermission={() => ({ success: true })}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Allow & remember' }));
+
+  assert.deepEqual(decisions.map((entry) => entry.ids), [['req-1']]);
 });
 
 test('a chat permission request keeps its usual card', () => {

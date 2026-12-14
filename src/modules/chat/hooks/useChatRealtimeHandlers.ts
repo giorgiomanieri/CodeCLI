@@ -182,6 +182,7 @@ export function useChatRealtimeHandlers({
             const nextPendingPermissionRequests = [
               ...runPendingPermissionRequests,
               ...pendingPermissionRequestsRef.current.filter((request) => isTerminalHookRequest(request)
+                && request.sessionId === activeViewSessionId
                 && !runPendingPermissionRequests.some((item) => item.requestId === request.requestId)),
             ];
             const hadActionablePermissionRequests = hasActionablePermissionRequests(pendingPermissionRequestsRef.current);
@@ -386,8 +387,10 @@ export function useChatRealtimeHandlers({
             onSessionIdle?.(sid);
           }
           if (sid === activeViewSessionId) {
-            // A chat run ended: its approvals go, the terminal hook's stay.
-            const nextPendingPermissionRequests = pendingPermissionRequestsRef.current.filter((request) => isTerminalHookRequest(request));
+            // A chat run ended: its approvals go, the terminal hook's for this session stay.
+            const nextPendingPermissionRequests = pendingPermissionRequestsRef.current.filter(
+              (request) => isTerminalHookRequest(request) && request.sessionId === activeViewSessionId,
+            );
             pendingPermissionRequestsRef.current = nextPendingPermissionRequests;
             setPendingPermissionRequests(nextPendingPermissionRequests);
           }
