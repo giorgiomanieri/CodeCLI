@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { subscribeToSecondTick } from '@/shared/secondTicker';
 import { serverToLocalMs } from '@/shared/sessionCache';
 import { cn } from '@/shared/utils';
 
@@ -32,31 +33,23 @@ function subscribeToReducedMotion(onChange: () => void): () => void {
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
 
-const isPageVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
-
-/** The current time, refreshed every second, but only while there is something left to count and the page is visible. */
-function useNow(running: boolean): number {
+/**
+ * The current time, refreshed every second by the shared ticker (one interval for every ring,
+ * none while the page is hidden), only until `until`: an expired ring stops listening. Null
+ * `until` (nothing to count) never ticks.
+ */
+function useNow(until: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!running) return undefined;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const start = () => {
-      if (timer !== null || !isPageVisible()) return;
-      setNow(Date.now());
-      timer = setInterval(() => setNow(Date.now()), 1000);
-    };
-    const stop = () => {
-      if (timer !== null) clearInterval(timer);
-      timer = null;
-    };
-    const onVisibility = () => (isPageVisible() ? start() : stop());
-    start();
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [running]);
+    if (until === null || Date.now() >= until) return undefined;
+    setNow(Date.now());
+    const unsubscribe = subscribeToSecondTick(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= until) unsubscribe();
+    });
+    return unsubscribe;
+  }, [until]);
   return now;
 }
 
@@ -84,7 +77,7 @@ export default function CacheTimerRing({
   // lastRequestAt is on the server's clock; the countdown runs on this device's.
   const expiresAt = serverToLocalMs(Date.parse(lastRequestAt)) + ttlMs;
   const hasExpiry = Number.isFinite(expiresAt) && ttlMs > 0;
-  const now = useNow(hasExpiry && !working);
+  const now = useNow(hasExpiry && !working ? expiresAt : null);
 
   if (!hasExpiry) return null;
   const remainingMs = working ? ttlMs : Math.max(0, Math.min(ttlMs, expiresAt - now));

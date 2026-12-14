@@ -110,3 +110,34 @@ test('it counts only while the page is visible', () => {
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   assert.notEqual(ring(container)?.getAttribute('aria-label'), before);
 });
+
+test('many rings share one ticker, and expired or working rings do not tick at all', async () => {
+  const { secondTickerState } = await import('@/shared/secondTicker');
+  const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
+  render(
+    <>
+      {Array.from({ length: 50 }, (_, index) => (
+        <CacheTimerRing key={index} lastRequestAt={iso(-index * 1000)} ttlMs={300_000} />
+      ))}
+      <CacheTimerRing lastRequestAt={iso(-400_000)} ttlMs={300_000} hideWhenExpired />
+      <CacheTimerRing lastRequestAt={iso(-400_000)} ttlMs={300_000} />
+      <CacheTimerRing lastRequestAt={iso(-10_000)} ttlMs={300_000} working />
+    </>,
+  );
+
+  assert.equal(setIntervalSpy.mock.calls.filter(([, ms]) => ms === 1000).length, 1, 'one interval for every ring');
+  assert.equal(secondTickerState().listeners, 50, 'only the rings still counting listen');
+  assert.equal(secondTickerState().running, true);
+  setIntervalSpy.mockRestore();
+});
+
+test('a ring stops listening once its cache has expired, and the ticker stops with the last one', async () => {
+  const { secondTickerState } = await import('@/shared/secondTicker');
+  const { container } = render(<CacheTimerRing lastRequestAt={iso(-298_500)} ttlMs={300_000} />);
+  assert.equal(secondTickerState().listeners, 1);
+
+  act(() => { vi.advanceTimersByTime(2000); });
+  assert.equal(ring(container)?.getAttribute('aria-label'), 'Cache scaduta');
+  assert.equal(secondTickerState().listeners, 0);
+  assert.equal(secondTickerState().running, false);
+});
