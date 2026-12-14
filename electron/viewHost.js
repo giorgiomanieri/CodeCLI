@@ -281,6 +281,14 @@ export class ViewHost {
     view.__cloudcliLoadedUrl = null;
   }
 
+  async showFilePage(tabId, filePath) {
+    const view = this.getOrCreateTabView(tabId);
+    this.attach(view);
+    await view.webContents.loadFile(filePath);
+    view.__cloudcliStartupHtml = null;
+    view.__cloudcliLoadedUrl = null;
+  }
+
   async showContentTarget(tabId, target) {
     const loadUrl = target.loadUrl || target.url;
     if (!isHttpUrl(loadUrl)) {

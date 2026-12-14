@@ -1,0 +1,46 @@
+/**
+ * Avvio lineare dell'app desktop: server -> interfaccia, oppure pagina di errore.
+ * Nessuna dipendenza da electron: tutto è iniettato, così si testa con dei finti.
+ */
+const ERROR_LOG_LINES = 20;
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * @param {object} deps
+ * @param {{ensureLocalServer(): Promise<string>, getStartupLogs(): string[]}} deps.localServer
+ * @param {(url: string, options?: {reload?: boolean}) => Promise<void>|void} deps.showUrl
+ * @param {(error: {message: string, logs: string[]}) => Promise<void>|void} deps.showError
+ * @param {(handlers: {onState: Function}) => {start(): void}} deps.createSupervisor
+ * @returns {Promise<{ok: boolean, supervisor?: object}>}
+ */
+export async function runStartup({ localServer, showUrl, showError, createSupervisor }) {
+  const fail = (message) => showError({
+    message,
+    logs: localServer.getStartupLogs().slice(-ERROR_LOG_LINES),
+  });
+
+  let url;
+  try {
+    url = await localServer.ensureLocalServer();
+  } catch (error) {
+    await fail(errorMessage(error));
+    return { ok: false };
+  }
+
+  await showUrl(url);
+
+  const supervisor = createSupervisor({
+    onState: (state) => {
+      if (state.status === 'ok' && state.url) {
+        void Promise.resolve(showUrl(state.url, { reload: true })).catch(() => {});
+      } else if (state.status === 'failed') {
+        void Promise.resolve(fail('Il server non risponde e non è stato possibile riavviarlo.')).catch(() => {});
+      }
+    },
+  });
+  supervisor.start();
+  return { ok: true, supervisor };
+}

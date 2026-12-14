@@ -74,6 +74,11 @@ export class DesktopWindowManager {
     await this.viewHost.showLocalStartupTarget(LOCAL_VIEW_ID, target, logs);
   }
 
+  async showErrorPage(filePath) {
+    if (!this.mainWindow) return;
+    await this.viewHost.showFilePage(LOCAL_VIEW_ID, filePath);
+  }
+
   async showContentTarget(target) {
     return this.viewHost.showContentTarget(LOCAL_VIEW_ID, target);
   }

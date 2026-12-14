@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
+import { ServerSupervisor } from './serverSupervisor.js';
+import { runStartup } from './startup/flow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -20,6 +22,12 @@ let desktopWindow = null;
 let localServer = null;
 let desktopNotifications = null;
 let isQuitting = false;
+let supervisor = null;
+let startupError = null;
+// Stato mostrato nel tray: parte da 'restarting' finché il server non è pronto.
+let serverStatus = 'restarting';
+const HEALTH_TIMEOUT_MS = 2000;
+const startHidden = process.argv.includes('--hidden');
 
 function getAppRoot() {
   return app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
@@ -55,10 +63,6 @@ function getLocalState() {
 
 const LOGIN_ITEM_ARGS = ['--hidden'];
 
-// Overrides the server status derived from the URL while a restart runs or after it failed.
-// The supervisor (Task 5) will take over this role.
-let serverStatusOverride = null;
-
 function getOpenAtLogin() {
   return app.getLoginItemSettings({ args: LOGIN_ITEM_ARGS }).openAtLogin;
 }
@@ -68,7 +72,7 @@ function getTrayState() {
   return {
     lanUrl: hasLanAddress ? localServer.getShareableWebUrl() : null,
     owned: localServer.isOwnedServer(),
-    serverStatus: serverStatusOverride || (localServer.getLocalServerUrl() ? 'ok' : 'down'),
+    serverStatus,
     openAtLogin: getOpenAtLogin(),
     keepServerRunning: Boolean(localServer.getSettings().keepLocalServerRunning),
   };
@@ -78,19 +82,100 @@ function guarded(title, action) {
   return () => void Promise.resolve().then(action).catch((error) => showError(title, error));
 }
 
-async function restartServer() {
-  serverStatusOverride = 'restarting';
+function setServerStatus(status) {
+  serverStatus = status;
+  desktopWindow?.buildTrayMenu();
   syncDesktopState();
+}
+
+function getStartupErrorPath() {
+  return path.join(__dirname, 'startup', 'error.html');
+}
+
+async function checkServerHealth() {
+  const baseUrl = localServer.getHealthCheckUrl();
+  if (!baseUrl) return false;
   try {
-    await localServer.restartOwnedServer();
-    serverStatusOverride = null;
+    const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+function createServerSupervisor({ onState }) {
+  supervisor = new ServerSupervisor({
+    checkHealth: checkServerHealth,
+    restart: () => localServer.restartOwnedServer(),
+    canRestart: () => localServer.isOwnedServer(),
+    onState: (state) => {
+      setServerStatus(state.status);
+      onState(state);
+    },
+  });
+  return supervisor;
+}
+
+async function showStartupUrl(url, { reload = false } = {}) {
+  startupError = null;
+  if (!desktopWindow?.getMainWindow()) return;
+  await desktopWindow.showTarget({ kind: 'local', name: 'Local CloudCLI', url, forceLoad: reload });
+}
+
+async function showStartupError(error) {
+  startupError = error;
+  setServerStatus('failed');
+  if (!desktopWindow?.getMainWindow()) return;
+  await desktopWindow.showErrorPage(getStartupErrorPath());
+}
+
+async function startServer() {
+  supervisor?.stop();
+  supervisor = null;
+  startupError = null;
+  setServerStatus('restarting');
+  if (desktopWindow?.getMainWindow()) {
+    await desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs());
+  }
+  const { ok } = await runStartup({
+    localServer,
+    showUrl: showStartupUrl,
+    showError: showStartupError,
+    createSupervisor: createServerSupervisor,
+  });
+  if (ok) {
+    setServerStatus('ok');
+    void desktopNotifications?.sync().catch((error) => console.error('[DesktopNotifications] sync failed:', error?.message || error));
+  }
+}
+
+async function retryStartup() {
+  if (localServer.isOwnedServer() && localServer.getLocalServerUrl() && serverStatus === 'failed') {
+    // Il server in uso è morto: lo si riavvia invece di riusare l'URL in cache.
+    try {
+      await localServer.restartOwnedServer();
+    } catch {
+      // Se il riavvio fallisce, runStartup mostra di nuovo l'errore con i log.
+    }
+  }
+  await startServer();
+}
+
+async function restartServer() {
+  if (supervisor?.busy) return;
+  supervisor?.stop();
+  setServerStatus('restarting');
+  try {
+    const url = await localServer.restartOwnedServer();
+    supervisor?.resetFailures();
+    await showStartupUrl(url, { reload: true });
+    setServerStatus('ok');
   } catch (error) {
-    serverStatusOverride = 'failed';
+    setServerStatus('failed');
     throw error;
   } finally {
-    syncDesktopState();
+    supervisor?.start();
   }
-  await openLocalInDesktop();
 }
 
 function showLogs() {
@@ -141,22 +226,10 @@ async function showError(title, error) {
   });
 }
 
-function isExpectedNavigationAbort(error) {
-  const message = error instanceof Error ? error.message : String(error);
-  return error?.code === 'ERR_ABORTED' || message.includes('ERR_ABORTED') || message.includes('(-3)');
-}
-
 function syncDesktopState() {
   if (!desktopWindow) return;
   desktopWindow.buildAppMenu();
   desktopWindow.emitDesktopState();
-  if (!localServer?.getLocalServerUrl()) {
-    void desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs())
-      .catch((error) => {
-        if (isExpectedNavigationAbort(error)) return;
-        void showError('Impossibile aggiornare il log di avvio', error);
-      });
-  }
 }
 
 function setActiveTarget(target) {
@@ -233,29 +306,18 @@ async function updateDesktopSetting(key, value) {
 }
 
 async function openLocalInDesktop() {
-  if (localServer.getLocalServerUrl()) {
-    await desktopWindow.showTarget(await localServer.getResolvedTarget());
-    return getDesktopState();
+  if (startupError) {
+    await desktopWindow.showErrorPage(getStartupErrorPath());
+  } else if (localServer.getLocalServerUrl()) {
+    await desktopWindow.showTarget({ kind: 'local', name: 'Local CloudCLI', url: localServer.getLocalServerUrl() });
+  } else {
+    await desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs());
   }
-
-  const pendingTarget = localServer.getPendingTarget();
-  setActiveTarget(pendingTarget);
-  await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs());
-  desktopWindow.emitDesktopState();
-
-  const target = await localServer.getResolvedTarget();
-  await desktopWindow.showTarget(target);
   return getDesktopState();
 }
 
 async function openNotificationTarget({ targetUrl, sessionId = null }) {
-  const window = desktopWindow?.getMainWindow();
-  if (window) {
-    if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
-  }
-
+  await showMainWindow();
   await openLocalInDesktop();
   const destination = new URL(sessionId ? `/session/${encodeURIComponent(sessionId)}` : '/', targetUrl).toString();
   await desktopWindow.navigateActiveView(destination);
@@ -268,7 +330,23 @@ async function getLocalAuthToken() {
   return (await desktopWindow?.readAuthTokenForTarget(url)) || null;
 }
 
+function isStartupErrorSender(event) {
+  const url = event.senderFrame?.url || '';
+  return url.startsWith('file:') && url.endsWith('/startup/error.html');
+}
+
 function registerIpcHandlers() {
+  ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {
+    if (!isStartupErrorSender(event)) return null;
+    return startupError || { message: '', logs: [] };
+  });
+  ipcMain.handle('cloudcli-desktop:retry-startup', async (event) => {
+    if (!isStartupErrorSender(event)) return;
+    await retryStartup();
+  });
+  ipcMain.on('cloudcli-desktop:show-logs', (event) => {
+    if (isStartupErrorSender(event)) showLogs();
+  });
   ipcMain.handle('cloudcli-desktop:get-state', () => getDesktopState());
   ipcMain.handle('cloudcli-desktop:update-desktop-notifications', async (_event, settings) => {
     await desktopNotifications?.saveSettings(settings);
@@ -296,6 +374,7 @@ function registerAppEvents() {
 
   app.on('before-quit', () => {
     desktopNotifications?.stop();
+    supervisor?.stop();
   });
 
   app.on('before-quit', (event) => {
@@ -317,7 +396,7 @@ function registerAppEvents() {
   });
 }
 
-async function createDesktopWindow() {
+async function createDesktopWindow({ showWindow = true } = {}) {
   desktopWindow = new DesktopWindowManager({
     appName: APP_NAME,
     getWindowIconPath,
@@ -355,7 +434,9 @@ async function createDesktopWindow() {
 
   desktopWindow.createTray();
   desktopWindow.configurePermissions();
-  await desktopWindow.createWindow();
+  if (showWindow) {
+    await desktopWindow.createWindow();
+  }
 }
 
 function registerSingleInstance() {
@@ -413,9 +494,9 @@ async function bootstrap() {
 
   registerIpcHandlers();
   registerAppEvents();
-  await createDesktopWindow();
-  await openLocalInDesktop();
-  void desktopNotifications.sync().catch((error) => console.error('[DesktopNotifications] sync failed:', error?.message || error));
+  // Con --hidden (avvio con Windows) si parte solo nel tray, senza finestra.
+  await createDesktopWindow({ showWindow: !startHidden });
+  await startServer();
 }
 
 if (registerSingleInstance()) {

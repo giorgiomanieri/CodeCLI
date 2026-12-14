@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>CloudCLI</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0a0a; color: #fafafa; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .shell { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 28px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  #message { margin: 0; color: #d4d4d4; }
+  #logs { flex: 1; margin: 0; overflow: auto; border: 1px solid #262626; border-radius: 10px; background: #050505; color: #d4d4d4; padding: 14px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre-wrap; user-select: text; }
+  .actions { display: flex; gap: 10px; }
+  button { font: inherit; color: #fafafa; background: #171717; border: 1px solid #333; border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  button.primary { background: #0b60ea; border-color: #0b60ea; }
+  button:disabled { opacity: 0.6; cursor: default; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <h1>Il server non è partito</h1>
+  <p id="message"></p>
+  <pre id="logs"></pre>
+  <div class="actions">
+    <button id="retry" class="primary" type="button">Riprova</button>
+    <button id="show-logs" type="button">Mostra log</button>
+  </div>
+</div>
+<script src="error.js"></script>
+</body>
+</html>

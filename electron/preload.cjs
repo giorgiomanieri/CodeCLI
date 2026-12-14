@@ -13,6 +13,18 @@ function onDesktopStateUpdated(callback) {
   };
 }
 
+function isStartupErrorPage(location) {
+  return location.protocol === 'file:' && location.pathname.endsWith('/electron/startup/error.html');
+}
+
+if (isStartupErrorPage(window.location)) {
+  contextBridge.exposeInMainWorld('cloudcliDesktop', {
+    getError: () => ipcRenderer.invoke('cloudcli-desktop:get-startup-error'),
+    retry: () => ipcRenderer.invoke('cloudcli-desktop:retry-startup'),
+    showLogs: () => ipcRenderer.send('cloudcli-desktop:show-logs'),
+  });
+}
+
 if (isLocalAppOrigin(window.location)) {
   contextBridge.exposeInMainWorld('cloudcliDesktopNotifications', {
     getState: () => ipcRenderer.invoke('cloudcli-desktop:get-state'),
