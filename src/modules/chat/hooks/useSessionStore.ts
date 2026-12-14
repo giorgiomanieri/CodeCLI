@@ -10,7 +10,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
-import type { LLMProvider, NormalizedMessage } from '@/shared/types';
+import type { LLMProvider, NormalizedMessage, ResponseUsage } from '@/shared/types';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
 import { parseSubagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
@@ -49,6 +49,8 @@ export type SessionSlot = {
   hasMore: boolean;
   offset: number;
   tokenUsage: unknown;
+  /** What the whole session has used, as the server summed it over the full transcript; undefined until a page reports it. */
+  sessionTokens: ResponseUsage | undefined;
 };
 
 const EMPTY: NormalizedMessage[] = [];
@@ -73,6 +75,7 @@ function createEmptySlot(): SessionSlot {
     // history refresh overwrote the value fetched from the token-usage
     // endpoint with it.
     tokenUsage: undefined,
+    sessionTokens: undefined,
     _historyMutationQueue: Promise.resolve(),
   };
 }
@@ -82,6 +85,7 @@ type SessionHistoryPage = {
   total: number;
   hasMore: boolean;
   tokenUsage?: unknown;
+  sessionTokens?: ResponseUsage;
 };
 
 function enqueueHistoryMutation<T>(
@@ -125,6 +129,7 @@ async function requestSessionHistoryPage(
     messages,
     total: typeof data.total === 'number' ? data.total : messages.length,
     hasMore: Boolean(data.hasMore),
+    ...(data?.sessionTokens && typeof data.sessionTokens === 'object' ? { sessionTokens: data.sessionTokens as ResponseUsage } : {}),
     ...(
       data && typeof data === 'object' && 'tokenUsage' in data
         ? { tokenUsage: data.tokenUsage }
@@ -534,6 +539,13 @@ async function refreshLatestSlotFromServer(
     slot.tokenUsage = latestPage.tokenUsage;
     changed = true;
   }
+  if (
+    latestPage.sessionTokens
+    && !hasEquivalentTokenUsage(latestPage.sessionTokens, slot.sessionTokens)
+  ) {
+    slot.sessionTokens = latestPage.sessionTokens;
+    changed = true;
+  }
 
   if (!nextServerMessages) {
     console.warn(`[SessionStore] Could not bridge latest history for ${sessionId}; retaining cached suffix.`);
@@ -630,6 +642,7 @@ export function useSessionStore() {
         if (data.tokenUsage !== undefined) {
           slot.tokenUsage = data.tokenUsage;
         }
+        slot.sessionTokens = data.sessionTokens;
 
         notify(sessionId);
         return slot;
@@ -699,6 +712,9 @@ export function useSessionStore() {
           prependedCount = olderMerge.prependedCount;
           if (data.tokenUsage !== undefined) {
             slot.tokenUsage = data.tokenUsage;
+          }
+          if (data.sessionTokens) {
+            slot.sessionTokens = data.sessionTokens;
           }
           recomputeMergedIfNeeded(slot);
           changed = true;

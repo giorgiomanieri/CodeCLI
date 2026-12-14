@@ -402,7 +402,7 @@ export type ChatMessage = {
    */
   model?: string;
   /** The tokens the API reported for the response this turn closes; see `NormalizedMessage.responseUsage`. */
-  responseUsage?: NormalizedMessage['responseUsage'];
+  responseUsage?: ResponseUsage;
   /** The API response id `responseUsage` belongs to, so a response split over several rows is counted once. */
   responseUsageId?: string;
   isThinking?: boolean;
@@ -569,6 +569,14 @@ export type SideQuestionEvent = {
 //----------------- CHAT SESSION STORE ------------
 
 /** A provider-agnostic transcript event as normalized by the backend adapters, with all kind-specific fields kept flat; it is the shape the session store holds and that chat converts into ChatMessage for rendering, so treat it as the wire contract rather than a view model. */
+/** The four token counters the API reports for one response (Claude's `message.usage`), as the provider spells them. */
+export type ResponseUsage = {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
+};
+
 export type NormalizedMessage = {
   id: string;
   /**
@@ -627,12 +635,7 @@ export type NormalizedMessage = {
    * Absent on user turns, on locally fabricated rows and from providers that
    * report none.
    */
-  responseUsage?: {
-    input_tokens: number;
-    output_tokens: number;
-    cache_read_input_tokens: number;
-    cache_creation_input_tokens: number;
-  };
+  responseUsage?: ResponseUsage;
   /** The API response id (`message.id`) `responseUsage` belongs to, so a response split over rows is counted once. */
   responseUsageId?: string;
   /**

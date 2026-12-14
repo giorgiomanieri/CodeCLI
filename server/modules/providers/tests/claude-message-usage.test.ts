@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
+import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { ClaudeSessionsProvider } from '@/modules/providers/list/claude/claude-sessions.provider.js';
 
 const SESSION_ID = 'claude-usage-session';
@@ -99,4 +103,48 @@ test('a response with no prose reports its usage on its last block', () => {
   assert.equal(carriers.length, 1);
   assert.equal(carriers[0]?.kind, 'tool_use');
   assert.deepEqual(carriers[0]?.responseUsage, usage(10, 60));
+});
+
+test('a paged history reports the whole session total on its first page', { concurrency: false }, async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'claude-usage-history-'));
+  const previousDatabasePath = process.env.DATABASE_PATH;
+
+  try {
+    const transcriptPath = path.join(tempRoot, `${SESSION_ID}.jsonl`);
+    const rows = [
+      { parentUuid: null, isSidechain: false, type: 'user', uuid: 'user-1', timestamp: '2026-07-10T00:00:00.000Z', cwd: '/workspace/demo', sessionId: SESSION_ID, message: { role: 'user', content: 'Go.' } },
+      // One response over two rows (counted once, from its last row), then three more responses.
+      assistantRow('a1', 'msg_1', usage(10, 5, 100), [{ type: 'thinking', thinking: 'hmm' }]),
+      assistantRow('a2', 'msg_1', usage(10, 40, 100), [{ type: 'text', text: 'One.' }]),
+      assistantRow('a3', 'msg_2', usage(20, 50, 200, 7), [{ type: 'text', text: 'Two.' }]),
+      assistantRow('a4', 'msg_3', usage(30, 60), [{ type: 'text', text: 'Three.' }]),
+      assistantRow('a5', 'msg_4', usage(0, 0), [{ type: 'text', text: 'Claude usage limit reached.' }], '<synthetic>'),
+    ];
+    await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+
+    closeConnection();
+    process.env.DATABASE_PATH = path.join(tempRoot, 'auth.db');
+    await initializeDatabase();
+    const now = new Date().toISOString();
+    sessionsDb.createSession(SESSION_ID, 'claude', tempRoot, 'Usage session', now, now, transcriptPath);
+
+    // Only the newest message is loaded, yet the total covers the whole session.
+    const firstPage = await new ClaudeSessionsProvider().fetchHistory(SESSION_ID, {
+      providerSessionId: SESSION_ID,
+      limit: 1,
+      offset: 0,
+    });
+
+    assert.equal(firstPage.messages.length, 1);
+    assert.equal(firstPage.hasMore, true);
+    assert.deepEqual(firstPage.sessionTokens, usage(60, 150, 300, 7));
+  } finally {
+    closeConnection();
+    if (previousDatabasePath === undefined) {
+      delete process.env.DATABASE_PATH;
+    } else {
+      process.env.DATABASE_PATH = previousDatabasePath;
+    }
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });

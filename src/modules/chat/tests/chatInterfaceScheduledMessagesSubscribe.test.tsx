@@ -64,7 +64,7 @@ vi.mock('@/modules/chat/hooks/useChatComposerState', () => ({
     submitDraftAction: (action: (text: string) => Promise<boolean>) => action('for the routed chat'),
   }),
 }));
-vi.mock('@/modules/chat/hooks/useSessionStore', () => ({ useSessionStore: () => ({}) }));
+vi.mock('@/modules/chat/hooks/useSessionStore', () => ({ useSessionStore: () => ({ getSessionSlot: () => undefined }) }));
 vi.mock('@/modules/chat/transcript/ChatMessagesPane', () => ({ default: () => null }));
 vi.mock('@/modules/chat/composer/ChatComposer', () => ({
   default: ({ onScheduleMessage }: { onScheduleMessage: (date: Date) => Promise<void> }) => {

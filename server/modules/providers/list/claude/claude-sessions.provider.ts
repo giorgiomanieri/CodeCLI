@@ -10,6 +10,7 @@ import type {
   FetchHistoryOptions,
   FetchHistoryResult,
   NormalizedMessage,
+  ResponseUsage,
   SubagentActivity,
   SubagentInfo,
   TaskUsage,
@@ -1086,7 +1087,7 @@ const readAssistantModel = (value: unknown): string | undefined => {
 const readAssistantUsage = (
   message: AnyRecord,
   fallbackId: string,
-): Pick<NormalizedMessage, 'responseUsage' | 'responseUsageId'> | undefined => {
+): { responseUsage: ResponseUsage; responseUsageId: string } | undefined => {
   const usage = readObjectRecord(message.usage);
   if (!usage || !readAssistantModel(message.model)) {
     return undefined;
@@ -1102,6 +1103,35 @@ const readAssistantUsage = (
     },
     responseUsageId: readOptionalString(message.id) ?? fallbackId,
   };
+};
+
+/**
+ * What a whole session has used: every API response once, from the last row of
+ * its `message.id`, locally fabricated rows left out. Read from the raw rows
+ * rather than the normalized transcript, so it does not depend on which blocks
+ * the transcript happens to draw.
+ */
+const sumSessionUsage = (rawMessages: AnyRecord[]): ResponseUsage => {
+  const responses = new Map<string, ResponseUsage>();
+  rawMessages.forEach((raw, index) => {
+    const message = readObjectRecord(raw?.message);
+    if (message?.role !== 'assistant') {
+      return;
+    }
+    const row = readAssistantUsage(message, `row-${index}`);
+    if (row?.responseUsage && row.responseUsageId) {
+      responses.set(row.responseUsageId, row.responseUsage);
+    }
+  });
+
+  const total: ResponseUsage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  for (const usage of responses.values()) {
+    total.input_tokens += usage.input_tokens;
+    total.output_tokens += usage.output_tokens;
+    total.cache_read_input_tokens += usage.cache_read_input_tokens;
+    total.cache_creation_input_tokens += usage.cache_creation_input_tokens;
+  }
+  return total;
 };
 
 /**
@@ -1950,6 +1980,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       hasMore,
       offset: normalizedOffset,
       limit: normalizedLimit,
+      sessionTokens: sumSessionUsage(rawMessages),
       // Carried on every page, like the Codex and OpenCode readers do, so the
       // composer's counter tracks the conversation instead of being frozen at
       // whatever it was when the session was opened.

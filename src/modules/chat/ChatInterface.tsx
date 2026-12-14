@@ -29,7 +29,7 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
-import { publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
+import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
@@ -609,12 +609,19 @@ function ChatInterface({
   // total, so the chat publishes it as the transcript loads or changes (a
   // session run in the terminal reloads its file, which lands here too). A
   // subagent view publishes nothing: the header shows the parent session's.
+  // The server sums the whole transcript and sends it with every history page,
+  // so a long session still shows its full total while only its tail is loaded;
+  // the loaded messages stand in until a page has reported it.
   const tokenTotalSessionId = subagentKey ? null : selectedSession?.id ?? null;
+  const serverSessionTokens = tokenTotalSessionId ? sessionStore.getSessionSlot(tokenTotalSessionId)?.sessionTokens : undefined;
   useEffect(() => {
     if (tokenTotalSessionId) {
-      publishSessionTokens(tokenTotalSessionId, sumSessionTokens(chatMessages));
+      publishSessionTokens(
+        tokenTotalSessionId,
+        messageTokenCounts({ responseUsage: serverSessionTokens }) ?? sumSessionTokens(chatMessages),
+      );
     }
-  }, [chatMessages, tokenTotalSessionId]);
+  }, [chatMessages, serverSessionTokens, tokenTotalSessionId]);
   useEffect(() => {
     if (!tokenTotalSessionId) return undefined;
     return () => publishSessionTokens(tokenTotalSessionId, null);

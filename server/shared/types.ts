@@ -601,6 +601,14 @@ export type CompactionInfo = {
   error?: string | null;
 };
 
+/** The four token counters the API reports for one response (Claude's `message.usage`), as the provider spells them. */
+export type ResponseUsage = {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
+};
+
 export type NormalizedMessage = {
   id: string;
   /**
@@ -639,12 +647,7 @@ export type NormalizedMessage = {
    * Absent on user turns, on locally fabricated rows and from providers that
    * report none.
    */
-  responseUsage?: {
-    input_tokens: number;
-    output_tokens: number;
-    cache_read_input_tokens: number;
-    cache_creation_input_tokens: number;
-  };
+  responseUsage?: ResponseUsage;
   /** The API response id (`message.id`) `responseUsage` belongs to, so a response split over rows is counted once. */
   responseUsageId?: string;
   /**
@@ -1012,6 +1015,13 @@ export type FetchHistoryResult = {
   offset: number;
   limit: number | null;
   tokenUsage?: unknown;
+  /**
+   * What the whole session has used, summed over the entire transcript on every
+   * page (each response once, from the last row of its `message.id`). A page
+   * holds only a tail of the messages, so the client cannot sum this itself.
+   * Providers that report no usage omit it.
+   */
+  sessionTokens?: ResponseUsage;
 };
 
 // ---------------------------

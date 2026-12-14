@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import type { ResponseUsage } from '@/shared/types';
+
 /** The four counters the API reports for a response, in the spelling the UI uses. */
 export type TokenCounts = {
   input: number;
@@ -10,12 +12,7 @@ export type TokenCounts = {
 
 /** What a message carries of the API's `usage`, as `responseUsage`: the counters and the id of the response they belong to. */
 type TokenUsageCarrier = {
-  responseUsage?: {
-    input_tokens?: number;
-    output_tokens?: number;
-    cache_read_input_tokens?: number;
-    cache_creation_input_tokens?: number;
-  };
+  responseUsage?: Partial<ResponseUsage>;
   responseUsageId?: string;
 };
 
