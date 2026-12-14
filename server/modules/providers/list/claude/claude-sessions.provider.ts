@@ -1074,6 +1074,63 @@ const readAssistantModel = (value: unknown): string | undefined => {
   return model && !isPlaceholderProviderModel(model) ? model : undefined;
 };
 
+/**
+ * What an assistant row says it cost: the four token counters of
+ * `message.usage`, plus the id of the API response the row belongs to. Claude
+ * Code writes one row per content block of a response, all with the same
+ * `message.id`, so the id is what lets a reader count a response once.
+ *
+ * Undefined for a row with no usage, and for a locally fabricated one
+ * (`<synthetic>`), whose zeroed counters describe a request that never ran.
+ */
+const readAssistantUsage = (
+  message: AnyRecord,
+  fallbackId: string,
+): Pick<NormalizedMessage, 'responseUsage' | 'responseUsageId'> | undefined => {
+  const usage = readObjectRecord(message.usage);
+  if (!usage || !readAssistantModel(message.model)) {
+    return undefined;
+  }
+
+  const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+  return {
+    responseUsage: {
+      input_tokens: count(usage.input_tokens),
+      output_tokens: count(usage.output_tokens),
+      cache_read_input_tokens: count(usage.cache_read_input_tokens),
+      cache_creation_input_tokens: count(usage.cache_creation_input_tokens),
+    },
+    responseUsageId: readOptionalString(message.id) ?? fallbackId,
+  };
+};
+
+/**
+ * Leaves each API response's usage on exactly one message. A response is
+ * several rows with the same `message.id` and the last row holds the final
+ * counters, so those win; they sit on the response's last prose, which is
+ * where the footer is drawn, or on its last block when it has no prose.
+ */
+const consolidateResponseUsage = (messages: NormalizedMessage[]): void => {
+  const responses = new Map<string, NormalizedMessage[]>();
+  for (const message of messages) {
+    if (message.responseUsage && message.responseUsageId) {
+      responses.set(message.responseUsageId, [...(responses.get(message.responseUsageId) ?? []), message]);
+    }
+  }
+
+  for (const blocks of responses.values()) {
+    const finalUsage = blocks[blocks.length - 1].responseUsage;
+    const carrier = [...blocks].reverse().find((block) => block.kind === 'text') ?? blocks[blocks.length - 1];
+    for (const block of blocks) {
+      if (block !== carrier) {
+        delete block.responseUsage;
+        delete block.responseUsageId;
+      }
+    }
+    carrier.responseUsage = finalUsage;
+  }
+};
+
 /** The CLI's `{total_tokens, tool_uses, duration_ms}` in the app's spelling. */
 function readTaskUsage(value: unknown): TaskUsage | undefined {
   const usage = readObjectRecord(value);
@@ -1671,6 +1728,13 @@ export class ClaudeSessionsProvider implements IProviderSessions {
           model: answeredByModel,
         }));
       }
+
+      const responseUsage = readAssistantUsage(raw.message, baseId);
+      if (responseUsage) {
+        for (const message of messages) {
+          Object.assign(message, responseUsage);
+        }
+      }
       return messages;
     }
 
@@ -1837,6 +1901,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       }
     }
 
+    consolidateResponseUsage(normalized);
     return prepareTranscriptMessages(normalized);
   }
 

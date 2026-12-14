@@ -24,6 +24,7 @@ vi.mock('@/modules/chat', () => ({
   resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
   useOnSideQuestionThreadStarted: () => undefined,
   useSideQuestionThreadCount: () => 0,
+  useSessionTokenTotal: () => null,
 }));
 vi.mock('@/modules/standalone-shell', () => ({ StandaloneShell: () => null }));
 vi.mock('@/modules/project-workspace/WorkspaceHeader', () => ({ default: () => null }));

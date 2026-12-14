@@ -401,6 +401,10 @@ export type ChatMessage = {
    * fabricated locally, so the footer shows nothing rather than guessing.
    */
   model?: string;
+  /** The tokens the API reported for the response this turn closes; see `NormalizedMessage.responseUsage`. */
+  responseUsage?: NormalizedMessage['responseUsage'];
+  /** The API response id `responseUsage` belongs to, so a response split over several rows is counted once. */
+  responseUsageId?: string;
   isThinking?: boolean;
   isStreaming?: boolean;
   isToolUse?: boolean;
@@ -616,6 +620,21 @@ export type NormalizedMessage = {
    * with — and never a placeholder the provider synthesized.
    */
   model?: string;
+  /**
+   * What the API reported for the response this message belongs to (Claude's
+   * `message.usage`). On a transcript the server leaves it on one message per
+   * response — its last prose, else its last block — with the final counters.
+   * Absent on user turns, on locally fabricated rows and from providers that
+   * report none.
+   */
+  responseUsage?: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_input_tokens: number;
+    cache_creation_input_tokens: number;
+  };
+  /** The API response id (`message.id`) `responseUsage` belongs to, so a response split over rows is counted once. */
+  responseUsageId?: string;
   /**
    * Mirrors optional transcript metadata from the server.
    *

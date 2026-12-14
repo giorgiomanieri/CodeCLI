@@ -633,6 +633,21 @@ export type NormalizedMessage = {
    */
   model?: string;
   /**
+   * What the API reported for the response this message belongs to (Claude's
+   * `message.usage`). On a transcript the server leaves it on one message per
+   * response — its last prose, else its last block — with the final counters.
+   * Absent on user turns, on locally fabricated rows and from providers that
+   * report none.
+   */
+  responseUsage?: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_input_tokens: number;
+    cache_creation_input_tokens: number;
+  };
+  /** The API response id (`message.id`) `responseUsage` belongs to, so a response split over rows is counted once. */
+  responseUsageId?: string;
+  /**
    * Optional display-oriented metadata used by providers that need to expose
    * richer transcript artifacts without introducing a brand-new message kind.
    *

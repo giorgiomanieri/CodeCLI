@@ -268,7 +268,12 @@
   "message": {
     "editAndResend": "Modifica e reinvia",
     "forkFromHere": "Dirama da qui",
-    "answeredBy": "Risposto da {{model}}"
+    "answeredBy": "Risposto da {{model}}",
+    "tokenUsage": {
+      "cache": "cache {{value}}",
+      "exact": "Input: {{input}} · Output: {{output}} · Cache letta: {{cacheRead}} · Cache scritta: {{cacheWrite}}",
+      "session": "Sessione"
+    }
   },
   "quote": {
     "reply": "Cita nella risposta",

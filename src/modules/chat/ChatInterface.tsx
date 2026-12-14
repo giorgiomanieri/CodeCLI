@@ -29,6 +29,7 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
+import { publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
@@ -603,6 +604,21 @@ function ChatInterface({
       options: { model: currentProviderModel, effort: currentProviderEffort, permissionMode },
     })));
   }, [currentProviderEffort, currentProviderModel, permissionMode, routeSessionId, scheduledSessionId, scheduleMessage, submitDraftAction]);
+
+  // The workspace header sits outside the chat and shows the session's token
+  // total, so the chat publishes it as the transcript loads or changes (a
+  // session run in the terminal reloads its file, which lands here too). A
+  // subagent view publishes nothing: the header shows the parent session's.
+  const tokenTotalSessionId = subagentKey ? null : selectedSession?.id ?? null;
+  useEffect(() => {
+    if (tokenTotalSessionId) {
+      publishSessionTokens(tokenTotalSessionId, sumSessionTokens(chatMessages));
+    }
+  }, [chatMessages, tokenTotalSessionId]);
+  useEffect(() => {
+    if (!tokenTotalSessionId) return undefined;
+    return () => publishSessionTokens(tokenTotalSessionId, null);
+  }, [tokenTotalSessionId]);
 
   // Subagent view: the transcript is read again whenever the server reports
   // that this subagent's file changed (or the socket came back, having missed

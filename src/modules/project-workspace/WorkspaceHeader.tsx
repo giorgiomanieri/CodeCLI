@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Keyboard, MessageCircleQuestion } from 'luci
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { SessionTokenTotal, type TokenCounts } from '@/modules/chat';
 import type { AppTab, Project, ProjectSession } from '@/shared/types';
 import { cn } from '@/shared/utils';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
@@ -26,6 +27,8 @@ type WorkspaceHeaderProps = {
   sideQuestionThreadCount?: number;
   isSideQuestionsPanelOpen?: boolean;
   onToggleSideQuestionsPanel?: () => void;
+  /** What the open session has used so far; nothing is shown while there is none. */
+  sessionTokens?: TokenCounts | null;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -43,6 +46,7 @@ export default function WorkspaceHeader({
   sideQuestionThreadCount = 0,
   isSideQuestionsPanelOpen = false,
   onToggleSideQuestionsPanel,
+  sessionTokens = null,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -117,6 +121,7 @@ export default function WorkspaceHeader({
             onRenameSession={onRenameSession}
           />
           <WorkspaceConnectionStatus />
+          {sessionTokens && <SessionTokenTotal counts={sessionTokens} />}
           {sideQuestionThreadCount > 0 && (
             <button
               type="button"

@@ -40,6 +40,7 @@ vi.mock('@/modules/chat', () => ({
   resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
   useOnSideQuestionThreadStarted: () => undefined,
   useSideQuestionThreadCount: () => 0,
+  useSessionTokenTotal: () => null,
 }));
 vi.mock('@/modules/standalone-shell', () => ({
   StandaloneShell: (props: ShellProps) => {

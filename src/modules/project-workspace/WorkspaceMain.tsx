@@ -5,6 +5,7 @@ import {
   resolveSideQuestionsPanel,
   SideQuestionsPanel,
   useOnSideQuestionThreadStarted,
+  useSessionTokenTotal,
   useSideQuestionThreadCount,
 } from '@/modules/chat';
 import { StandaloneShell } from '@/modules/standalone-shell';
@@ -119,6 +120,9 @@ function WorkspaceMain({
   // the chat (split view included), desktop only. It opens on each new `/btw`.
   const sideQuestionSessionId = routeAgentId ? null : selectedSession?.id ?? null;
   const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
+  // The session's token total. A subagent view shows none: its own per-response
+  // counts are under its replies, and the header total is the parent session's.
+  const sessionTokens = useSessionTokenTotal(routeAgentId ? null : selectedSession?.id ?? null);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
     isMobile,
     isChatVisible: activeTab === 'chat',
@@ -221,6 +225,7 @@ function WorkspaceMain({
         sideQuestionThreadCount={sideQuestionsPanel.inPanel && activeTab === 'chat' ? sideQuestionThreadCount : 0}
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
+        sessionTokens={sessionTokens}
       />
 
       {isClaude && <TerminalHooksPrompt />}
