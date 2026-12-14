@@ -50,3 +50,39 @@ test('claude-hooks ws: ids it does not own are left to the chat runtime', () => 
   const registry = createClaudeHooksRegistry();
   assert.equal(handleHookPermissionResponse(registry, { requestId: 'perm_1', allow: true }), false);
 });
+
+test('claude-hooks ws: permissionResponseForwardsUpdatedInput, and a deny carries the user text', async () => {
+  const registry = createClaudeHooksRegistry();
+  const updatedInput = { questions: [{ question: 'Colore?' }], answers: { 'Colore?': 'Verde' } };
+  const cases: Array<[Record<string, unknown>, unknown]> = [
+    [{ allow: true, updatedInput }, { behavior: 'allow', updatedInput }],
+    // Only an object is a tool input: anything else is a plain allow.
+    [{ allow: true, updatedInput: 'nope' }, { behavior: 'allow' }],
+    [{ allow: true, updatedInput: ['a'] }, { behavior: 'allow' }],
+    [{ allow: false, message: 'Aggiungi i test al piano' }, { behavior: 'deny', message: 'Aggiungi i test al piano' }],
+    [{ allow: false, message: '   ' }, { behavior: 'deny', message: "Negato dall'utente dalla chat" }],
+  ];
+  for (const [fields, expected] of cases) {
+    const { requestId, decision } = registry.openPermission({ sessionId: 'app-1', toolName: 'AskUserQuestion', input: {} });
+    assert.equal(handleHookPermissionResponse(registry, { requestId, ...fields }), true);
+    assert.deepEqual(await decision, expected);
+  }
+});
+
+test('claude-hooks ws: secondAnswerIsIgnored (resolvePermission is false, no second permission_resolved)', async () => {
+  const registry = createClaudeHooksRegistry();
+  const phone = fakeClient();
+  const pc = fakeClient();
+  registry.watchSession(phone, 'app-1');
+  registry.watchSession(pc, 'app-1');
+  const { requestId, decision } = registry.openPermission({ sessionId: 'app-1', toolName: 'ExitPlanMode', input: { plan: 'x' } });
+  phone.sent.length = 0;
+  pc.sent.length = 0;
+  handleHookPermissionResponse(registry, { requestId, allow: true, updatedInput: { plan: 'x' } });
+  assert.equal(registry.resolvePermission(requestId, { behavior: 'deny', message: 'late' }), false);
+  handleHookPermissionResponse(registry, { requestId, allow: false, message: 'late' });
+  assert.deepEqual(await decision, { behavior: 'allow', updatedInput: { plan: 'x' } });
+  for (const client of [phone, pc]) {
+    assert.deepEqual(client.sent, [{ kind: 'permission_resolved', sessionId: 'app-1', requestId }]);
+  }
+});

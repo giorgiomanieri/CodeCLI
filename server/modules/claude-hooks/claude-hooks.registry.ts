@@ -5,8 +5,14 @@ import { createToolActivityTracker, type ToolActivityTimers } from './claude-hoo
 /** A chat WebSocket as the registry sees it: only what it needs to send. */
 export type WatcherClient = { readyState: number; send(data: string): void };
 
-/** What the PermissionRequest hook prints back to Claude Code. */
-export type HookDecision = { behavior: 'allow' } | { behavior: 'deny'; message: string };
+/**
+ * What the PermissionRequest hook prints back to Claude Code. `updatedInput`
+ * replaces the tool's input: AskUserQuestion's answers, or the plan that
+ * ExitPlanMode must get back to be approved.
+ */
+export type HookDecision =
+  | { behavior: 'allow'; updatedInput?: Record<string, unknown> }
+  | { behavior: 'deny'; message: string };
 
 type PendingPermission = {
   sessionId: string;

@@ -52,7 +52,11 @@ function decisionOutput(answer: unknown): string {
   const decision = (answer as { decision?: unknown } | null)?.decision as Record<string, unknown> | null | undefined;
   if (!decision) return '';
   if (decision.behavior === 'allow') {
-    return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+    const { updatedInput } = decision;
+    const allow = updatedInput && typeof updatedInput === 'object' && !Array.isArray(updatedInput)
+      ? { behavior: 'allow', updatedInput }
+      : { behavior: 'allow' };
+    return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: allow } });
   }
   if (decision.behavior === 'deny' && typeof decision.message === 'string') {
     return JSON.stringify({

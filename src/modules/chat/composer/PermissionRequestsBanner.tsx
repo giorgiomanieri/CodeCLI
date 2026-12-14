@@ -8,6 +8,7 @@ import { getClaudeSettings } from '@/modules/chat/utils/chatStorage';
 import { getPermissionPanel, registerPermissionPanel } from '@/modules/chat/tools/configs/permissionPanelRegistry';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { McpElicitationPanel } from '@/modules/chat/tools/InteractiveRenderers/McpElicitationPanel';
+import { PlanApprovalPanel } from '@/modules/chat/tools/InteractiveRenderers/PlanApprovalPanel';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
 import {
   Confirmation,
@@ -19,6 +20,8 @@ import {
 
 registerPermissionPanel('AskUserQuestion', AskUserQuestionPanel);
 registerPermissionPanel(MCP_ELICITATION_TOOL_NAME, McpElicitationPanel);
+// Only a terminal hook's plan reaches the banner: a chat run's plan is filtered out below.
+registerPermissionPanel('ExitPlanMode', PlanApprovalPanel);
 
 type PermissionRequestsBannerProps = {
   pendingPermissionRequests: PendingPermissionRequest[];
@@ -86,8 +89,25 @@ export default function PermissionRequestsBanner({
     <div className="mb-3 space-y-2">
       {filteredRequests.map((request) => {
         if (isTerminalHookRequest(request)) {
-          // The hook answers allow or deny only: no rule to remember and no
-          // custom panel (their answers would not reach the terminal).
+          const deferToTerminal = () => {
+            handlePermissionDecision(request.requestId, { deferToTerminal: true });
+            onShowShell?.();
+          };
+          // A question or a plan gets its own card: its answer goes back to
+          // the hook as the tool's new input (or as the deny message).
+          const HookPanel = getPermissionPanel(request.toolName);
+          if (HookPanel) {
+            return (
+              <HookPanel
+                key={request.requestId}
+                request={request}
+                agentLabel={providerLabel}
+                onDecision={handlePermissionDecision}
+                onDeferToTerminal={deferToTerminal}
+              />
+            );
+          }
+          // Any other tool: allow or deny only, no rule to remember.
           const hookInput = formatToolInputForDisplay(request.input);
           return (
             <Confirmation key={request.requestId} approval="pending">
@@ -120,10 +140,7 @@ export default function PermissionRequestsBanner({
                 </ConfirmationAction>
                 <ConfirmationAction
                   variant="outline"
-                  onClick={() => {
-                    handlePermissionDecision(request.requestId, { deferToTerminal: true });
-                    onShowShell?.();
-                  }}
+                  onClick={deferToTerminal}
                 >
                   {t('chat:terminalHooks.answerInTerminal')}
                 </ConfirmationAction>

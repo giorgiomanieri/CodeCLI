@@ -552,5 +552,12 @@
     "deny": "Deny",
     "answerInTerminal": "Answer in terminal",
     "viewInput": "View tool input"
+  },
+  "planApproval": {
+    "title": "Claude's plan is ready",
+    "approve": "Approve",
+    "keepPlanning": "Keep planning",
+    "feedbackLabel": "What to change in the plan",
+    "feedbackPlaceholder": "What to change in the plan (optional)"
   }
 }

@@ -340,6 +340,13 @@
     "answerInTerminal": "Rispondi nel terminale",
     "viewInput": "Mostra l'input dello strumento"
   },
+  "planApproval": {
+    "title": "Il piano di Claude è pronto",
+    "approve": "Approva",
+    "keepPlanning": "Continua a pianificare",
+    "feedbackLabel": "Cosa cambiare nel piano",
+    "feedbackPlaceholder": "Cosa cambiare nel piano (facoltativo)"
+  },
   "sideQuestion": {
     "label": "Domanda a parte · non fa parte della sessione",
     "pending": "Risposta a parte in corso",

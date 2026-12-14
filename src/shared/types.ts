@@ -1011,6 +1011,8 @@ export type PermissionPanelProps = {
     requestIds: string | string[],
     decision: { allow?: boolean; message?: string; updatedInput?: unknown },
   ) => void;
+  /** A terminal hook's request: leave the answer to the terminal's own prompt. Absent for chat runs. */
+  onDeferToTerminal?: () => void;
 };
 
 // ---------------------------

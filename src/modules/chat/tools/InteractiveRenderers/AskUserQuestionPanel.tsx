@@ -24,6 +24,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   request,
   agentLabel,
   onDecision,
+  onDeferToTerminal,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
@@ -378,16 +379,27 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
 
         {/* Footer — compact */}
         <div className="flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2 dark:border-gray-700/50 dark:bg-gray-800/50">
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="text-[11px] text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-          >
-            {answersAsLabelLists
-              ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
-              : isSingle ? t('chat:misc.skipOne') : t('chat:misc.skipAll')}
-            <span className="ml-1 text-[9px] text-gray-300 dark:text-gray-600">Esc</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSkip}
+              className="text-[11px] text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+            >
+              {answersAsLabelLists
+                ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
+                : isSingle ? t('chat:misc.skipOne') : t('chat:misc.skipAll')}
+              <span className="ml-1 text-[9px] text-gray-300 dark:text-gray-600">Esc</span>
+            </button>
+            {onDeferToTerminal && (
+              <button
+                type="button"
+                onClick={onDeferToTerminal}
+                className="text-[11px] text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+              >
+                {t('chat:terminalHooks.answerInTerminal')}
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5">
             {!isSingle && !isFirst && (

@@ -10,18 +10,20 @@ import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { collectRunningBackgroundTasks, listRunningBackgroundLaunches, readBackgroundTaskId, readBackgroundTaskStatus } from '@/modules/chat/utils/backgroundTasks';
 import type { TerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 
-const isActionablePermissionRequest = (request: { toolName?: unknown } | null | undefined): boolean => {
-  return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
-};
-
-const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown }> | null | undefined): boolean => {
-  return Array.isArray(requests) && requests.some((request) => isActionablePermissionRequest(request));
-};
-
 /** A permission held by Claude Code's PermissionRequest hook in the terminal, not by a chat run. */
 const isTerminalHookRequest = (request: { context?: unknown } | null | undefined): boolean => {
   const context = request?.context;
   return Boolean(context && typeof context === 'object' && (context as { source?: unknown }).source === 'terminal-hook');
+};
+
+/** A chat run's plan is answered on its PlanDisplay card; the terminal's plan waits on a card in the banner. */
+const isActionablePermissionRequest = (request: { toolName?: unknown; context?: unknown } | null | undefined): boolean => {
+  if (isTerminalHookRequest(request)) return true;
+  return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
+};
+
+const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown; context?: unknown }> | null | undefined): boolean => {
+  return Array.isArray(requests) && requests.some((request) => isActionablePermissionRequest(request));
 };
 
 type UseChatRealtimeHandlersArgs = {
@@ -426,7 +428,7 @@ export function useChatRealtimeHandlers({
 
         case 'permission_request': {
           if (!msg.requestId) break;
-          if (isActionablePermissionRequest({ toolName: msg.toolName })) {
+          if (isActionablePermissionRequest({ toolName: msg.toolName, context: msg.context })) {
             void playSessionNotification({ event: 'attention', sessionId: soundSessionId });
           }
 

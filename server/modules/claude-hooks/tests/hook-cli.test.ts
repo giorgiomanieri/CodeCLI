@@ -124,3 +124,13 @@ test('hook-cli: tool-activity hooks print nothing when the server is off, slow o
   assert.equal(await runHook(preToolUse, deps(null, calls), { CLOUDCLI_SDK_RUN: '1' }), '');
   assert.equal(calls.length, 0);
 });
+
+test('hook-cli: hookCliEmitsUpdatedInput (an allow with the answered tool input)', async () => {
+  const updatedInput = { questions: [{ question: 'Colore?', options: [{ label: 'Verde' }] }], answers: { 'Colore?': 'Verde' } };
+  const out = await runHook(permission, deps({ decision: { behavior: 'allow', updatedInput } }));
+  assert.deepEqual(JSON.parse(out), {
+    hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow', updatedInput } },
+  });
+  // Anything but an object is left out: a plain allow.
+  assert.equal(await runHook(permission, deps({ decision: { behavior: 'allow', updatedInput: 'x' } })), ALLOW);
+});
