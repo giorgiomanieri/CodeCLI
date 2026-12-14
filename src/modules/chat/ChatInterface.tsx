@@ -28,12 +28,14 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
+import { useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import {
   useProcessingSessions,
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
+import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
 type ChatInterfaceProps = {
@@ -87,6 +89,7 @@ function ChatInterface({
   externalMessageUpdate,
   newSessionTrigger,
   onShowAllTasks,
+  onShowShell,
 }: ChatInterfaceProps) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
@@ -368,6 +371,16 @@ function ChatInterface({
     });
   }, [isActive, requestLatestMessages, selectedProject, selectedSession, sendMessage]);
 
+  // Split view: what the terminal beside the chat (maybe hidden) waits for.
+  const {
+    attention: terminalAttention,
+    report: reportTerminalAttention,
+    clear: clearTerminalAttention,
+  } = useTerminalAttention({
+    sessionId: selectedSession?.id || currentSessionId || null,
+    externalMessageUpdate,
+  });
+
   useChatRealtimeHandlers({
     isActive,
     subscribe,
@@ -389,6 +402,7 @@ function ChatInterface({
     requestLatestMessages,
     sessionStore,
     onSteerOutcome: handleSteerOutcome,
+    onTerminalAttention: reportTerminalAttention,
   });
 
   // Lets other modules (the quick settings Commands tab) hand text to the
@@ -697,7 +711,17 @@ function ChatInterface({
             </div>
           )}
 
+          {terminalAttention && (
+            <div className="chat-content-width mx-auto px-2 sm:px-4">
+              <TerminalAttentionNotice
+                attention={terminalAttention}
+                onShowShell={onShowShell}
+                onDismiss={clearTerminalAttention}
+              />
+            </div>
+          )}
           <ChatComposer
+          onShowShell={onShowShell}
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}

@@ -315,5 +315,19 @@
     "customModelsOnlyHint": "Nasconde i modelli integrati di {{provider}} in tutti i selettori di modello e rende predefinito il tuo primo modello. I modelli integrati restano visibili finché non aggiungi un modello.",
     "builtInModelsHidden": "Nascosti nei selettori di modello finché «Usa solo i miei modelli» è attivo.",
     "customModelsOnlyFailed": "Impossibile modificare questa impostazione."
+  },
+  "terminalHooks": {
+    "attention": {
+      "permissionPrompt": "Claude chiede un permesso nel terminale",
+      "idlePrompt": "Claude aspetta una tua risposta",
+      "fallback": "Claude ti aspetta nel terminale"
+    },
+    "showTerminal": "Mostra terminale",
+    "dismiss": "Chiudi",
+    "permissionTitle": "Claude chiede di usare {{tool}}",
+    "allow": "Consenti",
+    "deny": "Nega",
+    "answerInTerminal": "Rispondi nel terminale",
+    "viewInput": "Mostra l'input dello strumento"
   }
 }

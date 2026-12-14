@@ -26,9 +26,17 @@ type PermissionRequestsBannerProps = {
   providerLabel?: string;
   handlePermissionDecision: (
     requestIds: string | string[],
-    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown },
+    decision: { allow?: boolean; message?: string; rememberEntry?: string | null; updatedInput?: unknown; deferToTerminal?: boolean },
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
+  /** Split view: brings the hidden terminal back when a hook request is left to the terminal. */
+  onShowShell?: () => void;
+};
+
+/** A permission held by Claude Code's PermissionRequest hook in the terminal (split view). */
+const isTerminalHookRequest = (request: PendingPermissionRequest): boolean => {
+  const context = request.context;
+  return Boolean(context && typeof context === 'object' && (context as { source?: unknown }).source === 'terminal-hook');
 };
 
 /** Reads a string list from a request's context, or null when the context does not carry it. */
@@ -60,11 +68,14 @@ export default function PermissionRequestsBanner({
   providerLabel,
   handlePermissionDecision,
   handleGrantToolPermission,
+  onShowShell,
 }: PermissionRequestsBannerProps) {
   const { t } = useTranslation();
-  // Filter out plan tool requests — they are handled inline by PlanDisplay
+  // Filter out plan tool requests — they are handled inline by PlanDisplay.
+  // A terminal hook's plan request stays: the transcript mirror has no live
+  // plan card bound to it.
   const filteredRequests = pendingPermissionRequests.filter(
-    (r) => r.toolName !== 'ExitPlanMode' && r.toolName !== 'exit_plan_mode'
+    (r) => isTerminalHookRequest(r) || (r.toolName !== 'ExitPlanMode' && r.toolName !== 'exit_plan_mode')
   );
 
   if (!filteredRequests.length) {
@@ -74,6 +85,59 @@ export default function PermissionRequestsBanner({
   return (
     <div className="mb-3 space-y-2">
       {filteredRequests.map((request) => {
+        if (isTerminalHookRequest(request)) {
+          // The hook answers allow or deny only: no rule to remember and no
+          // custom panel (their answers would not reach the terminal).
+          const hookInput = formatToolInputForDisplay(request.input);
+          return (
+            <Confirmation key={request.requestId} approval="pending">
+              <ConfirmationTitle className="flex items-start gap-3">
+                <ShieldAlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <ConfirmationRequest>
+                  <span className="font-medium text-foreground">
+                    {t('chat:terminalHooks.permissionTitle', { tool: request.toolName })}
+                  </span>
+                </ConfirmationRequest>
+              </ConfirmationTitle>
+
+              {hookInput && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                    {t('chat:terminalHooks.viewInput')}
+                  </summary>
+                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/50 p-2 text-xs text-muted-foreground">
+                    {hookInput}
+                  </pre>
+                </details>
+              )}
+
+              <ConfirmationActions>
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => handlePermissionDecision(request.requestId, { allow: false })}
+                >
+                  {t('chat:terminalHooks.deny')}
+                </ConfirmationAction>
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => {
+                    handlePermissionDecision(request.requestId, { deferToTerminal: true });
+                    onShowShell?.();
+                  }}
+                >
+                  {t('chat:terminalHooks.answerInTerminal')}
+                </ConfirmationAction>
+                <ConfirmationAction
+                  variant="default"
+                  onClick={() => handlePermissionDecision(request.requestId, { allow: true })}
+                >
+                  {t('chat:terminalHooks.allow')}
+                </ConfirmationAction>
+              </ConfirmationActions>
+            </Confirmation>
+          );
+        }
+
         const CustomPanel = getPermissionPanel(request.toolName);
         if (CustomPanel) {
           return (

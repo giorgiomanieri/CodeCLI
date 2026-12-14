@@ -89,6 +89,8 @@ vi.mock('@/shared/context/UiPreferencesContext', () => ({
   useSetUiPreference: () => state.setPreference,
 }));
 vi.mock('@/shared/selectedProvider', () => ({ readSelectedProvider: () => state.provider }));
+vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => ({ isConnected: true }) }));
+vi.mock('@/modules/project-workspace/TerminalHooksPrompt', () => ({ default: () => null }));
 
 const { default: WorkspaceMain } = await import('@/modules/project-workspace/WorkspaceMain');
 

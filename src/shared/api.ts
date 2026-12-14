@@ -642,6 +642,13 @@ export const api = {
     installRuntime: () => post('/api/browser-use/runtime/install'),
   },
 
+  // The CloudCLI hook entries in Claude Code's settings.json (terminal permission alerts).
+  claudeHooks: {
+    status: () => get('/api/claude-hooks-settings'),
+    install: () => post('/api/claude-hooks-settings/install'),
+    uninstall: () => post('/api/claude-hooks-settings/uninstall'),
+  },
+
   voice: {
     health: () => get('/api/voice/health'),
     transcribe: (formData: FormData, headers: Record<string, string> = {}) =>

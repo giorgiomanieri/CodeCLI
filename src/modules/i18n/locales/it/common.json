@@ -276,5 +276,11 @@
       "closeSidebar": "Chiudi barra laterale",
       "resizeSidebar": "Ridimensiona barra laterale"
     }
+  },
+  "terminalHooks": {
+    "prompt": "Abilita gli avvisi dei permessi del terminale",
+    "enable": "Abilita",
+    "notNow": "Non ora",
+    "installFailed": "Impossibile abilitare gli avvisi: {{error}}"
   }
 }

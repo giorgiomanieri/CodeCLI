@@ -8,6 +8,7 @@ import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { collectRunningBackgroundTasks, listRunningBackgroundLaunches, readBackgroundTaskId, readBackgroundTaskStatus } from '@/modules/chat/utils/backgroundTasks';
+import type { TerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 
 const isActionablePermissionRequest = (request: { toolName?: unknown } | null | undefined): boolean => {
   return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
@@ -15,6 +16,12 @@ const isActionablePermissionRequest = (request: { toolName?: unknown } | null | 
 
 const hasActionablePermissionRequests = (requests: Array<{ toolName?: unknown }> | null | undefined): boolean => {
   return Array.isArray(requests) && requests.some((request) => isActionablePermissionRequest(request));
+};
+
+/** A permission held by Claude Code's PermissionRequest hook in the terminal, not by a chat run. */
+const isTerminalHookRequest = (request: { context?: unknown } | null | undefined): boolean => {
+  const context = request?.context;
+  return Boolean(context && typeof context === 'object' && (context as { source?: unknown }).source === 'terminal-hook');
 };
 
 type UseChatRealtimeHandlersArgs = {
@@ -51,6 +58,8 @@ type UseChatRealtimeHandlersArgs = {
    * for every live user message, steered or not — `delivered` with its id.
    */
   onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome) => void;
+  /** Split view: a Claude Code `Notification` hook alert for the viewed session (`terminal_attention`). */
+  onTerminalAttention?: (attention: TerminalAttention) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -87,6 +96,7 @@ export function useChatRealtimeHandlers({
   requestLatestMessages,
   sessionStore,
   onSteerOutcome,
+  onTerminalAttention,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -166,7 +176,14 @@ export function useChatRealtimeHandlers({
 
           const isViewedSession = sid === activeViewSessionId;
           if (isViewedSession && Array.isArray(msg.pendingPermissions)) {
-            const nextPendingPermissionRequests = msg.pendingPermissions as PendingPermissionRequest[];
+            // The ack lists the chat run's approvals only; requests held by the
+            // terminal's hook are not the run's and stay until they resolve.
+            const runPendingPermissionRequests = msg.pendingPermissions as PendingPermissionRequest[];
+            const nextPendingPermissionRequests = [
+              ...runPendingPermissionRequests,
+              ...pendingPermissionRequestsRef.current.filter((request) => isTerminalHookRequest(request)
+                && !runPendingPermissionRequests.some((item) => item.requestId === request.requestId)),
+            ];
             const hadActionablePermissionRequests = hasActionablePermissionRequests(pendingPermissionRequestsRef.current);
             const hasPendingActionablePermissionRequests = hasActionablePermissionRequests(nextPendingPermissionRequests);
 
@@ -255,6 +272,20 @@ export function useChatRealtimeHandlers({
           // to the side-question store, for whichever session it names, and
           // never falls through to the message-kind handling below.
           sideQuestionStore.applyEvent(msg as unknown as SideQuestionEvent);
+          return;
+        }
+
+        case 'terminal_attention': {
+          // Split view: the terminal beside the chat waits for the person. A
+          // notice, not a transcript row; only the viewed session shows it.
+          if (typeof msg.sessionId === 'string' && msg.sessionId === activeViewSessionId) {
+            onTerminalAttention?.({
+              sessionId: msg.sessionId,
+              notificationType: typeof msg.notificationType === 'string' ? msg.notificationType : '',
+              message: typeof msg.message === 'string' ? msg.message : '',
+              timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : undefined,
+            });
+          }
           return;
         }
 
@@ -355,8 +386,10 @@ export function useChatRealtimeHandlers({
             onSessionIdle?.(sid);
           }
           if (sid === activeViewSessionId) {
-            pendingPermissionRequestsRef.current = [];
-            setPendingPermissionRequests([]);
+            // A chat run ended: its approvals go, the terminal hook's stay.
+            const nextPendingPermissionRequests = pendingPermissionRequestsRef.current.filter((request) => isTerminalHookRequest(request));
+            pendingPermissionRequestsRef.current = nextPendingPermissionRequests;
+            setPendingPermissionRequests(nextPendingPermissionRequests);
           }
 
           if (msg.aborted) {
@@ -407,7 +440,10 @@ export function useChatRealtimeHandlers({
               setPendingPermissionRequests(nextPendingPermissionRequests);
             }
           }
-          if (sid) {
+          // A hook request is held by the terminal's CLI, not by a chat run:
+          // marking the session busy would refuse the split-view composer
+          // ("terminal busy") with no `complete` ever coming to clear it.
+          if (sid && !isTerminalHookRequest({ context: msg.context })) {
             onSessionProcessing?.(sid);
           }
           break;
@@ -495,5 +531,6 @@ export function useChatRealtimeHandlers({
     requestLatestMessages,
     sessionStore,
     onSteerOutcome,
+    onTerminalAttention,
   ]);
 }

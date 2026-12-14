@@ -10,6 +10,7 @@ import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
 import type { AppTab, ChatTerminalInput, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
@@ -17,6 +18,7 @@ import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
+import TerminalHooksPrompt from '@/modules/project-workspace/TerminalHooksPrompt';
 
 type WorkspaceMainProps = {
   selectedProject: Project | null;
@@ -89,6 +91,20 @@ function WorkspaceMain({
     () => (isSplitView ? { bridge: shellInputBridge, enabled: sendsToTerminal } : null),
     [isSplitView, sendsToTerminal, shellInputBridge],
   );
+
+  // Split view: tell the server which session's terminal hooks this client
+  // shows, so the terminal's permission prompts and alerts reach this chat.
+  // Sent again after a reconnect (the server forgets a closed socket), and
+  // withdrawn when leaving split view or switching session.
+  const { isConnected } = useWebSocket();
+  const watchedSessionId = isSplitView ? selectedSession?.id ?? null : null;
+  useEffect(() => {
+    if (!watchedSessionId || !isConnected) return undefined;
+    sendMessage({ type: 'terminal-hooks.watch', sessionId: watchedSessionId });
+    return () => {
+      sendMessage({ type: 'terminal-hooks.watch', sessionId: null });
+    };
+  }, [isConnected, sendMessage, watchedSessionId]);
 
   const toggleSplitView = useCallback(() => {
     setPreference('chatShellSplit', !chatShellSplit);
@@ -228,6 +244,8 @@ function WorkspaceMain({
         onToggleShellHidden={toggleShellHidden}
         onToggleSendsToTerminal={toggleSendsToTerminal}
       />
+
+      {isSplitView && <TerminalHooksPrompt />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>

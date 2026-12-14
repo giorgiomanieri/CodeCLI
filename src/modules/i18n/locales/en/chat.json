@@ -518,5 +518,19 @@
     "bedrockRefresh": "Refresh",
     "bedrockRefreshFailed": "Unable to refresh the model list.",
     "bedrockModelsHint": "Listed from Amazon Bedrock and read-only"
+  },
+  "terminalHooks": {
+    "attention": {
+      "permissionPrompt": "Claude is asking for a permission in the terminal",
+      "idlePrompt": "Claude is waiting for your reply",
+      "fallback": "Claude needs your attention in the terminal"
+    },
+    "showTerminal": "Show terminal",
+    "dismiss": "Dismiss",
+    "permissionTitle": "Claude wants to use {{tool}}",
+    "allow": "Allow",
+    "deny": "Deny",
+    "answerInTerminal": "Answer in terminal",
+    "viewInput": "View tool input"
   }
 }
