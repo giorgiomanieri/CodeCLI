@@ -23,6 +23,8 @@ type StandaloneShellProps = {
   minimal?: boolean;
   /** Passed to the shell so the chat composer can write to this terminal in split view. */
   inputBridge?: ShellInputBridge | null;
+  /** Passed to the shell: 'bridge' for the hidden terminal behind the chat, 'panel' (default) for one the person looks at. */
+  role?: 'bridge' | 'panel';
 };
 
 /** This module's only public export: used by the project-workspace module for its shell tab and by provider-auth to run an interactive login command. */
@@ -42,6 +44,7 @@ export default function StandaloneShell({
   compact = false,
   minimal = false,
   inputBridge = null,
+  role = 'panel',
 }: StandaloneShellProps) {
   const [isCompleted, setIsCompleted] = useState(false);
 
@@ -80,6 +83,7 @@ export default function StandaloneShell({
           minimal={minimal}
           autoConnect={minimal ? true : autoConnect}
           inputBridge={inputBridge}
+          role={role}
         />
       </div>
     </div>

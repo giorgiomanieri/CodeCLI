@@ -27,12 +27,11 @@
     "computer": "Computer",
     "views": "Workspace views"
   },
-  "splitView": {
-    "toggle": "Side by side",
-    "sendToTerminal": "Send to terminal",
-    "sendToTerminalHint": "Messages from the chat are typed into the terminal beside it",
-    "hideShell": "Hide terminal",
-    "showShell": "Show terminal"
+  "terminalPanel": {
+    "toggle": "Terminal",
+    "toggleHint": "Show or hide the terminal of this session",
+    "title": "Terminal",
+    "close": "Close terminal"
   },
   "sideQuestions": {
     "toggle": "Side questions",

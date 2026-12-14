@@ -80,7 +80,7 @@ export type ProviderModelActions = {
 //----------------- PROJECTS AND SESSIONS ------------
 
 /** Identifies the workspace pane the user is looking at; plugin panes are namespaced by plugin id. */
-export type AppTab = 'chat' | 'files' | 'shell' | 'git' | 'tasks' | 'browser' | `plugin:${string}`;
+export type AppTab = 'chat' | 'files' | 'git' | 'tasks' | 'browser' | `plugin:${string}`;
 
 /** A message queued to be sent to a session at a future time. */
 export type ScheduledMessage = {
@@ -2075,7 +2075,7 @@ export type ChatTerminalInput = {
   enabled: boolean;
 };
 
-/** How the composer starts a new Claude Code session in the terminal (the "start new sessions in the terminal" preference, desktop only): `bridge` is the Shell's input, shared with split view, and `openSplitView` turns split view on so the new session's Shell is mounted. */
+/** How the composer starts a new Claude Code session in the terminal (the "start new sessions in the terminal" preference, desktop only): `bridge` is the input of the always-mounted bridge Shell, and `openSplitView` is called before the first message so a Shell that is not mounted yet can be (a no-op while the bridge is always there). */
 export type ChatNewSessionTerminal = {
   bridge: ShellInputBridge;
   openSplitView: () => void;

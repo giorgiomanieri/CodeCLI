@@ -18,10 +18,8 @@ export type UiPreferences = {
   voiceEnabled: boolean;
   /** Says the project and session name after the notification sound. */
   speakSessionNames: boolean;
-  /** Shows the chat and the Shell side by side on the chat and shell tabs (Claude Code, desktop only). */
-  chatShellSplit: boolean;
-  /** Hides the Shell in the split view while keeping it mounted and connected. */
-  chatShellSplitHideShell: boolean;
+  /** Shows the terminal panel (the emergency view of the session's `claude`) beside the chat. */
+  terminalPanelOpen: boolean;
   /** Starts every new Claude Code session as `claude` in the terminal beside the chat (desktop only). */
   newSessionsInTerminal: boolean;
   /** Shows the side questions panel beside the chat (desktop only); it also opens on each new `/btw`. */
@@ -44,8 +42,7 @@ const DEFAULTS: UiPreferences = {
   keepProjectsExpanded: false,
   voiceEnabled: false,
   speakSessionNames: false,
-  chatShellSplit: false,
-  chatShellSplitHideShell: false,
+  terminalPanelOpen: false,
   newSessionsInTerminal: true,
   sideQuestionsPanelOpen: true,
   chatImagePreviews: true,

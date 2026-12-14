@@ -26,12 +26,11 @@
     "browser": "Browser",
     "computer": "Computer"
   },
-  "splitView": {
-    "toggle": "Affianca",
-    "sendToTerminal": "Invia al terminale",
-    "sendToTerminalHint": "I messaggi della chat vengono scritti nel terminale accanto",
-    "hideShell": "Nascondi il terminale",
-    "showShell": "Mostra il terminale"
+  "terminalPanel": {
+    "toggle": "Terminale",
+    "toggleHint": "Mostra o nascondi il terminale di questa sessione",
+    "title": "Terminale",
+    "close": "Chiudi il terminale"
   },
   "sideQuestions": {
     "toggle": "Domande a parte",

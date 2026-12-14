@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Columns2, MessageCircleQuestion, PanelRightClose, PanelRightOpen, SquareTerminal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Keyboard, MessageCircleQuestion } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,17 +20,9 @@ type WorkspaceHeaderProps = {
   onMenuClick: () => void;
   /** Persists a new title for a session; resolves false when the backend refuses it. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
-  /** Whether the chat/shell split can be offered here (Claude Code, desktop, on the chat or shell tab). */
-  canSplitView?: boolean;
-  /** Whether the chat and the Shell are shown side by side right now. */
-  isSplitView?: boolean;
-  /** Whether the composer writes to the terminal in split view. */
-  sendsToTerminal?: boolean;
-  onToggleSplitView?: () => void;
-  onToggleSendsToTerminal?: () => void;
-  /** Whether the Shell is hidden in the split view (it stays connected). */
-  isShellHidden?: boolean;
-  onToggleShellHidden?: () => void;
+  /** Whether the terminal panel is open beside the chat. */
+  isTerminalPanelOpen?: boolean;
+  onToggleTerminalPanel?: () => void;
   /** Open side-question threads of the session; the panel button shows only when there is one. */
   sideQuestionThreadCount?: number;
   isSideQuestionsPanelOpen?: boolean;
@@ -48,13 +40,8 @@ export default function WorkspaceHeader({
   isMobile,
   onMenuClick,
   onRenameSession,
-  canSplitView = false,
-  isSplitView = false,
-  sendsToTerminal = true,
-  onToggleSplitView,
-  onToggleSendsToTerminal,
-  isShellHidden = false,
-  onToggleShellHidden,
+  isTerminalPanelOpen = false,
+  onToggleTerminalPanel,
   sideQuestionThreadCount = 0,
   isSideQuestionsPanelOpen = false,
   onToggleSideQuestionsPanel,
@@ -151,53 +138,19 @@ export default function WorkspaceHeader({
               </span>
             </button>
           )}
-          {canSplitView && (
-            <div className="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
-              <button
-                type="button"
-                onClick={onToggleSplitView}
-                aria-pressed={isSplitView}
-                title={t('splitView.toggle')}
-                className={cn(
-                  'flex h-7 items-center gap-1 rounded-md px-2 text-xs transition-colors',
-                  isSplitView ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                )}
-              >
-                <Columns2 className="h-3.5 w-3.5" />
-                <span>{t('splitView.toggle')}</span>
-              </button>
-              {isSplitView && (
-                <button
-                  type="button"
-                  onClick={onToggleSendsToTerminal}
-                  aria-pressed={sendsToTerminal}
-                  title={t('splitView.sendToTerminalHint')}
-                  className={cn(
-                    'flex h-7 items-center gap-1 rounded-md px-2 text-xs transition-colors',
-                    sendsToTerminal ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  <SquareTerminal className="h-3.5 w-3.5" />
-                  <span>{t('splitView.sendToTerminal')}</span>
-                </button>
-              )}
-              {isSplitView && (
-                <button
-                  type="button"
-                  onClick={onToggleShellHidden}
-                  aria-pressed={isShellHidden}
-                  title={isShellHidden ? t('splitView.showShell') : t('splitView.hideShell')}
-                  aria-label={isShellHidden ? t('splitView.showShell') : t('splitView.hideShell')}
-                  className={cn(
-                    'flex h-7 items-center gap-1 rounded-md px-2 text-xs transition-colors',
-                    isShellHidden ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  {isShellHidden ? <PanelRightOpen className="h-3.5 w-3.5" /> : <PanelRightClose className="h-3.5 w-3.5" />}
-                </button>
-              )}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={onToggleTerminalPanel}
+            aria-pressed={isTerminalPanelOpen}
+            aria-label={t('terminalPanel.toggle')}
+            title={t('terminalPanel.toggleHint')}
+            className={cn(
+              'ml-auto flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors sm:ml-0',
+              isTerminalPanelOpen ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+            )}
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">

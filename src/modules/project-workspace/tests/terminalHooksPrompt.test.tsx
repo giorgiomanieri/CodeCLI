@@ -8,7 +8,7 @@ import { i18n } from '@/modules/i18n';
 import type { AppTab, ChatTerminalInput, Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 
 /**
- * In split view the workspace tells the server which session's terminal hooks
+ * For a Claude session the workspace tells the server which session's terminal hooks
  * this client shows (`terminal-hooks.watch`), so Claude Code's permission
  * prompts and alerts reach this chat; and, while the hooks are not installed,
  * it offers to install them once per browser session.
@@ -24,7 +24,7 @@ const captured: { chat: ChatProps | null; shell: ShellProps | null; header: Head
   header: null,
 };
 const state = {
-  preferences: { chatShellSplit: true, chatShellSplitHideShell: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false },
+  preferences: { terminalPanelOpen: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false },
   provider: 'claude',
   setPreference: vi.fn(),
   isConnected: true,
@@ -133,7 +133,7 @@ beforeEach(async () => {
   captured.chat = null;
   captured.shell = null;
   captured.header = null;
-  state.preferences = { chatShellSplit: true, chatShellSplitHideShell: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false };
+  state.preferences = { terminalPanelOpen: false, showRawParameters: false, showThinking: true, sendByCtrlEnter: false };
   state.provider = 'claude';
   state.setPreference = vi.fn();
   state.isConnected = true;
@@ -164,21 +164,16 @@ const watchMessages = (sendMessage: ReturnType<typeof vi.fn>) =>
     .filter((message) => message.type === 'terminal-hooks.watch')
     .map((message) => message.sessionId);
 
-test('entering split view watches the session, switching session moves the watch, leaving sends null', () => {
+test('a Claude session is watched, switching session moves the watch, a non-Claude session sends null', () => {
   const sendMessage = vi.fn();
-  state.preferences = { ...state.preferences, chatShellSplit: false };
   const view = render(workspace({ activeTab: 'chat', sendMessage }));
-  assert.deepEqual(watchMessages(sendMessage), [], 'no watch outside split view');
-
-  state.preferences = { ...state.preferences, chatShellSplit: true };
-  view.rerender(workspace({ activeTab: 'chat', sendMessage }));
-  assert.deepEqual(watchMessages(sendMessage), ['session-1']);
+  assert.deepEqual(watchMessages(sendMessage), ['session-1'], 'watched without opening the terminal panel');
 
   view.rerender(workspace({ activeTab: 'chat', session: OTHER_SESSION, sendMessage }));
   assert.deepEqual(watchMessages(sendMessage), ['session-1', null, 'session-2']);
 
-  state.preferences = { ...state.preferences, chatShellSplit: false };
-  view.rerender(workspace({ activeTab: 'chat', session: OTHER_SESSION, sendMessage }));
+  state.provider = 'codex';
+  view.rerender(workspace({ activeTab: 'chat', session: { id: 'session-3', __provider: 'codex' } as ProjectSession, sendMessage }));
   assert.deepEqual(watchMessages(sendMessage), ['session-1', null, 'session-2', null]);
 });
 
@@ -193,7 +188,7 @@ test('the watch is sent again after a reconnect', () => {
   assert.equal(watchMessages(sendMessage).at(-1), 'session-1');
 });
 
-test('the activation prompt shows in split view when the hooks are not installed, and Enable installs them', async () => {
+test('the activation prompt shows for a Claude session when the hooks are not installed, and Enable installs them', async () => {
   render(workspace({ activeTab: 'chat', sendMessage: vi.fn() }));
 
   await screen.findByText('Enable terminal permission alerts');
@@ -220,7 +215,7 @@ test('Not now hides the prompt with no calls, and it stays hidden in this browse
   assert.equal(screen.queryByText('Enable terminal permission alerts'), null);
 });
 
-test('no prompt when the hooks are installed or outside split view', async () => {
+test('no prompt when the hooks are installed or for a non-Claude session', async () => {
   installed = true;
   const view = render(workspace({ activeTab: 'chat', sendMessage: vi.fn() }));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
@@ -228,8 +223,8 @@ test('no prompt when the hooks are installed or outside split view', async () =>
   view.unmount();
 
   installed = false;
-  state.preferences = { ...state.preferences, chatShellSplit: false };
-  render(workspace({ activeTab: 'chat', sendMessage: vi.fn() }));
+  state.provider = 'codex';
+  render(workspace({ activeTab: 'chat', session: { id: 'session-3', __provider: 'codex' } as ProjectSession, sendMessage: vi.fn() }));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   assert.equal(screen.queryByText('Enable terminal permission alerts'), null);
 });

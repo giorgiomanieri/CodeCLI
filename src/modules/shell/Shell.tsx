@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import '@xterm/xterm/css/xterm.css';
 import type { Project, ProjectSession, ShellInputBridge } from '@/shared/types';
 import { useShellRuntime } from '@/modules/shell/hooks/useShellRuntime';
-import { sendSocketMessage } from '@/modules/shell/utils/socket';
+import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
 import { getSessionTitle } from '@/shared/utils';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { getClaudeSettings } from '@/modules/chat';
@@ -38,6 +38,8 @@ type ShellProps = {
   isVisible?: boolean;
   /** Lent to the chat composer in split view so it can write to this terminal. */
   inputBridge?: ShellInputBridge | null;
+  /** 'bridge' for the hidden Shell behind the chat, 'panel' (default) for a terminal the person looks at; the server sizes the shared pty from panel clients only. */
+  role?: ShellClientRole;
 };
 
 /** Exported through the shell barrel: the standalone-shell module renders it as a full-page terminal and the task-master module embeds it in its setup modal to run TaskMaster's init command. */
@@ -52,6 +54,7 @@ export default function Shell({
   isActive = true,
   isVisible = true,
   inputBridge = null,
+  role = 'panel',
 }: ShellProps) {
   const { t } = useTranslation('chat');
   const [isRestarting, setIsRestarting] = useState(false);
@@ -87,6 +90,7 @@ export default function Shell({
     autoConnect,
     isRestarting,
     isVisible,
+    role,
     onProcessComplete,
     onOutputRef,
   });

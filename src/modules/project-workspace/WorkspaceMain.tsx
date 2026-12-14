@@ -25,6 +25,7 @@ import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
 import TerminalHooksPrompt from '@/modules/project-workspace/TerminalHooksPrompt';
+import TerminalPanel from '@/modules/project-workspace/TerminalPanel';
 
 type WorkspaceMainProps = {
   selectedProject: Project | null;
@@ -53,7 +54,7 @@ type WorkspaceMainProps = {
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
 };
 
-/** Rendered by ProjectMainRegion to show the selected project's active tab: chat, files, shell, git, tasks, browser or a plugin. */
+/** Rendered by ProjectMainRegion to show the selected project's active tab: chat, files, git, tasks, browser or a plugin. */
 function WorkspaceMain({
   selectedProject,
   selectedSession,
@@ -76,45 +77,42 @@ function WorkspaceMain({
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell, newSessionsInTerminal, sideQuestionsPanelOpen } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, terminalPanelOpen, newSessionsInTerminal, sideQuestionsPanelOpen } = preferences;
   const setPreference = useSetUiPreference();
 
-  // Split view: the chat beside the Shell on one session. Only Claude Code
-  // runs in it, and only on desktop, where there is room for both panes.
+  // Claude Code sessions run as `claude` in a pty shared by every device: a
+  // hidden bridge Shell is always mounted for them (desktop and mobile alike)
+  // so the composer can write to it, and the terminal panel is an optional
+  // second view of the same pty. Other providers keep the chat as it was.
   const sessionProvider = selectedSession?.__provider || readSelectedProvider();
-  const canSplitView = !isMobile && sessionProvider === 'claude';
-  const isSplitView = chatShellSplit && canSplitView && (activeTab === 'chat' || activeTab === 'shell');
-  const isShellHidden = isSplitView && chatShellSplitHideShell;
+  const isClaude = sessionProvider === 'claude';
+  const isTerminalPanelOpen = terminalPanelOpen && isClaude && activeTab === 'chat';
   const shellInputBridge = useShellInputBridge();
-  // The person's "send to terminal" switch for split view. On by default so the
-  // composer writes to the CLI; off leaves the chat mirroring with its usual composer.
-  const [sendsToTerminal, setSendsToTerminal] = useState(true);
-  // The chat pane's share of the split, in percent, set by dragging the divider.
+  // The chat pane's share of the row when the terminal panel is beside it, in
+  // percent, set by dragging the divider.
   const [chatPanePercent, setChatPanePercent] = useState(50);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   // Memoized so React.memo(ChatInterface) is not re-rendered by a new object every render.
   const chatTerminalInput = useMemo<ChatTerminalInput | null>(
-    () => (isSplitView ? { bridge: shellInputBridge, enabled: sendsToTerminal } : null),
-    [isSplitView, sendsToTerminal, shellInputBridge],
+    () => (isClaude ? { bridge: shellInputBridge, enabled: true } : null),
+    [isClaude, shellInputBridge],
   );
 
-  // New Claude Code sessions start as `claude` in the terminal (desktop only):
-  // the composer creates the session, opens split view so its Shell mounts,
-  // and types the first message into it through the same bridge.
-  const openSplitView = useCallback(() => {
-    setPreference('chatShellSplit', true);
-  }, [setPreference]);
+  // New Claude Code sessions start as `claude` in the terminal: the composer
+  // creates the session and types the first message into the bridge Shell,
+  // which is already mounted, so there is nothing to open first.
+  const keepBridgeShellMounted = useCallback(() => undefined, []);
   const newSessionTerminal = useMemo<ChatNewSessionTerminal | null>(
-    () => (newSessionsInTerminal && !isMobile ? { bridge: shellInputBridge, openSplitView } : null),
-    [isMobile, newSessionsInTerminal, openSplitView, shellInputBridge],
+    () => (newSessionsInTerminal && isClaude ? { bridge: shellInputBridge, openSplitView: keepBridgeShellMounted } : null),
+    [isClaude, keepBridgeShellMounted, newSessionsInTerminal, shellInputBridge],
   );
 
-  // Split view: tell the server which session's terminal hooks this client
-  // shows, so the terminal's permission prompts and alerts reach this chat.
-  // Sent again after a reconnect (the server forgets a closed socket), and
-  // withdrawn when leaving split view or switching session.
+  // Tell the server which session's terminal hooks this client shows, so the
+  // terminal's permission prompts and alerts reach this chat. Sent again after
+  // a reconnect (the server forgets a closed socket), and withdrawn when
+  // switching session.
   const { isConnected } = useWebSocket();
-  const watchedSessionId = isSplitView ? selectedSession?.id ?? null : null;
+  const watchedSessionId = isClaude ? selectedSession?.id ?? null : null;
   useEffect(() => {
     if (!watchedSessionId || !isConnected) return undefined;
     sendMessage({ type: 'terminal-hooks.watch', sessionId: watchedSessionId });
@@ -129,7 +127,7 @@ function WorkspaceMain({
   const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
     isMobile,
-    isChatVisible: activeTab === 'chat' || isSplitView,
+    isChatVisible: activeTab === 'chat',
     isOpen: sideQuestionsPanelOpen,
     threadCount: sideQuestionThreadCount,
   });
@@ -144,21 +142,17 @@ function WorkspaceMain({
   }, [setPreference, sideQuestionsPanelOpen]);
   useOnSideQuestionThreadStarted(sideQuestionSessionId, sideQuestionsPanel.inPanel, openSideQuestionsPanel);
 
-  const toggleSplitView = useCallback(() => {
-    setPreference('chatShellSplit', !chatShellSplit);
-  }, [chatShellSplit, setPreference]);
+  const toggleTerminalPanel = useCallback(() => {
+    setPreference('terminalPanelOpen', !terminalPanelOpen);
+  }, [setPreference, terminalPanelOpen]);
 
-  const toggleShellHidden = useCallback(() => {
-    setPreference('chatShellSplitHideShell', !chatShellSplitHideShell);
-  }, [chatShellSplitHideShell, setPreference]);
-
-  const showShell = useCallback(() => {
-    setPreference('chatShellSplitHideShell', false);
+  const openTerminalPanel = useCallback(() => {
+    setPreference('terminalPanelOpen', true);
   }, [setPreference]);
 
-  const toggleSendsToTerminal = useCallback(() => {
-    setSendsToTerminal((current) => !current);
-  }, []);
+  const closeTerminalPanel = useCallback(() => {
+    setPreference('terminalPanelOpen', false);
+  }, [setPreference]);
 
   const handleSplitDividerPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const container = splitContainerRef.current;
@@ -274,34 +268,30 @@ function WorkspaceMain({
         isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
-        canSplitView={canSplitView && (activeTab === 'chat' || activeTab === 'shell')}
-        isSplitView={isSplitView}
-        sendsToTerminal={sendsToTerminal}
-        onToggleSplitView={toggleSplitView}
-        isShellHidden={isShellHidden}
-        onToggleShellHidden={toggleShellHidden}
-        onToggleSendsToTerminal={toggleSendsToTerminal}
-        sideQuestionThreadCount={sideQuestionsPanel.inPanel && (activeTab === 'chat' || isSplitView) ? sideQuestionThreadCount : 0}
+        isTerminalPanelOpen={isTerminalPanelOpen}
+        onToggleTerminalPanel={isClaude && activeTab === 'chat' ? toggleTerminalPanel : undefined}
+        sideQuestionThreadCount={sideQuestionsPanel.inPanel && activeTab === 'chat' ? sideQuestionThreadCount : 0}
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
       />
 
-      {isSplitView && <TerminalHooksPrompt />}
+      {isClaude && <TerminalHooksPrompt />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
-          {/* Split view lays chat and shell out in a row; otherwise this wrapper
-              is `contents` and the two stay exclusive tabs as before. The
-              wrapper is always rendered so toggling split never remounts either. */}
-          <div ref={splitContainerRef} className={isSplitView ? 'flex h-full min-h-0' : 'contents'}>
+          {/* On the chat tab this wrapper lays the chat and the terminal panel
+              out in a row (and anchors the full-screen panel on mobile); on the
+              other tabs it is `contents`. It is always rendered so opening the
+              panel never remounts the chat. */}
+          <div ref={splitContainerRef} className={activeTab === 'chat' ? 'relative flex h-full min-h-0' : 'contents'}>
           <div
-            className={`h-full ${activeTab === 'chat' || isSplitView ? 'flex' : 'hidden'} ${isSplitView ? 'min-w-0 shrink-0' : ''}`}
-            style={isSplitView ? { width: `${isShellHidden ? 100 : chatPanePercent}%` } : undefined}
+            className={`h-full ${activeTab === 'chat' ? 'flex min-w-0' : 'hidden'} ${isTerminalPanelOpen && !isMobile ? 'shrink-0' : 'flex-1'}`}
+            style={isTerminalPanelOpen && !isMobile ? { width: `${chatPanePercent}%` } : undefined}
           >
             <div className="h-full min-w-0 flex-1">
             <WorkspaceErrorBoundary showDetails>
               <ChatInterface
-                isActive={activeTab === 'chat' || isSplitView}
+                isActive={activeTab === 'chat'}
                 terminalInput={chatTerminalInput}
                 newSessionTerminal={newSessionTerminal}
                 selectedProject={selectedProject}
@@ -320,7 +310,7 @@ function WorkspaceMain({
                 externalMessageUpdate={externalMessageUpdate}
                 newSessionTrigger={newSessionTrigger}
                 onShowAllTasks={tasksEnabled ? showAllTasks : null}
-                onShowShell={showShell}
+                onShowShell={openTerminalPanel}
                 sideQuestionsInPanel={sideQuestionsPanel.inPanel}
               />
             </WorkspaceErrorBoundary>
@@ -335,7 +325,7 @@ function WorkspaceMain({
             )}
           </div>
 
-          {isSplitView && !isShellHidden && (
+          {isTerminalPanelOpen && !isMobile && (
             <div
               role="separator"
               aria-orientation="vertical"
@@ -345,18 +335,14 @@ function WorkspaceMain({
             />
           )}
 
-          {(activeTab === 'shell' || isSplitView) && (
-            // Hidden, not unmounted: the pty stays connected and the composer can still write to it.
-            <div className={`${isSplitView ? 'h-full min-w-0 flex-1 overflow-hidden' : 'h-full w-full overflow-hidden'} ${isShellHidden ? 'hidden' : ''}`}>
-              <StandaloneShell
-                project={selectedProject}
-                session={selectedSession}
-                showHeader={false}
-                isActive={activeTab === 'shell' || isSplitView}
-                isVisible={!isShellHidden}
-                inputBridge={isSplitView ? shellInputBridge : null}
-              />
-            </div>
+          {isTerminalPanelOpen && (
+            <TerminalPanel
+              open
+              onClose={closeTerminalPanel}
+              project={selectedProject}
+              session={selectedSession}
+              isMobile={isMobile}
+            />
           )}
           </div>
 
@@ -400,6 +386,21 @@ function WorkspaceMain({
             </div>
           )}
         </div>
+
+        {isClaude && (
+          // Hidden, never unmounted: it keeps the shared pty connected so the composer can always write to it.
+          <div className="hidden">
+            <StandaloneShell
+              project={selectedProject}
+              session={selectedSession}
+              showHeader={false}
+              isActive={activeTab === 'chat'}
+              isVisible={false}
+              inputBridge={shellInputBridge}
+              role="bridge"
+            />
+          </div>
+        )}
 
         <EditorSidebar
           editingFile={editingFile}
