@@ -8,6 +8,7 @@ import { connectedClients } from '@/modules/websocket/index.js';
 import type { RealtimeClientConnection } from '@/shared/types.js';
 
 import {
+  WRITE_ECHO_MS,
   WRITING_QUIET_MS,
   createActivityTracker,
   reduceActivity,
@@ -30,9 +31,15 @@ test('reduceActivity: a prompt starts thinking', () => {
 });
 
 test('reduceActivity: a transcript write during an open turn is writing', () => {
-  const next = reduceActivity(state('thinking'), { kind: 'transcript-write' }, 500);
+  const next = reduceActivity(state('thinking'), { kind: 'transcript-write' }, 2000);
   assert.equal(next.activity, 'writing');
-  assert.equal(next.since, 500);
+  assert.equal(next.since, 2000);
+});
+
+test('reduceActivity: the transcript write right after a prompt (the user\'s own line) is not writing', () => {
+  const thinking = reduceActivity(state('idle'), { kind: 'prompt' }, 5000);
+  assert.equal(reduceActivity(thinking, { kind: 'transcript-write' }, 5000 + WRITE_ECHO_MS - 1), thinking);
+  assert.equal(reduceActivity(thinking, { kind: 'transcript-write' }, 5000 + WRITE_ECHO_MS).activity, 'writing');
 });
 
 test('reduceActivity: a transcript write with no open turn, or during a tool or a question, changes nothing', () => {
@@ -43,8 +50,8 @@ test('reduceActivity: a transcript write with no open turn, or during a tool or 
 });
 
 test('reduceActivity: writing goes back to thinking after 3 s without writes, not before', () => {
-  const writing = reduceActivity(state('thinking'), { kind: 'transcript-write' }, 1000);
-  const stillWriting = reduceActivity(writing, { kind: 'tick' }, 1000 + WRITING_QUIET_MS - 1);
+  const writing = reduceActivity(state('thinking'), { kind: 'transcript-write' }, 2000);
+  const stillWriting = reduceActivity(writing, { kind: 'tick' }, 2000 + WRITING_QUIET_MS - 1);
   assert.equal(stillWriting.activity, 'writing');
   const another = reduceActivity(stillWriting, { kind: 'transcript-write' }, 3500);
   assert.equal(reduceActivity(another, { kind: 'tick' }, 3500 + WRITING_QUIET_MS - 1).activity, 'writing');
@@ -119,6 +126,9 @@ test('activity tracker: a writing session returns to thinking by itself after th
   const sent: any[] = [];
   const tracker = createActivityTracker({ broadcast: (p) => sent.push(JSON.parse(p)), timers: clock.timers });
   tracker.prompt('s1');
+  tracker.transcriptWritten('s1');
+  assert.equal(tracker.snapshot().s1.activity, 'thinking', 'the prompt\'s own transcript line is ignored');
+  clock.advance(WRITE_ECHO_MS);
   tracker.transcriptWritten('s1');
   assert.equal(tracker.snapshot().s1.activity, 'writing');
   clock.advance(2000);

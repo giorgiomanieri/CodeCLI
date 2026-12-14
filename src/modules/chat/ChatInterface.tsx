@@ -29,7 +29,7 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
-import { useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
+import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import {
@@ -734,10 +734,11 @@ function ChatInterface({
                 activity={agentActivity.activity}
                 toolName={agentActivity.toolName}
                 since={agentActivity.since}
+                showLabel
               />
             </div>
           )}
-          {terminalAttention && pendingPermissionRequests.length === 0 && (
+          {shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}

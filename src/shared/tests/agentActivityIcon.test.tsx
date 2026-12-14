@@ -84,6 +84,29 @@ test('reducedMotionHasNoAnimationClass', () => {
   }
 });
 
+test('showLabel writes the state beside the icon, for phones; without it the icon stands alone', () => {
+  const texts = { thinking: 'Sta pensando', writing: 'Sta scrivendo', waiting: 'Aspetta una tua risposta' } as const;
+  for (const [activity, text] of Object.entries(texts)) {
+    const { container, unmount } = render(<AgentActivityIcon activity={activity as keyof typeof texts} showLabel />);
+    assert.equal(container.textContent, text, activity);
+    unmount();
+    const alone = render(<AgentActivityIcon activity={activity as keyof typeof texts} />);
+    assert.equal(alone.container.textContent, '', activity);
+    alone.unmount();
+  }
+  const tool = render(<AgentActivityIcon activity="tool" toolName="Bash" since={Date.now()} showLabel />);
+  assert.ok(tool.container.textContent?.startsWith('Bash · 0 s'));
+});
+
+test('a server timestamp ahead of this clock counts from now, never negative', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(10_000);
+  const { container } = render(<AgentActivityIcon activity="tool" toolName="Bash" since={60_000} />);
+  assert.ok(container.textContent?.includes('Bash · 0 s'));
+  act(() => { vi.advanceTimersByTime(2000); });
+  assert.ok(container.textContent?.includes('Bash · 2 s'));
+});
+
 test('size sm is smaller than md', () => {
   const sm = render(<AgentActivityIcon activity="waiting" size="sm" />);
   assert.ok(sm.container.querySelector('svg')?.getAttribute('class')?.includes('h-3.5'));

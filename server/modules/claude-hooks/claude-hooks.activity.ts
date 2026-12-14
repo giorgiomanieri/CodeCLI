@@ -37,6 +37,9 @@ export type TrackedActivityState = SessionActivityState & {
 /** Writing goes back to thinking after this long without a transcript write. */
 export const WRITING_QUIET_MS = 3000;
 
+/** Right after a prompt (or a tool's end) the transcript write is the user's own line or a tool result, not the agent writing. */
+export const WRITE_ECHO_MS = 1500;
+
 export const IDLE_ACTIVITY: SessionActivityState = { activity: 'idle', since: 0 };
 
 const publicState = (state: TrackedActivityState): SessionActivityState => ({
@@ -51,7 +54,10 @@ export function reduceActivity(prev: TrackedActivityState, event: ActivityEvent,
       return { activity: 'thinking', since: now };
     case 'transcript-write':
       // Only an open turn writes; a tool or a question in progress keeps its own state.
-      if (prev.activity === 'thinking') return { activity: 'writing', since: now, lastWriteAt: now };
+      if (prev.activity === 'thinking') {
+        if (now - prev.since < WRITE_ECHO_MS) return prev;
+        return { activity: 'writing', since: now, lastWriteAt: now };
+      }
       if (prev.activity === 'writing') return { ...prev, lastWriteAt: now };
       return prev;
     case 'tick':

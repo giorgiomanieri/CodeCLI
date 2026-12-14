@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
+import { shouldShowTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 
 /**
@@ -38,6 +39,13 @@ test('the same banner text for an idle prompt or any other notification', () => 
     screen.getByText('Il terminale aspetta un input');
     unmount();
   }
+});
+
+test('the banner is hidden while a permission card is pending in the chat', () => {
+  const attention = { sessionId: 's', notificationType: 'permission_prompt', message: '' };
+  assert.equal(shouldShowTerminalAttention(attention, []), true);
+  assert.equal(shouldShowTerminalAttention(attention, [{ requestId: 'r1' }]), false);
+  assert.equal(shouldShowTerminalAttention(null, []), false);
 });
 
 test('clicking Apri terminale opens the terminal panel and dismisses the banner', () => {

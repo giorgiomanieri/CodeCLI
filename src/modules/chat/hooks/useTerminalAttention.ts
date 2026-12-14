@@ -8,6 +8,14 @@ export type TerminalAttention = {
   timestamp?: number;
 };
 
+/** The banner is for a prompt that stays in the terminal: with a permission card pending in the chat, the card is the place to answer. */
+export function shouldShowTerminalAttention(
+  attention: TerminalAttention | null,
+  pendingPermissionRequests: ReadonlyArray<unknown>,
+): boolean {
+  return attention !== null && pendingPermissionRequests.length === 0;
+}
+
 /**
  * Holds the latest terminal alert for the open session in split view. The
  * alert goes stale as soon as the terminal writes to the session's transcript

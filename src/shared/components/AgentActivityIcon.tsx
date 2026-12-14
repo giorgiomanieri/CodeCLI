@@ -11,6 +11,8 @@ type AgentActivityIconProps = {
   toolName?: string;
   /** When the state began (ms since the epoch); the seconds of a tool count from it, or from when the icon appeared. */
   since?: number;
+  /** Writes the label beside the icon (the chat, where a phone has no hover); the sidebar keeps the icon alone. */
+  showLabel?: boolean;
 };
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -27,8 +29,9 @@ const prefersReducedMotion = () =>
 
 function useToolSeconds(active: boolean, since?: number): number {
   const [mountedAt] = useState(() => Date.now());
-  const origin = since ?? mountedAt;
   const [now, setNow] = useState(() => Date.now());
+  // The server's clock can run ahead of this device's (a phone on the LAN): count from here then.
+  const origin = since !== undefined && since <= mountedAt ? since : mountedAt;
   useEffect(() => {
     if (!active) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -43,7 +46,7 @@ function useToolSeconds(active: boolean, since?: number): number {
  * swinging bell in the accent colour (waiting for the person). Idle shows
  * nothing. With reduced motion the icons stand still.
  */
-export default function AgentActivityIcon({ activity, size = 'md', toolName, since }: AgentActivityIconProps) {
+export default function AgentActivityIcon({ activity, size = 'md', toolName, since, showLabel = false }: AgentActivityIconProps) {
   const { t } = useTranslation('chat');
   const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => false);
   const seconds = useToolSeconds(activity === 'tool', since);
@@ -89,6 +92,7 @@ export default function AgentActivityIcon({ activity, size = 'md', toolName, sin
         </>
       )}
       {activity === 'waiting' && <BellRingIcon className={`${iconSize} ${motion('agent-activity-bell')}`} aria-hidden />}
+      {showLabel && activity !== 'tool' && <span aria-hidden>{label}</span>}
     </span>
   );
 }
