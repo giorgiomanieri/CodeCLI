@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Load environment variables before other imports execute.
 import './load-env.js';
+import { guardStdioAgainstBrokenPipe } from './shared/stdio-guard.js';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -61,6 +62,9 @@ import { claudeHooksRegistry, createAgentsBusyRouter, createAppSessionResolver, 
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { initializeDatabase, sessionsDb, userDb, userPreferencesDb } from './modules/database/index.js';
 import { configureWebPush, createNotificationEvent, notifyUserIfEnabled } from './modules/notifications/index.js';
+
+// Before anything logs: a closed stdout/stderr (desktop app gone) must not end the server.
+guardStdioAgainstBrokenPipe();
 
 const __dirname = getModuleDirectory(import.meta.url);
 // The server source runs from /server, while the compiled output runs from /dist-server/server.
