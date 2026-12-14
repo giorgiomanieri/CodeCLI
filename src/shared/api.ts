@@ -456,6 +456,9 @@ export const api = {
       effort?: unknown;
       permissionMode?: unknown;
     }) => post('/api/providers/sessions', payload),
+    // A new Claude Code session that runs in the terminal, with its Claude id chosen by the server.
+    createTerminalSession: (payload: { projectPath: string }) =>
+      post('/api/providers/sessions/terminal', payload),
     sessionMessages: (
       sessionId: string,
       pagination: { limit?: number | null; offset?: number } = {},

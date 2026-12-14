@@ -2068,3 +2068,9 @@ export type ChatTerminalInput = {
   enabled: boolean;
 };
 
+/** How the composer starts a new Claude Code session in the terminal (the "start new sessions in the terminal" preference, desktop only): `bridge` is the Shell's input, shared with split view, and `openSplitView` turns split view on so the new session's Shell is mounted. */
+export type ChatNewSessionTerminal = {
+  bridge: ShellInputBridge;
+  openSplitView: () => void;
+};
+

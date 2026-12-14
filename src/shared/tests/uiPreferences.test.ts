@@ -41,6 +41,7 @@ test('a fresh install gets the documented defaults', () => {
     speakSessionNames: false,
     chatShellSplit: false,
     chatShellSplitHideShell: false,
+    newSessionsInTerminal: true,
   });
 });
 

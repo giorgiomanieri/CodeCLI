@@ -45,7 +45,7 @@ export default function NotificationsSettingsTab({
   onDisableDesktopNotifications,
 }: NotificationsSettingsTabProps) {
   const { t } = useTranslation('settings');
-  const { speakSessionNames } = useUiPreferences();
+  const { speakSessionNames, newSessionsInTerminal } = useUiPreferences();
   const setUiPreference = useSetUiPreference();
   const terminalHooks = useClaudeTerminalHooks();
 
@@ -310,6 +310,17 @@ export default function NotificationsSettingsTab({
           </div>
         </div>
         {terminalHooks.error && <p className="text-sm text-red-600 dark:text-red-400">{terminalHooks.error}</p>}
+        <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+          <div className="space-y-1">
+            <h4 className="font-medium text-foreground">{t('notifications.newSessionsInTerminal.title')}</h4>
+            <p className="text-sm text-muted-foreground">{t('notifications.newSessionsInTerminal.hint')}</p>
+          </div>
+          <SettingsToggle
+            checked={newSessionsInTerminal}
+            onChange={(enabled) => setUiPreference('newSessionsInTerminal', enabled)}
+            ariaLabel={t('notifications.newSessionsInTerminal.title')}
+          />
+        </div>
       </div>
 
       <NotificationWebhookCard />

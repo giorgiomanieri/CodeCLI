@@ -138,6 +138,10 @@
       "title": "Avvisi dei permessi del terminale",
       "hint": "Permette alla chat accanto al terminale di mostrare le richieste di permesso e gli avvisi di Claude Code, e di rispondere. Aggiunge due hook a ~/.claude/settings.json."
     },
+    "newSessionsInTerminal": {
+      "title": "Avvia le sessioni nuove nel terminale",
+      "hint": "Una sessione nuova di Claude Code, anche iniziata scrivendo nella chat, gira come claude nel terminale accanto alla chat, così valgono le tue impostazioni di Claude Code. La chat la rispecchia. Solo su desktop."
+    },
     "events": {
       "title": "Tipi di evento",
       "actionRequired": "Azione richiesta",

@@ -22,6 +22,8 @@ export type UiPreferences = {
   chatShellSplit: boolean;
   /** Hides the Shell in the split view while keeping it mounted and connected. */
   chatShellSplitHideShell: boolean;
+  /** Starts every new Claude Code session as `claude` in the terminal beside the chat (desktop only). */
+  newSessionsInTerminal: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -40,6 +42,7 @@ const DEFAULTS: UiPreferences = {
   speakSessionNames: false,
   chatShellSplit: false,
   chatShellSplitHideShell: false,
+  newSessionsInTerminal: true,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

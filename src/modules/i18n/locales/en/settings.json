@@ -168,6 +168,10 @@
       "title": "Terminal permission alerts",
       "hint": "Lets the chat beside the terminal show Claude Code's permission prompts and alerts, and answer them. Adds two hooks to ~/.claude/settings.json."
     },
+    "newSessionsInTerminal": {
+      "title": "Start new sessions in the terminal",
+      "hint": "A new Claude Code session, even one started by writing in the chat, runs as claude in the terminal beside the chat, so your Claude Code settings apply. The chat mirrors it. Desktop only."
+    },
     "events": {
       "title": "Event Types",
       "actionRequired": "Action required",

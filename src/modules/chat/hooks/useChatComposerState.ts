@@ -20,7 +20,7 @@ import {
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
 import { isImageAttachment } from '@/shared/utils';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
 import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
@@ -66,6 +66,12 @@ type UseChatComposerStateArgs = {
   sendByCtrlEnter?: boolean;
   /** Split view: when enabled the composer writes the message to the terminal beside the chat instead of starting a chat turn. */
   terminalInput?: ChatTerminalInput | null;
+  /**
+   * Set while new Claude Code sessions start in the terminal: the first message
+   * of a new chat then creates the session with a preassigned Claude id, opens
+   * split view and is typed into that session's terminal instead of `chat.send`.
+   */
+  newSessionTerminal?: ChatNewSessionTerminal | null;
   /** From the capability matrix, like `supportsSideQuestions`: whether the provider can take a message into a running turn (`chat.steer`). Gates the send menu's Steer choice. */
   supportsSteering?: boolean;
   onSessionProcessing?: MarkSessionProcessing;
@@ -163,6 +169,36 @@ const createSteerMessageId = (): string => {
 
 // Pause between the message and its Enter in split view; see the terminal branch of `submitMessage`.
 const TERMINAL_ENTER_DELAY_MS = 80;
+
+// How long a new terminal session's first message waits for its Shell to attach.
+const NEW_TERMINAL_SESSION_ATTACH_TIMEOUT_MS = 60_000;
+
+/**
+ * Resolves true once a terminal attaches to the bridge after this call, false
+ * on timeout. A terminal already attached is the one the Shell showed before
+ * (another session or none) and has to detach first: only a fresh attach is
+ * the new session's terminal.
+ */
+const waitForFreshTerminal = (bridge: ChatNewSessionTerminal['bridge'], timeoutMs: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    let sawDetached = !bridge.isReady();
+    let timer: number | undefined;
+    const unsubscribe = bridge.subscribe(() => {
+      if (!bridge.isReady()) {
+        sawDetached = true;
+        return;
+      }
+      if (sawDetached) {
+        finish(true);
+      }
+    });
+    function finish(attached: boolean) {
+      window.clearTimeout(timer);
+      unsubscribe();
+      resolve(attached);
+    }
+    timer = window.setTimeout(() => finish(false), timeoutMs);
+  });
 
 /** Whether a live user message is the echo of the steered message with this id. */
 const isEchoOfSteer = (echoId: string, messageId: string): boolean => (
@@ -266,6 +302,7 @@ export function useChatComposerState({
   supportsSideQuestions = false,
   sendByCtrlEnter,
   terminalInput = null,
+  newSessionTerminal = null,
   supportsSteering = false,
   onSessionProcessing,
   onSessionEstablished,
@@ -1223,6 +1260,9 @@ export function useChatComposerState({
     [pendingSteers, sessionKey],
   );
 
+  // True while a new Claude session's first message waits for its terminal; see `submitMessage`.
+  const newTerminalSessionStartingRef = useRef(false);
+
   const submitMessage = useCallback(
     async (
       event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | KeyboardEvent<HTMLTextAreaElement>,
@@ -1253,6 +1293,88 @@ export function useChatComposerState({
       // neither side questions nor turn submissions can land in a stale chat
       // or allocate a duplicate session while the routed session resolves.
       if (refuseUnresolvedRouteSession()) {
+        return;
+      }
+
+      // A new Claude Code session starting in the terminal: until its first
+      // message is in the terminal, every other submit is dropped, so a double
+      // Enter cannot create a second session or type the message twice.
+      if (newTerminalSessionStartingRef.current) {
+        return;
+      }
+      if (
+        newSessionTerminal
+        && provider === 'claude'
+        && !queuedSubmission
+        && !selectedSession?.id
+        && !currentSessionId
+      ) {
+        newTerminalSessionStartingRef.current = true;
+        try {
+          const projectPath = selectedProject.fullPath || selectedProject.path || '';
+          let terminalAttachments: unknown[] = [];
+          let newSessionId: string | null = null;
+          try {
+            terminalAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+            const response = await api.providers.createTerminalSession({ projectPath });
+            if (!response.ok) {
+              throw new Error(`Failed to create session (${response.status})`);
+            }
+            const body = await response.json();
+            newSessionId = typeof body?.data?.sessionId === 'string' ? body.data.sessionId : null;
+            if (!newSessionId) {
+              throw new Error('no session id returned.');
+            }
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Unknown error';
+            console.error('Terminal session creation failed:', error);
+            addMessage({ type: 'error', content: `Failed to start a new session: ${message}`, timestamp: new Date() });
+            return;
+          }
+
+          // Navigate first, so the Shell that split view mounts is the new session's.
+          onSessionEstablished?.(newSessionId, {
+            provider,
+            project: selectedProject,
+            summary: getNotificationSessionSummary(null, currentInput),
+            newSessionTrigger: sendNewSessionTrigger,
+          });
+          newSessionTerminal.openSplitView();
+
+          const attached = await waitForFreshTerminal(newSessionTerminal.bridge, NEW_TERMINAL_SESSION_ATTACH_TIMEOUT_MS);
+          const wasWritten = attached && newSessionTerminal.bridge.send(buildTerminalInput({
+            text: currentInput,
+            attachments: terminalAttachments as ChatAttachment[],
+            projectPath,
+          }));
+          if (!wasWritten) {
+            addMessage({ type: 'error', content: t('input.terminalNotReady'), timestamp: new Date() });
+            return;
+          }
+          // Enter as a write of its own, as in split view below.
+          window.setTimeout(() => {
+            newSessionTerminal.bridge.send('\r');
+          }, TERMINAL_ENTER_DELAY_MS);
+
+          recordSentMessage(currentInput, newSessionId);
+          if (submittedScope && readDraftText(submittedScope) === currentInput) {
+            writeDraftText(submittedScope, '');
+          }
+          const stillOpen = draftScopeRef.current === submittedScope || draftScopeRef.current === newSessionId;
+          if (stillOpen && readInputRevision(submittedScope) === submittedRevision) {
+            setInput('');
+            inputValueRef.current = '';
+          }
+          setAttachedFiles((files) => files.filter((file) => !currentAttachments.includes(file)));
+          setAttachmentRejections([]);
+          resetCommandMenuState();
+          setIsTextareaExpanded(false);
+          if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+          }
+        } finally {
+          newTerminalSessionStartingRef.current = false;
+        }
         return;
       }
 
@@ -1657,6 +1779,7 @@ export function useChatComposerState({
       supportsSteering,
       refuseUnresolvedRouteSession,
       terminalInput,
+      newSessionTerminal,
       t,
     ],
   );

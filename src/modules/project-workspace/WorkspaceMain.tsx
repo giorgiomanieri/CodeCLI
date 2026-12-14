@@ -8,7 +8,7 @@ import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
-import type { AppTab, ChatTerminalInput, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
+import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
@@ -70,7 +70,7 @@ function WorkspaceMain({
   onRenameSession,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, chatShellSplit, chatShellSplitHideShell, newSessionsInTerminal } = preferences;
   const setPreference = useSetUiPreference();
 
   // Split view: the chat beside the Shell on one session. Only Claude Code
@@ -90,6 +90,17 @@ function WorkspaceMain({
   const chatTerminalInput = useMemo<ChatTerminalInput | null>(
     () => (isSplitView ? { bridge: shellInputBridge, enabled: sendsToTerminal } : null),
     [isSplitView, sendsToTerminal, shellInputBridge],
+  );
+
+  // New Claude Code sessions start as `claude` in the terminal (desktop only):
+  // the composer creates the session, opens split view so its Shell mounts,
+  // and types the first message into it through the same bridge.
+  const openSplitView = useCallback(() => {
+    setPreference('chatShellSplit', true);
+  }, [setPreference]);
+  const newSessionTerminal = useMemo<ChatNewSessionTerminal | null>(
+    () => (newSessionsInTerminal && !isMobile ? { bridge: shellInputBridge, openSplitView } : null),
+    [isMobile, newSessionsInTerminal, openSplitView, shellInputBridge],
   );
 
   // Split view: tell the server which session's terminal hooks this client
@@ -261,6 +272,7 @@ function WorkspaceMain({
               <ChatInterface
                 isActive={activeTab === 'chat' || isSplitView}
                 terminalInput={chatTerminalInput}
+                newSessionTerminal={newSessionTerminal}
                 selectedProject={selectedProject}
                 selectedSession={selectedSession}
                 routeSessionId={routeSessionId}

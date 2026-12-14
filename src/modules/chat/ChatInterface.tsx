@@ -12,6 +12,7 @@ import { api } from '@/shared/api';
 import { readDraftText, writeDraftText } from '@/shared/chatDrafts';
 import type {
   ChatMessage,
+  ChatNewSessionTerminal,
   ChatTerminalInput,
   LLMProvider,
   Project,
@@ -57,6 +58,8 @@ type ChatInterfaceProps = {
   sendByCtrlEnter?: boolean;
   /** Split view: lets the composer write to the terminal beside the chat instead of starting a chat turn. */
   terminalInput?: ChatTerminalInput | null;
+  /** Set while new Claude Code sessions start in the terminal; see `useChatComposerState`. */
+  newSessionTerminal?: ChatNewSessionTerminal | null;
   externalMessageUpdate?: number;
   newSessionTrigger?: number;
   onTaskClick?: (...args: unknown[]) => void;
@@ -86,6 +89,7 @@ function ChatInterface({
   showThinking,
   sendByCtrlEnter,
   terminalInput = null,
+  newSessionTerminal = null,
   externalMessageUpdate,
   newSessionTrigger,
   onShowAllTasks,
@@ -339,6 +343,7 @@ function ChatInterface({
     isConnected,
     sendByCtrlEnter,
     terminalInput,
+    newSessionTerminal,
     supportsSteering,
     onSessionProcessing,
     onSessionEstablished: handleSessionEstablished,
