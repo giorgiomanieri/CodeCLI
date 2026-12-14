@@ -11,6 +11,10 @@ export { providerModelsService } from './services/provider-models.service.js';
 // edited message's resume point, which only the providers module can read.
 export { sessionsService } from './services/sessions.service.js';
 
+// readSessionModelFromTranscriptTail: used by the projects module to tell the sidebar
+// which model a delegated sub-session runs on.
+export { readSessionModelFromTranscriptTail } from './services/session-model.service.js';
+
 // reapOrphanedOpenCodeServers: used by the server entrypoint at startup to stop
 // OpenCode turn servers a killed CloudCLI process left running.
 export { reapOrphanedOpenCodeServers } from './list/opencode/opencode-runtime.provider.js';

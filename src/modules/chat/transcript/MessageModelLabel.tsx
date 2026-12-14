@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatAnsweringModelLabel } from '@/modules/chat/utils/modelLabel';
+import { formatAnsweringModelLabel } from '@/shared/modelLabel';
 
 /**
  * Used by chat's MessageComponent to name the model that answered a turn, in

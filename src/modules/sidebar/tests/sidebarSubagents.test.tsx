@@ -273,3 +273,31 @@ test('openingASubagentRow: clicking a subagent row opens that subagent under its
   fireEvent.click(container.querySelector('[data-subagent-row="a1"]') as HTMLElement);
   assert.deepEqual(open.mock.calls, [['regia', 'a1']]);
 });
+
+test('showsTheModelOfEachSubagent: the family is on the row, the full id in its tooltip, and nothing when unknown', async () => {
+  mocks.sessionSubagents.mockResolvedValue(reply([
+    { ...subagent('a1', '2026-12-14T11:00:00Z'), model: 'claude-haiku-4-5-20251001' },
+    { ...subagent('a2', '2026-12-14T10:00:00Z'), model: null },
+  ]));
+  const { container } = render(<SidebarProjectSessions {...props()} />);
+  fireEvent.click(toggleFor('Regia'));
+  await waitFor(() => assert.deepEqual(subagentRows(container), ['a1', 'a2']));
+
+  const chip = container.querySelector('[data-subagent-row="a1"] [data-subagent-model]');
+  assert.equal(chip?.textContent, 'Haiku 4.5');
+  assert.equal(chip?.getAttribute('title'), 'claude-haiku-4-5-20251001');
+  assert.equal(container.querySelector('[data-subagent-row="a2"] [data-subagent-model]'), null);
+});
+
+test('readsTheListAgainWhenAModelWasStillUnknown: a subagent that had not replied gets its model on its next update', async () => {
+  mocks.sessionSubagents.mockResolvedValueOnce(reply([{ ...subagent('a1', '2026-12-14T11:00:00Z'), model: null }]));
+  mocks.sessionSubagents.mockResolvedValue(reply([{ ...subagent('a1', '2026-12-14T11:01:00Z'), model: 'claude-opus-5-5' }]));
+  const { container } = render(<SidebarProjectSessions {...props()} />);
+  fireEvent.click(toggleFor('Regia'));
+  await waitFor(() => assert.deepEqual(subagentRows(container), ['a1']));
+  assert.equal(container.querySelector('[data-subagent-model]'), null);
+
+  frame({ kind: 'subagents_updated', sessionId: 'regia', agentId: 'a1', lastActivityAt: '2026-12-14T11:01:00Z' });
+  await waitFor(() => assert.equal(container.querySelector('[data-subagent-row="a1"] [data-subagent-model]')?.textContent, 'Opus 5.5'));
+  assert.equal(mocks.sessionSubagents.mock.calls.length, 2);
+});

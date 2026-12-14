@@ -28,6 +28,8 @@ import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
 import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
+import ModelBadge from '@/shared/components/ModelBadge';
+import { publishSessionModel } from '@/modules/chat/utils/sessionModel';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
@@ -629,6 +631,25 @@ function ChatInterface({
     return () => publishSessionTokens(tokenTotalSessionId, null);
   }, [tokenTotalSessionId]);
 
+  // The header also names the model the session is on: the latest assistant
+  // row of the loaded history says which one answered last.
+  const latestSessionModel = useMemo(() => {
+    for (let index = chatMessages.length - 1; index >= 0; index -= 1) {
+      const model = chatMessages[index].model?.trim();
+      if (model) return model;
+    }
+    return null;
+  }, [chatMessages]);
+  useEffect(() => {
+    if (tokenTotalSessionId) {
+      publishSessionModel(tokenTotalSessionId, latestSessionModel);
+    }
+  }, [latestSessionModel, tokenTotalSessionId]);
+  useEffect(() => {
+    if (!tokenTotalSessionId) return undefined;
+    return () => publishSessionModel(tokenTotalSessionId, null);
+  }, [tokenTotalSessionId]);
+
   // Subagent view: the transcript is read again whenever the server reports
   // that this subagent's file changed (or the socket came back, having missed
   // such frames). Reads that overlap collapse into one more read afterwards.
@@ -743,8 +764,12 @@ function ChatInterface({
       <div className="flex h-full min-h-0 flex-col">
         {readOnly && (
           <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-sm">
-            <span className="min-w-0 truncate font-medium" title={subagentLabel}>
-              {`${t('subagentView.title', { defaultValue: 'Subagent' })} · ${subagentLabel}`}
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate font-medium" title={subagentLabel}>
+                {`${t('subagentView.title', { defaultValue: 'Subagent' })} · ${subagentLabel}`}
+              </span>
+              {/* Which model the subagent runs on, always beside its name. */}
+              <ModelBadge model={subagentInfo?.model} data-subagent-model="" />
             </span>
             <button
               type="button"

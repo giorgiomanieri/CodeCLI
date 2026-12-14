@@ -99,6 +99,7 @@
           "src/shared/codeEditorSettings.ts",
           "src/shared/userSettings.ts",
           "src/shared/appearance.ts",
+          "src/shared/modelLabel.ts",
           "src/shared/chatDrafts.ts",
           "src/shared/syntaxHighlighter.ts",
           "src/shared/spokenSessionNames.ts"

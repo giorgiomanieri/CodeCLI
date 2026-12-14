@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { useTranslation } from 'react-i18next';
 
 import { SessionTokenTotal, type TokenCounts } from '@/modules/chat';
+import ModelBadge from '@/shared/components/ModelBadge';
 import type { AppTab, Project, ProjectSession } from '@/shared/types';
 import { cn } from '@/shared/utils';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
@@ -29,6 +30,8 @@ type WorkspaceHeaderProps = {
   onToggleSideQuestionsPanel?: () => void;
   /** What the open session has used so far; nothing is shown while there is none. */
   sessionTokens?: TokenCounts | null;
+  /** The model the open session last ran on; no badge while it is unknown. */
+  sessionModel?: string | null;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -47,6 +50,7 @@ export default function WorkspaceHeader({
   isSideQuestionsPanelOpen = false,
   onToggleSideQuestionsPanel,
   sessionTokens = null,
+  sessionModel = null,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -121,6 +125,7 @@ export default function WorkspaceHeader({
             onRenameSession={onRenameSession}
           />
           <WorkspaceConnectionStatus />
+          <ModelBadge model={sessionModel} data-session-model="" />
           {sessionTokens && <SessionTokenTotal counts={sessionTokens} />}
           {sideQuestionThreadCount > 0 && (
             <button

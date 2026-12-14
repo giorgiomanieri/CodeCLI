@@ -175,3 +175,24 @@ test('reloadsOnUpdate', async () => {
   await waitFor(() => assert.equal(screen.getByTestId('transcript').children.length, 2));
   assert.equal(harness.subagentMessages.mock.calls.length, 2);
 });
+
+test('showsTheSubagentModelInTheHeader', async () => {
+  stubReads([['x']]);
+  harness.sessionSubagents.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      success: true,
+      data: { subagents: [{ agentId: 'a1', description: 'Cerca i test', subagentType: 'Explore', model: 'claude-sonnet-5-5', lastActivityAt: '2026-12-14T10:00:00Z' }] },
+    }),
+  });
+  renderView();
+
+  await waitFor(() => assert.ok(screen.getByText(/Subagente · Cerca i test/)));
+  const chip = await waitFor(() => {
+    const found = document.querySelector('[data-subagent-model]');
+    assert.ok(found);
+    return found;
+  });
+  assert.equal(chip.textContent, 'Sonnet 5.5');
+  assert.equal(chip.getAttribute('title'), 'claude-sonnet-5-5');
+});

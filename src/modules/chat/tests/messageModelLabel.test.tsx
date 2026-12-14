@@ -7,18 +7,21 @@ import { describe, expect, it, test } from 'vitest';
 import '@/modules/i18n';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
-import { formatAnsweringModelLabel } from '@/modules/chat/utils/modelLabel';
+import { formatAnsweringModelLabel } from '@/shared/modelLabel';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage, NormalizedMessage } from '@/shared/types';
 
 // The model ids that actually appear on assistant rows in real Claude Code
 // transcripts, taken from a ~86k-row sample of this machine's `~/.claude`.
 describe('the label a reported model is shortened to', () => {
-  it('names the family for a dated or undated id', () => {
-    expect(formatAnsweringModelLabel('claude-opus-5')).toBe('Opus');
-    expect(formatAnsweringModelLabel('claude-sonnet-5')).toBe('Sonnet');
-    expect(formatAnsweringModelLabel('claude-haiku-4-5-20251001')).toBe('Haiku');
-    expect(formatAnsweringModelLabel('claude-fable-5-1')).toBe('Fable');
+  it('names the family and version for a dated or undated id', () => {
+    expect(formatAnsweringModelLabel('claude-opus-5-5')).toBe('Opus 5.5');
+    expect(formatAnsweringModelLabel('claude-sonnet-5-5')).toBe('Sonnet 5.5');
+    expect(formatAnsweringModelLabel('claude-haiku-5-5')).toBe('Haiku 5.5');
+    expect(formatAnsweringModelLabel('claude-fable-5-2')).toBe('Fable 5.2');
+    expect(formatAnsweringModelLabel('claude-opus-5')).toBe('Opus 5');
+    expect(formatAnsweringModelLabel('claude-haiku-4-5-20251001')).toBe('Haiku 4.5');
+    expect(formatAnsweringModelLabel('claude-3-5-sonnet-20241022')).toBe('Sonnet 3.5');
     expect(formatAnsweringModelLabel('opus')).toBe('Opus');
   });
 
@@ -26,8 +29,8 @@ describe('the label a reported model is shortened to', () => {
     // Claude Code writes the base id on assistant rows today, so this guards
     // the mapping rather than describing current transcripts: the same family
     // at a different context window and price must not read as the base.
-    expect(formatAnsweringModelLabel('claude-opus-5[1m]')).toBe('Opus 1M');
-    expect(formatAnsweringModelLabel('claude-opus-5')).toBe('Opus');
+    expect(formatAnsweringModelLabel('claude-opus-5-5[1m]')).toBe('Opus 5.5 1M');
+    expect(formatAnsweringModelLabel('claude-opus-5-5')).toBe('Opus 5.5');
   });
 
   it('shows an unrecognized id verbatim rather than dropping it', () => {
@@ -78,7 +81,7 @@ describe('the model label in the message footer', () => {
 
     const label = container.querySelector('[title="Answered by claude-opus-5"]');
     assert.ok(label, 'the footer must carry the model the provider reported');
-    assert.equal(label?.textContent, 'Opus');
+    assert.equal(label?.textContent, 'Opus 5');
   });
 
   it('shows nothing for a reply the provider reported no model for', () => {

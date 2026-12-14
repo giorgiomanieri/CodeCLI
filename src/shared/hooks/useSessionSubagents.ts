@@ -53,7 +53,10 @@ export function useSessionSubagents(sessionId: string, enabled: boolean): { suba
       if (event.kind !== 'subagents_updated' || event.sessionId !== sessionId) return;
       const { agentId, lastActivityAt } = event;
       if (typeof agentId !== 'string' || typeof lastActivityAt !== 'string') return;
-      if (subagentsRef.current.some((subagent) => subagent.agentId === agentId)) {
+      const known = subagentsRef.current.find((subagent) => subagent.agentId === agentId);
+      // The server said this subagent had not replied yet: its model is in the
+      // file now, so the list is read again instead of only moving the row.
+      if (known && known.model !== null) {
         apply(
           subagentsRef.current
             .map((subagent) => (subagent.agentId === agentId ? { ...subagent, lastActivityAt } : subagent))

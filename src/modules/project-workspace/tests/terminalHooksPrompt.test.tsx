@@ -41,6 +41,7 @@ vi.mock('@/modules/chat', () => ({
   useOnSideQuestionThreadStarted: () => undefined,
   useSideQuestionThreadCount: () => 0,
   useSessionTokenTotal: () => null,
+  useSessionModel: () => null,
 }));
 vi.mock('@/modules/standalone-shell', () => ({
   StandaloneShell: (props: ShellProps) => {

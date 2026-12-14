@@ -113,6 +113,8 @@ export type ProjectSession = {
   forkAncestors?: ProjectSession[];
   /** Canonical app id of the session that started this one with `start_session`; absent/null otherwise. */
   launchedBySessionId?: string | null;
+  /** The model a delegated sub-session last ran on, read by the server from its transcript; absent for other sessions. */
+  model?: string | null;
   provider?: LLMProvider;
   __provider?: LLMProvider;
   // Tags the session with the owning project's DB `projectId` so UI handlers
@@ -2117,6 +2119,8 @@ export type SubagentSummary = {
   agentId: string;
   description: string | null;
   subagentType: string | null;
+  /** The model the subagent's latest reply names; null until it has replied, absent from an older server. */
+  model?: string | null;
   startedAt: string | null;
   lastActivityAt: string;
   messageCount: number;

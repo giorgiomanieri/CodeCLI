@@ -17,6 +17,8 @@ export type SubagentSummary = {
   agentId: string;
   description: string | null;
   subagentType: string | null;
+  /** The model the agent's latest reply names (`claude-haiku-4-5-...`); null until it has replied. */
+  model: string | null;
   startedAt: string | null;
   lastActivityAt: string;
   messageCount: number;
@@ -54,6 +56,24 @@ async function readJsonlRows(filePath: string): Promise<AnyRecord[]> {
 const readString = (value: unknown): string | null => (
   typeof value === 'string' && value.trim() ? value : null
 );
+
+/**
+ * The model an agent ran on: what its latest assistant row names. Rows Claude
+ * Code fabricates locally are stamped `<synthetic>` and name no model.
+ */
+export function readLatestModel(rows: AnyRecord[]): string | null {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const message = rows[index].message;
+    if (!message || typeof message !== 'object' || message.role !== 'assistant') {
+      continue;
+    }
+    const model = readString(message.model)?.trim();
+    if (model && !model.startsWith('<')) {
+      return model;
+    }
+  }
+  return null;
+}
 
 /** What the parent session recorded when it launched each agent, keyed by agent id. */
 async function readLaunchInfo(
@@ -119,6 +139,7 @@ export async function listClaudeSubagents(
         agentId,
         description: meta.description ?? launch?.description ?? null,
         subagentType: meta.agentType ?? launch?.subagentType ?? null,
+        model: readLatestModel(rows),
         startedAt: timestamps[0] ?? null,
         lastActivityAt: timestamps[timestamps.length - 1] ?? stats.mtime.toISOString(),
         messageCount: rows.filter((row) => row.message && typeof row.message === 'object').length,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
 
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
+import ModelBadge from '@/shared/components/ModelBadge';
 import { useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
 import type { SessionActivityState } from '@/shared/types';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
@@ -57,6 +58,7 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
             className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-foreground/80 hover:bg-accent"
           >
             <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+            <ModelBadge model={subagent.model} data-subagent-model="" />
             {isActive && <AgentActivityIcon activity="tool" size="sm" />}
           </button>
         );

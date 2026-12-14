@@ -23,7 +23,7 @@ beforeEach(async () => {
 
 const PROJECT: Project = { projectId: 'project-1', displayName: 'Project One', fullPath: '/tmp/project-one', path: '/tmp/project-one' };
 
-const header = (sessionTokens?: { input: number; output: number; cacheRead: number; cacheWrite: number } | null) => (
+const header = (sessionTokens?: { input: number; output: number; cacheRead: number; cacheWrite: number } | null, sessionModel?: string | null) => (
   <WorkspaceHeader
     activeTab="chat"
     setActiveTab={() => undefined}
@@ -34,6 +34,7 @@ const header = (sessionTokens?: { input: number; output: number; cacheRead: numb
     onMenuClick={() => undefined}
     onRenameSession={async () => true}
     sessionTokens={sessionTokens}
+    sessionModel={sessionModel}
   />
 );
 
@@ -46,6 +47,18 @@ describe('the header', () => {
     for (const exact of ['30', '18000', '300', '20']) {
       assert.ok(title.includes(exact), `the tooltip must carry ${exact}: ${title}`);
     }
+  });
+
+  it('headerShowsSessionModel', () => {
+    render(header(null, 'claude-opus-5-5'));
+
+    const badge = screen.getByText('Opus 5.5');
+    assert.equal(badge.getAttribute('title'), 'claude-opus-5-5');
+  });
+
+  it('shows no model badge while the model is unknown', () => {
+    const { container } = render(header(null, null));
+    assert.equal(container.querySelector('[data-session-model]'), null);
   });
 
   it('shows no total for a session without counts', () => {

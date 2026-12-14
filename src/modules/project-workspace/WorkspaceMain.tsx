@@ -5,6 +5,7 @@ import {
   resolveSideQuestionsPanel,
   SideQuestionsPanel,
   useOnSideQuestionThreadStarted,
+  useSessionModel,
   useSessionTokenTotal,
   useSideQuestionThreadCount,
 } from '@/modules/chat';
@@ -134,6 +135,7 @@ function WorkspaceMain({
   // The session's token total. A subagent view shows none: its own per-response
   // counts are under its replies, and the header total is the parent session's.
   const sessionTokens = useSessionTokenTotal(routeAgentId ? null : selectedSession?.id ?? null);
+  const sessionModel = useSessionModel(routeAgentId ? null : selectedSession?.id ?? null);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
     isMobile,
     isChatVisible: activeTab === 'chat',
@@ -239,6 +241,7 @@ function WorkspaceMain({
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
         sessionTokens={sessionTokens}
+        sessionModel={sessionModel}
       />
 
       {isClaude && <TerminalHooksPrompt />}

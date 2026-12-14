@@ -7,6 +7,7 @@ import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, bu
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
+import ModelBadge from '@/shared/components/ModelBadge';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
@@ -248,6 +249,7 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+                <ModelBadge model={session.model} data-session-model="" />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />
@@ -525,6 +527,7 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+                <ModelBadge model={session.model} data-session-model="" />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
                     <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="sm" />

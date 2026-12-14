@@ -203,3 +203,21 @@ test('transcriptIsNormalized', async () => {
     });
   });
 });
+
+test('reportsTheModelOfEachSubagent: the latest real reply names it, a synthetic row does not', async () => {
+  await withFixture(async ({ projectDir, subagentsDir }) => {
+    await writeAgent(subagentsDir, 'haiku1', [
+      row('haiku1', '2026-12-14T10:00:00.000Z', { role: 'user', content: 'go' }),
+      row('haiku1', '2026-12-14T10:01:00.000Z', { role: 'assistant', model: 'claude-sonnet-5', content: [{ type: 'text', text: 'first' }] }),
+      row('haiku1', '2026-12-14T10:02:00.000Z', { role: 'assistant', model: 'claude-haiku-4-5-20251001', content: [{ type: 'text', text: 'last' }] }),
+      row('haiku1', '2026-12-14T10:03:00.000Z', { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'limit notice' }] }),
+    ]);
+    await writeAgent(subagentsDir, 'silent2', [
+      row('silent2', '2026-12-14T09:00:00.000Z', { role: 'user', content: 'go' }),
+    ]);
+
+    const subagents = await listClaudeSubagents(projectDir, PROVIDER_SESSION_ID);
+    const models = Object.fromEntries(subagents.map((subagent) => [subagent.agentId, subagent.model]));
+    assert.deepEqual(models, { haiku1: 'claude-haiku-4-5-20251001', silent2: null });
+  });
+});
