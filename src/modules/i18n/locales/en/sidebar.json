@@ -46,7 +46,10 @@
     "deleteSelected_one": "Delete {{count}} session",
     "deleteSelected_other": "Delete {{count}} sessions",
     "expandForks": "Expand forks of {{session}}",
-    "collapseForks": "Collapse forks of {{session}}"
+    "collapseForks": "Collapse forks of {{session}}",
+    "launchedSessions_one": "{{count}} launched session",
+    "launchedSessions_other": "{{count}} launched sessions",
+    "launchedLabel": "launched"
   },
   "tooltips": {
     "viewEnvironments": "View Environments",

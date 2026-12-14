@@ -40,6 +40,8 @@ type SidebarSessionItemProps = {
   isSelecting: boolean;
   /** Ticked for the pending bulk delete. Resolved by the list, which never ticks a running row. */
   isChecked: boolean;
+  /** Started by another session with `start_session`; shows a small "launched" label. */
+  isLaunched?: boolean;
   /** Takes the owning projectId so this memoized row binds itself without the list making a closure per row. */
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
   t: TFunction;
@@ -67,6 +69,7 @@ function SidebarSessionItem({
   onForkSession,
   isSelecting,
   isChecked,
+  isLaunched = false,
   onToggleSessionSelected,
   t,
 }: SidebarSessionItemProps) {
@@ -230,11 +233,16 @@ function SidebarSessionItem({
                   <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center">
+              <div className="mt-0.5 flex items-center gap-1">
                 {sessionView.messageCount > 0 && (
                   <Badge variant="secondary" className="px-1 py-0 text-xs">
                     {sessionView.messageCount}
                   </Badge>
+                )}
+                {isLaunched && (
+                  <span data-launched-label="" className="text-[11px] text-muted-foreground">
+                    {t('sessions.launchedLabel', { defaultValue: 'launched' })}
+                  </span>
                 )}
               </div>
             </div>
@@ -509,8 +517,13 @@ function SidebarSessionItem({
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center">
+              <div className="mt-0.5 flex items-center gap-1">
                 {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
+                {isLaunched && (
+                  <span data-launched-label="" className="text-[11px] text-muted-foreground">
+                    {t('sessions.launchedLabel', { defaultValue: 'launched' })}
+                  </span>
+                )}
               </div>
             </div>
           </div>

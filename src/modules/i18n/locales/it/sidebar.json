@@ -40,7 +40,10 @@
     "deleteSelected_one": "Elimina {{count}} sessione",
     "deleteSelected_other": "Elimina {{count}} sessioni",
     "expandForks": "Espandi le diramazioni di {{session}}",
-    "collapseForks": "Comprimi le diramazioni di {{session}}"
+    "collapseForks": "Comprimi le diramazioni di {{session}}",
+    "launchedSessions_one": "{{count}} sessione avviata",
+    "launchedSessions_other": "{{count}} sessioni avviate",
+    "launchedLabel": "avviata"
   },
   "tooltips": {
     "viewEnvironments": "Visualizza ambienti",
