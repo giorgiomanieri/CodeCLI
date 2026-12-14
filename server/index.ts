@@ -267,6 +267,9 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
     registry: claudeHooksRegistry,
     resolveAppSessionId: appSessionResolver,
     noteSessionEnd: (claudeSessionId, reason) => appSessionResolver.noteSessionEnd(claudeSessionId, reason),
+    noteSessionStart: (claudeSessionId, source, appSessionId) => {
+      appSessionResolver.noteSessionStart(claudeSessionId, source, appSessionId);
+    },
     // A question or a permission for a session no chat shows: the person learns
     // of it from the usual notification (desktop app, push), then opens the chat.
     notifyUnwatched: (sessionId, toolName) => {

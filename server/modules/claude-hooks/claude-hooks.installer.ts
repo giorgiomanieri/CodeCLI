@@ -22,6 +22,8 @@ const HOOK_EVENTS: ReadonlyArray<{ event: string; timeout: number; async?: true 
   { event: 'Stop', timeout: 5, async: true },
   { event: 'StopFailure', timeout: 5, async: true },
   { event: 'SessionEnd', timeout: 5, async: true },
+  // Right after /clear, with the new id: the chat follows the cleared conversation at once.
+  { event: 'SessionStart', timeout: 5, async: true },
 ];
 
 type JsonObject = Record<string, unknown>;

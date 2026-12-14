@@ -28,6 +28,8 @@ export type ClaudeHooksRouterDependencies = {
   resolveAppSessionId: (claudeSessionId: string, appSessionId?: string) => string | null;
   /** A SessionEnd hook with its reason (`clear` after /clear): the resolver then expects the session's next new id. */
   noteSessionEnd?: (claudeSessionId: string, reason: string) => void;
+  /** A SessionStart hook with its source (`clear` after /clear) and the terminal's app session id. */
+  noteSessionStart?: (claudeSessionId: string, source: string, appSessionId?: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
   /** Tests shorten it. */
@@ -96,7 +98,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   });
 
   // PreToolUse / PostToolUse / PostToolUseFailure / Stop / StopFailure /
-  // SessionEnd: answered at once and never with a decision, so the tool is
+  // SessionEnd / SessionStart: answered at once and never with a decision, so the tool is
   // never held. The registry keeps the watched session's status line.
   router.post('/tool-activity', (req, res) => {
     res.status(204).end();
@@ -107,6 +109,13 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
         deps.noteSessionEnd?.(str(body.session_id), str(body.reason));
       } catch (error) {
         console.error('[claude-hooks] SessionEnd bookkeeping failed:', error instanceof Error ? error.message : error);
+      }
+    }
+    if (event === 'SessionStart') {
+      try {
+        deps.noteSessionStart?.(str(body.session_id), str(body.source), str(body.app_session_id) || undefined);
+      } catch (error) {
+        console.error('[claude-hooks] SessionStart bookkeeping failed:', error instanceof Error ? error.message : error);
       }
     }
     const sessionId = resolveSession(body);

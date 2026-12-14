@@ -9,18 +9,28 @@ export type AppSessionLookup = {
   replaceProviderSession(sessionId: string, providerSessionId: string): void;
 };
 
-/** How long after `/clear` the session's next new Claude id is taken as the cleared conversation's. */
-export const CLEAR_REMAP_WINDOW_MS = 30_000;
+/**
+ * Both /clear hooks run in the background, so SessionStart(clear) can reach the server just
+ * before the SessionEnd(clear) it follows: it waits this long for it. Only the order of two
+ * hooks fired together, never the time until the next message.
+ */
+export const CLEAR_HOOK_ORDER_SLACK_MS = 5_000;
 
-/** Why the app expects the terminal's Claude to change id: a resume that may fall back to this id, or a `/clear` until this time. */
-type Expectation = { kind: 'fallback'; claudeSessionId: string } | { kind: 'clear'; until: number };
+/** Why the app expects the terminal's Claude to change id: a resume that may fall back to this id, or a `/clear` (until its SessionStart). */
+type Expectation = { kind: 'fallback'; claudeSessionId: string } | { kind: 'clear' };
 
 export type AppSessionResolver = {
   (claudeSessionId: string, appSessionId?: string): string | null;
   /** The terminal of `appSessionId` runs `claude --resume`, falling back to a new session under `fallbackClaudeSessionId`. */
   expectFallback(appSessionId: string, fallbackClaudeSessionId: string): void;
-  /** A SessionEnd hook: with reason `clear` from a known id, that session's next new id is expected for a short while. */
+  /** A SessionEnd hook: with reason `clear` from a known id, that session's SessionStart(clear) is expected. */
   noteSessionEnd(claudeSessionId: string, reason: string): void;
+  /**
+   * A SessionStart hook. With source `clear`, from the terminal of `appSessionId` after the
+   * SessionEnd(clear) of that session's known id, its new id becomes the session's. Returns the
+   * app session it now maps to, or null.
+   */
+  noteSessionStart(claudeSessionId: string, source: string, appSessionId?: string): string | null;
 };
 
 /**
@@ -30,7 +40,9 @@ export type AppSessionResolver = {
  * the terminal, CLOUDCLI_APP_SESSION_ID) is mapped only when the app expects
  * that session's Claude to change id: the fallback of a failed `--resume`
  * (exactly the id it was launched with, until a hook from the known id shows
- * the resume worked), or the first new id within 30 s of a `/clear`. That id
+ * the resume worked), or, after a `/clear` (SessionEnd reason clear from the
+ * known id), the id of the SessionStart with source clear that the same
+ * terminal sends, however long until the next message. That id
  * is then recorded as the session's provider session, so the chat follows the
  * conversation the terminal now has. Any other unknown id is a claude started
  * from inside the session (its Bash tool inherits the environment): it is not
@@ -38,19 +50,35 @@ export type AppSessionResolver = {
  */
 export function createAppSessionResolver(
   db: AppSessionLookup,
-  options: { now?: () => number; clearWindowMs?: number } = {},
+  options: { now?: () => number } = {},
 ): AppSessionResolver {
   const now = options.now ?? Date.now;
-  const clearWindowMs = options.clearWindowMs ?? CLEAR_REMAP_WINDOW_MS;
   const expected = new Map<string, Expectation>();
+  // A SessionStart(clear) that arrived before the SessionEnd(clear) of its session.
+  const earlyStarts = new Map<string, { claudeSessionId: string; at: number }>();
 
+  // Only a fallback is taken from an ordinary hook; a /clear waits for its SessionStart.
   const accepts = (appSessionId: string, claudeSessionId: string): boolean => {
     const expectation = expected.get(appSessionId);
-    if (!expectation) return false;
-    if (expectation.kind === 'fallback') return expectation.claudeSessionId === claudeSessionId;
-    if (expectation.until >= now()) return true;
+    return expectation?.kind === 'fallback' && expectation.claudeSessionId === claudeSessionId;
+  };
+
+  const record = (appSessionId: string, claudeSessionId: string) => {
     expected.delete(appSessionId);
-    return false;
+    earlyStarts.delete(appSessionId);
+    try {
+      db.replaceProviderSession(appSessionId, claudeSessionId);
+    } catch (error) {
+      console.error('[claude-hooks] could not record the new Claude session id:', error instanceof Error ? error.message : error);
+    }
+  };
+
+  /** The app session `appSessionId` names, when it is a Claude session. */
+  const claudeAppSession = (appSessionId: string | undefined) => {
+    if (!appSessionId) return null;
+    const appSession = db.getSessionById(appSessionId);
+    if (!appSession || (appSession.provider && appSession.provider !== 'claude')) return null;
+    return appSession;
   };
 
   const resolve = ((claudeSessionId: string, appSessionId?: string): string | null => {
@@ -62,17 +90,12 @@ export function createAppSessionResolver(
         return known.session_id;
       }
     }
-    if (!appSessionId || !UUID_PATTERN.test(claudeSessionId)) return null;
-    const appSession = db.getSessionById(appSessionId);
-    if (!appSession || (appSession.provider && appSession.provider !== 'claude')) return null;
+    if (!UUID_PATTERN.test(claudeSessionId)) return null;
+    const appSession = claudeAppSession(appSessionId);
+    if (!appSession) return null;
     // A session with no Claude id yet has nothing to take over: its first id is its own.
     if (appSession.provider_session_id && !accepts(appSession.session_id, claudeSessionId)) return null;
-    expected.delete(appSession.session_id);
-    try {
-      db.replaceProviderSession(appSession.session_id, claudeSessionId);
-    } catch (error) {
-      console.error('[claude-hooks] could not record the new Claude session id:', error instanceof Error ? error.message : error);
-    }
+    record(appSession.session_id, claudeSessionId);
     return appSession.session_id;
   }) as AppSessionResolver;
 
@@ -86,7 +109,28 @@ export function createAppSessionResolver(
     if (reason !== 'clear' || !claudeSessionId) return;
     const known = db.getSessionByProviderSessionId(claudeSessionId) ?? db.getSessionById(claudeSessionId);
     if (!known) return;
-    expected.set(known.session_id, { kind: 'clear', until: now() + clearWindowMs });
+    const early = earlyStarts.get(known.session_id);
+    earlyStarts.delete(known.session_id);
+    if (early && now() - early.at <= CLEAR_HOOK_ORDER_SLACK_MS && early.claudeSessionId !== claudeSessionId) {
+      record(known.session_id, early.claudeSessionId);
+      return;
+    }
+    expected.set(known.session_id, { kind: 'clear' });
+  };
+
+  resolve.noteSessionStart = (claudeSessionId, source, appSessionId) => {
+    if (source !== 'clear' || !claudeSessionId || !UUID_PATTERN.test(claudeSessionId)) return null;
+    const known = db.getSessionByProviderSessionId(claudeSessionId) ?? db.getSessionById(claudeSessionId);
+    if (known) return known.session_id;
+    const appSession = claudeAppSession(appSessionId);
+    if (!appSession) return null;
+    if (expected.get(appSession.session_id)?.kind === 'clear') {
+      record(appSession.session_id, claudeSessionId);
+      return appSession.session_id;
+    }
+    // Maybe ahead of its SessionEnd(clear); a nested claude's own /clear never gets one.
+    earlyStarts.set(appSession.session_id, { claudeSessionId, at: now() });
+    return null;
   };
 
   return resolve;

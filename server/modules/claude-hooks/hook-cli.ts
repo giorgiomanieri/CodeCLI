@@ -51,6 +51,7 @@ export const TOOL_ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
   'Stop',
   'StopFailure',
   'SessionEnd',
+  'SessionStart',
 ]);
 
 function decisionOutput(answer: unknown): string {
@@ -110,6 +111,8 @@ export async function runHook(
         tool_use_id: input.tool_use_id,
         // SessionEnd's reason: after `clear` the server expects the session's next new id.
         ...(event === 'SessionEnd' && typeof input.reason === 'string' ? { reason: input.reason } : {}),
+        // SessionStart's source: `clear` names the id the session has after /clear.
+        ...(event === 'SessionStart' && typeof input.source === 'string' ? { source: input.source } : {}),
       };
       await deps.post(`${base}/tool-activity`, withAppSession(body), descriptor.token, TOOL_ACTIVITY_TIMEOUT_MS);
       return '';

@@ -110,11 +110,18 @@ test('hook-cli: tool-activity hooks post a trimmed body with a 1 s timeout and p
     assert.equal(calls[0].timeoutMs, 1000);
     assert.deepEqual(calls[0].body, { hook_event_name: event, session_id: 's', tool_name: 'Bash', tool_use_id: 'toolu_1' });
   }
-  for (const event of ['PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd']) {
+  for (const event of ['PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd', 'SessionStart']) {
     const calls: any[] = [];
     assert.equal(await runHook(JSON.stringify({ hook_event_name: event, session_id: 's' }), deps(null, calls)), '');
     assert.equal(calls[0].url, 'http://127.0.0.1:3001/api/claude-hooks/tool-activity');
   }
+});
+
+test('hook-cli: a SessionStart carries its source, so the server sees the id after a /clear', async () => {
+  const calls: any[] = [];
+  await runHook(JSON.stringify({ hook_event_name: 'SessionStart', session_id: 's', source: 'clear' }), deps(null, calls));
+  assert.equal(calls[0].body.source, 'clear');
+  assert.equal(calls[0].body.reason, undefined);
 });
 
 test('hook-cli: a SessionEnd carries its reason, so the server knows a /clear', async () => {

@@ -223,15 +223,18 @@ test('claude-hooks routes: a nested claude carrying the session\'s app id shows 
   }, { resolveAppSessionId: createAppSessionResolver(sessionsFake()), notifyUnwatched: (sessionId) => notified.push(sessionId) });
 });
 
-test('claude-hooks routes: a SessionEnd with reason clear lets the next new id speak for the session', async () => {
+test('claude-hooks routes: after SessionEnd(clear), the SessionStart(clear) lets the new id speak for the session', async () => {
   const registry = createClaudeHooksRegistry();
   const client = fakeClient();
   registry.watchSession(client, 'app-1');
   const resolver = createAppSessionResolver(sessionsFake());
   const ends: Array<[string, string]> = [];
+  const starts: Array<[string, string, string | undefined]> = [];
   await withServer(registry, async (url) => {
     await post(`${url}/tool-activity`, { hook_event_name: 'SessionEnd', session_id: KNOWN, app_session_id: 'app-1', reason: 'clear' });
     await waitFor(() => ends.length > 0);
+    await post(`${url}/tool-activity`, { hook_event_name: 'SessionStart', session_id: AFTER_CLEAR, app_session_id: 'app-1', source: 'clear' });
+    await waitFor(() => starts.length > 0);
     const pending = post(`${url}/permission-request`, { ...permissionBody, session_id: AFTER_CLEAR, app_session_id: 'app-1' });
     await waitFor(() => client.sent.some((message) => message.kind === 'permission_request'));
     const request = client.sent.find((message) => message.kind === 'permission_request');
@@ -244,8 +247,13 @@ test('claude-hooks routes: a SessionEnd with reason clear lets the next new id s
       ends.push([claudeSessionId, reason]);
       resolver.noteSessionEnd(claudeSessionId, reason);
     },
+    noteSessionStart: (claudeSessionId, source, appSessionId) => {
+      starts.push([claudeSessionId, source, appSessionId]);
+      resolver.noteSessionStart(claudeSessionId, source, appSessionId);
+    },
   });
   assert.deepEqual(ends, [[KNOWN, 'clear']]);
+  assert.deepEqual(starts, [[AFTER_CLEAR, 'clear', 'app-1']]);
 });
 
 test('claude-hooks routes: a question for a session watched only from a subagent view still notifies', async () => {

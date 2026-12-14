@@ -128,7 +128,7 @@ test('claude-hooks installer: status needs both events', async () => {
   });
 });
 
-const TOOL_ACTIVITY_EVENTS = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd'];
+const TOOL_ACTIVITY_EVENTS = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'StopFailure', 'SessionEnd', 'SessionStart'];
 
 test('claude-hooks installer: tool-activity hooks are async with a short timeout', async () => {
   await withTemp(async (settingsPath) => {
@@ -206,5 +206,19 @@ test('claude-hooks installer: upgrade rewrites an installation whose PermissionR
     assert.equal(await upgradeInstalledHooks(settingsPath), true);
     assert.equal((await readJson(settingsPath)).hooks.PermissionRequest[0].hooks[0].timeout, 3600);
     assert.equal(await upgradeInstalledHooks(settingsPath), false);
+  });
+});
+
+test('claude-hooks installer: upgrade adds SessionStart to an installation made before it', async () => {
+  await withTemp(async (settingsPath) => {
+    await installHooks(settingsPath);
+    const json = await readJson(settingsPath);
+    delete json.hooks.SessionStart;
+    await writeFile(settingsPath, JSON.stringify(json));
+
+    assert.equal(await upgradeInstalledHooks(settingsPath), true);
+    const upgraded = await readJson(settingsPath);
+    assert.equal(upgraded.hooks.SessionStart.length, 1);
+    assert.ok(upgraded.hooks.SessionStart[0].hooks[0].command.includes(MARKER));
   });
 });

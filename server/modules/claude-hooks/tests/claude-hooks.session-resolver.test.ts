@@ -61,30 +61,55 @@ test('a hook from the known id means the resume worked: the fallback is no longe
   assert.deepEqual(db.replaced, []);
 });
 
-test('after /clear in the session, its next new id is mapped within the window, once', () => {
+test('after /clear, the SessionStart(clear) of the session\'s terminal maps the new id, however late the next message', () => {
   let now = 1_000;
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
-  const resolve = createAppSessionResolver(db, { now: () => now, clearWindowMs: 30_000 });
+  const resolve = createAppSessionResolver(db, { now: () => now });
   resolve.noteSessionEnd(OLD, 'clear');
-  now += 5_000;
-
-  assert.equal(resolve(NEW, 'app-1'), 'app-1');
+  assert.equal(resolve.noteSessionStart(NEW, 'clear', 'app-1'), 'app-1');
   assert.deepEqual(db.replaced, [['app-1', NEW]]);
-  assert.equal(resolve(NESTED, 'app-1'), null, 'the expectation is used up by the first new id');
+
+  // The next message comes ten minutes later: the new id is known by itself.
+  now += 10 * 60 * 1000;
+  assert.equal(resolve(NEW), 'app-1');
+  assert.equal(resolve(NESTED, 'app-1'), null, 'a nested claude is still not the session');
 });
 
-test('a /clear expectation expires, and other end reasons or unknown ids set none', () => {
+test('after /clear, an unknown id with no SessionStart(clear) is not taken for the session', () => {
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db);
+  resolve.noteSessionEnd(OLD, 'clear');
+  // A nested claude started meanwhile: SessionStart with source startup, then its own hooks.
+  assert.equal(resolve.noteSessionStart(NESTED, 'startup', 'app-1'), null);
+  assert.equal(resolve(NESTED, 'app-1'), null);
+  assert.deepEqual(db.replaced, []);
+  // The real SessionStart(clear) still maps afterwards.
+  assert.equal(resolve.noteSessionStart(NEW, 'clear', 'app-1'), 'app-1');
+});
+
+test('a SessionStart(clear) that reaches the server just before its SessionEnd(clear) still maps', () => {
+  const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
+  const resolve = createAppSessionResolver(db);
+  assert.equal(resolve.noteSessionStart(NEW, 'clear', 'app-1'), null, 'no clear of the known id yet');
+  resolve.noteSessionEnd(OLD, 'clear');
+  assert.deepEqual(db.replaced, [['app-1', NEW]]);
+  assert.equal(resolve(NEW), 'app-1');
+});
+
+test('a SessionStart(clear) with no clear of the known id, other end reasons or unknown ids map nothing', () => {
   let now = 1_000;
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
-  const resolve = createAppSessionResolver(db, { now: () => now, clearWindowMs: 30_000 });
-  resolve.noteSessionEnd(OLD, 'clear');
-  now += 31_000;
-  assert.equal(resolve(NEW, 'app-1'), null);
-
-  resolve.noteSessionEnd(OLD, 'logout');
+  const resolve = createAppSessionResolver(db, { now: () => now });
+  // A nested claude that ran /clear itself: its SessionEnd comes from an id the app does not know.
   resolve.noteSessionEnd(NESTED, 'clear');
-  assert.equal(resolve(NEW, 'app-1'), null);
+  assert.equal(resolve.noteSessionStart(NEW, 'clear', 'app-1'), null);
+  resolve.noteSessionEnd(OLD, 'logout');
+  assert.equal(resolve.noteSessionStart(NEW, 'clear', 'app-1'), null);
+  // An old unmatched SessionStart(clear) is not picked up by a much later /clear.
+  now += 60_000;
+  resolve.noteSessionEnd(OLD, 'clear');
   assert.deepEqual(db.replaced, []);
+  assert.equal(resolve(NEW, 'app-1'), null);
 });
 
 test('without a hint, or with a hint the app does not know, an unknown id stays unknown', () => {
@@ -107,6 +132,7 @@ test('an id that is not a uuid is never mapped or recorded', () => {
   const resolve = createAppSessionResolver(db);
   resolve.expectFallback('app-1', 'not-a-uuid');
   resolve.noteSessionEnd(OLD, 'clear');
+  assert.equal(resolve.noteSessionStart('not-a-uuid', 'clear', 'app-1'), null);
   assert.equal(resolve('not-a-uuid', 'app-1'), null);
   assert.deepEqual(db.replaced, []);
 });
