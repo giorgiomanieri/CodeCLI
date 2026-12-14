@@ -47,7 +47,8 @@
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
     "prebuild:server": "node -e \"require('node:fs').rmSync('dist-server.next', { recursive: true, force: true })\"",
-    "build:server": "tsc -p server/tsconfig.json && tsc-alias -p server/tsconfig.json",    "postbuild:server": "node scripts/promote-dist-server.mjs",
+    "build:server": "tsc -p server/tsconfig.json && tsc-alias -p server/tsconfig.json",
+    "postbuild:server": "node scripts/promote-dist-server.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json",
     "test": "tsx --tsconfig server/tsconfig.json --test \"server/**/*.test.ts\" \"server/**/*.test.js\"",
@@ -89,7 +90,8 @@
       "category": "public.app-category.developer-tools",
       "icon": "electron/assets/logo-macos.icns",
       "notarize": true,
-      "target": [        "dmg"
+      "target": [
+        "dmg"
       ],
       "extendInfo": {
         "CFBundleName": "CloudCLI",
@@ -130,7 +132,8 @@
         "libatspi2.0-0",
         "libuuid1",
         "libsecret-1-0"
-      ]    }
+      ]
+    }
   },
   "keywords": [
     "claude code",
@@ -179,7 +182,8 @@
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^12.6.2",
     "chokidar": "^4.0.3",
-    "class-variance-authority": "^0.7.1",    "clsx": "^2.1.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "cors": "^2.8.5",
     "cross-spawn": "^7.0.3",
@@ -228,7 +232,8 @@
     "@types/express": "^5.0.6",
     "@types/mime-types": "^3.0.1",
     "@types/multer": "^2.2.0",
-    "@types/node": "^22.19.7",    "@types/react": "^18.2.43",
+    "@types/node": "^22.19.7",
+    "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@types/ws": "^8.18.1",

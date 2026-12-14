@@ -48,7 +48,8 @@ async function requestJson(url, { method = 'POST', body = null, headers = {} } =
     }
     return payload;
   } finally {
-    clearTimeout(timeout);  }
+    clearTimeout(timeout);
+  }
 }
 
 export class DesktopNotificationsController {
@@ -91,7 +92,8 @@ export class DesktopNotificationsController {
       connectedCount: connectedTargets.length,
       connectedTargets,
       lastEvent: this.lastEvent,
-      lastError: this.lastError,    };
+      lastError: this.lastError,
+    };
   }
 
   async loadSettings() {
@@ -184,7 +186,9 @@ export class DesktopNotificationsController {
     const headers = await this.getTargetAuthHeaders(target.httpUrl);
     if (connection.closed || this.connections.get(target.wsUrl) !== connection) {
       return;
-    }    const ws = new WebSocket(target.wsUrl, { headers: Object.keys(headers).length ? headers : undefined });
+    }
+
+    const ws = new WebSocket(target.wsUrl, { headers: Object.keys(headers).length ? headers : undefined });
     connection.ws = ws;
 
     ws.on('open', async () => {
@@ -232,7 +236,8 @@ export class DesktopNotificationsController {
           appVersion: this.appVersion,
         },
         enabled: true,
-      },    });
+      },
+    });
   }
 
   async disableCurrentTargets() {
@@ -274,7 +279,8 @@ export class DesktopNotificationsController {
     }
 
     const shown = this.showNativeNotification(target, message.payload);
-    if (shown && ws.readyState === WebSocket.OPEN) {      ws.send(JSON.stringify({
+    if (shown && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
         type: 'notification_ack',
         id: message.id || message.payload?.data?.tag || null,
         action: 'shown',
@@ -323,7 +329,8 @@ export class DesktopNotificationsController {
     connection.reconnectTimer = setTimeout(() => {
       if (!this.connections.has(wsUrl) || !this.settings.enabled) return;
       void this.connect({
-        httpUrl: connection.httpUrl,        wsUrl: connection.wsUrl,
+        httpUrl: connection.httpUrl,
+        wsUrl: connection.wsUrl,
       }, attempt).catch((error) => {
         this.lastEvent = 'connect-error';
         this.lastError = error instanceof Error ? error.message : String(error);
