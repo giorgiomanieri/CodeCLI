@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { confirmIfAgentsBusy, fetchBusyAgentCount } from './agentsBusy.js';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { LocalServerController } from './localServer.js';
@@ -173,8 +174,38 @@ async function retryStartup() {
   await startServer();
 }
 
+/**
+ * Chiudere il proprio server chiude anche i terminali: con agenti al lavoro
+ * si chiede prima. `endsServer` falso (nessun server proprio, o il server
+ * resta acceso) non chiede nulla.
+ */
+function confirmEndOfServer(endsServer) {
+  return confirmIfAgentsBusy({
+    endsServer,
+    countBusy: () => fetchBusyAgentCount(localServer.getLocalServerUrl()),
+    ask: async (message) => {
+      const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
+        type: 'warning',
+        buttons: ['Chiudi comunque', 'Annulla'],
+        defaultId: 1,
+        cancelId: 1,
+        title: APP_NAME,
+        message,
+      });
+      return response === 0;
+    },
+  });
+}
+
+async function quitApp() {
+  const endsServer = Boolean(localServer?.hasOwnedServer()) && !localServer.getSettings().keepLocalServerRunning;
+  if (await confirmEndOfServer(endsServer)) app.quit();
+}
+
 async function restartServer() {
   // Durante l'avvio (o un altro riavvio) non si fa nulla: si avrebbero due server.
+  if (supervisor?.busy || localServer.isStarting() || startupInProgress) return;
+  if (!(await confirmEndOfServer(Boolean(localServer.hasOwnedServer())))) return;
   if (supervisor?.busy || localServer.isStarting() || startupInProgress) return;
   supervisor?.stop();
   setServerStatus('restarting');
@@ -440,7 +471,7 @@ async function createDesktopWindow({ showWindow = true } = {}) {
           'keepLocalServerRunning',
           !localServer.getSettings().keepLocalServerRunning,
         )),
-        quit: () => app.quit(),
+        quit: guarded('Impossibile uscire', quitApp),
       },
       shouldHideOnClose: () => decideWindowClose({ quitRequested }) === 'hide',
       copyDiagnostics,
