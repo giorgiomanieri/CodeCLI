@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, FileWarning } from 'lucide-react';
+import { Download, FileWarning, Play } from 'lucide-react';
 
 import { api } from '@/shared/api';
 import { useOptionalUiPreferences } from '@/shared/context/UiPreferencesContext';
@@ -65,6 +65,29 @@ export default function ChatMediaPlayer({ kind, src, name, path }: ChatMediaPlay
 }
 
 /**
+ * A web link in a reply is not contacted until the user asks: the browser
+ * would otherwise reach whatever host the transcript names (preload included).
+ */
+function RemoteMediaGate({ kind, url, name, host }: { kind: 'audio' | 'video'; url: string; name: string; host: string }) {
+  const { t } = useTranslation('chat');
+  const [loaded, setLoaded] = useState(false);
+  if (loaded) {
+    return <ChatMediaPlayer kind={kind} src={url} name={name} path={url} />;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setLoaded(true)}
+      title={url}
+      className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md border border-border/60 bg-muted px-2 py-1 text-xs text-foreground hover:bg-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/60"
+    >
+      <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="truncate">{t('mediaPlayer.loadRemote', { name, host })}</span>
+    </button>
+  );
+}
+
+/**
  * The players for the audio and video a reply or tool call names, under its
  * row. Local files load through the session media route (which only serves
  * files the transcript names); direct web links load as they are. Draws
@@ -81,13 +104,22 @@ export function SessionMediaPlayers({ media }: { media: MessageMedia[] }) {
   if (playable.length === 0) {
     return null;
   }
+  const hostOf = (url: string) => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return url;
+    }
+  };
   return (
     <div role="group" aria-label={t('mediaPlayer.label')} className="mt-3 flex flex-col gap-3">
-      {playable.map((item) => (
+      {playable.map((item) => item.remote ? (
+        <RemoteMediaGate key={item.path} kind={item.kind} url={item.path} name={mediaFileName(item.path)} host={hostOf(item.path)} />
+      ) : (
         <ChatMediaPlayer
           key={item.path}
           kind={item.kind}
-          src={item.remote || !sessionId ? item.path : api.sessionMediaUrl(sessionId, item.path)}
+          src={api.sessionMediaUrl(sessionId as string, item.path)}
           name={mediaFileName(item.path)}
           path={item.path}
         />

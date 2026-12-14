@@ -7,7 +7,8 @@
   "mediaPlayer": {
     "label": "Audio and video players",
     "unplayable": "Cannot play {{name}}",
-    "download": "Download"
+    "download": "Download",
+    "loadRemote": "Load {{name}} from {{host}}"
   },
   "imagePreviews": {
     "label": "Image previews",

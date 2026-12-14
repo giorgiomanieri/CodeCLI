@@ -85,8 +85,17 @@ describe('the player', () => {
     assert.equal(container.querySelector('video'), null);
   });
 
-  test('rendersVideoPlayerForMp4Link: a direct link to an mp4 plays from its own URL', () => {
-    const { container, getByText } = renderReply(reply('Guarda [la demo](https://example.com/media/demo.mp4)'));
+  test('remoteMediaWaitsForClick: a web link makes no media element, and so no request, until clicked', () => {
+    const { container, getByRole } = renderReply(reply('Guarda [la demo](https://example.com/media/demo.mp4)'));
+
+    assert.equal(container.querySelector('audio, video'), null);
+    fireEvent.click(getByRole('button', { name: 'Load demo.mp4 from example.com' }));
+    assert.ok(container.querySelector('video'));
+  });
+
+  test('rendersVideoPlayerForMp4Link: a direct link to an mp4 plays from its own URL once loaded', () => {
+    const { container, getByText, getByRole } = renderReply(reply('Guarda [la demo](https://example.com/media/demo.mp4)'));
+    fireEvent.click(getByRole('button', { name: /Load demo\.mp4/ }));
 
     const video = container.querySelector('video');
     assert.ok(video);
@@ -133,7 +142,7 @@ describe('the player', () => {
     assert.equal(container.querySelector('audio'), null);
   });
 
-  test('the component alone: name, download link and a notice with the path', () => {
+  test('the component alone: name and download link', () => {
     const { getByRole, getByText } = render(
       <ChatMediaPlayer kind="video" src="/v.mp4" name="v.mp4" path="out/v.mp4" />,
     );

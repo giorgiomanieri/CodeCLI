@@ -5,7 +5,7 @@ import type { ChatMessage } from '@/shared/types';
  * it. Claude refers to the screenshots, renders and before/after comparisons
  * it makes by path, in prose, in backticks, in markdown links, or as a tool's
  * file argument; those paths may be absolute (Windows or POSIX) or relative to
- * the project. Module-private: only MessageComponent and its tests use it.
+ * the project. Also the base of the media paths (messageMediaPaths.ts).
  */
 
 const MAX_PREVIEWS = 6;

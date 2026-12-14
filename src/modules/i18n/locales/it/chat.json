@@ -7,7 +7,8 @@
   "mediaPlayer": {
     "label": "Lettori audio e video",
     "unplayable": "Impossibile riprodurre {{name}}",
-    "download": "Scarica"
+    "download": "Scarica",
+    "loadRemote": "Carica {{name}} da {{host}}"
   },
   "imagePreviews": {
     "label": "Anteprime immagini",
