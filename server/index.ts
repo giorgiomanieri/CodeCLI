@@ -35,6 +35,7 @@ import { createAgentModule } from './modules/agent/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { userRoutes } from './modules/user/index.js';
+import { createSessionImagesRouter } from './modules/session-images/index.js';
 import {
     getPluginPort,
     pluginsRoutes,
@@ -224,6 +225,9 @@ app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUs
 // Unified provider MCP routes (protected)
 app.use('/api/providers', authenticateToken, parseAuthenticatedBody, providerRoutes);
 app.use('/api/scheduled-messages', authenticateToken, parseAuthenticatedBody, scheduledMessagesRoutes);
+
+// Images a session's transcript names, for the chat's inline previews (protected)
+app.use('/api/session-images', authenticateToken, createSessionImagesRouter());
 
 // Agent API Routes (uses API key authentication)
 app.use('/api/agent', parsePublicBody, agentRoutes);
