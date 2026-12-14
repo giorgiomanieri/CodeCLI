@@ -27,6 +27,8 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
     spawns: [],
     killed: [],
     nextPid: 9000,
+    // pid -> what the OS says about the process (start time, command line)
+    identities: {},
   };
 
   const deps = {
@@ -35,6 +37,7 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
       return state.healthy[port] ?? DOWN;
     },
     isPidAlive: (pid) => state.alive.has(pid),
+    getProcessIdentity: async (pid) => state.identities[pid] ?? null,
     killPid: (pid) => {
       state.killed.push(pid);
       state.alive.delete(pid);
@@ -53,6 +56,7 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
         child.emit('exit', 0, null);
       };
       state.alive.add(child.pid);
+      state.identities[child.pid] = { startTime: 1_700_000_000_000 + child.pid, commandLine: `${command} ${args.join(' ')}` };
       state.healthy[Number(options.env.SERVER_PORT)] = HEALTHY;
       state.spawns.push({ command, args, options, child });
       return child;
@@ -61,14 +65,24 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
   };
 
   const ownedServerPath = path.join(dir, 'desktop-owned-server.json');
+  const serverLogPath = path.join(dir, 'desktop-server.log');
   const controller = new LocalServerController({
     appRoot: dir,
     settingsPath: path.join(dir, 'settings.json'),
     serverMarkerPath: path.join(dir, 'local-server.json'),
     ownedServerPath,
+    serverLogPath,
     deps,
   });
-  return { dir, state, controller, ownedServerPath };
+  t.after(() => controller.stopFollowingServerLog());
+  // A record left by a previous run for a process that really is that server.
+  const ownRecord = async (pid, port) => {
+    state.identities[pid] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+    await fs.writeFile(ownedServerPath, JSON.stringify({
+      pid, port, startedAt: '2026-12-14T10:00:00Z', processStart: 1_600_000_000_000, marker: process.env.ELECTRON_SERVER_ENTRY,
+    }));
+  };
+  return { dir, state, controller, ownedServerPath, serverLogPath, ownRecord };
 }
 
 test('bindHostIsAlwaysLan', async (t) => {
@@ -84,11 +98,11 @@ test('bindHostIsAlwaysLan', async (t) => {
 });
 
 test('adoptsOwnedServerFromPreviousRun', async (t) => {
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     healthy: { 4555: HEALTHY },
     alivePids: [1234],
   });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
 
   const url = await controller.ensureLocalServer();
 
@@ -98,8 +112,8 @@ test('adoptsOwnedServerFromPreviousRun', async (t) => {
 });
 
 test('staleOwnershipFileIsIgnoredAndRemoved', async (t) => {
-  const { state, controller, ownedServerPath } = await makeHarness(t, { alivePids: [] });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, { alivePids: [] });
+  await ownRecord(1234, 4555);
 
   await controller.ensureLocalServer();
 
@@ -157,11 +171,11 @@ test('restartOwnedServerRespawns', async (t) => {
 });
 
 test('restartOwnedServerStopsAdoptedProcess', async (t) => {
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     healthy: { 4555: HEALTHY },
     alivePids: [1234],
   });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
   await controller.ensureLocalServer();
   delete state.healthy[4555];
 
@@ -184,7 +198,7 @@ test('shutdownOwnedServerRemovesOwnershipFile', async (t) => {
 
 test('aSlowHealthAtStartupDoesNotOrphanTheAdoptedServer', async (t) => {
   let slowAnswers = 2;
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     healthy: { 4555: HEALTHY },
     alivePids: [1234],
     depsOverride: { healthRetryDelaysMs: [0, 0, 0] },
@@ -198,7 +212,7 @@ test('aSlowHealthAtStartupDoesNotOrphanTheAdoptedServer', async (t) => {
     }
     return port === 4555 ? answer : (state.healthy[port] ?? DOWN);
   };
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
 
   const url = await controller.ensureLocalServer();
 
@@ -209,11 +223,11 @@ test('aSlowHealthAtStartupDoesNotOrphanTheAdoptedServer', async (t) => {
 });
 
 test('anAdoptedServerThatStaysUnhealthyIsStoppedAndRelaunchedOnItsPort', async (t) => {
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     alivePids: [1234],
     depsOverride: { healthRetryDelaysMs: [0, 0] },
   });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
 
   const url = await controller.ensureLocalServer();
 
@@ -291,7 +305,7 @@ test('aServerThatExitsAtLaunchFailsAtOnceAndCanBeRetried', async (t) => {
 
 test('anUnhealthyAdoptedServerThatOutlivesTheStopIsKilledHarderAndNeverRunsBesideANewOne', async (t) => {
   const signals = [];
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     alivePids: [1234],
     depsOverride: {
       healthRetryDelaysMs: [0],
@@ -300,7 +314,7 @@ test('anUnhealthyAdoptedServerThatOutlivesTheStopIsKilledHarderAndNeverRunsBesid
       killPid: (pid, signal) => { signals.push([pid, signal ?? 'SIGTERM']); },
     },
   });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
 
   await assert.rejects(() => controller.ensureLocalServer(), /still running/);
 
@@ -311,7 +325,7 @@ test('anUnhealthyAdoptedServerThatOutlivesTheStopIsKilledHarderAndNeverRunsBesid
 
 test('anAdoptedServerThatOnlyDiesOnTheHardKillIsReplacedOnItsPort', async (t) => {
   const signals = [];
-  const { state, controller, ownedServerPath } = await makeHarness(t, {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     alivePids: [1234],
     depsOverride: {
       healthRetryDelaysMs: [0],
@@ -322,7 +336,7 @@ test('anAdoptedServerThatOnlyDiesOnTheHardKillIsReplacedOnItsPort', async (t) =>
       },
     },
   });
-  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+  await ownRecord(1234, 4555);
 
   const url = await controller.ensureLocalServer();
 
@@ -342,4 +356,160 @@ test('aRestartWhoseChildOutlivesTheStopFailsInsteadOfStartingASecondServer', asy
 
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
   assert.equal(state.spawns.length, 1);
+});
+
+test('aReusedPidWithAnotherStartTimeIsNeverKilled', async (t) => {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0] },
+  });
+  await ownRecord(1234, 4555);
+  // After a reboot the pid belongs to another program, started at another time.
+  state.identities[1234] = { startTime: 1_650_000_000_000, commandLine: 'C:\\Windows\\explorer.exe' };
+
+  const url = await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, [], 'a process that is not our server is never killed');
+  assert.equal(state.alive.has(1234), true);
+  assert.equal(state.spawns.length, 1);
+  assert.equal(url, 'http://localhost:3001');
+  const record = JSON.parse(await fs.readFile(ownedServerPath, 'utf8'));
+  assert.equal(record.pid, state.spawns[0].child.pid);
+});
+
+test('aReusedPidRunningAnotherProgramIsNeverKilledEvenWithTheSameStartTime', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0] },
+  });
+  await ownRecord(1234, 4555);
+  state.identities[1234] = { ...state.identities[1234], commandLine: 'notepad.exe' };
+
+  await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, []);
+  assert.equal(state.spawns.length, 1);
+});
+
+test('aRecordWithoutIdentityIsStaleAndItsPidIsNeverKilled', async (t) => {
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0] },
+  });
+  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: 'node whatever.js' };
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, []);
+  assert.equal(state.spawns.length, 1);
+});
+
+test('aProcessWhoseIdentityCannotBeReadIsNeverKilled', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0] },
+  });
+  await ownRecord(1234, 4555);
+  delete state.identities[1234];
+
+  await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, []);
+  assert.equal(state.spawns.length, 1);
+});
+
+test('theOwnershipRecordCarriesTheProcessIdentity', async (t) => {
+  const { state, controller, ownedServerPath } = await makeHarness(t);
+
+  await controller.ensureLocalServer();
+
+  const record = JSON.parse(await fs.readFile(ownedServerPath, 'utf8'));
+  const { child } = state.spawns[0];
+  assert.equal(record.pid, child.pid);
+  assert.equal(record.processStart, state.identities[child.pid].startTime);
+  assert.equal(record.marker, process.env.ELECTRON_SERVER_ENTRY);
+});
+
+test('aRestartNeverKillsAnAdoptedPidThatIsNoLongerOurServer', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+  });
+  await ownRecord(1234, 4555);
+  await controller.ensureLocalServer();
+  // The adopted server died and its pid went to another program.
+  delete state.healthy[4555];
+  state.identities[1234] = { startTime: 1_650_000_000_000, commandLine: 'notepad.exe' };
+
+  await controller.restartOwnedServer();
+
+  assert.deepEqual(state.killed, []);
+  assert.equal(state.spawns.length, 1);
+});
+
+test('theServerLogsToAFileNotToPipesSoItOutlivesTheApp', async (t) => {
+  const { state, controller, serverLogPath } = await makeHarness(t);
+
+  await controller.ensureLocalServer();
+
+  const { stdio } = state.spawns[0].options;
+  assert.equal(stdio[0], 'ignore');
+  assert.equal(typeof stdio[1], 'number', 'stdout is a file descriptor, not a pipe');
+  assert.equal(stdio[2], stdio[1], 'stderr goes to the same log file');
+  await fs.appendFile(serverLogPath, 'hello from the server\nsecond line\n');
+  const deadline = Date.now() + 3000;
+  while (!controller.getStartupLogs().some((line) => line.endsWith('second line')) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const logs = controller.getStartupLogs();
+  assert.ok(logs.some((line) => line.endsWith('hello from the server')), logs.join('\n'));
+  assert.ok(logs.some((line) => line.endsWith('second line')), logs.join('\n'));
+});
+
+test('aSpawnErrorFailsTheStartAtOnce', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  const spawnHealthy = controller.deps.spawnServer;
+  controller.deps.spawnServer = (command, args, options) => {
+    const child = spawnHealthy(command, args, options);
+    delete state.healthy[Number(options.env.SERVER_PORT)];
+    state.alive.delete(child.pid);
+    child.pid = undefined;
+    // ENOENT and the like: 'error' and never 'exit'.
+    setImmediate(() => child.emit('error', new Error('spawn node ENOENT')));
+    return child;
+  };
+  const startedAt = Date.now();
+
+  await assert.rejects(() => controller.ensureLocalServer(), /did not become ready/);
+  assert.ok(Date.now() - startedAt < 5000, 'no wait for the full start timeout');
+});
+
+test('isServerProcessAliveFollowsTheOwnedProcess', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  assert.equal(controller.isServerProcessAlive(), false);
+  await controller.ensureLocalServer();
+  assert.equal(controller.isServerProcessAlive(), true);
+  state.spawns[0].child.kill();
+  assert.equal(controller.isServerProcessAlive(), false);
+});
+
+test('isServerProcessAliveFollowsAnAdoptedPid', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, { healthy: { 4555: HEALTHY }, alivePids: [1234] });
+  await ownRecord(1234, 4555);
+  await controller.ensureLocalServer();
+  assert.equal(controller.isServerProcessAlive(), true);
+  state.alive.delete(1234);
+  assert.equal(controller.isServerProcessAlive(), false);
+});
+
+test('canConnectToServerPortTriesATcpConnection', async (t) => {
+  const seen = [];
+  const { controller } = await makeHarness(t, {
+    depsOverride: { canConnect: async (host, port) => { seen.push([host, port]); return true; } },
+  });
+  assert.equal(await controller.canConnectToServerPort(), false, 'no port yet');
+  await controller.ensureLocalServer();
+  assert.equal(await controller.canConnectToServerPort(), true);
+  assert.deepEqual(seen, [['127.0.0.1', 3001]]);
 });

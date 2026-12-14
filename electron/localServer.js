@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -19,6 +20,14 @@ const MAX_STARTUP_LOG_LINES = 300;
 const CLOUDCLI_DIR = path.join(os.homedir(), '.cloudcli');
 const SERVER_MARKER_PATH = path.join(CLOUDCLI_DIR, 'local-server.json');
 const OWNED_SERVER_PATH = path.join(CLOUDCLI_DIR, 'desktop-owned-server.json');
+// The server writes its output here, never into pipes: a pipe closes with the app (quit with the
+// server kept on, or a crash) and the next log line would end the server and every terminal.
+const SERVER_LOG_PATH = path.join(CLOUDCLI_DIR, 'desktop-server.log');
+const LOG_FOLLOW_INTERVAL_MS = 250;
+const LOG_READ_MAX_BYTES = 1024 * 1024;
+// A process start time read back from the OS may be rounded (ps has whole seconds).
+const IDENTITY_START_TOLERANCE_MS = 2000;
+const CONNECT_TIMEOUT_MS = 2000;
 const BIND_HOST = '0.0.0.0';
 const STOP_TIMEOUT_MS = 3000;
 const LOCAL_SERVER_URL_ENV_KEYS = [
@@ -114,6 +123,53 @@ function isPidAlive(pid) {
 
 function killPid(pid, signal = 'SIGTERM') {
   process.kill(pid, signal);
+}
+
+function execFileText(command, args, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    execFile(command, args, { timeout: timeoutMs, windowsHide: true, encoding: 'utf8' }, (error, stdout) => {
+      resolve(error ? null : String(stdout));
+    });
+  });
+}
+
+/**
+ * What the OS says about a process: when it started (ms since epoch) and its command line.
+ * Null when it cannot be read (no such process, no permission, tool missing).
+ */
+async function getProcessIdentity(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  if (process.platform === 'win32') {
+    const script = `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"; `
+      + 'if ($p) { ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds(); $p.CommandLine }';
+    const out = await execFileText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+    if (!out) return null;
+    const [first, ...rest] = out.split(/\r?\n/);
+    const startTime = Number(first.trim());
+    if (!Number.isFinite(startTime)) return null;
+    return { startTime, commandLine: rest.join('\n').trim() };
+  }
+  const out = await execFileText('ps', ['-o', 'lstart=', '-o', 'args=', '-p', String(pid)]);
+  const line = out?.trim();
+  if (!line) return null;
+  // lstart is a fixed 24-character date ("Mon Dec 14 10:00:00 2026").
+  const startTime = Date.parse(line.slice(0, 24));
+  if (!Number.isFinite(startTime)) return null;
+  return { startTime, commandLine: line.slice(24).trim() };
+}
+
+/** Whether something accepts a TCP connection on host:port. */
+function canConnect(host, port, timeoutMs = CONNECT_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (result) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
 }
 
 function sleep(ms) {
@@ -281,6 +337,7 @@ export class LocalServerController {
     onChange,
     serverMarkerPath = SERVER_MARKER_PATH,
     ownedServerPath = OWNED_SERVER_PATH,
+    serverLogPath = SERVER_LOG_PATH,
     deps = {},
   }) {
     this.appRoot = appRoot;
@@ -296,12 +353,19 @@ export class LocalServerController {
     this.ownsServer = false;
     // Pid of a server started by a previous app run and adopted via the ownership file.
     this.adoptedPid = null;
+    // Its ownership record: the identity checked before any kill.
+    this.adoptedRecord = null;
     this.serverMarkerPath = serverMarkerPath;
     this.ownedServerPath = ownedServerPath;
+    this.serverLogPath = serverLogPath;
+    // Reads what the server appends to its log file into the startup logs.
+    this.logFollower = null;
     this.deps = {
       requestJson,
       spawnServer: spawn,
       isPidAlive,
+      getProcessIdentity,
+      canConnect,
       killPid,
       isPortAvailable,
       getFreePort,
@@ -438,6 +502,15 @@ export class LocalServerController {
     this.appendStartupLog(`HOST=${bindHost} SERVER_PORT=${port}`);
 
     this.ownsServer = true;
+    this.stopFollowingServerLog();
+    // Output to a file the child holds itself: it outlives the app (see SERVER_LOG_PATH).
+    let logFd = null;
+    try {
+      fsSync.mkdirSync(path.dirname(this.serverLogPath), { recursive: true });
+      logFd = fsSync.openSync(this.serverLogPath, 'w');
+    } catch (error) {
+      this.appendStartupLog(`cannot open the server log ${this.serverLogPath}: ${error.message}`);
+    }
     this.ownedServerProcess = this.deps.spawnServer(runtime.command, [serverEntry], {
       cwd: serverCwd,
       detached: true,
@@ -448,30 +521,27 @@ export class LocalServerController {
         SERVER_PORT: String(port),
         PATH: getDesktopPath(),
       },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
       windowsHide: true,
     });
 
     const child = this.ownedServerProcess;
+    if (logFd !== null) {
+      try {
+        fsSync.closeSync(logFd);
+      } catch {
+        // The child has its own copy.
+      }
+      this.followServerLog(0);
+    }
 
     child.once('error', (error) => {
       this.appendStartupLog(`failed to start process: ${error.message}`);
       if (this.ownedServerProcess === child) this.ownedServerProcess = null;
     });
 
-    this.ownedServerProcess.stdout?.on('data', (chunk) => {
-      for (const line of String(chunk).split(/\r?\n/)) {
-        this.appendStartupLog(line);
-      }
-    });
-
-    this.ownedServerProcess.stderr?.on('data', (chunk) => {
-      for (const line of String(chunk).split(/\r?\n/)) {
-        this.appendStartupLog(`stderr: ${line}`);
-      }
-    });
-
     child.once('exit', (code, signal) => {
+      void this.readServerLog();
       this.appendStartupLog(`process exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
       if (this.ownedServerProcess === child) {
         console.error(`CloudCLI desktop server exited with code ${code ?? 'null'} and signal ${signal ?? 'null'}`);
@@ -492,14 +562,95 @@ export class LocalServerController {
     return null;
   }
 
-  async writeOwnedRecord(pid, port) {
+  /**
+   * Records the server for the next run, with what identifies the process beyond its pid (which
+   * the OS reuses): its start time and a marker of its command line.
+   */
+  async writeOwnedRecord(pid, port, marker) {
     if (!Number.isInteger(pid)) return;
+    let identity = await this.deps.getProcessIdentity(pid);
+    if (!identity) {
+      await sleep(300);
+      identity = await this.deps.getProcessIdentity(pid);
+    }
     await fs.mkdir(path.dirname(this.ownedServerPath), { recursive: true });
     await fs.writeFile(
       this.ownedServerPath,
-      JSON.stringify({ pid, port, startedAt: new Date().toISOString() }, null, 2),
+      JSON.stringify({
+        pid,
+        port,
+        startedAt: new Date().toISOString(),
+        processStart: identity?.startTime ?? null,
+        marker,
+      }, null, 2),
       'utf8',
     );
+  }
+
+  /** True only when the OS confirms the recorded pid is still the very process the record names. */
+  async isRecordedServerProcess(record) {
+    if (!Number.isFinite(record?.processStart) || typeof record?.marker !== 'string' || !record.marker) return false;
+    let identity = null;
+    try {
+      identity = await this.deps.getProcessIdentity(record.pid);
+    } catch {
+      identity = null;
+    }
+    if (!identity || typeof identity.commandLine !== 'string') return false;
+    return Math.abs(identity.startTime - record.processStart) <= IDENTITY_START_TOLERANCE_MS
+      && identity.commandLine.toLowerCase().includes(record.marker.toLowerCase());
+  }
+
+  /** Copies new lines of the server log file into the startup logs, from `offset` on. */
+  followServerLog(offset = 0) {
+    this.stopFollowingServerLog();
+    const follower = { offset, partial: '', reading: false, timer: null };
+    follower.timer = setInterval(() => void this.readServerLog(follower), LOG_FOLLOW_INTERVAL_MS);
+    follower.timer.unref?.();
+    this.logFollower = follower;
+  }
+
+  stopFollowingServerLog() {
+    if (!this.logFollower) return;
+    clearInterval(this.logFollower.timer);
+    this.logFollower = null;
+  }
+
+  async readServerLog(follower = this.logFollower) {
+    if (!follower || follower.reading) return;
+    follower.reading = true;
+    let handle = null;
+    try {
+      handle = await fs.open(this.serverLogPath, 'r');
+      const { size } = await handle.stat();
+      if (size < follower.offset) {
+        // Truncated by a new start.
+        follower.offset = 0;
+        follower.partial = '';
+      }
+      if (size > follower.offset) {
+        const length = Math.min(size - follower.offset, LOG_READ_MAX_BYTES);
+        const buffer = Buffer.alloc(length);
+        const { bytesRead } = await handle.read(buffer, 0, length, follower.offset);
+        follower.offset += bytesRead;
+        const lines = (follower.partial + buffer.toString('utf8', 0, bytesRead)).split(/\r?\n/);
+        follower.partial = lines.pop() ?? '';
+        for (const line of lines) this.appendStartupLog(line);
+      }
+    } catch {
+      // No log yet, or it went away: nothing to copy.
+    } finally {
+      await handle?.close().catch(() => {});
+      follower.reading = false;
+    }
+  }
+
+  async serverLogSize() {
+    try {
+      return (await fs.stat(this.serverLogPath)).size;
+    } catch {
+      return 0;
+    }
   }
 
   /** Re-adopts a server this app started in a previous run and that is still alive and healthy. */
@@ -513,10 +664,20 @@ export class LocalServerController {
       return null;
     }
 
+    // The pid may now belong to another program (reboot, crash): without proof that it is still
+    // our server the record is stale, and that process is never touched.
+    if (!(await this.isRecordedServerProcess(record))) {
+      this.appendStartupLog(`pid ${record.pid} is no longer the Local CloudCLI started by the app: record discarded`);
+      await fs.rm(this.ownedServerPath, { force: true });
+      return null;
+    }
+
     if (await this.isHealthyWithRetries(baseUrl, record.pid)) {
       this.ownsServer = true;
       this.adoptedPid = record.pid;
+      this.adoptedRecord = record;
       this.localServerPort = record.port;
+      this.followServerLog(await this.serverLogSize());
       const displayUrl = getDisplayUrl(baseUrl);
       this.appendStartupLog(`Adopted Local CloudCLI started by the app at ${displayUrl}`);
       return displayUrl;
@@ -526,6 +687,7 @@ export class LocalServerController {
     // share the same database. The new one takes its port back.
     this.appendStartupLog(`Local CloudCLI started by the app (pid ${record.pid}) does not answer: stopping it`);
     this.adoptedPid = record.pid;
+    this.adoptedRecord = record;
     if (!(await this.stopOwnedProcess())) {
       // Still alive after the hard kill: a second server must not start beside it.
       throw new Error(`The previous Local CloudCLI (pid ${record.pid}) is still running and could not be stopped`);
@@ -554,10 +716,12 @@ export class LocalServerController {
     const displayUrl = `http://${DISPLAY_HOST}:${port}`;
     this.localServerPort = port;
     const child = this.startBundledServer(port, serverEntry);
-    // A child that exits during the start fails it at once instead of after the whole timeout.
+    // A child that exits (or never starts: 'error' without 'exit') during the start fails it at
+    // once instead of after the whole timeout.
     let childExited = false;
     child.once('exit', () => { childExited = true; });
-    await this.writeOwnedRecord(child.pid, port);
+    child.once('error', () => { childExited = true; });
+    await this.writeOwnedRecord(child.pid, port, serverEntry);
 
     const ready = await waitForCloudCliServer(
       serverUrl,
@@ -669,21 +833,48 @@ export class LocalServerController {
   }
 
   detachOwnedServer() {
+    this.stopFollowingServerLog();
     if (!this.ownedServerProcess) return;
     this.ownedServerProcess.unref();
     this.ownedServerProcess = null;
+  }
+
+  /** Whether the server process the app owns (spawned or adopted) still runs. */
+  isServerProcessAlive() {
+    const child = this.ownedServerProcess;
+    if (child) {
+      return (child.exitCode === null || child.exitCode === undefined)
+        && Number.isInteger(child.pid)
+        && this.deps.isPidAlive(child.pid);
+    }
+    if (this.adoptedPid !== null) return this.deps.isPidAlive(this.adoptedPid);
+    return false;
+  }
+
+  /** Whether the server port accepts a TCP connection (a busy server still does). */
+  async canConnectToServerPort() {
+    if (!this.localServerPort) return false;
+    try {
+      return Boolean(await this.deps.canConnect(HOST, this.localServerPort));
+    } catch {
+      return false;
+    }
   }
 
   /** Stops the owned process (spawned or adopted) and removes the ownership file. */
   async stopOwnedProcess() {
     const child = this.ownedServerProcess;
     const adoptedPid = this.adoptedPid;
+    const adoptedRecord = this.adoptedRecord;
     this.ownedServerProcess = null;
     this.adoptedPid = null;
+    this.adoptedRecord = null;
+    this.stopFollowingServerLog();
 
     const stopTimeoutMs = this.deps.stopTimeoutMs ?? STOP_TIMEOUT_MS;
     if (child) {
-      let childExited = child.exitCode !== null && child.exitCode !== undefined;
+      // A child that never started (spawn 'error') has no pid and nothing to wait for.
+      let childExited = (child.exitCode !== null && child.exitCode !== undefined) || !Number.isInteger(child.pid);
       const exited = () => new Promise((resolve) => {
         if (childExited) return resolve();
         const timeout = setTimeout(resolve, stopTimeoutMs);
@@ -707,6 +898,10 @@ export class LocalServerController {
         this.appendStartupLog(`Local CloudCLI (pid ${child.pid}) did not stop`);
         return false;
       }
+    } else if (adoptedPid !== null && this.deps.isPidAlive(adoptedPid)
+      && !(await this.isRecordedServerProcess(adoptedRecord))) {
+      // The pid now belongs to another process: ours is already gone, and that one is not touched.
+      this.appendStartupLog(`pid ${adoptedPid} is no longer the Local CloudCLI started by the app: not stopping it`);
     } else if (adoptedPid !== null) {
       for (const signal of ['SIGTERM', 'SIGKILL']) {
         if (!this.deps.isPidAlive(adoptedPid)) break;
@@ -723,6 +918,7 @@ export class LocalServerController {
       if (this.deps.isPidAlive(adoptedPid)) {
         // Still ours: the ownership file stays, so the next start finds it again.
         this.adoptedPid = adoptedPid;
+        this.adoptedRecord = adoptedRecord;
         this.appendStartupLog(`Local CloudCLI (pid ${adoptedPid}) did not stop`);
         return false;
       }
