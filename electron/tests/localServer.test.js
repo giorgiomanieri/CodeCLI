@@ -405,18 +405,81 @@ test('aRecordWithoutIdentityIsStaleAndItsPidIsNeverKilled', async (t) => {
   assert.equal(state.spawns.length, 1);
 });
 
-test('aProcessWhoseIdentityCannotBeReadIsNeverKilled', async (t) => {
-  const { state, controller, ownRecord } = await makeHarness(t, {
+test('aProcessWhoseIdentityCannotBeReadIsNeverKilledNorJoinedByASecondServer', async (t) => {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
     alivePids: [1234],
     depsOverride: { healthRetryDelaysMs: [0] },
   });
   await ownRecord(1234, 4555);
   delete state.identities[1234];
 
-  await controller.ensureLocalServer();
+  // Alive, unreadable, silent on its port: it may still be our server on the database.
+  await assert.rejects(controller.ensureLocalServer(), /1234/);
 
   assert.deepEqual(state.killed, []);
+  assert.equal(state.spawns.length, 0);
+  assert.equal(JSON.parse(await fs.readFile(ownedServerPath, 'utf8')).pid, 1234, 'the record stays');
+});
+
+test('anUnreadableIdentityWithOurHealthOnTheRecordedPortIsAdopted', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+  });
+  await ownRecord(1234, 4555);
+  delete state.identities[1234];
+
+  const url = await controller.ensureLocalServer();
+
+  assert.equal(url, 'http://localhost:4555');
+  assert.equal(state.spawns.length, 0);
+  assert.deepEqual(state.killed, []);
+});
+
+test('aLegacyRecordWithoutProcessStartOfALiveServerIsAdoptedNotDoubled', async (t) => {
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+  });
+  // Written by the previous version: no processStart, no marker.
+  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  const url = await controller.ensureLocalServer();
+
+  assert.equal(url, 'http://localhost:4555');
+  assert.equal(state.spawns.length, 0);
+  assert.deepEqual(state.killed, []);
+});
+
+test('aLegacyRecordOfAnUnhealthyServerIsStoppedBeforeANewOneStarts', async (t) => {
+  const { state, controller, ownedServerPath } = await makeHarness(t, {
+    alivePids: [1234],
+    depsOverride: { healthRetryDelaysMs: [0] },
+  });
+  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+  await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
+
+  await controller.ensureLocalServer();
+
+  assert.deepEqual(state.killed, [1234]);
   assert.equal(state.spawns.length, 1);
+  assert.equal(state.spawns[0].options.env.SERVER_PORT, '4555');
+});
+
+test('ourServerAliveUnderAnotherStartTimeIsStillNeverDoubled', async (t) => {
+  const { state, controller, ownRecord } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+  });
+  await ownRecord(1234, 4555);
+  // The clock moved (or the start time is read differently): the command line still says it is ours.
+  state.identities[1234] = { ...state.identities[1234], startTime: 1_650_000_000_000 };
+
+  const url = await controller.ensureLocalServer();
+
+  assert.equal(url, 'http://localhost:4555');
+  assert.equal(state.spawns.length, 0);
 });
 
 test('theOwnershipRecordCarriesTheProcessIdentity', async (t) => {

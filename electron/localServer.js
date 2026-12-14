@@ -25,8 +25,6 @@ const OWNED_SERVER_PATH = path.join(CLOUDCLI_DIR, 'desktop-owned-server.json');
 const SERVER_LOG_PATH = path.join(CLOUDCLI_DIR, 'desktop-server.log');
 const LOG_FOLLOW_INTERVAL_MS = 250;
 const LOG_READ_MAX_BYTES = 1024 * 1024;
-// A process start time read back from the OS may be rounded (ps has whole seconds).
-const IDENTITY_START_TOLERANCE_MS = 2000;
 const CONNECT_TIMEOUT_MS = 2000;
 const BIND_HOST = '0.0.0.0';
 const STOP_TIMEOUT_MS = 3000;
@@ -587,18 +585,32 @@ export class LocalServerController {
     );
   }
 
-  /** True only when the OS confirms the recorded pid is still the very process the record names. */
-  async isRecordedServerProcess(record) {
-    if (!Number.isFinite(record?.processStart) || typeof record?.marker !== 'string' || !record.marker) return false;
+  /**
+   * What the live pid of an ownership record is: 'ours' when its command line carries the server
+   * marker (the record's, or for a record of the previous version without one, the entry this app
+   * starts) or, when the OS cannot say, when its port answers with this app's /health; 'foreign'
+   * only when its command line is readable and lacks the marker; 'unknown' otherwise. A start time
+   * that differs does not make a process running our server foreign: it may hold the database.
+   */
+  async classifyRecordedProcess(record) {
     let identity = null;
     try {
       identity = await this.deps.getProcessIdentity(record.pid);
     } catch {
       identity = null;
     }
-    if (!identity || typeof identity.commandLine !== 'string') return false;
-    return Math.abs(identity.startTime - record.processStart) <= IDENTITY_START_TOLERANCE_MS
-      && identity.commandLine.toLowerCase().includes(record.marker.toLowerCase());
+    if (identity && typeof identity.commandLine === 'string') {
+      const marker = typeof record.marker === 'string' && record.marker ? record.marker : this.expectedServerMarker();
+      const normalize = (text) => text.replace(/\\/g, '/').toLowerCase();
+      return normalize(identity.commandLine).includes(normalize(marker)) ? 'ours' : 'foreign';
+    }
+    return (await isCloudCliServer(`http://${HOST}:${record.port}`, this.deps.requestJson)) ? 'ours' : 'unknown';
+  }
+
+  /** The command-line marker of the server this app starts, without installing anything. */
+  expectedServerMarker() {
+    if (process.env.ELECTRON_SERVER_ENTRY) return process.env.ELECTRON_SERVER_ENTRY;
+    return path.join('server', 'index.js');
   }
 
   /** Copies new lines of the server log file into the startup logs, from `offset` on. */
@@ -664,12 +676,17 @@ export class LocalServerController {
       return null;
     }
 
-    // The pid may now belong to another program (reboot, crash): without proof that it is still
-    // our server the record is stale, and that process is never touched.
-    if (!(await this.isRecordedServerProcess(record))) {
+    // The pid may now belong to another program (reboot, crash): only then is the record stale,
+    // and that process is never touched. One that may still be our server is never doubled.
+    const kind = await this.classifyRecordedProcess(record);
+    if (kind === 'foreign') {
       this.appendStartupLog(`pid ${record.pid} is no longer the Local CloudCLI started by the app: record discarded`);
       await fs.rm(this.ownedServerPath, { force: true });
       return null;
+    }
+    if (kind === 'unknown') {
+      this.appendStartupLog(`pid ${record.pid} cannot be identified and does not answer on port ${record.port}: no second server is started`);
+      throw new Error(`The previous Local CloudCLI (pid ${record.pid}) may still be running and cannot be identified`);
     }
 
     if (await this.isHealthyWithRetries(baseUrl, record.pid)) {
@@ -872,6 +889,7 @@ export class LocalServerController {
     this.stopFollowingServerLog();
 
     const stopTimeoutMs = this.deps.stopTimeoutMs ?? STOP_TIMEOUT_MS;
+    let adoptedKind = null;
     if (child) {
       // A child that never started (spawn 'error') has no pid and nothing to wait for.
       let childExited = (child.exitCode !== null && child.exitCode !== undefined) || !Number.isInteger(child.pid);
@@ -899,7 +917,14 @@ export class LocalServerController {
         return false;
       }
     } else if (adoptedPid !== null && this.deps.isPidAlive(adoptedPid)
-      && !(await this.isRecordedServerProcess(adoptedRecord))) {
+      && (adoptedKind = await this.classifyRecordedProcess(adoptedRecord)) !== 'ours') {
+      if (adoptedKind === 'unknown') {
+        // Maybe still ours: never killed blind, and never replaced while it may hold the database.
+        this.adoptedPid = adoptedPid;
+        this.adoptedRecord = adoptedRecord;
+        this.appendStartupLog(`pid ${adoptedPid} cannot be identified: not stopping it`);
+        return false;
+      }
       // The pid now belongs to another process: ours is already gone, and that one is not touched.
       this.appendStartupLog(`pid ${adoptedPid} is no longer the Local CloudCLI started by the app: not stopping it`);
     } else if (adoptedPid !== null) {
