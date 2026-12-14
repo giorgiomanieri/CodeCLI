@@ -140,12 +140,10 @@ const createTerminal = () => {
     written.push(data);
     return true;
   });
-  let splitOpened = 0;
   const newSessionTerminal: ChatNewSessionTerminal = {
     bridge,
-    openSplitView: () => { splitOpened += 1; },
   };
-  return { bridge, written, attach, newSessionTerminal, splitOpens: () => splitOpened };
+  return { bridge, written, attach, newSessionTerminal };
 };
 
 const flushEnter = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
@@ -188,7 +186,6 @@ test('the first message of a new Claude chat creates a terminal session and is t
   await releaseTerminalCreate();
   assert.deepEqual(established.map((entry) => entry.sessionId), ['app-session-1']);
   assert.equal(established[0].context.provider, 'claude');
-  assert.equal(terminal.splitOpens(), 1);
   // Nothing is written before the new session's terminal is attached.
   assert.deepEqual(terminal.written, []);
 
@@ -260,7 +257,6 @@ test('another provider takes the chat path even with the preference on', async (
   assert.equal(requestsTo('/api/providers/sessions/terminal').length, 0);
   assert.equal(requestsTo('/api/providers/sessions').length, 1);
   assert.equal(chatSends().length, 1);
-  assert.equal(terminal.splitOpens(), 0);
 });
 
 test('/btw in a new Claude chat goes to side questions, never into a new terminal session', async () => {
@@ -275,6 +271,5 @@ test('/btw in a new Claude chat goes to side questions, never into a new termina
   assert.equal(requestsTo('/api/providers/sessions').length, 0);
   assert.deepEqual(established, []);
   assert.deepEqual(terminal.written, []);
-  assert.equal(terminal.splitOpens(), 0);
   assert.equal(chatSends().length, 0);
 });

@@ -2075,9 +2075,8 @@ export type ChatTerminalInput = {
   enabled: boolean;
 };
 
-/** How the composer starts a new Claude Code session in the terminal (the "start new sessions in the terminal" preference, desktop only): `bridge` is the input of the always-mounted bridge Shell, and `openSplitView` is called before the first message so a Shell that is not mounted yet can be (a no-op while the bridge is always there). */
+/** How the composer starts a new Claude Code session in the terminal (the "start new sessions in the terminal" preference, desktop only): `bridge` is the input of the always-mounted bridge Shell. */
 export type ChatNewSessionTerminal = {
   bridge: ShellInputBridge;
-  openSplitView: () => void;
 };
 

@@ -100,11 +100,10 @@ function WorkspaceMain({
 
   // New Claude Code sessions start as `claude` in the terminal: the composer
   // creates the session and types the first message into the bridge Shell,
-  // which is already mounted, so there is nothing to open first.
-  const keepBridgeShellMounted = useCallback(() => undefined, []);
+  // which is already mounted.
   const newSessionTerminal = useMemo<ChatNewSessionTerminal | null>(
-    () => (newSessionsInTerminal && isClaude ? { bridge: shellInputBridge, openSplitView: keepBridgeShellMounted } : null),
-    [isClaude, keepBridgeShellMounted, newSessionsInTerminal, shellInputBridge],
+    () => (newSessionsInTerminal && isClaude ? { bridge: shellInputBridge } : null),
+    [isClaude, newSessionsInTerminal, shellInputBridge],
   );
 
   // Tell the server which session's terminal hooks this client shows, so the

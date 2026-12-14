@@ -138,19 +138,21 @@ export default function WorkspaceHeader({
               </span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onToggleTerminalPanel}
-            aria-pressed={isTerminalPanelOpen}
-            aria-label={t('terminalPanel.toggle')}
-            title={t('terminalPanel.toggleHint')}
-            className={cn(
-              'ml-auto flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors sm:ml-0',
-              isTerminalPanelOpen ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-            )}
-          >
-            <Keyboard className="h-3.5 w-3.5" />
-          </button>
+          {onToggleTerminalPanel && (
+            <button
+              type="button"
+              onClick={onToggleTerminalPanel}
+              aria-pressed={isTerminalPanelOpen}
+              aria-label={t('terminalPanel.toggle')}
+              title={t('terminalPanel.toggleHint')}
+              className={cn(
+                'ml-auto flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors sm:ml-0',
+                isTerminalPanelOpen ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
+            >
+              <Keyboard className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">

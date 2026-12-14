@@ -1358,7 +1358,6 @@ export function useChatComposerState({
             summary: getNotificationSessionSummary(null, currentInput),
             newSessionTrigger: sendNewSessionTrigger,
           });
-          newSessionTerminal.openSplitView();
 
           const attached = await waitForFreshTerminal(newSessionTerminal.bridge, NEW_TERMINAL_SESSION_ATTACH_TIMEOUT_MS);
           const wasWritten = attached && newSessionTerminal.bridge.send(buildTerminalInput({
