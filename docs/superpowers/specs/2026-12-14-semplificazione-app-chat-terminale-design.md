@@ -32,6 +32,8 @@ L'app companion di CloudCLI è troppo complicata: launcher con "ambienti" (local
    - Applicazione immediata senza ricaricare; preferenze salvate lato server così valgono su ogni dispositivo.
    - Grafica più elegante, ispirata per funzionalità a Claude Desktop: tipografia curata, spaziature ampie, poche linee, strumenti compressi, intestazioni sobrie.
 
+7. **Icone animate di stato** (richiesta dell'utente): in chat (accanto all'ultimo messaggio / nell'intestazione) e nella barra laterale (su sessioni e subagenti) un'icona animata dice cosa sta facendo l'agente: *pensa* (turno iniziato, nessun output), *scrive* (testo in arrivo), *usa uno strumento* (nome dello strumento + secondi, da PreToolUse/PostToolUse), *aspetta te* (permesso o domanda in attesa), *fermo* (nessuna animazione). Animazioni sobrie, rispettano `prefers-reduced-motion`.
+
 ## Non obiettivi
 
 - cloudcli.ai, account cloud, ambienti remoti, SSH/IDE, schede multiple, deep link `cloudcli://`: rimossi dall'app desktop.
