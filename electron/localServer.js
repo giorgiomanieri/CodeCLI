@@ -458,8 +458,8 @@ export class LocalServerController {
    * the only published server bundles are CloudCLI's.
    */
   async resolveServerEntry() {
-    if (process.env.ELECTRON_SERVER_ENTRY) {
-      return process.env.ELECTRON_SERVER_ENTRY;
+    if (process.env.CODECLI_SERVER_ENTRY) {
+      return process.env.CODECLI_SERVER_ENTRY;
     }
 
     const bundledEntry = path.join(this.appRoot, 'dist-server', 'server', 'index.js');
@@ -593,7 +593,7 @@ export class LocalServerController {
 
   /** The command-line marker of the server this app starts, without installing anything. */
   expectedServerMarker() {
-    if (process.env.ELECTRON_SERVER_ENTRY) return process.env.ELECTRON_SERVER_ENTRY;
+    if (process.env.CODECLI_SERVER_ENTRY) return process.env.CODECLI_SERVER_ENTRY;
     return path.join('server', 'index.js');
   }
 

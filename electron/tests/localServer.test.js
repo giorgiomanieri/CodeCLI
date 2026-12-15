@@ -12,11 +12,11 @@ const DOWN = { ok: false, json: null };
 
 async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cloudcli-localserver-'));
-  const previousEntry = process.env.ELECTRON_SERVER_ENTRY;
-  process.env.ELECTRON_SERVER_ENTRY = path.join(dir, 'dist-server', 'server', 'index.js');
+  const previousEntry = process.env.CODECLI_SERVER_ENTRY;
+  process.env.CODECLI_SERVER_ENTRY = path.join(dir, 'dist-server', 'server', 'index.js');
   t.after(async () => {
-    if (previousEntry === undefined) delete process.env.ELECTRON_SERVER_ENTRY;
-    else process.env.ELECTRON_SERVER_ENTRY = previousEntry;
+    if (previousEntry === undefined) delete process.env.CODECLI_SERVER_ENTRY;
+    else process.env.CODECLI_SERVER_ENTRY = previousEntry;
     await fs.rm(dir, { recursive: true, force: true });
   });
 
@@ -77,9 +77,9 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
   t.after(() => controller.stopFollowingServerLog());
   // A record left by a previous run for a process that really is that server.
   const ownRecord = async (pid, port) => {
-    state.identities[pid] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+    state.identities[pid] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.CODECLI_SERVER_ENTRY}` };
     await fs.writeFile(ownedServerPath, JSON.stringify({
-      pid, port, startedAt: '2026-12-14T10:00:00Z', processStart: 1_600_000_000_000, marker: process.env.ELECTRON_SERVER_ENTRY,
+      pid, port, startedAt: '2026-12-14T10:00:00Z', processStart: 1_600_000_000_000, marker: process.env.CODECLI_SERVER_ENTRY,
     }));
   };
   return { dir, state, controller, ownedServerPath, serverLogPath, ownRecord };
@@ -87,11 +87,19 @@ async function makeHarness(t, { healthy = {}, alivePids = [], depsOverride = {} 
 
 test('withoutTheBundledServerItFailsClearlyAndNeverDownloadsOne', async (t) => {
   const { dir, controller } = await makeHarness(t);
-  const previousEntry = process.env.ELECTRON_SERVER_ENTRY;
-  delete process.env.ELECTRON_SERVER_ENTRY;
+  const previousEntry = process.env.CODECLI_SERVER_ENTRY;
+  delete process.env.CODECLI_SERVER_ENTRY;
   t.after(() => {
-    if (previousEntry === undefined) delete process.env.ELECTRON_SERVER_ENTRY;
-    else process.env.ELECTRON_SERVER_ENTRY = previousEntry;
+    if (previousEntry === undefined) delete process.env.CODECLI_SERVER_ENTRY;
+    else process.env.CODECLI_SERVER_ENTRY = previousEntry;
+  });
+
+  // CloudCLI's ELECTRON_SERVER_ENTRY (often set for the user) must never redirect CodeCLI.
+  const previousLegacy = process.env.ELECTRON_SERVER_ENTRY;
+  process.env.ELECTRON_SERVER_ENTRY = path.join(dir, 'cloudcli', 'dist-server', 'server', 'index.js');
+  t.after(() => {
+    if (previousLegacy === undefined) delete process.env.ELECTRON_SERVER_ENTRY;
+    else process.env.ELECTRON_SERVER_ENTRY = previousLegacy;
   });
 
   await assert.rejects(controller.resolveServerEntry(), /npm run build/);
@@ -480,7 +488,7 @@ test('aLegacyRecordWithoutProcessStartOfALiveServerIsAdoptedNotDoubled', async (
     alivePids: [1234],
   });
   // Written by the previous version: no processStart, no marker.
-  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.CODECLI_SERVER_ENTRY}` };
   await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
 
   const url = await controller.ensureLocalServer();
@@ -495,7 +503,7 @@ test('aLegacyRecordOfAnUnhealthyServerIsStoppedBeforeANewOneStarts', async (t) =
     alivePids: [1234],
     depsOverride: { healthRetryDelaysMs: [0] },
   });
-  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.ELECTRON_SERVER_ENTRY}` };
+  state.identities[1234] = { startTime: 1_600_000_000_000, commandLine: `node ${process.env.CODECLI_SERVER_ENTRY}` };
   await fs.writeFile(ownedServerPath, JSON.stringify({ pid: 1234, port: 4555, startedAt: '2026-12-14T10:00:00Z' }));
 
   await controller.ensureLocalServer();
@@ -529,7 +537,7 @@ test('theOwnershipRecordCarriesTheProcessIdentity', async (t) => {
   const { child } = state.spawns[0];
   assert.equal(record.pid, child.pid);
   assert.equal(record.processStart, state.identities[child.pid].startTime);
-  assert.equal(record.marker, process.env.ELECTRON_SERVER_ENTRY);
+  assert.equal(record.marker, process.env.CODECLI_SERVER_ENTRY);
 });
 
 test('aRestartNeverKillsAnAdoptedPidThatIsNoLongerOurServer', async (t) => {

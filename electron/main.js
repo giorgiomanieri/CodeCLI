@@ -31,8 +31,10 @@ let serverStatus = 'restarting';
 const HEALTH_TIMEOUT_MS = 2000;
 const startHidden = process.argv.includes('--hidden');
 
+// The project folder: this file sits in <root>/electron, whether it runs from the
+// checkout (npm run desktop, CodeCLI.exe launcher) or from a full package.
 function getAppRoot() {
-  return app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
+  return path.resolve(__dirname, '..');
 }
 
 function getPreloadPath() {
