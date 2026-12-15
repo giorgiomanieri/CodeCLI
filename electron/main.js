@@ -9,7 +9,7 @@ import { getNodeRuntime, LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
 import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
-import { backupSqliteDatabase, findLegacyLoginItems, IMPORT_DONE_MESSAGE, offerLegacyImport } from './startup/legacyImport.js';
+import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, IMPORT_DONE_MESSAGE, offerLegacyImport } from './startup/legacyImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -165,8 +165,8 @@ async function runServerStartup() {
 }
 
 /**
- * Primo avvio con CloudCLI sul PC: si chiede se portare login e impostazioni (copia).
- * Se la copia fallisce lo si dice, e la domanda torna al prossimo avvio.
+ * Con CloudCLI sul PC si chiede se portare login e impostazioni (copia), finché non si
+ * importa o si rifiuta. Se la copia fallisce lo si dice, e la domanda torna al prossimo avvio.
  */
 async function offerCloudCliImport() {
   const parent = () => desktopWindow?.getMainWindow() || undefined;
@@ -176,6 +176,9 @@ async function offerCloudCliImport() {
       dataDir: appDataDir(),
       legacyDir: legacyAppDataDir(),
       backupDatabase: (source, target) => backupSqliteDatabase(source, target, getNodeRuntime(app.isPackaged)),
+      countUsers: (file) => countSqliteUsers(file, getNodeRuntime(app.isPackaged)),
+      // Il server può essere acceso (resta attivo uscendo, o un riavvio da "Riprova").
+      stopServer: () => localServer.stopServerForDataImport(),
       ask: async () => {
         const { response } = await dialog.showMessageBox(parent(), {
           type: 'question',
@@ -184,7 +187,7 @@ async function offerCloudCliImport() {
           cancelId: 1,
           title: APP_NAME,
           message: 'Importare login e impostazioni da CloudCLI?',
-          detail: `È il primo avvio di CodeCLI. I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi.`,
+          detail: `I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi. Se rifiuti, la domanda non torna.`,
         });
         return response === 0;
       },

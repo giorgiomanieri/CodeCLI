@@ -977,7 +977,7 @@
   "about": {
     "tagline": "Open-source AI coding assistant interface",
     "licensed": "Licensed under AGPL-3.0",
-    "updates": "Updates: git pull in the project folder",
+    "updates": "Updates: git pull, then npm ci && npm run build in the project folder",
     "basedOn": "Based on CloudCLI (siteboon/claudecodeui)"
   }
 }

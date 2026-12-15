@@ -665,7 +665,7 @@
     "runningStatus": "in esecuzione"
   },
   "about": {
-    "updates": "Aggiornamenti: git pull nella cartella del progetto",
+    "updates": "Aggiornamenti: git pull, poi npm ci && npm run build nella cartella del progetto",
     "basedOn": "Basato su CloudCLI (siteboon/claudecodeui)",
     "tagline": "Interfaccia per assistenti di programmazione AI, open source",
     "licensed": "Licenza AGPL-3.0"

@@ -166,7 +166,7 @@ Report Issues:
 export function createCliService(dependencies: CliServiceDependencies): CliApplication {
   // CodeCLI is not published on npm (the npm package is CloudCLI's): it is updated from git.
   const updatePackage = (): void => {
-    dependencies.output.log('Per aggiornare CodeCLI: git pull nella cartella del progetto, poi npm ci && npm run build');
+    dependencies.output.log('Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto');
   };
 
 

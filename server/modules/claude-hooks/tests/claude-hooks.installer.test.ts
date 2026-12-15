@@ -261,7 +261,7 @@ test('claude-hooks installer: upgrade replaces the cloudcli-claude-hook entries 
     const user = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
     await writeFile(settingsPath, JSON.stringify({ hooks: { Notification: [ownLegacy, otherFork], PreToolUse: [ownLegacy, user] } }));
 
-    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath }), true);
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath, fileExists: () => true }), true);
     const json = await readJson(settingsPath);
     const commands = (event: string) => json.hooks[event].flatMap((entry: any) => entry.hooks.map((hook: any) => hook.command));
     assert.deepEqual(json.hooks.Notification.slice(0, 1), [otherFork]);
@@ -280,7 +280,51 @@ test('claude-hooks installer: upgrade leaves cloudcli-claude-hook entries of ano
     const hookCliPath = 'D:\\Claude\\CodeCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
     const original = { hooks: { Notification: [{ matcher: '*', hooks: [{ type: 'command', command: '"node" "D:\\Claude\\claudecodeui\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js" cloudcli-claude-hook' }] }] } };
     await writeFile(settingsPath, JSON.stringify(original));
-    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath }), false);
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath, fileExists: () => true }), false);
     assert.deepEqual(await readJson(settingsPath), original);
+  });
+});
+
+const NEW_HOOK_CLI = 'D:\\Claude\\CodeCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
+const OLD_HOOK_CLI = 'D:\\Vecchia\\CodeCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
+const CLOUDCLI_HOOK_CLI = 'C:\\CloudCLI\\dist-server\\server\\modules\\claude-hooks\\hook-cli.js';
+const onlyExisting = (...files: string[]) => (file: string) =>
+  files.some((existing) => existing.replace(/\\/g, '/').toLowerCase() === file.replace(/\\/g, '/').toLowerCase());
+
+test('claude-hooks installer: after a folder move the dead codecli-claude-hook entries are replaced by the new path', async () => {
+  await withTemp(async (settingsPath) => {
+    await installHooks(settingsPath, { hookCliPath: OLD_HOOK_CLI });
+    const json0 = await readJson(settingsPath);
+    const cloudcli = { matcher: '*', hooks: [{ type: 'command', command: `"node" "${CLOUDCLI_HOOK_CLI}" cloudcli-claude-hook`, timeout: 10 }] };
+    json0.hooks.Notification.unshift(cloudcli);
+    await writeFile(settingsPath, JSON.stringify(json0));
+
+    const fileExists = onlyExisting(NEW_HOOK_CLI, CLOUDCLI_HOOK_CLI);
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath: NEW_HOOK_CLI, fileExists }), true);
+    const json = await readJson(settingsPath);
+    const commands = (event: string) => json.hooks[event].flatMap((entry: any) => entry.hooks.map((hook: any) => hook.command));
+    for (const event of ['Notification', 'PreToolUse', 'PermissionRequest']) {
+      assert.equal(commands(event).filter((c: string) => c.includes(MARKER)).length, 1, event);
+      assert.equal(commands(event).some((c: string) => c.includes('Vecchia')), false, event);
+      assert.equal(commands(event).some((c: string) => c.includes('D:\\Claude\\CodeCLI')), true, event);
+    }
+    assert.deepEqual(json.hooks.Notification[0], cloudcli, 'una voce il cui file esiste non si tocca');
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath: NEW_HOOK_CLI, fileExists }), false, 'done once');
+  });
+});
+
+test('claude-hooks installer: dead cloudcli-claude-hook entries of a moved checkout are removed, live ones and other scripts stay', async () => {
+  await withTemp(async (settingsPath) => {
+    const entry = (command: string) => ({ matcher: '*', hooks: [{ type: 'command', command, timeout: 10 }] });
+    const dead = entry(`"node" "${OLD_HOOK_CLI}" cloudcli-claude-hook`);
+    const live = entry(`"node" "${CLOUDCLI_HOOK_CLI}" cloudcli-claude-hook`);
+    const otherScript = entry('"node" "C:\\missing\\my-hook.js" cloudcli-claude-hook');
+    await writeFile(settingsPath, JSON.stringify({ hooks: { Notification: [dead, live, otherScript], Stop: [dead] } }));
+
+    const fileExists = onlyExisting(CLOUDCLI_HOOK_CLI);
+    assert.equal(await upgradeInstalledHooks(settingsPath, { hookCliPath: NEW_HOOK_CLI, fileExists }), true);
+    const json = await readJson(settingsPath);
+    assert.deepEqual(json.hooks, { Notification: [live, otherScript] });
+    assert.deepEqual(await getHookStatus(settingsPath), { installed: false }, 'CodeCLI hooks are not installed unasked');
   });
 });

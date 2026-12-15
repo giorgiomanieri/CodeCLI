@@ -21,7 +21,7 @@ function createDependencies(
   };
 }
 
-test('git installations update from the application root', async () => {
+test('git installations update the current branch fast-forward only, then reinstall and rebuild', async () => {
   const calls: unknown[][] = [];
   const dependencies = createDependencies({
     runShellCommand: async (command, workingDirectory, environment) => {
@@ -34,7 +34,7 @@ test('git installations update from the application root', async () => {
   const result = await service.updateSystem();
 
   assert.deepEqual(calls, [[
-    'git checkout main && git pull && npm install',
+    'git pull --ff-only && npm ci && npm run build',
     '/app/cloudcli',
     dependencies.environment,
   ]]);
@@ -60,7 +60,7 @@ test('a copy without git never installs the npm package (CloudCLI): it says how 
 
   assert.deepEqual(calls, []);
   assert.equal(result.success, false);
-  assert.equal(result.error, 'Per aggiornare CodeCLI: git pull nella cartella del progetto, poi npm ci && npm run build');
+  assert.equal(result.error, 'Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto');
 });
 
 test('platform installations use the platform workflow regardless of install mode', async () => {
@@ -95,7 +95,7 @@ test('failed update commands retain stdout and stderr for the existing API contr
 
   assert.deepEqual(await service.updateSystem(), {
     success: false,
-    error: 'Update command failed',
+    error: 'Aggiornamento non riuscito (git pull --ff-only && npm ci && npm run build, uscito con codice 1): vedi i dettagli. Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto',
     output: 'installing',
     errorOutput: 'npm failed',
   });

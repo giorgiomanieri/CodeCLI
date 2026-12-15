@@ -45,9 +45,11 @@ Tutto sta in `~/.codecli`: database con login e impostazioni (`auth.db`), allega
 
 CodeCLI convive con CloudCLI sullo stesso PC: porta diversa (CloudCLI usa la 3001), cartella dati diversa (`~/.cloudcli`) e hook propri in `~/.claude/settings.json` (marcatore `codecli-claude-hook`, quelli di CloudCLI non vengono toccati).
 
-Al primo avvio l'app desktop, se trova `~/.cloudcli`, chiede se importare login e impostazioni: il database e gli allegati vengono copiati (mai spostati) in `~/.codecli` e CloudCLI continua a funzionare con i suoi dati. Le preferenze del browser (tema, caratteri) vanno reimpostate perché l'indirizzo è cambiato. Avviando solo il server con `npm start`, il log spiega come copiare a mano `~/.cloudcli/auth.db` in `~/.codecli/auth.db`.
+Se trova `~/.cloudcli`, l'app desktop chiede se importare login e impostazioni finché non si importa o si rifiuta (la scelta resta in `~/.codecli/legacy-import.json`; un'importazione fallita si ripropone al prossimo avvio): il database e gli allegati vengono copiati (mai spostati) in `~/.codecli` e CloudCLI continua a funzionare con i suoi dati. Le preferenze del browser (tema, caratteri) vanno reimpostate perché l'indirizzo è cambiato. Avviando solo il server con `npm start`, il log spiega come copiare a mano `~/.cloudcli/auth.db` in `~/.codecli/auth.db`.
 
 ## Aggiornamenti
+
+git pull, poi npm ci && npm run build nella cartella del progetto:
 
 ```bash
 git pull

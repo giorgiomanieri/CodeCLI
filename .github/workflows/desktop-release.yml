@@ -41,7 +41,7 @@ jobs:
 
           {
             echo "tag=$TAG"
-            echo "server_bundle_tag=cloudcli-local-server-${TAG}"
+            echo "server_bundle_tag=codecli-local-server-${TAG}"
           } >> "$GITHUB_OUTPUT"
 
   build-macos:
@@ -108,8 +108,8 @@ jobs:
           shasum -a 256 release/desktop/*.dmg > desktop-release-assets/SHASUMS256-macos.txt
           cp release/desktop/*.dmg desktop-release-assets/
 
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz' -print -quit)"
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz.sha256' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz.sha256' -print -quit)"
           cp release/local-server/* server-release-assets/
 
       - name: Upload macOS desktop assets
@@ -198,8 +198,8 @@ jobs:
           sha256sum release/desktop/*.exe > desktop-release-assets/SHASUMS256-windows.txt
           cp release/desktop/*.exe desktop-release-assets/
 
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz' -print -quit)"
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz.sha256' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz.sha256' -print -quit)"
           cp release/local-server/* server-release-assets/
 
       - name: Upload Windows desktop assets
@@ -266,8 +266,8 @@ jobs:
           sha256sum release/desktop/*.deb > desktop-release-assets/SHASUMS256-linux.txt
           cp release/desktop/*.deb desktop-release-assets/
 
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz' -print -quit)"
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz.sha256' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz.sha256' -print -quit)"
           cp release/local-server/* server-release-assets/
 
       - name: Upload Linux desktop assets
@@ -317,8 +317,8 @@ jobs:
           test -f release/desktop/SHASUMS256-macos.txt
           test -f release/desktop/SHASUMS256-windows.txt
           test -f release/desktop/SHASUMS256-linux.txt
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz' -print -quit)"
-          test -n "$(find release/local-server -maxdepth 1 -name 'cloudcli-local-server-*.tar.gz.sha256' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz' -print -quit)"
+          test -n "$(find release/local-server -maxdepth 1 -name 'codecli-local-server-*.tar.gz.sha256' -print -quit)"
           find release -maxdepth 2 -type f -print | sort
 
       - name: Verify target GitHub release exists

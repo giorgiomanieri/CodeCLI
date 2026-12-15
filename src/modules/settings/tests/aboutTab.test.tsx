@@ -18,7 +18,7 @@ it('shows the local version and how to update, and asks no release server', asyn
   render(<AboutTab />);
 
   expect(screen.getByText('v0.0.0-test')).toBeTruthy();
-  expect(screen.getByText('Aggiornamenti: git pull nella cartella del progetto')).toBeTruthy();
+  expect(screen.getByText('Aggiornamenti: git pull, poi npm ci && npm run build nella cartella del progetto')).toBeTruthy();
   expect(screen.getByText(/Basato su CloudCLI/)).toBeTruthy();
   expect(fetchSpy).not.toHaveBeenCalled();
 });

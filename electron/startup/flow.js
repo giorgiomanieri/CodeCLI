@@ -48,7 +48,7 @@ function errorMessage(error) {
  * @param {(url: string, options?: {reload?: boolean}) => Promise<void>|void} deps.showUrl
  * @param {(error: {message: string, logs: string[]}) => Promise<void>|void} deps.showError
  * @param {(handlers: {onState: Function}) => {start(): void}} deps.createSupervisor
- * @param {() => Promise<unknown>} [deps.prepareData] prima del server: al primo avvio chiede se
+ * @param {() => Promise<unknown>} [deps.prepareData] prima del server: finché non si è deciso chiede se
  *   importare i dati di CloudCLI (legacyImport.js). Un suo errore non ferma l'avvio.
  * @returns {Promise<{ok: boolean, supervisor?: object}>}
  */

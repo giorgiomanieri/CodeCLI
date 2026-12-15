@@ -168,7 +168,7 @@ export async function installHooks(
  */
 export async function upgradeInstalledHooks(
   settingsPath: string = resolveClaudeUserSettingsPath(),
-  options: { hookCliPath?: string } = {},
+  options: { hookCliPath?: string; fileExists?: (file: string) => boolean } = {},
 ): Promise<boolean> {
   let settings: JsonObject;
   let existed: boolean;
@@ -178,7 +178,7 @@ export async function upgradeInstalledHooks(
     return false;
   }
   const hookCliPath = options.hookCliPath ?? resolveHookCliPath();
-  if (await migrateLegacyEntries(settingsPath, settings, existed, hookCliPath)) {
+  if (await migrateLegacyEntries(settingsPath, settings, existed, hookCliPath, options.fileExists ?? existsSync)) {
     return true;
   }
   const hooks = hooksOf(settings);
@@ -209,21 +209,56 @@ function isOwnLegacyEntry(entry: unknown, hookCliPath: string): boolean {
     && normalizePath(hook.command).includes(ownScript));
 }
 
+/** Where every checkout keeps the compiled hook script, CodeCLI's and CloudCLI's alike. */
+const HOOK_CLI_RELATIVE_PATH = 'dist-server/server/modules/claude-hooks/hook-cli.js';
+
+/**
+ * An entry of a checkout that was moved or deleted: marked by CodeCLI or CloudCLI, its
+ * hook-cli.js (in the usual place of a checkout) is no longer there, so it fails every
+ * time Claude Code runs it. One whose file exists is never dead.
+ */
+function isDeadMovedEntry(entry: unknown, hookCliPath: string, fileExists: (file: string) => boolean): boolean {
+  if (!isObject(entry) || !Array.isArray(entry.hooks)) {
+    return false;
+  }
+  const ownScript = normalizePath(hookCliPath);
+  return entry.hooks.some((hook) => {
+    if (!isObject(hook) || typeof hook.command !== 'string') return false;
+    if (!hook.command.includes(HOOK_MARKER) && !hook.command.includes(LEGACY_HOOK_MARKER)) return false;
+    const script = /"([^"]*hook-cli\.js)"/.exec(hook.command)?.[1];
+    if (!script) return false;
+    const normalized = normalizePath(script);
+    return normalized !== ownScript && normalized.endsWith(HOOK_CLI_RELATIVE_PATH) && !fileExists(script);
+  });
+}
+
 /**
  * One-time migration: the entries this app wrote as `cloudcli-claude-hook`
  * would run beside the new ones and every hook would fire twice. They are
  * replaced by CodeCLI's own entries; `cloudcli-claude-hook` entries that run
- * another install's script (CloudCLI, another copy of the app) stay. True when
- * the settings were rewritten.
+ * another install's script (CloudCLI, another copy of the app) stay.
+ *
+ * After a folder move the entries of the old path are dead (their hook-cli.js is
+ * gone): they are removed, and when they were CodeCLI's own the hooks are
+ * reinstalled with this checkout's path. True when the settings were rewritten.
  */
-async function migrateLegacyEntries(settingsPath: string, settings: JsonObject, existed: boolean, hookCliPath: string): Promise<boolean> {
+async function migrateLegacyEntries(
+  settingsPath: string,
+  settings: JsonObject,
+  existed: boolean,
+  hookCliPath: string,
+  fileExists: (file: string) => boolean,
+): Promise<boolean> {
   const hooks = { ...hooksOf(settings) };
   let found = false;
+  let reinstall = false;
   for (const [event, entries] of Object.entries(hooks)) {
     if (!Array.isArray(entries)) continue;
-    const kept = entries.filter((entry) => !isOwnLegacyEntry(entry, hookCliPath));
-    if (kept.length === entries.length) continue;
+    const removed = entries.filter((entry) => isOwnLegacyEntry(entry, hookCliPath) || isDeadMovedEntry(entry, hookCliPath, fileExists));
+    if (removed.length === 0) continue;
     found = true;
+    if (removed.some((entry) => isOwnLegacyEntry(entry, hookCliPath) || isOurEntry(entry))) reinstall = true;
+    const kept = entries.filter((entry) => !removed.includes(entry));
     if (kept.length > 0) hooks[event] = kept;
     else delete hooks[event];
   }
@@ -231,7 +266,7 @@ async function migrateLegacyEntries(settingsPath: string, settings: JsonObject, 
     return false;
   }
   await writeSettings(settingsPath, { ...settings, hooks }, existed);
-  await installHooks(settingsPath, { hookCliPath });
+  if (reinstall) await installHooks(settingsPath, { hookCliPath });
   return true;
 }
 

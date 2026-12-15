@@ -89,7 +89,10 @@ test('withoutTheBundledServerItFailsClearlyAndNeverDownloadsOne', async (t) => {
   const { dir, controller } = await makeHarness(t);
   const previousEntry = process.env.ELECTRON_SERVER_ENTRY;
   delete process.env.ELECTRON_SERVER_ENTRY;
-  t.after(() => { process.env.ELECTRON_SERVER_ENTRY = previousEntry; });
+  t.after(() => {
+    if (previousEntry === undefined) delete process.env.ELECTRON_SERVER_ENTRY;
+    else process.env.ELECTRON_SERVER_ENTRY = previousEntry;
+  });
 
   await assert.rejects(controller.resolveServerEntry(), /npm run build/);
 
@@ -610,4 +613,46 @@ test('canConnectToServerPortTriesATcpConnection', async (t) => {
   await controller.ensureLocalServer();
   assert.equal(await controller.canConnectToServerPort(), true);
   assert.deepEqual(seen, [['127.0.0.1', 3011]]);
+});
+
+test('beforeADataImportTheServerAdoptedFromAPreviousRunIsStoppedAndANewOneStartsAfter', async (t) => {
+  const { state, controller, ownedServerPath, ownRecord } = await makeHarness(t, {
+    healthy: { 4555: HEALTHY },
+    alivePids: [1234],
+  });
+  await ownRecord(1234, 4555);
+
+  await controller.stopServerForDataImport();
+
+  assert.deepEqual(state.killed, [1234]);
+  await assert.rejects(() => fs.access(ownedServerPath));
+  delete state.healthy[4555];
+  await controller.ensureLocalServer();
+  assert.equal(state.spawns.length, 1);
+});
+
+test('beforeADataImportTheServerStartedInThisRunIsStoppedAndRestartedByTheNextStartup', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  await controller.ensureLocalServer();
+
+  await controller.stopServerForDataImport();
+
+  assert.equal(state.alive.size, 0);
+  assert.equal(controller.isOwnedServer(), false);
+  await controller.ensureLocalServer();
+  assert.equal(state.spawns.length, 2);
+});
+
+test('aCodeCliServerStartedOutsideTheAppMakesTheDataImportFailWithoutStoppingIt', async (t) => {
+  const { dir, state, controller } = await makeHarness(t, { healthy: { 4555: HEALTHY } });
+  await fs.writeFile(path.join(dir, 'local-server.json'), JSON.stringify({ pid: 77, port: 4555, url: 'http://127.0.0.1:4555' }));
+
+  await assert.rejects(controller.stopServerForDataImport(), /chiudilo/);
+  assert.deepEqual(state.killed, []);
+});
+
+test('withNoServerRunningTheDataImportGoesAhead', async (t) => {
+  const { state, controller } = await makeHarness(t);
+  await controller.stopServerForDataImport();
+  assert.equal(state.spawns.length, 0);
 });

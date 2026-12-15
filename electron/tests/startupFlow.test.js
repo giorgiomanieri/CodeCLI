@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+
+import Database from 'better-sqlite3';
 
 import {
   decideAllWindowsClosed,
@@ -8,6 +13,7 @@ import {
   decideWindowClose,
   runStartup,
 } from '../startup/flow.js';
+import { backupSqliteDatabase, countSqliteUsers, offerLegacyImport } from '../startup/legacyImport.js';
 
 function makeHarness({ ensure, logs = [] } = {}) {
   const calls = { urls: [], errors: [], started: 0 };
@@ -137,4 +143,60 @@ test('quittingAsksAboutAgentsWheneverTheServerIsTheAppsEvenIfKeptOn', () => {
   // Kept on, the server outlives the app, but quitting is still where sessions can be lost.
   assert.equal(decideQuitAsksAboutAgents({ ownsServer: true, keepServerRunning: true }), true);
   assert.equal(decideQuitAsksAboutAgents({ ownsServer: false, keepServerRunning: false }), false);
+});
+
+test('importFailedOnceIsOfferedAgainOnTheNextStartupAndReplacesTheFreshEmptyDatabase', async (t) => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'codecli-startup-'));
+  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  const dataDir = path.join(home, '.codecli');
+  const legacyDir = path.join(home, '.cloudcli');
+  await fs.mkdir(legacyDir, { recursive: true });
+  const legacy = new Database(path.join(legacyDir, 'auth.db'));
+  legacy.exec('CREATE TABLE users (name TEXT)');
+  legacy.prepare('INSERT INTO users VALUES (?)').run('giorgio');
+  legacy.close();
+
+  const runtime = { command: process.execPath, env: {} };
+  const countUsers = (file) => countSqliteUsers(file, runtime);
+  let failBackup = true;
+  let asked = 0;
+  const prepareData = () => offerLegacyImport({
+    dataDir,
+    legacyDir,
+    countUsers,
+    stopServer: async () => {},
+    ask: async () => { asked += 1; return true; },
+    backupDatabase: async (source, target) => {
+      if (failBackup) throw new Error('disco pieno');
+      await backupSqliteDatabase(source, target, runtime);
+    },
+  });
+  // The server creates ~/.codecli with an empty database when it starts.
+  const ensure = async () => {
+    await fs.mkdir(dataDir, { recursive: true });
+    if (!(await fs.stat(path.join(dataDir, 'auth.db')).then(() => true, () => false))) {
+      const db = new Database(path.join(dataDir, 'auth.db'));
+      db.exec('CREATE TABLE IF NOT EXISTS users (name TEXT)');
+      db.close();
+    }
+    return 'http://localhost:3011';
+  };
+
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    assert.equal((await runStartup({ ...makeHarness({ ensure }).deps, prepareData })).ok, true);
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(await countUsers(path.join(dataDir, 'auth.db')), 0);
+
+  failBackup = false;
+  assert.equal((await runStartup({ ...makeHarness({ ensure }).deps, prepareData })).ok, true);
+  assert.equal(asked, 2);
+  assert.equal(await countUsers(path.join(dataDir, 'auth.db')), 1);
+
+  // Done once: the third startup asks nothing.
+  assert.equal((await runStartup({ ...makeHarness({ ensure }).deps, prepareData })).ok, true);
+  assert.equal(asked, 2);
 });

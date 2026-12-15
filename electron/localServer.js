@@ -937,6 +937,34 @@ export class LocalServerController {
     return true;
   }
 
+  /**
+   * Prima di sostituire i dati di ~/.codecli (importazione da CloudCLI) nessun server deve
+   * averli aperti: quello dell'app, avviato ora o in un'esecuzione precedente, si ferma
+   * (il prossimo ensureLocalServer ne avvia uno nuovo); uno avviato a parte fa fallire
+   * l'importazione, che si ripropone al prossimo avvio.
+   */
+  async stopServerForDataImport() {
+    return this.runExclusive(async () => {
+      if (!this.ownedServerProcess && this.adoptedPid === null) {
+        await this.adoptOwnedServer();
+      }
+      if (this.ownedServerProcess || this.adoptedPid !== null) {
+        this.ownsServer = false;
+        if (!(await this.stopOwnedProcess())) {
+          throw new Error('Il server di CodeCLI avviato dall\'app non si è fermato: importazione rimandata al prossimo avvio.');
+        }
+      }
+      this.localServerUrl = null;
+      this.localServerPort = null;
+      const candidateUrls = await getExistingServerCandidateUrls(`http://${HOST}:${DEFAULT_PORT}`, this.serverMarkerPath);
+      for (const candidateUrl of candidateUrls) {
+        if (await isCodeCliServer(candidateUrl, this.deps.requestJson)) {
+          throw new Error(`Un server CodeCLI è acceso a ${getDisplayUrl(candidateUrl)} e usa i dati: chiudilo e riavvia l'app per importare.`);
+        }
+      }
+    });
+  }
+
   async shutdownOwnedServer() {
     if (!this.ownsServer) return;
     this.ownsServer = false;
