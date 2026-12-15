@@ -281,11 +281,28 @@ export const sessionsDb = {
    * the duplicate is merged into the app row: its transcript path and name
    * are adopted and the duplicate row is removed. Runs in a transaction so
    * the sidebar can never observe both rows at once.
+   *
+   * A provider session this one had left (a terminal that goes on with the
+   * conversation cleared in the app) is its current one again, with its path:
+   * left on record as superseded, the chat would hide what is written there.
    */
   assignProviderSessionId(sessionId: string, providerSessionId: string): void {
     const db = getConnection();
 
     const merge = db.transaction(() => {
+      const resumed = db
+        .prepare(
+          `DELETE FROM superseded_provider_sessions
+           WHERE session_id = ? AND provider_session_id = ?
+             AND provider = (SELECT provider FROM sessions WHERE session_id = ?)
+           RETURNING jsonl_path`
+        )
+        .get(sessionId, providerSessionId, sessionId) as { jsonl_path: string | null } | undefined;
+      if (resumed?.jsonl_path) {
+        db.prepare('UPDATE sessions SET jsonl_path = COALESCE(jsonl_path, ?) WHERE session_id = ?')
+          .run(resumed.jsonl_path, sessionId);
+      }
+
       const duplicate = db
         .prepare(
           `SELECT ${SESSION_ROW_COLUMNS} FROM sessions

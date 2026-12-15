@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { closeConnection } from '@/modules/database/connection.js';
+import { closeConnection, getConnection } from '@/modules/database/connection.js';
 import { initializeDatabase } from '@/modules/database/init-db.js';
 import { sessionsDb } from '@/modules/database/repositories/sessions.db.js';
 
@@ -40,6 +40,49 @@ test('disk-discovered sessions are keyed by the provider id for both columns', a
 
     const byProviderId = sessionsDb.getSessionByProviderSessionId('provider-abc');
     assert.equal(byProviderId?.session_id, 'provider-abc');
+  });
+});
+
+const clearedRows = () => sessionsDb.getClearedContextSegments('cleared-1').length;
+
+/** A session found on disk whose context was cleared before the server stopped. */
+function clearSessionFromDisk(): void {
+  sessionsDb.createSession('cleared-1', 'claude', '/workspace/demo', 'From Disk', undefined, undefined, '/fake/cleared-1.jsonl');
+  assert.equal(sessionsDb.clearProviderSessionContext('cleared-1'), true);
+}
+
+test('a cleared session does not go back to its old conversation when the server restarts', async () => {
+  await withIsolatedDatabase(async () => {
+    clearSessionFromDisk();
+    closeConnection();
+    await initializeDatabase();
+
+    assert.equal(sessionsDb.getSessionById('cleared-1')?.provider_session_id, null);
+    assert.equal(clearedRows(), 1);
+  });
+});
+
+test('a session an earlier version put back on the conversation it had cleared shows it again', async () => {
+  await withIsolatedDatabase(async () => {
+    clearSessionFromDisk();
+    getConnection().prepare('UPDATE sessions SET provider_session_id = session_id').run();
+    closeConnection();
+    await initializeDatabase();
+
+    const row = sessionsDb.getSessionById('cleared-1');
+    assert.equal(row?.provider_session_id, 'cleared-1');
+    assert.equal(row?.jsonl_path, '/fake/cleared-1.jsonl');
+    assert.equal(clearedRows(), 0);
+  });
+});
+
+test('a conversation that goes on after it was cleared is the session\'s current one again', async () => {
+  await withIsolatedDatabase(() => {
+    clearSessionFromDisk();
+    sessionsDb.assignProviderSessionId('cleared-1', 'cleared-1');
+
+    assert.equal(sessionsDb.getSessionById('cleared-1')?.jsonl_path, '/fake/cleared-1.jsonl');
+    assert.equal(clearedRows(), 0);
   });
 });
 

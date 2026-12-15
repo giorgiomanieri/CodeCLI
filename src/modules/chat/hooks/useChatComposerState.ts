@@ -651,14 +651,19 @@ export function useChatComposerState({
           break;
 
         case 'clear':
-          onClearContext?.();
+          // Claude in the terminal holds the context: only its own /clear empties it, and the chat follows.
+          if (terminalInput) {
+            void handleSubmitRef.current?.(createFakeSubmitEvent(), undefined, { answer: '/clear', skipCommandInterception: true });
+          } else {
+            onClearContext?.();
+          }
           break;
 
         default:
           console.warn('Unknown built-in command action:', action);
       }
     },
-    [onClearContext, onFileOpen, onShowSettings, addMessage],
+    [onClearContext, onFileOpen, onShowSettings, addMessage, terminalInput],
   );
 
   const closeCommandModal = useCallback(() => {

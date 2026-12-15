@@ -197,6 +197,20 @@ test('slash commands go to the terminal untouched', async () => {
   assert.deepEqual(sent, []);
 });
 
+test('/clear picked from the menu empties the context in the terminal, not only in the app', async () => {
+  fetchMock.mockImplementation((url: string) => Promise.resolve(jsonResponse(
+    String(url).includes('/commands/execute') ? { type: 'builtin', action: 'clear', data: {} } : [],
+  )));
+  const bridge = createFakeBridge(true);
+  const { view } = renderComposer({ terminalInput: { bridge, enabled: true } });
+  await act(async () => { view.result.current.setInput('/clear'); });
+  await act(async () => { view.result.current.handleCommandSelect({ name: '/clear', namespace: 'builtin', metadata: { type: 'builtin' } } as never, 0, false); });
+  await flushEnter();
+
+  assert.match(bridge.written.join(''), /\/clear/);
+  assert.equal(view.result.current.input, '');
+});
+
 test('split view with send to terminal off is a read-only mirror', async () => {
   const bridge = createFakeBridge(true);
   const { view, sent, messages } = renderComposer({ terminalInput: { bridge, enabled: false } });

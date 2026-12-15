@@ -395,6 +395,10 @@ const rebuildSessionsTableWithProjectSchema = (db: Database): void => {
  * Rows that existed before this migration were always keyed directly by the
  * provider-native session id, so backfilling `provider_session_id` with
  * `session_id` keeps every legacy row resolvable through the new mapping.
+ *
+ * A session that left a conversation behind (`/clear`, an edited first prompt)
+ * has no provider session on purpose until its next message: filling it in
+ * would put it back on that conversation at every start of the server.
  */
 const addProviderSessionIdMapping = (db: Database): void => {
   const sessionsTableInfo = getTableInfo(db, 'sessions');
@@ -405,6 +409,32 @@ const addProviderSessionIdMapping = (db: Database): void => {
     UPDATE sessions
     SET provider_session_id = session_id
     WHERE provider_session_id IS NULL
+      AND session_id NOT IN (SELECT session_id FROM superseded_provider_sessions)
+  `);
+};
+
+/**
+ * Repairs sessions an earlier version put back on the conversation they had
+ * left: Claude goes on writing there, while the chat hid it as cleared.
+ */
+const restoreSessionsOnSupersededConversation = (db: Database): void => {
+  db.exec(`
+    UPDATE sessions
+    SET jsonl_path = COALESCE(jsonl_path, (
+      SELECT superseded.jsonl_path FROM superseded_provider_sessions AS superseded
+      WHERE superseded.session_id = sessions.session_id
+        AND superseded.provider = sessions.provider
+        AND superseded.provider_session_id = sessions.provider_session_id
+    ))
+  `);
+  db.exec(`
+    DELETE FROM superseded_provider_sessions
+    WHERE EXISTS (
+      SELECT 1 FROM sessions
+      WHERE sessions.session_id = superseded_provider_sessions.session_id
+        AND sessions.provider = superseded_provider_sessions.provider
+        AND sessions.provider_session_id = superseded_provider_sessions.provider_session_id
+    )
   `);
 };
 
@@ -578,6 +608,7 @@ export const runMigrations = (db: Database) => {
     rebuildSessionsTableWithProjectSchema(db);
     migrateLegacySessionNames(db);
     addProviderSessionIdMapping(db);
+    restoreSessionsOnSupersededConversation(db);
     addSessionModelColumn(db);
     addSessionEffortColumn(db);
     addSessionPermissionModeColumn(db);
