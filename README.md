@@ -92,7 +92,9 @@ npm run build
 - **Windows installer:** `npm run desktop:exe` creates `release/desktop/CodeCLI-Setup-<version>.exe`. It is not signed, so Windows may show a warning.
 - **Server only:** `npm start`, then open `http://localhost:3011`. Change the port with `SERVER_PORT`.
 
-To update, run `git pull`, `npm ci` and `npm run build` again.
+The installed Windows app looks for a new [release](https://github.com/giorgiomanieri/CodeCLI/releases) each time it starts, and asks before it downloads and installs one. **Check for updates…** in the tray menu does the same at any time.
+
+To update a copy built from source, run `git pull`, `npm ci` and `npm run build` again.
 
 ## Use it from your phone
 

@@ -16,7 +16,7 @@ const baseState = {
 
 const actionNames = [
   'open', 'openInBrowser', 'copyLanUrl', 'restartServer', 'showLogs',
-  'toggleOpenAtLogin', 'toggleKeepServerRunning', 'quit',
+  'toggleOpenAtLogin', 'toggleKeepServerRunning', 'checkUpdates', 'quit',
 ];
 
 function makeActions() {
@@ -48,6 +48,17 @@ describe('buildTrayMenuTemplate', () => {
       'Esci',
     ]);
     assert.equal(template[0].enabled, false);
+  });
+
+  it('updateItemFollowsTheUpdater', () => {
+    const { actions, calls } = makeActions();
+    const itemFor = (update) => buildTrayMenuTemplate({ ...baseState, update }, actions).at(-2);
+    assert.equal(itemFor({ version: null, isBusy: false }).label, 'Cerca aggiornamenti…');
+    const item = itemFor({ version: '2.0.0', isBusy: false });
+    assert.equal(item.label, 'Aggiorna alla 2.0.0…');
+    item.click();
+    assert.deepEqual(calls, [['checkUpdates']]);
+    assert.equal(itemFor({ version: '2.0.0', isBusy: true }).enabled, false);
   });
 
   it('statusLineFollowsServerStatus', () => {
@@ -94,8 +105,8 @@ describe('buildTrayMenuTemplate', () => {
 
   it('clicksCallActions', () => {
     const { actions, calls } = makeActions();
-    const template = buildTrayMenuTemplate(baseState, actions);
-    for (const label of ['Apri', 'Apri nel browser', 'Copia indirizzo LAN', 'Riavvia server', 'Mostra log', 'Avvia con Windows', "Lascia acceso il server all’uscita", 'Esci']) {
+    const template = buildTrayMenuTemplate({ ...baseState, update: { version: null, isBusy: false } }, actions);
+    for (const label of ['Apri', 'Apri nel browser', 'Copia indirizzo LAN', 'Riavvia server', 'Mostra log', 'Avvia con Windows', "Lascia acceso il server all’uscita", 'Cerca aggiornamenti…', 'Esci']) {
       find(template, label).click();
     }
     assert.deepEqual(calls.map((call) => call[0]), actionNames);

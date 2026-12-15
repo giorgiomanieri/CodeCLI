@@ -18,9 +18,10 @@ export function buildAppHideMenuItem(appName, hide) {
 
 /**
  * Pure builder for the tray context menu.
- * state: { lanUrl, owned, serverStatus, openAtLogin, keepServerRunning }
+ * state: { lanUrl, owned, serverStatus, openAtLogin, keepServerRunning, update }
+ * (update: { version, isBusy } of the AppUpdater, null where the app does not update itself)
  * actions: { open, openInBrowser, copyLanUrl, restartServer, showLogs,
- *            toggleOpenAtLogin, toggleKeepServerRunning, quit }
+ *            toggleOpenAtLogin, toggleKeepServerRunning, checkUpdates, quit }
  */
 export function buildTrayMenuTemplate(state, actions) {
   const statusLabel = t(STATUS_KEYS[state.serverStatus] || STATUS_KEYS.down);
@@ -53,6 +54,11 @@ export function buildTrayMenuTemplate(state, actions) {
       click: () => actions.toggleKeepServerRunning(),
     },
     { type: 'separator' },
+    ...(state.update ? [{
+      label: state.update.isBusy ? t('updateBusy') : state.update.version ? t('updateTo', { version: state.update.version }) : t('checkUpdates'),
+      enabled: !state.update.isBusy,
+      click: () => actions.checkUpdates(),
+    }] : []),
     { label: t('quit'), click: () => actions.quit() },
   ];
 }

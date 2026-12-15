@@ -76,7 +76,9 @@ Se trova `~/.cloudcli`, l'app desktop chiede se importare login e impostazioni f
 
 ## Aggiornamenti
 
-git pull, poi npm ci && npm run build nella cartella del progetto:
+L'app installata su Windows cerca una nuova [versione](https://github.com/giorgiomanieri/CodeCLI/releases) a ogni avvio e chiede conferma prima di scaricarla e installarla. **Cerca aggiornamenti…**, nel menu dell'icona vicino all'orologio, fa lo stesso in qualsiasi momento.
+
+Per una copia compilata dai sorgenti, nella cartella del progetto:
 
 ```bash
 git pull

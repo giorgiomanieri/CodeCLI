@@ -9,7 +9,7 @@ import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
 
 afterEach(() => vi.unstubAllGlobals());
 
-// CodeCLI is updated with git: it never asks GitHub for CloudCLI's releases or stars.
+// Updates are the desktop app's own job (electron/appUpdater.js): the interface never asks GitHub.
 test('the version hook asks only the local server, never GitHub', async () => {
   const fetchSpy = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ status: 'ok', installMode: 'git', version: '0.0.0-test' })));
   vi.stubGlobal('fetch', fetchSpy);

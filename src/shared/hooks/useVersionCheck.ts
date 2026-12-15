@@ -32,8 +32,8 @@ export const compareVersions = (v1: string, v2: string) => {
 
 /**
  * The version this copy runs and whether the server still runs an older build.
- * No release server is asked: CodeCLI is updated with git, and the only published
- * releases are CloudCLI's. So no update is ever announced.
+ * No release server is asked here: the installed desktop app looks for updates on its
+ * own (electron/appUpdater.js), and a checkout is updated with git.
  */
 export const useVersionCheck = () => {
   const updateAvailable = false;

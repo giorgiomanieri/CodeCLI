@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { AppUpdater } from './appUpdater.js';
 import { confirmIfAgentsBusy, fetchBusyAgentCount } from './agentsBusy.js';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { getLanguage, loadLanguage, saveLanguage, t } from './i18n.js';
@@ -25,6 +26,7 @@ let desktopNotifications = null;
 let isQuitting = false;
 let quitRequested = false;
 let supervisor = null;
+let updater = null;
 let startupError = null;
 let startupInProgress = false;
 // Stato mostrato nel tray: parte da 'restarting' finché il server non è pronto.
@@ -84,6 +86,7 @@ function getTrayState() {
     serverStatus,
     openAtLogin: getOpenAtLogin(),
     keepServerRunning: Boolean(localServer.getSettings().keepLocalServerRunning),
+    update: updater?.getState() || null,
   };
 }
 
@@ -272,6 +275,35 @@ async function quitApp() {
   if (await confirmEndOfServer(asks)) app.quit();
 }
 
+/** Only the app installed with its own files (prepare-desktop-launcher.js --bundled): a checkout is updated with git. */
+function createUpdater() {
+  if (process.platform !== 'win32' || getAppRoot() !== path.join(process.resourcesPath, 'codecli')) return null;
+  return new AppUpdater({
+    currentVersion: app.getVersion(),
+    directory: path.join(app.getPath('userData'), 'updates'),
+    settingsPath: path.join(app.getPath('userData'), 'desktop-updates.json'),
+    ask: async ({ message, detail, buttons }) => {
+      const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
+        type: 'info',
+        buttons,
+        defaultId: 0,
+        cancelId: buttons.length - 1,
+        noLink: true,
+        title: APP_NAME,
+        message,
+        detail,
+      });
+      return response;
+    },
+    isWindowVisible: () => Boolean(desktopWindow?.getMainWindow()?.isVisible()),
+    // The installer stops the server even when it is set to outlive the app.
+    confirmClosing: () => confirmEndOfServer(true),
+    quit: () => app.quit(),
+    onChange: () => desktopWindow?.buildTrayMenu(),
+    onProgress: (progress) => desktopWindow?.getMainWindow()?.setProgressBar(progress),
+  });
+}
+
 async function restartServer() {
   // Durante l'avvio (o un altro riavvio) non si fa nulla: si avrebbero due server.
   if (supervisor?.busy || localServer.isStarting() || startupInProgress) return;
@@ -315,6 +347,7 @@ async function showMainWindow() {
   if (window?.isMinimized()) window.restore();
   window?.show();
   window?.focus();
+  void updater?.offerWhenVisible().catch((error) => showError(t('updateFailed'), error));
 }
 
 function getDesktopState() {
@@ -571,6 +604,7 @@ async function createDesktopWindow({ showWindow = true } = {}) {
           'keepLocalServerRunning',
           !localServer.getSettings().keepLocalServerRunning,
         )),
+        checkUpdates: guarded('updateFailed', () => updater?.checkNow()),
         quit: guarded('quitFailed', quitApp),
       },
       shouldHideOnClose: () => decideWindowClose({ quitRequested }) === 'hide',
@@ -655,11 +689,13 @@ async function bootstrap() {
   await localServer.loadDesktopSettings();
   await desktopNotifications.loadSettings();
 
+  updater = createUpdater();
   registerIpcHandlers();
   registerAppEvents();
   // Con --hidden (avvio con Windows) si parte solo nel tray, senza finestra.
   await createDesktopWindow({ showWindow: !startHidden });
   await startServer();
+  await updater?.checkAtStartup().catch((error) => showError(t('updateFailed'), error));
 }
 
 if (registerSingleInstance()) {
