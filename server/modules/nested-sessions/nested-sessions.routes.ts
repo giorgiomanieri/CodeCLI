@@ -4,8 +4,15 @@ import type { ProjectToolsService } from '@/modules/projects/index.js';
 import { AppError, asyncHandler, createApiSuccessResponse, secretsMatch } from '@/shared/utils.js';
 
 import type { NestedSessionsService } from './nested-sessions.service.js';
+import type { SessionToolsService } from './session-tools.service.js';
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map((item) => str(item).trim()).filter(Boolean) : []);
+
+const requireArchived = (value: unknown): boolean => {
+  if (typeof value === 'boolean') return value;
+  throw new AppError('archived must be true or false.', { code: 'INVALID_ARCHIVED', statusCode: 400 });
+};
 
 /** `/api/nested-sessions`, behind the user's login: the sidebar's "new nested session". */
 export function createNestedSessionsRouter(service: NestedSessionsService): express.Router {
@@ -26,11 +33,12 @@ export function createNestedSessionsRouter(service: NestedSessionsService): expr
  * `/api/nested-sessions-mcp`, called by nested-sessions-mcp.ts, the tool server
  * Claude runs inside a session. It answers only this machine and only with the
  * local hook token; the parent is the session the caller runs in. The same
- * tool server offers the sidebar's projects.
+ * tool server offers the sidebar's projects and sessions.
  */
 export function createNestedSessionsToolRouter(
   service: NestedSessionsService,
   projects: ProjectToolsService,
+  sessions: SessionToolsService,
   access: { getToken: () => string; isLocal: (address: string | undefined) => boolean },
 ): express.Router {
   const router = express.Router();
@@ -71,10 +79,27 @@ export function createNestedSessionsToolRouter(
   }));
   router.post('/projects/archive', asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    if (typeof body.archived !== 'boolean') {
-      throw new AppError('archived must be true or false.', { code: 'INVALID_ARCHIVED', statusCode: 400 });
-    }
-    res.json(createApiSuccessResponse(await projects.setArchived({ project: str(body.project).trim(), archived: body.archived })));
+    res.json(createApiSuccessResponse(await projects.setArchived({ project: str(body.project).trim(), archived: requireArchived(body.archived) })));
+  }));
+  router.post('/projects/delete', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await sessions.removeProject({ project: str(body.project).trim(), callerSessionId: str(body.callerSessionId) })));
+  }));
+  router.post('/sessions/list', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(sessions.list({ project: str(body.project).trim(), archived: body.archived === true })));
+  }));
+  router.post('/sessions/archive', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await sessions.setArchived({
+      sessionIds: strings(body.sessions),
+      archived: requireArchived(body.archived),
+      callerSessionId: str(body.callerSessionId),
+    })));
+  }));
+  router.post('/sessions/delete', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await sessions.remove({ sessionIds: strings(body.sessions), callerSessionId: str(body.callerSessionId) })));
   }));
   return router;
 }

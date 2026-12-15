@@ -54,7 +54,7 @@ import { createProjectToolsService, createSessionMoveService, createSessionMoves
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
-import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter } from './modules/nested-sessions/index.js';
+import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter, createSessionToolsService } from './modules/nested-sessions/index.js';
 import { userRoutes } from './modules/user/index.js';
 import { createSessionImagesRouter } from './modules/session-images/index.js';
 import {
@@ -172,11 +172,13 @@ const nestedSessionsService = createNestedSessionsService({
 
 const announceProjectsChanged = () => broadcastToConnectedClients(JSON.stringify({ kind: 'projects_changed' }));
 const projectToolsService = createProjectToolsService({ announce: announceProjectsChanged });
-const sessionMoveService = createSessionMoveService({
+const sidebarSessionDependencies = {
     announce: announceProjectsChanged,
     isRunning: isSessionRunning,
-    endTerminal: (sessionId) => { endSessionTerminalWhenIdle(sessionId, isSessionBusy); },
-});
+    endTerminal: (sessionId: string) => { endSessionTerminalWhenIdle(sessionId, isSessionBusy); },
+};
+const sessionMoveService = createSessionMoveService(sidebarSessionDependencies);
+const sessionToolsService = createSessionToolsService(sidebarSessionDependencies);
 
 createWebSocketServer(server, {
     verifyClient: {
@@ -296,8 +298,8 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 // Browser MCP bridge API (local token protected)
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
 
-// The tools Claude creates nested sessions and edits the project list with (loopback + local token protected)
-app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, projectToolsService, {
+// The tools Claude creates nested sessions and edits the sidebar's projects and sessions with (loopback + local token protected)
+app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, projectToolsService, sessionToolsService, {
     getToken: getOrCreateClaudeHooksToken,
     isLocal: isLoopbackAddress,
 }));

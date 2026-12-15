@@ -3,7 +3,7 @@
  * The `codecli-sessions` MCP server: Claude Code starts it inside every session
  * CodeCLI launches (see server/shared/nested-sessions-mcp.ts), so Claude can
  * create sessions nested under the one it runs in, and keep the sidebar's
- * projects in order. It finds the app through the
+ * projects and sessions in order. It finds the app through the
  * same descriptor file the hooks use, read at each call: the app may have been
  * restarted on another port since.
  */
@@ -82,14 +82,67 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'delete_project',
+    description: 'PERMANENTLY removes a project from CodeCLI together with the conversations of ALL its sessions, archived ones included: it cannot be undone. The folder and its files are not touched. Only when the user clearly asked to delete this project for good; to just take it out of the sidebar use archive_project. If the project has sessions, tell the user how many (list_sessions) and get a yes first. Refused while one of its sessions is working, or when you run in it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'The project id from list_projects, or the path of its folder.' },
+      },
+      required: ['project'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_sessions',
+    description: 'Lists the sessions of the CodeCLI sidebar, newest first, with the id, name, project folder and last activity of each and whether it is working now. At most 200 are listed; total counts them all.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'Only this project: its id from list_projects, or the path of its folder.' },
+        archived: { type: 'boolean', description: 'true lists the archived sessions instead of the active ones.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'archive_sessions',
+    description: 'Hides sessions from the CodeCLI sidebar, or shows them again. Nothing is deleted. Prefer it to delete_sessions when the user asks to remove or tidy up sessions without saying they want them gone for good. Use it when the user asks for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessions: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'The session ids from list_sessions.' },
+        archived: { type: 'boolean', description: 'true hides them, false shows them again.' },
+      },
+      required: ['sessions', 'archived'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'delete_sessions',
+    description: 'PERMANENTLY deletes sessions and their conversations from the disk: it cannot be undone. Only for sessions the user clearly asked to delete for good. If they described them instead of naming them ("the old ones"), show the list and get a yes first. Refused, with nothing deleted, when one of them is working, is unknown, or is the session you run in.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessions: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'The session ids from list_sessions.' },
+      },
+      required: ['sessions'],
+      additionalProperties: false,
+    },
+  },
 ];
 
-/** The project tools; they need no parent session. */
-const PROJECT_ACTIONS: Record<string, string> = {
+/** The project and session tools; they need no parent session. */
+const SIDEBAR_ACTIONS: Record<string, string> = {
   list_projects: 'projects/list',
   add_project: 'projects/add',
   rename_project: 'projects/rename',
   archive_project: 'projects/archive',
+  delete_project: 'projects/delete',
+  list_sessions: 'sessions/list',
+  archive_sessions: 'sessions/archive',
+  delete_sessions: 'sessions/delete',
 };
 
 const readText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -130,8 +183,10 @@ export async function handleNestedSessionsMessage(
       const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
       try {
         const toolName = String(message.params?.name);
-        if (Object.hasOwn(PROJECT_ACTIONS, toolName)) {
-          return { content: [{ type: 'text', text: JSON.stringify(await post(PROJECT_ACTIONS[toolName], args)) }] };
+        if (Object.hasOwn(SIDEBAR_ACTIONS, toolName)) {
+          // The app refuses to remove the session the caller runs in.
+          const body = { ...args, callerSessionId: parentSessionId };
+          return { content: [{ type: 'text', text: JSON.stringify(await post(SIDEBAR_ACTIONS[toolName], body)) }] };
         }
         if (!parentSessionId) throw new Error('This Claude Code was not started by CodeCLI, so there is no session to nest under.');
         let result: unknown;

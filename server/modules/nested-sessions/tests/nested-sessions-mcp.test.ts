@@ -27,7 +27,7 @@ test('the project tools reach the app, also outside a session', async () => {
     posts.push([action, body]);
     return {};
   });
-  assert.deepEqual(posts, [['projects/rename', { project: 'p1', name: 'Nuovo' }]]);
+  assert.deepEqual(posts, [['projects/rename', { project: 'p1', name: 'Nuovo', callerSessionId: '' }]]);
 });
 
 test('a notification gets no answer', async () => {
