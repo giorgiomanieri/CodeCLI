@@ -29,6 +29,10 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import ModelBadge from '@/shared/components/ModelBadge';
+import ChatBackground from '@/shared/components/ChatBackground';
+import ChatProperties from '@/modules/chat/ChatProperties';
+import { useChatBackground } from '@/shared/context/AppearanceContext';
+import { cn } from '@/shared/utils';
 import { CodeModeToggle } from '@/modules/claude-mods';
 import { findTaskProgress } from '@/modules/chat/utils/taskProgress';
 import { findRunningOperation, type RunningOperation } from '@/modules/chat/utils/runningOperation';
@@ -446,6 +450,9 @@ function ChatInterface({
     externalMessageUpdate,
   });
   // What the agent does now (thinking, writing, a tool, waiting), from the hooks: an icon below the last message.
+  const chatSessionId = parentSessionId ?? currentSessionId ?? null;
+  const background = useChatBackground(chatSessionId, selectedProject?.projectId ?? null);
+  const hasBackgroundImage = background.image !== null;
   const agentActivity = useSessionActivity(selectedSession?.id || currentSessionId || undefined);
 
   useChatRealtimeHandlers({
@@ -817,7 +824,9 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="flex h-full min-h-0">
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <ChatProperties sessionId={chatSessionId} projectId={selectedProject?.projectId ?? null}>
+      <div className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', hasBackgroundImage && 'relative isolate')}>
+        {hasBackgroundImage && <ChatBackground background={background} />}
         {readOnly && (
           <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
@@ -1123,6 +1132,7 @@ function ChatInterface({
           )}
         </div>
       </div>
+      </ChatProperties>
       {!readOnly && provider === 'claude' && <TerminalModsPane bridge={terminalBridge} />}
       </div>
 

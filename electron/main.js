@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -508,7 +509,15 @@ async function chooseFolder(event, defaultPath) {
   return result.canceled ? null : result.filePaths[0] || null;
 }
 
+/** A path clicked in the chat, already checked by the server. A file is selected in its folder, never opened. */
+async function revealPath(event, target) {
+  if (!isLocalAppSender(event) || typeof target !== 'string' || !path.isAbsolute(target) || /^[\\/]{2}/.test(target)) return;
+  if ((await fs.stat(target)).isDirectory()) await shell.openPath(target);
+  else shell.showItemInFolder(target);
+}
+
 function registerIpcHandlers() {
+  ipcMain.handle('codecli-desktop:reveal-path', revealPath);
   ipcMain.handle('cloudcli-desktop:choose-folder', chooseFolder);
   ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {
     if (!isStartupErrorSender(event)) return null;

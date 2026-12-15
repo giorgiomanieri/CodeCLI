@@ -21,6 +21,15 @@ test('outside a CodeCLI session the tool explains itself instead of calling the 
   assert.equal((result as { isError?: boolean }).isError, true);
 });
 
+test('the project tools reach the app, also outside a session', async () => {
+  const posts: unknown[] = [];
+  await handleNestedSessionsMessage(call('rename_project', { project: 'p1', name: 'Nuovo' }), '', async (action, body) => {
+    posts.push([action, body]);
+    return {};
+  });
+  assert.deepEqual(posts, [['projects/rename', { project: 'p1', name: 'Nuovo' }]]);
+});
+
 test('a notification gets no answer', async () => {
   assert.equal(await handleNestedSessionsMessage({ method: 'notifications/initialized' }, 'parent-1'), undefined);
 });

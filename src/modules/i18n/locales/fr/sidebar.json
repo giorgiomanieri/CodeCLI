@@ -305,5 +305,20 @@
     "pinnedSession": "Épinglée",
     "nonePinned": "Aucune session épinglée. Épinglez-en une depuis son menu « … ».",
     "noneRunning": "Aucune session en cours."
+  },
+  "moveSession": {
+    "title": "Déplacer la session",
+    "question": "Déplacer « {{session}} » vers le projet « {{project}} » ?",
+    "detail": "La conversation reste la même. Dès le prochain message, Claude travaille dans {{path}}. Les fichiers déjà créés ne sont pas déplacés.",
+    "confirm": "Déplacer",
+    "error": "Impossible de déplacer la session."
+  },
+  "projectStatus": {
+    "waiting_one": "{{count}} session demande votre attention",
+    "waiting_other": "{{count}} sessions demandent votre attention",
+    "working_one": "{{count}} session au travail",
+    "working_other": "{{count}} sessions au travail",
+    "background_one": "{{count}} session avec du travail en arrière-plan",
+    "background_other": "{{count}} sessions avec du travail en arrière-plan"
   }
 }

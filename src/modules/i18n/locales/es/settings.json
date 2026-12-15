@@ -116,25 +116,18 @@
     "changeMode": "Cambiar modo",
     "details": "Detalles",
     "background": "Ejecutar en segundo plano",
-    "tasks": "Tareas",
-    "complete": "Completar",
     "clearScreen": "Limpiar pantalla",
     "cancel": "Cancelar / salir",
-    "arrowLeft": "Flecha izquierda",
-    "arrowRight": "Flecha derecha",
     "sectionKeys": "Teclas",
     "sectionNavigation": "Navegación",
     "escape": "Escape",
     "tab": "Tab",
     "shiftTab": "Shift+Tab",
-    "arrowUp": "Flecha arriba",
-    "arrowDown": "Flecha abajo",
     "scrollDown": "Desplazar hacia abajo",
     "handle": {
       "closePanel": "Cerrar panel de atajos",
       "openPanel": "Abrir panel de atajos"
-    },
-    "paste": "Pegar"
+    }
   },
   "mainTabs": {
     "label": "Ajustes",
@@ -360,6 +353,24 @@
       "fontSize": {
         "label": "Tamaño de fuente",
         "description": "Tamaño de fuente del editor en píxeles"
+      }
+    },
+    "chatBackground": {
+      "title": "Fondo del chat",
+      "image": {
+        "label": "Imagen"
+      },
+      "choose": "Elegir imagen…",
+      "uploading": "Cargando…",
+      "remove": "Quitar",
+      "error": "No se pudo cargar la imagen. Elige otra.",
+      "imageTransparency": {
+        "label": "Transparencia de la imagen",
+        "description": "Al 0 % la imagen se ve entera, al 100 % desaparece."
+      },
+      "columnOpacity": {
+        "label": "Opacidad de la columna de texto",
+        "description": "Al 100 % la columna tapa la imagen, al 0 % el texto queda directamente encima."
       }
     }
   },
@@ -1038,5 +1049,21 @@
     "licensed": "Con licencia AGPL-3.0",
     "updates": "Actualizaciones: git pull, y después npm ci && npm run build en la carpeta del proyecto",
     "basedOn": "Basado en CloudCLI (siteboon/claudecodeui)"
+  },
+  "chatProperties": {
+    "title": "Propiedades del chat",
+    "open": "Propiedades del chat…",
+    "scopes": {
+      "session": "Esta sesión",
+      "project": "Todo el proyecto",
+      "all": "Todos los chats"
+    },
+    "hasOwn": {
+      "session": "Esta sesión tiene su propio fondo.",
+      "project": "Este proyecto tiene su propio fondo."
+    },
+    "removeOwn": "Quitar esta elección",
+    "done": "Listo",
+    "hint": "Con el clic derecho dentro de un chat puedes dar un fondo a esa sesión o a todo su proyecto."
   }
 }

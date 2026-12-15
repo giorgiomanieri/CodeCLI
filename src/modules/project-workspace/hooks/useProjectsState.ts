@@ -9,6 +9,7 @@ import type { ServerEvent,
   LoadingProgress,
   Project,
   ProjectSession,IsSessionProcessing } from '@/shared/types';
+import { closeSessionTab } from '@/modules/project-workspace/utils/sessionTabs';
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { noteServerTime } from '@/shared/sessionCache';
@@ -177,12 +178,22 @@ const mergeExpandedSessionPages = (previousProjects: Project[], incomingProjects
   }
 
   const previousByProjectId = new Map(previousProjects.map((project) => [project.projectId, project]));
+  // A session moved to another project must not stay under the one it left.
+  const incomingProjectBySession = new Map(
+    incomingProjects.flatMap((project) => (project.sessions ?? []).map((session) => [session.id, project.projectId] as const)),
+  );
 
   return incomingProjects.map((incomingProject) => {
-    const previousProject = previousByProjectId.get(incomingProject.projectId);
-    if (!previousProject) {
+    const knownProject = previousByProjectId.get(incomingProject.projectId);
+    if (!knownProject) {
       return incomingProject;
     }
+    const previousProject: Project = {
+      ...knownProject,
+      sessions: knownProject.sessions?.filter(
+        (session) => (incomingProjectBySession.get(session.id) ?? incomingProject.projectId) === incomingProject.projectId,
+      ),
+    };
 
     const previousLoadedCount = countLoadedProjectSessions(previousProject);
     const incomingLoadedCount = countLoadedProjectSessions(incomingProject);
@@ -754,7 +765,8 @@ export function useProjectsState({
       // deltas, so anything that happened while the socket was down is missing
       // from it until something else forces a refresh. Chat re-syncs itself on
       // this event; the sidebar has to as well.
-      if (event.kind === 'websocket_reconnected') {
+      // `projects_changed`: an agent edited the list, or a session changed project.
+      if (event.kind === 'websocket_reconnected' || event.kind === 'projects_changed') {
         void refreshProjectsSilently();
         return;
       }
@@ -1112,6 +1124,7 @@ export function useProjectsState({
   const handleSessionDelete = useCallback(
     (sessionIdToDelete: string) => {
       clearSessionAttention(sessionIdToDelete);
+      closeSessionTab(sessionIdToDelete);
 
       if (selectedSessionRef.current?.id === sessionIdToDelete) {
         setSelectedSession(null);

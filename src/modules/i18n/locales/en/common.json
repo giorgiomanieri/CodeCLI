@@ -566,5 +566,9 @@
     "enable": "Enable",
     "notNow": "Not now",
     "installFailed": "Could not enable the alerts: {{error}}"
+  },
+  "sessionTabs": {
+    "label": "Open sessions",
+    "close": "Close the tab of {{title}}"
   }
 }

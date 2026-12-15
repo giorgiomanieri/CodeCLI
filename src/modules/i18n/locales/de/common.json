@@ -566,5 +566,9 @@
     "enable": "Aktivieren",
     "notNow": "Nicht jetzt",
     "installFailed": "Die Benachrichtigungen konnten nicht aktiviert werden: {{error}}"
+  },
+  "sessionTabs": {
+    "label": "Offene Sitzungen",
+    "close": "Tab von {{title}} schließen"
   }
 }

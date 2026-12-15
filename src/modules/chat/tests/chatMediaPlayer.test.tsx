@@ -123,7 +123,8 @@ describe('the player', () => {
     fireEvent.error(container.querySelector('audio') as HTMLElement);
 
     getByText('Cannot play voce.mp3');
-    getByText('C:/rec/voce.mp3');
+    // The reply's own text shows the path too, as a clickable one.
+    getByText('C:/rec/voce.mp3', { selector: 'span' });
     assert.equal(container.querySelector('audio'), null);
     assert.equal(queryByRole('link', { name: 'Download' }), null);
   });

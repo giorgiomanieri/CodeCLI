@@ -25,6 +25,7 @@ import {
 } from '@/modules/providers/index.js';
 import {
     broadcastSessionUpserted,
+    broadcastToConnectedClients,
     cancelSessionTerminalEnd,
     chatRunRegistry,
     claudeTranscriptExists,
@@ -49,6 +50,7 @@ import { commandsRoutes } from './modules/commands/index.js';
 import { settingsRoutes } from './modules/settings/index.js';
 import { createSystemModule } from './modules/system/index.js';
 import { createAgentModule } from './modules/agent/index.js';
+import { createProjectToolsService, createSessionMoveService, createSessionMovesRouter } from './modules/projects/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
@@ -152,13 +154,22 @@ const agentRoutes = createAgentModule({
 chatRunRegistry.setRetentionGuard((sessionId) => providerRuntimeService.hasBackgroundWork(sessionId));
 
 const nestedSessionsMcpConfigPath = writeNestedSessionsMcpConfig();
+const isSessionRunning = (sessionId: string) => chatRunRegistry.getRun(sessionId)?.status === 'running' || isSessionBusy(sessionId);
 const nestedSessionsService = createNestedSessionsService({
     announce: broadcastSessionUpserted,
-    isRunning: (sessionId) => chatRunRegistry.getRun(sessionId)?.status === 'running' || isSessionBusy(sessionId),
+    isRunning: isSessionRunning,
     runTurn: (sessionId, prompt) => runDetachedChatTurn(
         { sessionId, userId: userDb.getFirstUser()?.id ?? null, content: prompt },
         { runtime: providerRuntimeService },
     ),
+});
+
+const announceProjectsChanged = () => broadcastToConnectedClients(JSON.stringify({ kind: 'projects_changed' }));
+const projectToolsService = createProjectToolsService({ announce: announceProjectsChanged });
+const sessionMoveService = createSessionMoveService({
+    announce: announceProjectsChanged,
+    isRunning: isSessionRunning,
+    endTerminal: (sessionId) => { endSessionTerminalWhenIdle(sessionId, isSessionBusy); },
 });
 
 createWebSocketServer(server, {
@@ -279,8 +290,8 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 // Browser MCP bridge API (local token protected)
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
 
-// The tool Claude creates nested sessions with (loopback + local token protected)
-app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, {
+// The tools Claude creates nested sessions and edits the project list with (loopback + local token protected)
+app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, projectToolsService, {
     getToken: getOrCreateClaudeHooksToken,
     isLocal: isLoopbackAddress,
 }));
@@ -341,6 +352,9 @@ app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUs
 app.use('/api/providers', authenticateToken, parseAuthenticatedBody, providerRoutes);
 // Sessions nested under another one, created from the sidebar (protected)
 app.use('/api/nested-sessions', authenticateToken, parseAuthenticatedBody, createNestedSessionsRouter(nestedSessionsService));
+
+// A session dropped on another project in the sidebar (protected)
+app.use('/api/session-moves', authenticateToken, parseAuthenticatedBody, createSessionMovesRouter(sessionMoveService));
 
 // Claude Code's installed mods, for the Mods tab (protected)
 app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, createClaudeModsRoutes((sessionId, isTurnedOff) => {

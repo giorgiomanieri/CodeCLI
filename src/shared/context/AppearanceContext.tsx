@@ -4,12 +4,14 @@ import type { ReactNode } from 'react';
 import { useTheme } from '@/shared/context/ThemeContext';
 import {
   CHAT_WIDTHS,
+  DEFAULT_APPEARANCE,
+  backgroundKey,
   buildCssVariables,
   clampDeviceFontScale,
   normalizeAppearance,
   normalizeChatWidth,
 } from '@/shared/appearance';
-import type { AppearancePreferences, ChatWidth, FontKind, FontSetting } from '@/shared/appearance';
+import type { AppearancePreferences, ChatBackgroundSetting, ChatWidth, FontKind, FontSetting } from '@/shared/appearance';
 import {
   readUserPreference,
   subscribeToUserPreferences,
@@ -63,6 +65,14 @@ export const useAppearance = (): AppearanceContextValue => {
     throw new Error('useAppearance must be used within an AppearanceProvider');
   }
   return context;
+};
+
+/** The picture behind a chat: the session's own, else its project's, else the one for all chats. Outside the provider, the default without one. */
+export const useChatBackground = (sessionId: string | null, projectId: string | null): ChatBackgroundSetting => {
+  const { chatBackground, ownBackgrounds } = useContext(AppearanceContext)?.prefs ?? DEFAULT_APPEARANCE;
+  return (sessionId ? ownBackgrounds[backgroundKey('session', sessionId)] : undefined)
+    ?? (projectId ? ownBackgrounds[backgroundKey('project', projectId)] : undefined)
+    ?? chatBackground;
 };
 
 /**

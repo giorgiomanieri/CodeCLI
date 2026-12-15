@@ -10,11 +10,26 @@ export type PaletteId = 'avorio' | 'grafite' | 'salvia' | 'notte';
 
 export type FontSetting = { family: string; size: number };
 
+/** The picture behind the chat. Both percentages go from 0 to 100. */
+export type ChatBackgroundSetting = {
+  /** Name of the picture in the server's assets folder, or null for none. */
+  image: string | null;
+  /** How much of the picture fades into the palette's background. */
+  imageTransparency: number;
+  /** How much the text column hides of the picture behind it. */
+  columnOpacity: number;
+};
+
+export const backgroundKey = (scope: 'session' | 'project', id: string): string => `${scope}:${id}`;
+
 export type AppearancePreferences = {
   palette: PaletteId;
   /** Accent colour as `#rrggbb`, or null to keep the palette's own. */
   accent: string | null;
   fonts: { ui: FontSetting; chat: FontSetting; terminal: FontSetting };
+  chatBackground: ChatBackgroundSetting;
+  /** The backgrounds of single sessions and projects, by `backgroundKey`; the other chats follow `chatBackground`. */
+  ownBackgrounds: Record<string, ChatBackgroundSetting>;
 };
 
 export type FontKind = keyof AppearancePreferences['fonts'];
@@ -42,6 +57,8 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
     chat: { family: 'Source Serif 4', size: 16 },
     terminal: { family: 'JetBrains Mono', size: 13 },
   },
+  chatBackground: { image: null, imageTransparency: 30, columnOpacity: 85 },
+  ownBackgrounds: {},
 };
 
 export const FONT_CHOICES: Record<FontKind, string[]> = {
@@ -269,6 +286,22 @@ const normalizeFont = (kind: FontKind, raw: unknown): FontSetting => {
 };
 
 /** Turns whatever the store holds (nothing, a partial value, a newer client's value) into valid preferences. */
+const normalizePercent = (value: unknown, fallback: number): number =>
+  (typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : fallback);
+
+/** The oldest choices go first: the preferences are sent whole at every change. */
+const MAX_OWN_BACKGROUNDS = 300;
+
+function normalizeChatBackground(raw: unknown): ChatBackgroundSetting {
+  const source = isRecord(raw) ? raw : {};
+  const defaults = DEFAULT_APPEARANCE.chatBackground;
+  return {
+    image: typeof source.image === 'string' && source.image ? source.image : null,
+    imageTransparency: normalizePercent(source.imageTransparency, defaults.imageTransparency),
+    columnOpacity: normalizePercent(source.columnOpacity, defaults.columnOpacity),
+  };
+}
+
 export function normalizeAppearance(raw: unknown): AppearancePreferences {
   const source = isRecord(raw) ? raw : {};
   const fonts = isRecord(source.fonts) ? source.fonts : {};
@@ -280,6 +313,12 @@ export function normalizeAppearance(raw: unknown): AppearancePreferences {
       chat: normalizeFont('chat', fonts.chat),
       terminal: normalizeFont('terminal', fonts.terminal),
     },
+    chatBackground: normalizeChatBackground(source.chatBackground),
+    ownBackgrounds: Object.fromEntries(
+      Object.entries(isRecord(source.ownBackgrounds) ? source.ownBackgrounds : {})
+        .slice(-MAX_OWN_BACKGROUNDS)
+        .map(([key, background]) => [key, normalizeChatBackground(background)]),
+    ),
   };
 }
 

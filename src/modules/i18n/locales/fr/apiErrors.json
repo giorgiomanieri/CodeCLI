@@ -117,5 +117,9 @@
   "EDIT_REWIND_FAILED": "Impossible de revenir en arrière dans la conversation : {{reason}}",
   "MESSAGE_REQUIRED": "Un message est nécessaire.",
   "NO_ACTIVE_RUN": "Aucune exécution n'est en cours dans cette session.",
-  "NO_SUCH_TASK": "Cette session n'a pas de tâche d'arrière-plan \"{{taskId}}\" en cours."
+  "NO_SUCH_TASK": "Cette session n'a pas de tâche d'arrière-plan \"{{taskId}}\" en cours.",
+  "SESSION_MOVE_BUSY": "Claude travaille dans cette session. Déplacez-la quand il aura terminé.",
+  "SESSION_MOVE_UNSUPPORTED": "Seules les sessions Claude peuvent être déplacées vers un autre projet.",
+  "SESSION_MOVE_FOLDER_MISSING": "Le dossier de ce projet n’existe plus.",
+  "PATH_NOT_FOUND": "Ce chemin n’existe pas sur cet ordinateur."
 }

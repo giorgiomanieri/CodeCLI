@@ -2,7 +2,11 @@ import { memo, useCallback } from 'react';
 
 import { useProjectMainState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import type { SessionEstablishedContext, SessionNavigationOptions,ProjectWorkspaceShellProps } from '@/shared/types';
+import SessionTabs from '@/modules/project-workspace/SessionTabs';
 import WorkspaceMain from '@/modules/project-workspace/WorkspaceMain';
+
+/** One element for good: WorkspaceMain is memoized, and the tabs follow the state on their own. */
+const SESSION_TABS = <SessionTabs />;
 
 /** Rendered by ProjectWorkspaceShell to bind this module's project state to WorkspaceMain. */
 function ProjectMainRegion({
@@ -66,6 +70,7 @@ function ProjectMainRegion({
       externalMessageUpdate={externalMessageUpdate}
       newSessionTrigger={newSessionTrigger}
       onRenameSession={renameSession}
+      sessionTabs={SESSION_TABS}
     />
   );
 }

@@ -22,6 +22,12 @@ test('a button sends the key of its function', () => {
   expect(sent()).toEqual(['\x1b', '\x1b[Z']);
 });
 
+test('arrows, tasks, completion and paste have no button', () => {
+  renderPanel('claude');
+  expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')))
+    .toEqual(['confirm', 'interrupt', 'changeMode', 'details', 'background', 'cancel', 'scrollDown']);
+});
+
 test("a plain terminal has its own functions and none of Claude's", () => {
   const sent = renderPanel('plain');
   expect(screen.queryByRole('button', { name: 'changeMode' })).toBeNull();

@@ -13,6 +13,7 @@ import {
 } from '@/shared/appearance';
 import type { ChatWidth, FontKind } from '@/shared/appearance';
 import type { ProjectSortOrder, ThemeMode } from '@/shared/types';
+import ChatBackgroundControls from '@/shared/components/ChatBackgroundControls';
 import { cn } from '@/shared/utils';
 import { LanguageSelector } from '@/modules/i18n';
 import SettingsCard from '@/modules/settings/SettingsCard';
@@ -40,7 +41,7 @@ const FONT_SIZE_OPTIONS = Array.from({ length: 12 }, (_, index) => 11 + index);
 
 const SELECT_CLASS = 'touch-manipulation rounded-lg border border-input bg-card p-2.5 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary';
 
-/** Rendered by Settings for the "appearance" tab: theme, palette, accent, fonts, this device's text size and chat width, language and project sorting. */
+/** Rendered by Settings for the "appearance" tab: theme, palette, accent, fonts, chat background, this device's text size and chat width, language and project sorting. */
 export default function AppearanceSettingsTab({
   projectSortOrder,
   onProjectSortOrderChange,
@@ -207,6 +208,16 @@ export default function AppearanceSettingsTab({
               </div>
             );
           })}
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection title={t('appearanceSettings.chatBackground.title')}>
+        <SettingsCard>
+          <ChatBackgroundControls
+            value={prefs.chatBackground}
+            onChange={(patch) => setPrefs({ chatBackground: { ...prefs.chatBackground, ...patch } })}
+          />
+          <p className="px-4 pb-4 text-sm text-muted-foreground">{t('chatProperties.hint')}</p>
         </SettingsCard>
       </SettingsSection>
 

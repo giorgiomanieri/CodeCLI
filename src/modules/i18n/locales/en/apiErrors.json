@@ -117,5 +117,9 @@
   "EDIT_REWIND_FAILED": "Could not rewind the conversation: {{reason}}",
   "MESSAGE_REQUIRED": "A message is required.",
   "NO_ACTIVE_RUN": "This session has no active run.",
-  "NO_SUCH_TASK": "This session has no running background task \"{{taskId}}\"."
+  "NO_SUCH_TASK": "This session has no running background task \"{{taskId}}\".",
+  "SESSION_MOVE_BUSY": "Claude is working in this session. Move it when it has finished.",
+  "SESSION_MOVE_UNSUPPORTED": "Only Claude sessions can be moved to another project.",
+  "SESSION_MOVE_FOLDER_MISSING": "The folder of this project no longer exists.",
+  "PATH_NOT_FOUND": "This path does not exist on this computer."
 }

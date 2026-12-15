@@ -335,6 +335,7 @@ export type GatewayEventKind =
   | 'chat_subscribed'
   | 'session_upserted'
   | 'loading_progress'
+  | 'projects_changed'
   | 'protocol_error'
   | 'side_question'
   | 'scheduled_messages_changed'

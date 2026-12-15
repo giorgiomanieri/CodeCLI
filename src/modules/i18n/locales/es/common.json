@@ -582,5 +582,9 @@
     "enable": "Activar",
     "notNow": "Ahora no",
     "installFailed": "No se pudieron activar las alertas: {{error}}"
+  },
+  "sessionTabs": {
+    "label": "Sesiones abiertas",
+    "close": "Cerrar la pestaña de {{title}}"
   }
 }

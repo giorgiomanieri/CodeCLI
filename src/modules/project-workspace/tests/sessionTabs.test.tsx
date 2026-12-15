@@ -1,0 +1,119 @@
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import { i18n } from '@/modules/i18n';
+import SessionTabs from '@/modules/project-workspace/SessionTabs';
+import { reloadSessionTabs } from '@/modules/project-workspace/utils/sessionTabs';
+
+const state = vi.hoisted(() => ({
+  selected: null as string | null,
+  busy: new Set<string>(),
+  activity: new Map<string, { activity: string }>(),
+  onSessionSelect: vi.fn(),
+  onProjectSelect: vi.fn(),
+}));
+const project = {
+  projectId: 'p', displayName: 'Negozio', fullPath: '/p',
+  sessions: ['uno', 'due', 'tre'].map((id) => ({ id, summary: id, __provider: 'claude' })),
+};
+const projects = [project];
+const attentionSessionIds = new Set<string>();
+vi.mock('@/modules/project-workspace/context/ProjectsStateContext', () => ({
+  useProjectMainState: () => ({
+    selectedProject: project, selectedSession: project.sessions.find((session) => session.id === state.selected) ?? null,
+    activeTab: 'chat', renameSession: async () => true,
+  }),
+  useProjectSidebarState: () => ({
+    sidebarSharedProps: { projects, attentionSessionIds, onSessionSelect: state.onSessionSelect, onProjectSelect: state.onProjectSelect },
+  }),
+}));
+vi.mock('@/shared/context/SessionProtectionContext', () => ({
+  useBusySessionIdSet: () => state.busy, useBackgroundSessionIdSet: () => new Set(),
+}));
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => state.activity }));
+vi.mock('@/modules/project-workspace/WorkspaceTitle', () => ({ default: () => <span>titolo</span> }));
+
+const ids = () => screen.queryAllByRole('tab').map((tab) => tab.getAttribute('data-session-tab'));
+const tab = (id: string) => screen.getAllByRole('tab').find((item) => item.getAttribute('data-session-tab') === id) as HTMLElement;
+const close = (id: string) => fireEvent.click(screen.getByRole('button', { name: `Chiudi la scheda di ${id}` }));
+
+beforeEach(async () => {
+  localStorage.clear();
+  reloadSessionTabs();
+  Object.assign(state, { selected: null, busy: new Set(), activity: new Map() });
+  state.onSessionSelect.mockClear();
+  state.onProjectSelect.mockClear();
+  Element.prototype.scrollIntoView = () => {};
+  await i18n.changeLanguage('it');
+});
+afterEach(cleanup);
+
+test('opened sessions and those at work get a tab, and a click opens the chat', () => {
+  state.selected = 'due';
+  const view = render(<SessionTabs />);
+  expect(ids()).toEqual(['due']);
+
+  state.activity = new Map([['tre', { activity: 'thinking' }]]);
+  view.rerender(<SessionTabs />);
+  expect(ids()).toEqual(['due', 'tre']);
+
+  fireEvent.click(tab('tre'));
+  expect(state.onSessionSelect.mock.calls[0][0]).toMatchObject({ id: 'tre', __projectId: 'p' });
+
+  // They are still there the next time the app opens.
+  cleanup();
+  reloadSessionTabs();
+  state.activity = new Map();
+  render(<SessionTabs />);
+  expect(ids()).toEqual(['due', 'tre']);
+});
+
+test('a tab closed while its session works stays closed until the session starts anew', () => {
+  state.busy = new Set(['uno', 'due']);
+  const view = render(<SessionTabs />);
+  close('uno');
+  state.busy = new Set(['uno', 'due', 'tre']);
+  view.rerender(<SessionTabs />);
+  expect(ids()).toEqual(['due', 'tre']);
+
+  state.busy = new Set(['due']);
+  view.rerender(<SessionTabs />);
+  state.busy = new Set(['due', 'uno']);
+  view.rerender(<SessionTabs />);
+  expect(ids()).toEqual(['due', 'tre', 'uno']);
+});
+
+test('closing the tab on screen opens the next one, and the last one leaves the project', () => {
+  state.busy = new Set(['uno', 'due']);
+  state.selected = 'uno';
+  const view = render(<SessionTabs />);
+  close('uno');
+  expect(state.onSessionSelect.mock.calls[0][0].id).toBe('due');
+  state.selected = 'due';
+  view.rerender(<SessionTabs />);
+  close('due');
+  expect(state.onProjectSelect).toHaveBeenCalledWith(project);
+  expect(ids()).toEqual([]);
+});
+
+test('tabs move by dragging past the middle of another one, and with the keyboard', () => {
+  state.busy = new Set(['uno', 'due', 'tre']);
+  render(<SessionTabs />);
+  const before = ids();
+  const dataTransfer = { setData: () => {}, effectAllowed: '' };
+  fireEvent.dragStart(tab(before[0]!), { dataTransfer });
+  tab(before[2]!).getBoundingClientRect = () => ({ left: 100, width: 100 }) as DOMRect;
+  const over = (clientX: number) => {
+    const event = createEvent.dragOver(tab(before[2]!), { dataTransfer });
+    Object.defineProperty(event, 'clientX', { value: clientX });
+    fireEvent(tab(before[2]!), event);
+  };
+  over(120);
+  expect(ids()).toEqual(before);
+  over(180);
+  expect(ids()).toEqual([before[1], before[2], before[0]]);
+  fireEvent.dragEnd(tab(before[0]!), { dataTransfer });
+
+  fireEvent.keyDown(tab(before[0]!), { key: 'ArrowLeft', ctrlKey: true, shiftKey: true });
+  expect(ids()).toEqual([before[1], before[0], before[2]]);
+});

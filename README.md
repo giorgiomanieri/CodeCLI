@@ -55,6 +55,10 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - Subagents are listed under their session, with their model and a read-only transcript.
 - Sessions started by another session are nested under it.
+- Open sessions are tabs in the header; those at work get one on their own, and a dot marks the projects they belong to.
+- Drag a Claude session onto another project to continue it in that folder.
+- A path in the chat opens the file manager with that file selected.
+- In the chat you can ask Claude to add, rename, archive or restore projects. It has no tool to delete them.
 - Side questions open in their own panel, as threads you can continue.
 - The composer shows the operation in progress, token usage and when the prompt cache expires.
 
@@ -67,7 +71,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 ### Everyday comfort
 
 - Crop, draw and write on images before sending them; preview, zoom and copy images in the chat; play audio and video files.
-- Palettes, accent colour, fonts and chat width.
+- Palettes, accent colour, fonts, chat width. Right-click in a chat to put your own picture behind it, for that session, its project or all chats.
 - A Windows installer that uses the Claude Code already on the PC, with that user's own configuration.
 
 ## Requirements

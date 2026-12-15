@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, MessageCircleQuestion } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ModelBadge from '@/shared/components/ModelBadge';
@@ -29,6 +29,8 @@ type WorkspaceHeaderProps = {
   onToggleSideQuestionsPanel?: () => void;
   /** The model the open session last ran on; no badge while it is unknown. */
   sessionModel?: string | null;
+  /** The open sessions as tabs, in place of the title; a narrow screen keeps the title. */
+  sessionTabs?: ReactNode;
 };
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
@@ -47,11 +49,13 @@ export default function WorkspaceHeader({
   isSideQuestionsPanelOpen = false,
   onToggleSideQuestionsPanel,
   sessionModel = null,
+  sessionTabs,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const hasSessionTabs = Boolean(sessionTabs) && !isMobile;
   const hasOverflow = canScrollLeft || canScrollRight;
 
   const updateScrollState = useCallback(() => {
@@ -112,14 +116,16 @@ export default function WorkspaceHeader({
   return (
     <header className="pwa-header-safe flex-shrink-0 border-b border-border/50 bg-background px-3 py-1 sm:px-4 sm:py-1.5">
       <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2 sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]">
+        <div className={cn('flex min-w-0 items-center gap-2', hasSessionTabs ? 'flex-1' : 'sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]')}>
           {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
-          <WorkspaceTitle
-            activeTab={activeTab}
-            selectedProject={selectedProject}
-            selectedSession={selectedSession}
-            onRenameSession={onRenameSession}
-          />
+          {hasSessionTabs ? sessionTabs : (
+            <WorkspaceTitle
+              activeTab={activeTab}
+              selectedProject={selectedProject}
+              selectedSession={selectedSession}
+              onRenameSession={onRenameSession}
+            />
+          )}
           <WorkspaceConnectionStatus />
           <ModelBadge model={sessionModel} data-session-model="" />
           {sideQuestionThreadCount > 0 && (
@@ -142,7 +148,7 @@ export default function WorkspaceHeader({
           )}
         </div>
 
-        <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
+        <div className={cn('-mx-3 min-w-0 sm:mx-0', hasSessionTabs ? 'sm:max-w-[60%] sm:shrink-0' : 'sm:flex-1')}>
           <div className="relative ml-auto w-fit max-w-full">
             {canScrollLeft && (
               <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background via-background/90 to-transparent" />

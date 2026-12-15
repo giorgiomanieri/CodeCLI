@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, CheckSquare, ChevronDown, ChevronRight, Copy, Edit3, FolderMinus, MoreHorizontal, Plus, Star, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,7 +8,10 @@ import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMe
 import { copyTextToClipboard, cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import { formatDateTime, getProjectLastActivity } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import ProjectStatusDot from '@/modules/sidebar/ProjectStatusDot';
+import MoveSessionDialog from '@/modules/sidebar/MoveSessionDialog';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
+import { getDroppableSession, type DraggedSession } from '@/modules/sidebar/utils/sessionDrag';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 
 type SidebarProjectItemProps = {
@@ -137,6 +140,8 @@ function SidebarProjectItem({
   }, [isEditing]);
 
   const isCompact = useCompactSidebar();
+  const [isDropTarget, setIsDropTarget] = useState(false);
+  const [droppedSession, setDroppedSession] = useState<DraggedSession | null>(null);
 
   const toggleProject = () => onToggleProject(project.projectId);
   const toggleStarProject = () => onToggleStarProject(project.projectId);
@@ -148,6 +153,8 @@ function SidebarProjectItem({
   const selectAndToggleProject = () => {
     if (selectedProject?.projectId !== project.projectId) {
       onProjectSelect(project);
+      // Coming from another project, an open one is being looked for, not closed.
+      if (isExpanded) return;
     }
 
     toggleProject();
@@ -223,7 +230,27 @@ function SidebarProjectItem({
   );
 
   return (
-    <div className={cn(isDeleting && 'pointer-events-none opacity-50')}>
+    <div
+      className={cn('rounded-md', isDeleting && 'pointer-events-none opacity-50', // Drawn over the rows, whose own background would hide it.
+        isDropTarget && 'relative after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-md after:border-2 after:border-primary after:bg-primary/10')}
+      onDragOver={(event) => {
+        if (!getDroppableSession(event, project.projectId)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setIsDropTarget(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDropTarget(false);
+      }}
+      onDrop={(event) => {
+        const session = getDroppableSession(event, project.projectId);
+        setIsDropTarget(false);
+        if (!session) return;
+        event.preventDefault();
+        setDroppedSession(session);
+      }}
+    >
+      {droppedSession && <MoveSessionDialog session={droppedSession} project={project} onClose={() => setDroppedSession(null)} />}
       <ContextMenu menuLabel={menuLabel} items={menuItems} disabled={isEditing}>
         <div className="group sticky top-0 z-10 bg-background">
           {isEditing ? (
@@ -275,6 +302,13 @@ function SidebarProjectItem({
                   <Star className="mr-1 h-3.5 w-3.5 flex-shrink-0 fill-current text-amber-500" role="img" aria-label={t('header.favorite')} />
                 )}
                 <span className="truncate text-sm font-semibold text-foreground">{project.displayName}</span>
+                <ProjectStatusDot
+                  project={project}
+                  selectedSessionId={selectedSession?.id}
+                  activeSessions={activeSessions}
+                  backgroundSessionIds={backgroundSessionIds}
+                  attentionSessionIds={attentionSessionIds}
+                />
               </button>
               {!isCompact && (
                 <button

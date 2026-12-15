@@ -116,25 +116,18 @@
     "changeMode": "Cambia modalità",
     "details": "Dettagli",
     "background": "In background",
-    "tasks": "Attività",
-    "complete": "Completa",
     "clearScreen": "Pulisci schermo",
     "cancel": "Annulla / esci",
-    "arrowLeft": "Freccia sinistra",
-    "arrowRight": "Freccia destra",
     "sectionKeys": "Tasti",
     "sectionNavigation": "Navigazione",
     "escape": "Escape",
     "tab": "Tab",
     "shiftTab": "Shift+Tab",
-    "arrowUp": "Freccia su",
-    "arrowDown": "Freccia giù",
     "scrollDown": "Scorri giù",
     "handle": {
       "closePanel": "Chiudi pannello scorciatoie",
       "openPanel": "Apri pannello scorciatoie"
-    },
-    "paste": "Incolla"
+    }
   },
   "mainTabs": {
     "label": "Impostazioni",
@@ -337,6 +330,24 @@
           "wide": "Larga",
           "adaptive": "Adattiva"
         }
+      }
+    },
+    "chatBackground": {
+      "title": "Sfondo della chat",
+      "image": {
+        "label": "Immagine"
+      },
+      "choose": "Scegli immagine…",
+      "uploading": "Caricamento…",
+      "remove": "Rimuovi",
+      "error": "Non è stato possibile caricare l'immagine. Scegline un'altra.",
+      "imageTransparency": {
+        "label": "Trasparenza dell'immagine",
+        "description": "A 0% l'immagine è piena, a 100% scompare."
+      },
+      "columnOpacity": {
+        "label": "Opacità della colonna di testo",
+        "description": "A 100% la colonna copre l'immagine, a 0% il testo è scritto direttamente sopra."
       }
     }
   },
@@ -1012,5 +1023,21 @@
     "licensed": "Licenza AGPL-3.0",
     "updates": "Aggiornamenti: git pull, poi npm ci && npm run build nella cartella del progetto",
     "basedOn": "Basato su CloudCLI (siteboon/claudecodeui)"
+  },
+  "chatProperties": {
+    "title": "Proprietà della chat",
+    "open": "Proprietà della chat…",
+    "scopes": {
+      "session": "Questa sessione",
+      "project": "Tutto il progetto",
+      "all": "Tutte le chat"
+    },
+    "hasOwn": {
+      "session": "Questa sessione ha uno sfondo suo.",
+      "project": "Questo progetto ha uno sfondo suo."
+    },
+    "removeOwn": "Togli questa scelta",
+    "done": "Fatto",
+    "hint": "Con il clic destro dentro una chat puoi dare uno sfondo a quella sessione o a tutto il suo progetto."
   }
 }

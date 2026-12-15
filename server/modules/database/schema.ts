@@ -155,6 +155,9 @@ CREATE TABLE IF NOT EXISTS sessions (
     -- The parent chosen when a nested session was created. It wins over the
     -- launch links derived above, which would otherwise clear it.
     nested_under_session_id TEXT,
+    -- The project the user moved this session to. It wins over the folder named
+    -- in the transcript, which keeps the one the session was started in.
+    moved_to_project_path TEXT,
     isArchived BOOLEAN DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -1,21 +1,14 @@
 import { type MutableRefObject, useCallback } from 'react';
 import {
   Activity,
-  ArrowDown,
   ArrowDownToLine,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Ban,
   Check,
-  Clipboard,
   Eraser,
-  ListTodo,
   type LucideIcon,
   Repeat,
   ScrollText,
   Square,
-  TextCursorInput,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Terminal } from '@xterm/xterm';
@@ -35,17 +28,8 @@ const ACTIONS: TerminalAction[] = [
   { id: 'changeMode', keys: 'Shift+Tab', sequence: '\x1b[Z', icon: Repeat, kinds: ['claude'] },
   { id: 'details', keys: 'Ctrl+O', sequence: '\x0f', icon: ScrollText, kinds: ['claude'] },
   { id: 'background', keys: 'Ctrl+B', sequence: '\x02', icon: Activity, kinds: ['claude'] },
-  { id: 'tasks', keys: 'Ctrl+T', sequence: '\x14', icon: ListTodo, kinds: ['claude'] },
-  { id: 'complete', keys: 'Tab', sequence: '\t', icon: TextCursorInput, kinds: ['claude', 'agent', 'plain'] },
   { id: 'clearScreen', keys: 'Ctrl+L', sequence: '\x0c', icon: Eraser, kinds: ['plain'] },
   { id: 'cancel', keys: 'Ctrl+C', sequence: '\x03', icon: Ban, kinds: ['claude', 'agent'] },
-];
-
-const ARROWS: Omit<TerminalAction, 'keys' | 'kinds'>[] = [
-  { id: 'arrowUp', sequence: '\x1b[A', icon: ArrowUp },
-  { id: 'arrowDown', sequence: '\x1b[B', icon: ArrowDown },
-  { id: 'arrowLeft', sequence: '\x1b[D', icon: ArrowLeft },
-  { id: 'arrowRight', sequence: '\x1b[C', icon: ArrowRight },
 ];
 
 type TerminalShortcutsPanelProps = {
@@ -84,21 +68,6 @@ export default function TerminalShortcutsPanel({
     terminalRef.current?.scrollToBottom();
   }, [terminalRef]);
 
-  const pasteFromClipboard = useCallback(async () => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.readText) {
-      return;
-    }
-
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text.length > 0) {
-        sendInput(text);
-      }
-    } catch {
-      // Ignore clipboard permission errors.
-    }
-  }, [sendInput]);
-
   const renderButton = (id: string, Icon: LucideIcon, onClick: () => void, options: { keys?: string; iconOnly?: boolean } = {}) => {
     const label = t(`terminalShortcuts.${id}`);
     return (
@@ -133,8 +102,6 @@ export default function TerminalShortcutsPanel({
         {ACTIONS.filter((action) => action.kinds.includes(kind)).map((action) => (
           renderButton(action.id, action.icon, () => sendInput(action.sequence), { keys: action.keys })
         ))}
-        {ARROWS.map((arrow) => renderButton(arrow.id, arrow.icon, () => sendInput(arrow.sequence), { iconOnly: true }))}
-        {renderButton('paste', Clipboard, () => { void pasteFromClipboard(); })}
         {renderButton('scrollDown', ArrowDownToLine, scrollToBottom, { iconOnly: true })}
       </div>
     </div>

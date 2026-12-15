@@ -16,6 +16,10 @@ type ContextMenuProps = {
   /** Called when the menu opens or closes, e.g. to load what an item needs. */
   onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
+  /** Leaves a right click to the browser's own menu when it answers false, e.g. on selected text. */
+  shouldOpen?: (event: React.MouseEvent) => boolean;
+  /** False where a long press must keep selecting text. */
+  opensOnLongPress?: boolean;
 };
 
 /** How long a finger must stay down on the row before the menu opens. */
@@ -32,7 +36,7 @@ const isEditableTarget = (target: EventTarget | null) =>
  * Menu key / Shift+F10. It adds no box of its own (display: contents). The menu
  * closes on Escape, an outside press, scroll or resize and stays inside the window.
  */
-export default function ContextMenu({ children, items, menuLabel, onOpenChange, disabled = false }: ContextMenuProps) {
+export default function ContextMenu({ children, items, menuLabel, onOpenChange, disabled = false, shouldOpen, opensOnLongPress = true }: ContextMenuProps) {
   const [position, setPosition] = React.useState<{ x: number; y: number } | null>(null);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const pressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,7 +111,7 @@ export default function ContextMenu({ children, items, menuLabel, onOpenChange, 
   }, [close, isOpen]);
 
   const handleContextMenu = (event: React.MouseEvent) => {
-    if (disabled || isEditableTarget(event.target)) return;
+    if (disabled || isEditableTarget(event.target) || shouldOpen?.(event) === false) return;
     event.preventDefault();
     event.stopPropagation();
     openAt(event.clientX, event.clientY, false);
@@ -124,7 +128,7 @@ export default function ContextMenu({ children, items, menuLabel, onOpenChange, 
 
   const handleTouchStart = (event: React.TouchEvent) => {
     longPressFiredRef.current = false;
-    if (disabled || isEditableTarget(event.target) || event.touches.length !== 1) return;
+    if (disabled || !opensOnLongPress || isEditableTarget(event.target) || event.touches.length !== 1) return;
     const touch = event.touches[0];
     clearPressTimer();
     pressStartRef.current = { x: touch.clientX, y: touch.clientY };

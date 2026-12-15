@@ -2,7 +2,8 @@
 /**
  * The `codecli-sessions` MCP server: Claude Code starts it inside every session
  * CodeCLI launches (see server/shared/nested-sessions-mcp.ts), so Claude can
- * create sessions nested under the one it runs in. It finds the app through the
+ * create sessions nested under the one it runs in, and keep the sidebar's
+ * projects in order. It finds the app through the
  * same descriptor file the hooks use, read at each call: the app may have been
  * restarted on another port since.
  */
@@ -15,7 +16,7 @@ import { appDataDir } from '@/shared/app-identity.js';
 import { NESTED_SESSIONS_MCP_NAME, PARENT_SESSION_ENV } from '@/shared/nested-sessions-mcp.js';
 
 type JsonRpcRequest = { id?: string | number | null; method?: string; params?: Record<string, unknown> };
-type Post = (action: 'create' | 'list', body: Record<string, unknown>) => Promise<unknown>;
+type Post = (action: string, body: Record<string, unknown>) => Promise<unknown>;
 
 const TOOLS = [
   {
@@ -36,11 +37,64 @@ const TOOLS = [
     description: 'Lists the sessions nested under this one, with whether each is working now.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'list_projects',
+    description: 'Lists the projects of the CodeCLI sidebar, archived ones included, with the id, name and folder of each.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'add_project',
+    description: 'Adds a folder to the CodeCLI sidebar as a project, or brings it back if it was archived. Use it when the user asks for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'The absolute path of the folder.' },
+        name: { type: 'string', description: 'The name shown in the sidebar. Left out, it is the folder\'s.' },
+        createFolder: { type: 'boolean', description: 'Creates the folder when it does not exist. Only if the user wants a new folder.' },
+      },
+      required: ['path'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'rename_project',
+    description: 'Changes the name a project has in the CodeCLI sidebar. Its folder keeps its name and place. Use it when the user asks for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'The project id from list_projects, or the path of its folder.' },
+        name: { type: 'string', description: 'The new name.' },
+      },
+      required: ['project', 'name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'archive_project',
+    description: 'Hides a project from the CodeCLI sidebar, or shows it again. No file or session is deleted. Use it when the user asks for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'The project id from list_projects, or the path of its folder.' },
+        archived: { type: 'boolean', description: 'true hides it, false shows it again.' },
+      },
+      required: ['project', 'archived'],
+      additionalProperties: false,
+    },
+  },
 ];
+
+/** The project tools; they need no parent session. */
+const PROJECT_ACTIONS: Record<string, string> = {
+  list_projects: 'projects/list',
+  add_project: 'projects/add',
+  rename_project: 'projects/rename',
+  archive_project: 'projects/archive',
+};
 
 const readText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-async function postToApp(action: 'create' | 'list', body: Record<string, unknown>): Promise<unknown> {
+async function postToApp(action: string, body: Record<string, unknown>): Promise<unknown> {
   let descriptor: { port?: unknown; token?: unknown };
   try {
     descriptor = JSON.parse(await fs.readFile(path.join(appDataDir(), 'claude-hooks.json'), 'utf8')) as typeof descriptor;
@@ -53,8 +107,9 @@ async function postToApp(action: 'create' | 'list', body: Record<string, unknown
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
   });
-  const payload = await response.json() as { data?: unknown; error?: { message?: string } };
-  if (!response.ok) throw new Error(payload.error?.message ?? `CodeCLI answered ${response.status}.`);
+  const payload = await response.json() as { data?: unknown; error?: { message?: string; details?: unknown } };
+  const details = typeof payload.error?.details === 'string' ? ` ${payload.error.details}` : '';
+  if (!response.ok) throw new Error(payload.error?.message ? payload.error.message + details : `CodeCLI answered ${response.status}.`);
   return payload.data;
 }
 
@@ -74,14 +129,18 @@ export async function handleNestedSessionsMessage(
     case 'tools/call': {
       const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
       try {
+        const toolName = String(message.params?.name);
+        if (Object.hasOwn(PROJECT_ACTIONS, toolName)) {
+          return { content: [{ type: 'text', text: JSON.stringify(await post(PROJECT_ACTIONS[toolName], args)) }] };
+        }
         if (!parentSessionId) throw new Error('This Claude Code was not started by CodeCLI, so there is no session to nest under.');
         let result: unknown;
-        if (message.params?.name === 'create_nested_session') {
+        if (toolName === 'create_nested_session') {
           result = await post('create', { parentSessionId, name: readText(args.name), prompt: readText(args.prompt) });
-        } else if (message.params?.name === 'list_nested_sessions') {
+        } else if (toolName === 'list_nested_sessions') {
           result = await post('list', { parentSessionId });
         } else {
-          throw new Error(`Unknown tool: ${String(message.params?.name)}`);
+          throw new Error(`Unknown tool: ${toolName}`);
         }
         return { content: [{ type: 'text', text: JSON.stringify(result) }] };
       } catch (error) {

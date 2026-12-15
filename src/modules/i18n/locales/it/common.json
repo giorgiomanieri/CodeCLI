@@ -566,5 +566,9 @@
     "enable": "Attiva",
     "notNow": "Non ora",
     "installFailed": "Impossibile attivare gli avvisi: {{error}}"
+  },
+  "sessionTabs": {
+    "label": "Sessioni aperte",
+    "close": "Chiudi la scheda di {{title}}"
   }
 }

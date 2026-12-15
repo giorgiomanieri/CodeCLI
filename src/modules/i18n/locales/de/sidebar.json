@@ -305,5 +305,20 @@
     "pinnedSession": "Angeheftet",
     "nonePinned": "Keine angehefteten Sitzungen. Hefte eine über ihr Menü „…“ an.",
     "noneRunning": "Keine aktiven Sitzungen."
+  },
+  "moveSession": {
+    "title": "Sitzung verschieben",
+    "question": "„{{session}}“ in das Projekt „{{project}}“ verschieben?",
+    "detail": "Die Unterhaltung bleibt gleich. Ab der nächsten Nachricht arbeitet Claude in {{path}}. Bereits erstellte Dateien werden nicht verschoben.",
+    "confirm": "Verschieben",
+    "error": "Die Sitzung konnte nicht verschoben werden."
+  },
+  "projectStatus": {
+    "waiting_one": "{{count}} Sitzung braucht Aufmerksamkeit",
+    "waiting_other": "{{count}} Sitzungen brauchen Aufmerksamkeit",
+    "working_one": "{{count}} Sitzung arbeitet",
+    "working_other": "{{count}} Sitzungen arbeiten",
+    "background_one": "{{count}} Sitzung mit Hintergrundarbeit",
+    "background_other": "{{count}} Sitzungen mit Hintergrundarbeit"
   }
 }

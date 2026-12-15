@@ -117,5 +117,9 @@
   "EDIT_REWIND_FAILED": "Impossibile riportare indietro la conversazione: {{reason}}",
   "MESSAGE_REQUIRED": "Serve un messaggio.",
   "NO_ACTIVE_RUN": "In questa sessione non c'è nessuna esecuzione in corso.",
-  "NO_SUCH_TASK": "In questa sessione non è in corso l'attività in background \"{{taskId}}\"."
+  "NO_SUCH_TASK": "In questa sessione non è in corso l'attività in background \"{{taskId}}\".",
+  "SESSION_MOVE_BUSY": "Claude sta lavorando in questa sessione. Spostala quando ha finito.",
+  "SESSION_MOVE_UNSUPPORTED": "Solo le sessioni di Claude possono essere spostate in un altro progetto.",
+  "SESSION_MOVE_FOLDER_MISSING": "La cartella di questo progetto non esiste più.",
+  "PATH_NOT_FOUND": "Questo percorso non esiste su questo computer."
 }

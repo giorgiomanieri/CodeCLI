@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, type Dispatch, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction, useState } from 'react';
 
 import {
   ChatInterface,
@@ -48,6 +48,8 @@ type WorkspaceMainProps = {
   newSessionTrigger: number;
   /** Persists a new title for a session; resolves false when the backend refuses it. Used by the header's inline rename. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
+  /** The open sessions as tabs, for the header. */
+  sessionTabs?: ReactNode;
 };
 
 /** Rendered by ProjectMainRegion to show the selected project's active tab: chat, browser or a plugin. */
@@ -70,6 +72,7 @@ function WorkspaceMain({
   externalMessageUpdate,
   newSessionTrigger,
   onRenameSession,
+  sessionTabs,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
   const { showRawParameters, showThinking, sendByCtrlEnter, terminalPanelOpen, newSessionsInTerminal, sideQuestionsPanelOpen } = preferences;
@@ -250,6 +253,7 @@ function WorkspaceMain({
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
         sessionModel={sessionModel}
+        sessionTabs={sessionTabs}
       />
 
       {isClaude && <TerminalHooksPrompt />}

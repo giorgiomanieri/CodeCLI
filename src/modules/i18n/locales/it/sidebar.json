@@ -305,5 +305,20 @@
     "pinnedSession": "Fissata",
     "nonePinned": "Nessuna sessione fissata. Puoi fissarne una dal suo menu “…”.",
     "noneRunning": "Nessuna sessione in corso."
+  },
+  "moveSession": {
+    "title": "Sposta sessione",
+    "question": "Spostare «{{session}}» nel progetto «{{project}}»?",
+    "detail": "La conversazione resta uguale. Dal prossimo messaggio Claude lavora in {{path}}. I file già creati non vengono spostati.",
+    "confirm": "Sposta",
+    "error": "Non è stato possibile spostare la sessione."
+  },
+  "projectStatus": {
+    "waiting_one": "{{count}} sessione richiede attenzione",
+    "waiting_other": "{{count}} sessioni richiedono attenzione",
+    "working_one": "{{count}} sessione al lavoro",
+    "working_other": "{{count}} sessioni al lavoro",
+    "background_one": "{{count}} sessione con attività in background",
+    "background_other": "{{count}} sessioni con attività in background"
   }
 }

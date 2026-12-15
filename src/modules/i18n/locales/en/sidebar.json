@@ -305,5 +305,20 @@
     "pinnedSession": "Pinned",
     "nonePinned": "No pinned sessions. Pin one from its “…” menu.",
     "noneRunning": "No sessions running."
+  },
+  "moveSession": {
+    "title": "Move session",
+    "question": "Move “{{session}}” to the project “{{project}}”?",
+    "detail": "The conversation stays the same. From the next message Claude works in {{path}}. Files already created are not moved.",
+    "confirm": "Move",
+    "error": "The session could not be moved."
+  },
+  "projectStatus": {
+    "waiting_one": "{{count}} session needs attention",
+    "waiting_other": "{{count}} sessions need attention",
+    "working_one": "{{count}} session working",
+    "working_other": "{{count}} sessions working",
+    "background_one": "{{count}} session with background work",
+    "background_other": "{{count}} sessions with background work"
   }
 }

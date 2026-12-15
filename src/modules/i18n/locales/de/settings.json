@@ -116,25 +116,18 @@
     "changeMode": "Modus wechseln",
     "details": "Details",
     "background": "Im Hintergrund ausführen",
-    "tasks": "Aufgaben",
-    "complete": "Vervollständigen",
     "clearScreen": "Bildschirm leeren",
     "cancel": "Abbrechen / beenden",
-    "arrowLeft": "Pfeil links",
-    "arrowRight": "Pfeil rechts",
     "sectionKeys": "Tasten",
     "sectionNavigation": "Navigation",
     "escape": "Escape",
     "tab": "Tab",
     "shiftTab": "Shift+Tab",
-    "arrowUp": "Pfeil oben",
-    "arrowDown": "Pfeil unten",
     "scrollDown": "Nach unten scrollen",
     "handle": {
       "closePanel": "Tastenkürzel-Panel schließen",
       "openPanel": "Tastenkürzel-Panel öffnen"
-    },
-    "paste": "Einfügen"
+    }
   },
   "mainTabs": {
     "label": "Einstellungen",
@@ -360,6 +353,24 @@
       "fontSize": {
         "label": "Schriftgröße",
         "description": "Editor-Schriftgröße in Pixeln"
+      }
+    },
+    "chatBackground": {
+      "title": "Chat-Hintergrund",
+      "image": {
+        "label": "Bild"
+      },
+      "choose": "Bild auswählen…",
+      "uploading": "Wird hochgeladen…",
+      "remove": "Entfernen",
+      "error": "Das Bild konnte nicht geladen werden. Wähle ein anderes.",
+      "imageTransparency": {
+        "label": "Transparenz des Bildes",
+        "description": "Bei 0 % ist das Bild voll sichtbar, bei 100 % verschwindet es."
+      },
+      "columnOpacity": {
+        "label": "Deckkraft der Textspalte",
+        "description": "Bei 100 % verdeckt die Spalte das Bild, bei 0 % steht der Text direkt darauf."
       }
     }
   },
@@ -1036,5 +1047,21 @@
     "licensed": "Lizenziert unter AGPL-3.0",
     "updates": "Updates: git pull, dann npm ci && npm run build im Projektordner",
     "basedOn": "Basiert auf CloudCLI (siteboon/claudecodeui)"
+  },
+  "chatProperties": {
+    "title": "Chat-Eigenschaften",
+    "open": "Chat-Eigenschaften…",
+    "scopes": {
+      "session": "Diese Sitzung",
+      "project": "Ganzes Projekt",
+      "all": "Alle Chats"
+    },
+    "hasOwn": {
+      "session": "Diese Sitzung hat einen eigenen Hintergrund.",
+      "project": "Dieses Projekt hat einen eigenen Hintergrund."
+    },
+    "removeOwn": "Diese Auswahl entfernen",
+    "done": "Fertig",
+    "hint": "Mit einem Rechtsklick in einen Chat gibst du dieser Sitzung oder ihrem ganzen Projekt einen eigenen Hintergrund."
   }
 }

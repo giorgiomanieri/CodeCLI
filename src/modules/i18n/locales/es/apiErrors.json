@@ -117,5 +117,9 @@
   "EDIT_REWIND_FAILED": "No se ha podido rebobinar la conversación: {{reason}}",
   "MESSAGE_REQUIRED": "Hace falta un mensaje.",
   "NO_ACTIVE_RUN": "Esta sesión no tiene ninguna ejecución en curso.",
-  "NO_SUCH_TASK": "Esta sesión no tiene en curso la tarea en segundo plano \"{{taskId}}\"."
+  "NO_SUCH_TASK": "Esta sesión no tiene en curso la tarea en segundo plano \"{{taskId}}\".",
+  "SESSION_MOVE_BUSY": "Claude está trabajando en esta sesión. Muévela cuando termine.",
+  "SESSION_MOVE_UNSUPPORTED": "Solo las sesiones de Claude se pueden mover a otro proyecto.",
+  "SESSION_MOVE_FOLDER_MISSING": "La carpeta de este proyecto ya no existe.",
+  "PATH_NOT_FOUND": "Esta ruta no existe en este ordenador."
 }

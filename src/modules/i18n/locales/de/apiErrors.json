@@ -117,5 +117,9 @@
   "EDIT_REWIND_FAILED": "Die Unterhaltung konnte nicht zurückgesetzt werden: {{reason}}",
   "MESSAGE_REQUIRED": "Eine Nachricht ist erforderlich.",
   "NO_ACTIVE_RUN": "In dieser Sitzung läuft gerade nichts.",
-  "NO_SUCH_TASK": "In dieser Sitzung läuft keine Hintergrundaufgabe \"{{taskId}}\"."
+  "NO_SUCH_TASK": "In dieser Sitzung läuft keine Hintergrundaufgabe \"{{taskId}}\".",
+  "SESSION_MOVE_BUSY": "Claude arbeitet gerade in dieser Sitzung. Verschiebe sie, wenn die Arbeit beendet ist.",
+  "SESSION_MOVE_UNSUPPORTED": "Nur Claude-Sitzungen können in ein anderes Projekt verschoben werden.",
+  "SESSION_MOVE_FOLDER_MISSING": "Der Ordner dieses Projekts existiert nicht mehr.",
+  "PATH_NOT_FOUND": "Dieser Pfad existiert auf diesem Computer nicht."
 }

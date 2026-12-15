@@ -437,6 +437,12 @@ const addSupersededReasonColumn = (db: Database): void => {
   addColumnToTableIfNotExists(db, 'superseded_provider_sessions', columnNames, 'reason', "TEXT NOT NULL DEFAULT 'edit'");
 };
 
+/** Adds the project a session was moved to from the sidebar, which no transcript scan changes. */
+const addMovedToProjectPathColumn = (db: Database): void => {
+  const columnNames = getTableInfo(db, 'sessions').map((column) => column.name);
+  addColumnToTableIfNotExists(db, 'sessions', columnNames, 'moved_to_project_path', 'TEXT');
+};
+
 const addForkedFromSessionIdColumn = (db: Database): void => {
   const columnNames = getTableInfo(db, 'sessions').map((column) => column.name);
   addColumnToTableIfNotExists(db, 'sessions', columnNames, 'forked_from_session_id', 'TEXT');
@@ -577,6 +583,7 @@ export const runMigrations = (db: Database) => {
     addSessionPermissionModeColumn(db);
     addForkedFromSessionIdColumn(db);
     addLaunchedBySessionColumns(db);
+    addMovedToProjectPathColumn(db);
     // Create after legacy session-table repairs so the foreign key names the canonical app id.
     db.exec(SESSION_PINS_TABLE_SCHEMA_SQL);
     ensureProjectsForSessionPaths(db);

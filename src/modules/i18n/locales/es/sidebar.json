@@ -320,5 +320,20 @@
     "pinnedSession": "Fijada",
     "nonePinned": "No hay sesiones fijadas. Puedes fijar una desde su menú «…».",
     "noneRunning": "No hay sesiones en curso."
+  },
+  "moveSession": {
+    "title": "Mover sesión",
+    "question": "¿Mover «{{session}}» al proyecto «{{project}}»?",
+    "detail": "La conversación no cambia. Desde el próximo mensaje, Claude trabaja en {{path}}. Los archivos ya creados no se mueven.",
+    "confirm": "Mover",
+    "error": "No se pudo mover la sesión."
+  },
+  "projectStatus": {
+    "waiting_one": "{{count}} sesión requiere atención",
+    "waiting_other": "{{count}} sesiones requieren atención",
+    "working_one": "{{count}} sesión trabajando",
+    "working_other": "{{count}} sesiones trabajando",
+    "background_one": "{{count}} sesión con tareas en segundo plano",
+    "background_other": "{{count}} sesiones con tareas en segundo plano"
   }
 }

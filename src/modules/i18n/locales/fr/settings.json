@@ -116,25 +116,18 @@
     "changeMode": "Changer de mode",
     "details": "Détails",
     "background": "Exécuter en arrière-plan",
-    "tasks": "Tâches",
-    "complete": "Compléter",
     "clearScreen": "Effacer l’écran",
     "cancel": "Annuler / quitter",
-    "arrowLeft": "Flèche gauche",
-    "arrowRight": "Flèche droite",
     "sectionKeys": "Touches",
     "sectionNavigation": "Navigation",
     "escape": "Échap",
     "tab": "Tab",
     "shiftTab": "Maj+Tab",
-    "arrowUp": "Flèche haut",
-    "arrowDown": "Flèche bas",
     "scrollDown": "Défiler vers le bas",
     "handle": {
       "closePanel": "Fermer le panneau de raccourcis",
       "openPanel": "Ouvrir le panneau de raccourcis"
-    },
-    "paste": "Coller"
+    }
   },
   "mainTabs": {
     "label": "Paramètres",
@@ -360,6 +353,24 @@
       "fontSize": {
         "label": "Taille de police",
         "description": "Taille de police de l'éditeur en pixels"
+      }
+    },
+    "chatBackground": {
+      "title": "Arrière-plan du chat",
+      "image": {
+        "label": "Image"
+      },
+      "choose": "Choisir une image…",
+      "uploading": "Chargement…",
+      "remove": "Retirer",
+      "error": "Impossible de charger l'image. Choisissez-en une autre.",
+      "imageTransparency": {
+        "label": "Transparence de l'image",
+        "description": "À 0 %, l'image est pleine ; à 100 %, elle disparaît."
+      },
+      "columnOpacity": {
+        "label": "Opacité de la colonne de texte",
+        "description": "À 100 %, la colonne cache l'image ; à 0 %, le texte est posé directement dessus."
       }
     }
   },
@@ -1035,5 +1046,21 @@
     "licensed": "Sous licence AGPL-3.0",
     "updates": "Mises à jour : git pull, puis npm ci && npm run build dans le dossier du projet",
     "basedOn": "Basé sur CloudCLI (siteboon/claudecodeui)"
+  },
+  "chatProperties": {
+    "title": "Propriétés du chat",
+    "open": "Propriétés du chat…",
+    "scopes": {
+      "session": "Cette session",
+      "project": "Tout le projet",
+      "all": "Tous les chats"
+    },
+    "hasOwn": {
+      "session": "Cette session a son propre arrière-plan.",
+      "project": "Ce projet a son propre arrière-plan."
+    },
+    "removeOwn": "Annuler ce choix",
+    "done": "Terminé",
+    "hint": "Avec un clic droit dans un chat, vous pouvez donner un arrière-plan à cette session ou à tout son projet."
   }
 }

@@ -109,19 +109,19 @@ export const sessionsDb = {
     const db = getConnection();
     const createdAtValue = normalizeTimestamp(createdAt);
     const updatedAtValue = normalizeTimestamp(updatedAt);
-    const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
-
-    // First, ensure the project path is recorded in the projects table,
-    // since it's a foreign key in the sessions table.
-    projectsDb.createProjectPath(normalizedProjectPath);
-
     const existing = db
       .prepare(
-        `SELECT session_id FROM sessions
+        `SELECT session_id, moved_to_project_path FROM sessions
          WHERE provider_session_id = ? AND provider = ?
          LIMIT 1`
       )
-      .get(providerSessionId, provider) as { session_id: string } | undefined;
+      .get(providerSessionId, provider) as { session_id: string; moved_to_project_path: string | null } | undefined;
+    // A moved session stays where it was put: its transcript still names the first folder.
+    const normalizedProjectPath = existing?.moved_to_project_path ?? normalizeProjectPathForProvider(provider, projectPath);
+
+    // Ensure the project path is recorded in the projects table, since it's a
+    // foreign key in the sessions table.
+    projectsDb.createProjectPath(normalizedProjectPath);
 
     if (existing) {
       db.prepare(
@@ -262,6 +262,12 @@ export const sessionsDb = {
         input.permissionMode ?? null,
         input.forkedFromSessionId,
       );
+      // The copied transcript names the folder the source was started in, not the one it was moved to.
+      db.prepare(
+        `UPDATE sessions SET moved_to_project_path = project_path
+         WHERE session_id = ?
+           AND EXISTS (SELECT 1 FROM sessions WHERE session_id = ? AND moved_to_project_path IS NOT NULL)`
+      ).run(input.sessionId, input.forkedFromSessionId);
     }))();
 
     return input.sessionId;
@@ -697,6 +703,27 @@ export const sessionsDb = {
     getConnection().prepare(
       'UPDATE sessions SET nested_under_session_id = ?, launched_by_session_id = ? WHERE session_id = ?'
     ).run(parentSessionId, parentSessionId, sessionId);
+  },
+
+  /** This session and every one nested under it in the sidebar, at any depth. Used by the projects module to move them together. */
+  getSessionFamilyIds(sessionId: string): string[] {
+    const rows = getConnection().prepare(
+      `WITH RECURSIVE family(session_id) AS (
+         SELECT session_id FROM sessions WHERE session_id = ?
+         UNION
+         SELECT child.session_id FROM sessions AS child
+         JOIN family ON child.launched_by_session_id = family.session_id
+       )
+       SELECT session_id FROM family`
+    ).all(sessionId) as Array<{ session_id: string }>;
+    return rows.map((row) => row.session_id);
+  },
+
+  /** Puts sessions in another project for good: no transcript scan takes them back. Used by the projects module. */
+  moveSessionsToProject(sessionIds: string[], projectPath: string): void {
+    const db = getConnection();
+    const move = db.prepare('UPDATE sessions SET project_path = ?, moved_to_project_path = ? WHERE session_id = ?');
+    db.transaction(() => sessionIds.forEach((sessionId) => move.run(projectPath, projectPath, sessionId)))();
   },
 
   /** The unarchived sessions created nested under this one, oldest first. Used by the nested-sessions module. */

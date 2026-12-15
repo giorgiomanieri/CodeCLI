@@ -15,6 +15,7 @@ import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import { createNestedSession } from '@/modules/sidebar/utils/createNestedSession';
+import { canDragSession, endSessionDrag, startSessionDrag } from '@/modules/sidebar/utils/sessionDrag';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 type SidebarSessionItemProps = {
@@ -284,7 +285,16 @@ function SidebarSessionItem({
       onOpenChange={setOptionsOpen}
       disabled={isSelecting}
     >
-    <div className="group relative">
+    <div
+      className="group relative"
+      draggable={!isCompact && !isSelecting && !isEditing && canDragSession(session)}
+      onDragStart={(event) => {
+        // A nested row sits inside its parent's: only the one under the pointer moves.
+        event.stopPropagation();
+        startSessionDrag(event, { sessionId: session.id, name: sessionView.sessionName, projectId: project.projectId });
+      }}
+      onDragEnd={endSessionDrag}
+    >
       {isCompact && (
       <div>
         <div

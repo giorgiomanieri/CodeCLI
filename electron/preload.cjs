@@ -36,5 +36,6 @@ if (isLocalAppOrigin(window.location)) {
   });
   contextBridge.exposeInMainWorld('codecliDesktopFolders', {
     choose: (defaultPath) => ipcRenderer.invoke('cloudcli-desktop:choose-folder', defaultPath),
+    reveal: (path) => ipcRenderer.invoke('codecli-desktop:reveal-path', path),
   });
 }

@@ -297,6 +297,7 @@ export function useChatRealtimeHandlers({
         // Sidebar/global events — owned by useProjectsState.
         case 'session_upserted':
         case 'loading_progress':
+        case 'projects_changed':
         // Every session's activity, for the icons: owned by useSessionActivity.
         case 'session_activity':
         // The sidebar's subagent list: owned by useSessionSubagents.

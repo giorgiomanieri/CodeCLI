@@ -325,6 +325,8 @@ export const api = {
     get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/subagents`),
   subagentMessages: (sessionId: string, agentId: string) =>
     get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/subagents/${encodeURIComponent(agentId)}/messages`),
+  // Puts a session, and those nested under it, in another project.
+  moveSession: (sessionId: string, projectId: string) => post('/api/session-moves', { sessionId, projectId }),
   renameSession: (sessionId: string, summary: string) =>
     put(`/api/providers/sessions/${sessionId}`, { summary }),
   // What one agent of a workflow run did, read from its transcript on demand
@@ -707,6 +709,9 @@ export const api = {
 
   system: {
     update: () => post('/api/system/update'),
+    // Shows a file or folder in this computer's file manager, or only checks and completes its path for the desktop app to do it.
+    revealPath: (path: string, projectId: string | null, isOpenedByCaller: boolean) =>
+      post('/api/system/reveal-path', { path, projectId, isOpenedByCaller }),
   },
 };
 

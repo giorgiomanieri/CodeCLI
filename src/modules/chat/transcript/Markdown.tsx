@@ -9,9 +9,11 @@ import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/pris
 import { useTranslation } from 'react-i18next';
 
 import { MermaidDiagram } from '@/modules/code-editor';
+import FilePathCode from '@/modules/chat/transcript/FilePathCode';
 import { MarkdownImage } from '@/modules/chat/transcript/MarkdownImage';
 import { normalizeInlineCodeFences } from '@/modules/chat/utils/chatFormatting';
 import { normalizeLatexDelimiters } from '@/modules/chat/utils/latexDelimiters';
+import { remarkFilePaths } from '@/modules/chat/utils/remarkFilePaths';
 import { copyTextToClipboard } from '@/shared/utils';
 import { SyntaxHighlighter } from '@/shared/syntaxHighlighter';
 import { usePaletteOps } from '@/modules/command-palette';
@@ -237,10 +239,12 @@ type CodeBlockProps = {
   children?: React.ReactNode;
   /** Set by the custom `pre` renderer: this code element is a fenced/indented block. */
   forceBlock?: boolean;
+  /** Set by remarkFilePaths on inline code that is a path. */
+  'data-file-path'?: string;
 };
 
 // `node` is destructured out so react-markdown's hast node never reaches the DOM.
-const CodeBlock = ({ node: _node, className, children, forceBlock, ...props }: CodeBlockProps) => {
+const CodeBlock = ({ node: _node, className, children, forceBlock, 'data-file-path': filePath, ...props }: CodeBlockProps) => {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = useState(false);
   // Fenced blocks carry a trailing newline in the tree; trim it so the
@@ -251,10 +255,11 @@ const CodeBlock = ({ node: _node, className, children, forceBlock, ...props }: C
   const shouldInline = !forceBlock && !/[\r\n]/.test(raw);
 
   if (shouldInline) {
+    const inlineClassName = `whitespace-pre-wrap break-words rounded-md border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[0.875em] text-foreground ${className || ''}`;
+    if (filePath) return <FilePathCode path={filePath} className={inlineClassName}>{children}</FilePathCode>;
     return (
       <code
-        className={`whitespace-pre-wrap break-words rounded-md border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[0.875em] text-foreground ${className || ''
-          }`}
+        className={inlineClassName}
         {...props}
       >
         {children}
@@ -434,7 +439,7 @@ function MarkdownBodyRenderer({ children, breaks = false, onQuoteClick }: Omit<M
   const hasMath = useMemo(() => MATH_DELIMITER.test(content), [content]);
   const remarkPlugins = useMemo(
     () => {
-      const plugins: unknown[] = [remarkGfm, remarkTableBreaks];
+      const plugins: unknown[] = [remarkGfm, remarkTableBreaks, remarkFilePaths];
       if (hasMath) {
         plugins.push([remarkMath, { singleDollarTextMath: false }]);
       }

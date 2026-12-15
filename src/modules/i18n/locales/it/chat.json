@@ -20,6 +20,10 @@
     "next": "Immagine successiva",
     "counter": "{{current}} / {{total}}"
   },
+  "filePath": {
+    "show": "Mostra in Esplora file",
+    "notFound": "Non trovato"
+  },
   "codeBlock": {
     "copy": "Copia",
     "copied": "Copiato",

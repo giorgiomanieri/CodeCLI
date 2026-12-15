@@ -566,5 +566,9 @@
     "enable": "Activer",
     "notNow": "Plus tard",
     "installFailed": "Impossible d’activer les alertes : {{error}}"
+  },
+  "sessionTabs": {
+    "label": "Sessions ouvertes",
+    "close": "Fermer l'onglet de {{title}}"
   }
 }
