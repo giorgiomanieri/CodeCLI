@@ -13,9 +13,11 @@ type NestedSessionsDependencies = {
   /** Runs the session's first turn on the server, with no client attached. */
   runTurn: (sessionId: string, prompt: string) => Promise<{ started: boolean; error: string | null }>;
   isRunning: (sessionId: string) => boolean;
+  /** Whether the session's terminal is on: only then can other sessions write to it. */
+  isOpen: (sessionId: string) => boolean;
 };
 
-export type NestedSessionSummary = { sessionId: string; name: string; running: boolean; updatedAt: string | null };
+export type NestedSessionSummary = { sessionId: string; name: string; running: boolean; open: boolean; updatedAt: string | null };
 
 /**
  * Creates and lists sessions nested under another one: independent Claude Code
@@ -87,6 +89,7 @@ export function createNestedSessionsService(dependencies: NestedSessionsDependen
         sessionId: row.session_id,
         name: row.custom_name ?? '',
         running: dependencies.isRunning(row.session_id),
+        open: dependencies.isOpen(row.session_id),
         updatedAt: row.updated_at ?? null,
       }));
     },

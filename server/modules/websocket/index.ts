@@ -1,6 +1,8 @@
 export { WS_OPEN_STATE, connectedClients, broadcastToConnectedClients } from './services/websocket-state.service.js';
 export { createWebSocketServer } from './services/websocket-server.service.js';
 export { cancelSessionTerminalEnd, claudeTranscriptExists, endSessionTerminalWhenIdle, listLivePtySessionIds, noteClaudeHookEvent } from './services/shell-websocket.service.js';
+// Used by server/index.ts, which hands it to the nested-sessions module: agents open other sessions.
+export { openSessionTerminal } from './services/session-terminal.service.js';
 export { chatRunRegistry, onRunSettled } from './services/chat-run-registry.service.js';
 // Consumed by the providers module's sessions watcher, which announces the
 // sessions it (re)indexed from disk through the same builder the chat gateway

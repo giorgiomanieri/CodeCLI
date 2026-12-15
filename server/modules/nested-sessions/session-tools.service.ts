@@ -10,6 +10,12 @@ type SessionToolsDependencies = {
   isRunning: (sessionId: string) => boolean;
   /** Ends the session's idle terminal, whose Claude would go on writing to a deleted transcript. */
   endTerminal: (sessionId: string) => void;
+  /** Whether the session's terminal is on: only then can other sessions write to it. */
+  isOpen: (sessionId: string) => boolean;
+  /** Whether the server runs a turn of the session outside a terminal: a second Claude would write the same transcript. */
+  hasServerTurn: (sessionId: string) => boolean;
+  /** Turns the session's terminal on, if it is off, and types the message there. */
+  openTerminal: (input: { sessionId: string; projectPath: string; message: string }) => Promise<'ready' | 'delivered' | 'dialog' | 'ended' | 'timeout'>;
   /** Makes every open sidebar read the list again. */
   announce: () => void;
 };
@@ -21,6 +27,7 @@ type SessionToolSummary = {
   projectPath: string | null;
   archived: boolean;
   running: boolean;
+  open: boolean;
   updatedAt: string | null;
 };
 
@@ -41,6 +48,7 @@ export function createSessionToolsService(dependencies: SessionToolsDependencies
     projectPath: row.project_path,
     archived: Boolean(row.isArchived),
     running: dependencies.isRunning(row.session_id),
+    open: dependencies.isOpen(row.session_id),
     updatedAt: row.updated_at ?? null,
   });
 
@@ -81,6 +89,36 @@ export function createSessionToolsService(dependencies: SessionToolsDependencies
         .filter((row) => Boolean(row.isArchived) === input.archived)
         .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
       return { sessions: shown.slice(0, MAX_LISTED).map(summarize), total: shown.length };
+    },
+
+    /** Turns a session on so others can write to it, and hands it a message, signed with the caller's name. */
+    async open(input: { sessionId: string; message: string; callerSessionId: string }): Promise<{ sessionId: string; name: string; wasOpen: boolean; delivered: boolean }> {
+      const [row] = requireSessions([input.sessionId]);
+      if (row.session_id === input.callerSessionId) {
+        throw new AppError('This is the session you are running in.', { code: 'SESSION_OPENS_ITSELF', statusCode: 409 });
+      }
+      if (row.provider !== 'claude' || !row.project_path) {
+        throw new AppError('Only Claude sessions with a project folder can be opened this way.', { code: 'SESSION_NOT_OPENABLE', statusCode: 409 });
+      }
+      if (row.isArchived) {
+        throw new AppError('This session is archived. Show it again first with archive_sessions, if the user wants it back.', { code: 'SESSION_ARCHIVED', statusCode: 409 });
+      }
+      const wasOpen = dependencies.isOpen(row.session_id);
+      if (!wasOpen && dependencies.hasServerTurn(row.session_id)) {
+        throw new AppError('This session is in the middle of a turn. Try again when it is done.', { code: 'SESSION_IN_SERVER_TURN', statusCode: 409 });
+      }
+      const text = input.message.trim();
+      const sender = (input.callerSessionId && sessionsDb.getSessionById(input.callerSessionId)?.custom_name?.trim()) || 'unnamed';
+      // Typed at the prompt it would read as the person's own words: it says whose they are.
+      const message = text ? `[Message from another CodeCLI session, "${sender}", not typed by the user]\n${text}` : '';
+      const outcome = await dependencies.openTerminal({ sessionId: row.session_id, projectPath: row.project_path, message });
+      if (outcome === 'dialog') {
+        throw new AppError('The session is on, but it waits for the user to answer a request in its chat. The message was not delivered.', { code: 'SESSION_WAITS_FOR_USER', statusCode: 409 });
+      }
+      if (outcome === 'ended' || outcome === 'timeout') {
+        throw new AppError('Claude did not get ready in that session. The message may not have been delivered: check with list_sessions before sending it again.', { code: 'SESSION_OPEN_FAILED', statusCode: 502 });
+      }
+      return { sessionId: row.session_id, name: row.custom_name?.trim() ?? '', wasOpen, delivered: outcome === 'delivered' };
     },
 
     async setArchived(input: { sessionIds: string[]; archived: boolean; callerSessionId: string }): Promise<{ sessions: SessionToolSummary[] }> {

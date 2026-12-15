@@ -65,7 +65,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 - Open sessions are tabs in the header; each shows the model it runs on, those at work get one on their own, and a dot marks the projects they belong to.
 - Drag a Claude session onto another project to continue it in that folder.
 - A path in the chat opens the file manager with that file selected; the path of an image opens its preview.
-- In the chat you can ask Claude to add, rename, archive, restore or delete projects, and to list, archive, restore or delete sessions. It cannot remove a session at work or the one it runs in, and deleting a project never touches its folder.
+- In the chat you can ask Claude to add, rename, archive, restore or delete projects, and to list, archive, restore or delete sessions. Claude can also turn on a session that is off and hand it a message, so sessions that work together do not wait for you to open them. It cannot remove a session at work or the one it runs in, and deleting a project never touches its folder.
 - Side questions open in their own panel, as threads you can continue.
 - The composer shows the operation in progress, token usage and when the prompt cache expires.
 

@@ -89,6 +89,14 @@ export function createNestedSessionsToolRouter(
     const body = (req.body ?? {}) as Record<string, unknown>;
     res.json(createApiSuccessResponse(sessions.list({ project: str(body.project).trim(), archived: body.archived === true })));
   }));
+  router.post('/sessions/open', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await sessions.open({
+      sessionId: str(body.session).trim(),
+      message: str(body.message),
+      callerSessionId: str(body.callerSessionId),
+    })));
+  }));
   router.post('/sessions/archive', asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     res.json(createApiSuccessResponse(await sessions.setArchived({

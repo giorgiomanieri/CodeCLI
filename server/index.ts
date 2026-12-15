@@ -32,6 +32,7 @@ import {
     createWebSocketServer,
     endSessionTerminalWhenIdle,
     listLivePtySessionIds,
+    openSessionTerminal,
     noteClaudeHookEvent,
     runDetachedChatTurn,
 } from '@/modules/websocket/index.js';
@@ -161,9 +162,11 @@ chatRunRegistry.setRetentionGuard((sessionId) => providerRuntimeService.hasBackg
 
 const nestedSessionsMcpConfigPath = writeNestedSessionsMcpConfig();
 const isSessionRunning = (sessionId: string) => chatRunRegistry.getRun(sessionId)?.status === 'running' || isSessionBusy(sessionId);
+const isSessionOpen = (sessionId: string) => listLivePtySessionIds().includes(sessionId);
 const nestedSessionsService = createNestedSessionsService({
     announce: broadcastSessionUpserted,
     isRunning: isSessionRunning,
+    isOpen: isSessionOpen,
     runTurn: (sessionId, prompt) => runDetachedChatTurn(
         { sessionId, userId: userDb.getFirstUser()?.id ?? null, content: prompt },
         { runtime: providerRuntimeService },
@@ -178,7 +181,40 @@ const sidebarSessionDependencies = {
     endTerminal: (sessionId: string) => { endSessionTerminalWhenIdle(sessionId, isSessionBusy); },
 };
 const sessionMoveService = createSessionMoveService(sidebarSessionDependencies);
-const sessionToolsService = createSessionToolsService(sidebarSessionDependencies);
+const shellDependencies: Parameters<typeof openSessionTerminal>[1] = {
+    resolveProviderSessionId: (sessionId, provider) => {
+        const dbSession = sessionsDb.getSessionById(sessionId);
+        if (dbSession) {
+            return dbSession.provider_session_id ?? null;
+        }
+
+        return null;
+    },
+    transcriptExists: (providerSessionId, projectPath) =>
+        claudeTranscriptExists(providerSessionId, projectPath),
+    getIdleCloseMs: readIdleCloseMs,
+    isSessionBusy: (appSessionId) => isSessionBusy(appSessionId),
+    onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
+        appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
+    getMcpConfigPath: () => nestedSessionsMcpConfigPath,
+    getClaudeSettingsEnv: (appSessionId) => codeModeSettingsEnv(appSessionId),
+    hasOpenHookRequest: (appSessionId) =>
+        Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
+    // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
+    onPtyExit: (sessionId) => {
+        if (sessionId) {
+            claudeHooksRegistry.endToolActivity(sessionId);
+            sessionActivityTracker.sessionEnded(sessionId);
+        }
+    },
+};
+
+const sessionToolsService = createSessionToolsService({
+    ...sidebarSessionDependencies,
+    isOpen: isSessionOpen,
+    hasServerTurn: (sessionId) => chatRunRegistry.getRun(sessionId)?.status === 'running',
+    openTerminal: (input) => openSessionTerminal(input, shellDependencies),
+});
 
 createWebSocketServer(server, {
     verifyClient: {
@@ -188,33 +224,7 @@ createWebSocketServer(server, {
     chat: {
         runtime: providerRuntimeService,
     },
-    shell: {
-        resolveProviderSessionId: (sessionId, provider) => {
-            const dbSession = sessionsDb.getSessionById(sessionId);
-            if (dbSession) {
-                return dbSession.provider_session_id ?? null;
-            }
-
-            return null;
-        },
-        transcriptExists: (providerSessionId, projectPath) =>
-            claudeTranscriptExists(providerSessionId, projectPath),
-        getIdleCloseMs: readIdleCloseMs,
-        isSessionBusy: (appSessionId) => isSessionBusy(appSessionId),
-        onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
-            appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
-        getMcpConfigPath: () => nestedSessionsMcpConfigPath,
-        getClaudeSettingsEnv: (appSessionId) => codeModeSettingsEnv(appSessionId),
-        hasOpenHookRequest: (appSessionId) =>
-            Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
-        // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
-        onPtyExit: (sessionId) => {
-            if (sessionId) {
-                claudeHooksRegistry.endToolActivity(sessionId);
-                sessionActivityTracker.sessionEnded(sessionId);
-            }
-        },
-    },
+    shell: shellDependencies,
     getPluginPort,
 });
 

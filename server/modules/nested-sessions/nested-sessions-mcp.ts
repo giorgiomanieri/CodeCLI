@@ -34,7 +34,7 @@ const TOOLS = [
   },
   {
     name: 'list_nested_sessions',
-    description: 'Lists the sessions nested under this one, with whether each is working now.',
+    description: 'Lists the sessions nested under this one, with whether each is working now (running) and whether it is on (open). One that is off cannot get messages from other sessions: turn it on with open_session.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -96,13 +96,26 @@ const TOOLS = [
   },
   {
     name: 'list_sessions',
-    description: 'Lists the sessions of the CodeCLI sidebar, newest first, with the id, name, project folder and last activity of each and whether it is working now. At most 200 are listed; total counts them all.',
+    description: 'Lists the sessions of the CodeCLI sidebar, newest first, with the id, name, project folder and last activity of each, whether it is working now (running) and whether it is on (open). At most 200 are listed; total counts them all.',
     inputSchema: {
       type: 'object',
       properties: {
         project: { type: 'string', description: 'Only this project: its id from list_projects, or the path of its folder.' },
         archived: { type: 'boolean', description: 'true lists the archived sessions instead of the active ones.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'open_session',
+    description: 'Turns on a CodeCLI session that is off, resuming its conversation, and gives it a message to work on. Use it yourself, without asking the user to open the session, whenever a session you need is off: SendMessage finds no agent with its name, ListAgents does not show it, or list_nested_sessions and list_sessions say open: false. The message reaches it as a prompt signed with your session\'s name; if it is at work it reads it afterwards. Once on, it can also be reached with ListAgents and SendMessage. It needs the session id from list_nested_sessions or list_sessions. It can take up to a minute.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session: { type: 'string', description: 'The session id.' },
+        message: { type: 'string', description: 'What to tell it. Left out, the session is only turned on and waits.' },
+      },
+      required: ['session'],
       additionalProperties: false,
     },
   },
@@ -141,6 +154,7 @@ const SIDEBAR_ACTIONS: Record<string, string> = {
   archive_project: 'projects/archive',
   delete_project: 'projects/delete',
   list_sessions: 'sessions/list',
+  open_session: 'sessions/open',
   archive_sessions: 'sessions/archive',
   delete_sessions: 'sessions/delete',
 };
@@ -158,7 +172,8 @@ async function postToApp(action: string, body: Record<string, unknown>): Promise
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-codecli-hook-token': String(descriptor.token) },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    // Opening a session waits for its Claude to start.
+    signal: AbortSignal.timeout(90_000),
   });
   const payload = await response.json() as { data?: unknown; error?: { message?: string; details?: unknown } };
   const details = typeof payload.error?.details === 'string' ? ` ${payload.error.details}` : '';

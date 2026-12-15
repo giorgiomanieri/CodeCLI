@@ -31,6 +31,7 @@ function setup() {
   const service = createNestedSessionsService({
     announce: async (sessionId) => { announced.push(sessionId); },
     isRunning: () => false,
+    isOpen: () => false,
     runTurn: async (sessionId, prompt) => { turns.push([sessionId, prompt]); return { started: true, error: null }; },
   });
   return { announced, turns, service };
