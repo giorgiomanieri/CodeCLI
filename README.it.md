@@ -1,0 +1,66 @@
+<div align="center">
+ <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
+ <h1>CodeCLI</h1>
+ <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale: app desktop per Windows, interfaccia web dal browser del PC e del telefono in LAN.</p>
+</div>
+
+> [English](README.md) · **Italiano**
+
+> Versione modificata di CloudCLI UI (https://github.com/siteboon/claudecodeui), licenza AGPL-3.0-or-later con i termini aggiuntivi della Sezione 7 (vedi [LICENSE](LICENSE)). CodeCLI è un progetto indipendente: non è il progetto originale e non è affiliato a Siteboon.
+
+## Che cos'è
+
+CodeCLI mette un'interfaccia sopra Claude Code installato sul tuo PC. Ogni messaggio della chat passa dal `claude` interattivo in un terminale (PTY): le sessioni, le impostazioni, i server MCP e i permessi sono gli stessi di Claude Code (`~/.claude`). Funziona solo in locale, senza account cloud.
+
+## Requisiti
+
+- Windows 11 (piattaforma principale); macOS e Linux funzionano per la parte web.
+- [Node.js](https://nodejs.org/) 22 o più recente, con npm.
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installato e configurato. CodeCLI lo cerca nel PATH e nelle cartelle in cui lo mettono i suoi programmi di installazione; non ne contiene una copia.
+- Facoltativo: Codex, dalla riga di comando o dall'app desktop.
+- git, per scaricare e aggiornare il progetto.
+
+## Installazione
+
+```bash
+git clone <indirizzo del repository> CodeCLI
+cd CodeCLI
+npm ci
+npm run build
+```
+
+## Avvio
+
+- **App desktop:** `npm run desktop`. L'app avvia il server, resta nel tray e può partire con Windows.
+- **CodeCLI.exe:** `npm run desktop:exe` crea `release/desktop/CodeCLI-Setup-<versione>.exe`, che installa CodeCLI completo per l'utente, con le icone sul desktop e nel menu Start. Funziona su qualsiasi PC Windows con Claude Code installato e usa la configurazione di Claude di chi lo avvia. L'exe non è firmato: al primo avvio Windows può mostrare un avviso.
+- **Solo server:** `npm start` (compila e avvia), poi apri `http://localhost:3011`.
+
+La porta predefinita è **3011** e si cambia con `SERVER_PORT` (per esempio nel file `.env`, vedi `.env.example`).
+
+## Uso dalla LAN
+
+Il server ascolta su tutte le interfacce: dal telefono o da un altro PC della stessa rete apri `http://<ip-del-pc>:3011`. Al primo accesso si crea l'utente; dopo serve il login.
+
+## Dati
+
+Tutto sta in `~/.codecli`: database con login e impostazioni (`auth.db`), allegati della chat, descrittore degli hook di Claude Code, log del server dell'app desktop. Le variabili d'ambiente usano il prefisso `CODECLI_`; i vecchi nomi `CLOUDCLI_*` sono letti come ripiego.
+
+## Importare da CloudCLI
+
+CodeCLI convive con CloudCLI sullo stesso PC: porta diversa (CloudCLI usa la 3001), cartella dati diversa (`~/.cloudcli`) e hook propri in `~/.claude/settings.json` (marcatore `codecli-claude-hook`, quelli di CloudCLI non vengono toccati).
+
+Se trova `~/.cloudcli`, l'app desktop chiede se importare login e impostazioni finché non si importa o si rifiuta (la scelta resta in `~/.codecli/legacy-import.json`; un'importazione fallita si ripropone al prossimo avvio): il database e gli allegati vengono copiati (mai spostati) in `~/.codecli` e CloudCLI continua a funzionare con i suoi dati. Le preferenze del browser (tema, caratteri) vanno reimpostate perché l'indirizzo è cambiato. Avviando solo il server con `npm start`, il log spiega come copiare a mano `~/.cloudcli/auth.db` in `~/.codecli/auth.db`.
+
+## Aggiornamenti
+
+git pull, poi npm ci && npm run build nella cartella del progetto:
+
+```bash
+git pull
+npm ci
+npm run build
+```
+
+## Licenza
+
+GNU Affero General Public License v3.0 o successiva (AGPL-3.0-or-later): vedi [LICENSE](LICENSE) per il testo completo, compresi i termini aggiuntivi della Sezione 7.
