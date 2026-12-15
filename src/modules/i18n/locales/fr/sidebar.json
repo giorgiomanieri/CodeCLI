@@ -165,6 +165,10 @@
     "deleteSessionsPartialFailure_other": "{{count}} sessions sur {{total}} n’ont pas pu être supprimées. Veuillez réessayer."
   },
   "version": {
+    "check": "Rechercher des mises à jour",
+    "updateTo": "Mettre à jour vers {{version}}",
+    "checking": "Recherche en cours…",
+    "downloading": "Téléchargement {{percent}} %",
     "updateAvailable": "Mise à jour disponible",
     "restartRequired": "Mise à jour installée — redémarrez le serveur pour l’appliquer"
   },

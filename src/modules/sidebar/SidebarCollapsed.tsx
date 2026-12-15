@@ -1,6 +1,7 @@
 import { Settings, Sparkles, PanelLeftOpen, Bug, AlertTriangle } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
+import SidebarUpdateButton from '@/modules/sidebar/SidebarUpdateButton';
 import { REPOSITORY_URL } from '@/shared/constants';
 
 const GITHUB_ISSUES_URL = `${REPOSITORY_URL}/issues/new`;
@@ -83,6 +84,10 @@ export default function SidebarCollapsed({
           <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" />
         </button>
       )}
+
+      <div className="mt-auto">
+        <SidebarUpdateButton isCompact t={t} />
+      </div>
     </div>
   );
 }

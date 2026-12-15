@@ -54,6 +54,23 @@ function readList(lines: string[]): string[] | null {
   return items;
 }
 
+/** A question shorter than this ("Shall I proceed?") keeps the sentence that says to what. */
+const SHORT_QUESTION = 20;
+
+/** The last question of a line, without the sentences before it, which are already in the message. */
+function lastSentence(line: string): string {
+  const masked = mask(line);
+  let start = 0;
+  let previous = 0;
+  for (const end of masked.matchAll(/[.!?？…](?:\*\*|__)?\s+(?=(?:\*\*|__)?[\p{Lu}¿"«“_])/gu)) {
+    const next = end.index + end[0].length;
+    if (!/[?？]/.test(masked.slice(next))) break;
+    previous = start;
+    start = next;
+  }
+  return line.slice(line.length - start < SHORT_QUESTION ? previous : start);
+}
+
 /**
  * The question that closes Claude's last message with the answers it allows:
  * the list written with it, or yes and no. Null when there is no question or
@@ -75,7 +92,7 @@ export function readOpenQuestion(messages: ChatMessage[]): OpenQuestion | null {
   const question = questions[questions.length - 1];
   const isChoice = CHOICE.test(question);
   const needsWords = isChoice || OPEN.test(question) || ALTERNATIVE.test(question);
-  const result = (options: OpenQuestion['options'], text = lines[at]): OpenQuestion => ({
+  const result = (options: OpenQuestion['options'], text = lastSentence(lines[at])): OpenQuestion => ({
     id: String(new Date(last.timestamp).getTime()), text: toPlainText(text), options,
   });
   const toOptions = (items: string[]) => {
@@ -99,7 +116,7 @@ export function readOpenQuestion(messages: ChatMessage[]): OpenQuestion | null {
   const before = masked.slice(0, at).filter((other) => other.trim()).at(-1) ?? '';
   if (needsWords || questions.length > 1 || /[?？]\W*$/.test(before)) return null;
   // What a list after the question spells out is part of what "yes" accepts.
-  return result('yes-no', lines.slice(at).join('\n'));
+  return result('yes-no', [lastSentence(lines[at]), ...lines.slice(at + 1)].join('\n'));
 }
 
 /**

@@ -2,13 +2,12 @@ import { Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import CodeModeComparison from '@/modules/claude-mods/CodeModeComparison';
 import CodeModeToggle from '@/modules/claude-mods/CodeModeToggle';
 import { api, readApiErrorMessage } from '@/shared/api';
 import type { ClaudeMod } from '@/shared/types';
 
 /** Rendered by WorkspaceMain as the Mods tab: the mods installed in Claude Code, each with its switch. */
-export default function ClaudeModsPanel({ project = null }: { project?: { projectId: string; displayName: string } | null }) {
+export default function ClaudeModsPanel() {
   const { t } = useTranslation('common');
   // Null until the first answer, so an empty list is told apart from one still loading.
   const [mods, setMods] = useState<ClaudeMod[] | null>(null);
@@ -63,7 +62,6 @@ export default function ClaudeModsPanel({ project = null }: { project?: { projec
         </div>
 
         <CodeModeToggle />
-        <CodeModeComparison project={project} />
 
         {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
         {mods === null && pending === 'list' && (

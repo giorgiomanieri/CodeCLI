@@ -38,9 +38,9 @@ export default function OpenQuestionCard({ question, onAnswer, onDismiss }: Open
     <div
       role="group"
       aria-label={t('openQuestion.title')}
-      className="mb-3 rounded-lg border border-amber-300/60 bg-card p-3 text-sm text-foreground dark:border-amber-500/40"
+      className="mb-3 rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-sm"
     >
-      <div className="mb-2 flex items-center gap-2 font-medium">
+      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
         <MessageCircleQuestion className="h-4 w-4 shrink-0 text-amber-500" aria-hidden />
         <span className="min-w-0 flex-1">{t('openQuestion.title')}</span>
         <button
@@ -52,15 +52,15 @@ export default function OpenQuestionCard({ question, onAnswer, onDismiss }: Open
           <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
-      <p className="mb-3 max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{question.text}</p>
-      <div className={isRow ? 'flex gap-2' : 'max-h-72 space-y-1.5 overflow-y-auto'}>
+      <p className="mb-3 max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-[15px] font-medium leading-6">{question.text}</p>
+      <div className={isRow ? 'flex gap-2' : 'max-h-72 space-y-2 overflow-y-auto'}>
         {options.map((option) => (
           <button
             key={option.label}
             type="button"
             disabled={answering}
             onClick={() => { void answer(option.label); }}
-            className={`flex flex-col rounded-md border border-border bg-background px-3 py-2 text-sm transition-colors hover:bg-accent disabled:opacity-50 ${
+            className={`flex min-h-10 flex-col justify-center rounded-md border border-border bg-background px-3 py-2 text-sm transition-colors hover:bg-accent disabled:opacity-50 ${
               isRow ? 'min-w-24 items-center' : 'w-full items-start text-left'
             }`}
           >

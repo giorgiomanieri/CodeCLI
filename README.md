@@ -21,13 +21,12 @@ Code Mode is an experimental Claude Code feature: instead of calling tools one a
 | [Tool calls from code in the Claude API](https://www.anthropic.com/engineering/advanced-tool-use), complex research tasks | 43,588 → 27,297 on average (−37%) | No percentage: a script with 20 or more calls avoids at least 19 passes through the model |
 | [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp), one example | 150,000 → 2,000 (−98.7%) | Described as the same saving, for that example |
 
-On short tasks the saving can be nil or negative, which is why CodeCLI has a comparison.
+On short tasks the saving can be nil or negative.
 
 CodeCLI's interface is designed to make the most of Code Mode:
 
 - you choose it before a session starts; a switch in the composer turns it off for that session from your next message, with the conversation kept. Claude Code cannot turn it on in a session that started without it;
-- the chat shows the operation in progress and what the scripts run;
-- a comparison runs the same task with and without it, so you can see on your own project whether it saves time and tokens.
+- the chat shows the operation in progress and what the scripts run.
 
 **What you lose with Code Mode on:** computer use and the Claude in Chrome extension are not available in that session. Turn Code Mode off for the sessions that need them.
 
@@ -40,7 +39,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 | | CloudCLI (at the time of the fork) | CodeCLI |
 |---|---|---|
 | **Focus** | Several agents, locally or in the cloud | Claude Code on your own PC; Codex is optional |
-| **Code Mode** | No dedicated controls | The interface is designed around it: per-session switch and comparison |
+| **Code Mode** | No dedicated controls | The interface is designed around it: a switch for each session, and the chat shows what the scripts run |
 | **Workspace** | Chat, shell, files, Git, tasks, browser | Chat first; the terminal is a panel you show or hide |
 | **Cloud** | Optional hosted service | None: no cloud account, everything stays in `~/.codecli` |
 | **Desktop app** | Companion for cloud and local servers | Starts and supervises the local server and lives in the tray |
@@ -70,7 +69,6 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - A Mods tab turns installed mods on and off, and what they draw appears in the chat.
 - Code Mode can be chosen for each session.
-- A comparison runs the same task with and without Code Mode on two temporary copies of a project, then shows cost, duration and tokens.
 
 ### Everyday comfort
 

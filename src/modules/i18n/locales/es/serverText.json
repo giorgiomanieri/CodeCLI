@@ -125,8 +125,6 @@
   "terminalHooksNotJson": "{{path}} no es un JSON válido (no se admiten comentarios); corrígelo y vuelve a intentarlo. No se ha cambiado nada.",
   "terminalHooksNotObject": "{{path}} no es un objeto JSON. No se ha cambiado nada.",
   "claudeNotStarted": "No se ha podido iniciar Claude Code: {{reason}}",
-  "comparisonNoResult": "Claude no ha dado ningún resultado.",
-  "comparisonTooLarge": "Incluso sin sus archivos grandes, el proyecto supera 1 GB: abre una de sus carpetas como proyecto.",
   "commandOutsideFolder": "El comando debe estar en la carpeta .claude/commands",
   "commandFileMissing": "Archivo del comando no encontrado: {{path}}",
   "memoryNoProject": "Selecciona un proyecto para acceder a su archivo CLAUDE.md",

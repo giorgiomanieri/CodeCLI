@@ -21,6 +21,7 @@
     "counter": "{{current}} / {{total}}"
   },
   "filePath": {
+    "preview": "Open the preview",
     "show": "Show in the file manager",
     "notFound": "Not found"
   },

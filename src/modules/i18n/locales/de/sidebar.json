@@ -165,6 +165,10 @@
     "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen."
   },
   "version": {
+    "check": "Nach Updates suchen",
+    "updateTo": "Auf {{version}} aktualisieren",
+    "checking": "Suche läuft…",
+    "downloading": "Download {{percent}} %",
     "updateAvailable": "Update verfügbar",
     "restartRequired": "Update installiert – zum Anwenden Server neu starten"
   },

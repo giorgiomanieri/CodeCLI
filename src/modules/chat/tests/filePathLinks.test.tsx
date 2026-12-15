@@ -3,15 +3,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
 import { Markdown } from '@/modules/chat/transcript/Markdown';
+import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
 import { readFilePath } from '@/modules/chat/utils/remarkFilePaths';
 
-const { revealPath } = vi.hoisted(() => ({ revealPath: vi.fn() }));
-vi.mock('@/shared/api', () => ({ api: { system: { revealPath } } }));
+const { revealPath, sessionImage } = vi.hoisted(() => ({ revealPath: vi.fn(), sessionImage: vi.fn() }));
+vi.mock('@/shared/api', () => ({ api: { system: { revealPath }, sessionImage } }));
 vi.mock('@/modules/command-palette', () => ({ usePaletteOps: () => ({ openFileInEditor: vi.fn(), openDirectory: vi.fn() }) }));
 
 beforeEach(async () => {
   await i18n.changeLanguage('it');
   revealPath.mockReset().mockResolvedValue({ ok: true });
+  sessionImage.mockReset().mockResolvedValue({ ok: true, blob: async () => new Blob(['x']) });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -60,4 +62,26 @@ test('from another device a path is plain code', () => {
   vi.stubGlobal('location', { ...window.location, hostname: '192.168.1.5' });
   render(<Markdown>{'`C:/a.txt`'}</Markdown>);
   expect(screen.queryAllByRole('button')).toHaveLength(0);
+});
+
+const renderInSession = (text: string) => render(
+  <TranscriptSessionContext.Provider value={{ sessionId: 's1' }}><Markdown>{text}</Markdown></TranscriptSessionContext.Provider>,
+);
+
+test('an image path opens the image in the app, also from another device', async () => {
+  URL.createObjectURL = vi.fn(() => 'blob:image');
+  URL.revokeObjectURL = vi.fn();
+  vi.stubGlobal('location', { ...window.location, hostname: '192.168.1.5' });
+  renderInSession('`C:/shots/a.png`');
+  fireEvent.click(screen.getByTitle("Apri l'anteprima"));
+  expect((await screen.findByAltText('C:/shots/a.png')).getAttribute('src')).toBe('blob:image');
+  expect(sessionImage).toHaveBeenCalledWith('s1', 'C:/shots/a.png');
+  expect(revealPath).not.toHaveBeenCalled();
+});
+
+test('an image that cannot be shown is looked for in its folder', async () => {
+  sessionImage.mockResolvedValue({ ok: false });
+  renderInSession('`C:/shots/a.png`');
+  fireEvent.click(screen.getByTitle("Apri l'anteprima"));
+  await waitFor(() => expect(revealPath).toHaveBeenCalledTimes(1));
 });

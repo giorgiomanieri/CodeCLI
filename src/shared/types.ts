@@ -2210,37 +2210,6 @@ export type SessionActivityState = {
 
 // ---------------------------
 
-/** What one side of a Code Mode comparison used and produced; shown by the Mods tab. */
-export type CodeModeMeasure = {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  /** Null where Claude did not report it. */
-  costUsd: number | null;
-  durationMs: number | null;
-  steps: number;
-  models: string[];
-  answer: string | null;
-  files: Array<{ path: string; added: number | null; removed: number | null }>;
-  deniedCalls: number;
-  /** The longest time without a step, and the tools waited for; none when it was Claude's answer. */
-  longestWait?: { ms: number; tools: string[] };
-  error: string | null;
-};
-
-/** The server's last comparison of Claude with and without Code Mode, as `/api/claude-mods/code-mode/comparison` answers it. */
-export type CodeModeComparison = {
-  status: 'running' | 'done' | 'cancelled' | 'failed';
-  startedAt: string;
-  task: string;
-  error: string | null;
-  /** What the two copies hold; null until they are ready, and from servers older than this field. */
-  copy?: { files: number; leftOut: number; leftOutBytes: number } | null;
-  /** Without Code Mode, then with it. */
-  sides: [CodeModeMeasure | null, CodeModeMeasure | null];
-};
-
 /** One installed Claude Code mod (a plugin that changes Claude's own interface or behaviour), as `/api/claude-mods` lists it; shown by the Mods tab. */
 export type ClaudeMod = {
   /** `name@marketplace`, the id `claude plugin` commands take. */

@@ -20,6 +20,10 @@ test('a yes or no question gets yes and no, with the whole question', () => {
   const question = ask('Fatto:\n- uno\n- due\n\nVuoi che faccia **commit** e push di `CodeCLI`?');
   assert.deepEqual(question, { id: '1', text: 'Vuoi che faccia commit e push di CodeCLI?', options: 'yes-no' });
   assert.equal(labels('Shall I proceed?'), 'yes-no');
+  // The sentences before the question are in the message already.
+  assert.equal(ask('Manca `a.ts`. Eseguo `npm start`. **Procedo con la 1.39.2?**')?.text, 'Procedo con la 1.39.2?');
+  assert.equal(ask('Manca `a.ts`. Eseguo `npm start`. Procedo?')?.text, 'Eseguo npm start. Procedo?');
+  assert.equal(ask('Uso un file, es. `a.ts`, va bene?')?.text, 'Uso un file, es. a.ts, va bene?');
   const listed = ask('Procedo?\n- commit\n- push');
   assert.equal(listed?.options, 'yes-no');
   assert.match(listed?.text ?? '', /commit[\s\S]*push/);

@@ -27,6 +27,8 @@ await fs.rm(stageDir, { recursive: true, force: true });
 await fs.mkdir(path.join(stageDir, 'build'), { recursive: true });
 await fs.copyFile(path.join(rootDir, 'electron', 'launcher', 'main.js'), path.join(stageDir, 'main.js'));
 await fs.copyFile(path.join(rootDir, 'electron', 'assets', 'logo-windows.ico'), path.join(stageDir, 'build', 'icon.ico'));
+await fs.copyFile(path.join(rootDir, 'scripts', 'release', 'installer.nsh'), path.join(stageDir, 'build', 'installer.nsh'));
+await fs.copyFile(path.join(rootDir, 'LICENSE'), path.join(stageDir, 'build', 'license.txt'));
 await fs.writeFile(
   path.join(stageDir, 'codecli-root.json'),
   `${JSON.stringify(isBundled ? { bundled: true } : { root: rootDir, nodePath: process.execPath }, null, 2)}\n`,
@@ -77,12 +79,7 @@ if (isBundled) {
   }
   // The native modules were just built for this Node, so the app has to run on it.
   await fs.mkdir(path.join(stageDir, 'node'), { recursive: true });
-  await fs.copyFile(process.execPath, path.join(stageDir, 'node', path.basename(process.execPath)));
-  await fs.copyFile(
-    path.join(rootDir, 'scripts', 'release', 'installer.nsh'),
-    path.join(stageDir, 'build', 'installer.nsh'),
-  );
-}
+  await fs.copyFile(process.execPath, path.join(stageDir, 'node', path.basename(process.execPath)));}
 
 await fs.writeFile(path.join(stageDir, 'package.json'), `${JSON.stringify({
   name: 'codecli-launcher',
@@ -111,15 +108,19 @@ await fs.writeFile(path.join(stageDir, 'package.json'), `${JSON.stringify({
     } : {}),
     win: { icon: 'build/icon.ico', target: ['nsis'], executableName: 'CodeCLI' },
     nsis: {
-      oneClick: true,
+      oneClick: false,
       perMachine: false,
+      allowToChangeInstallationDirectory: true,
+      license: 'build/license.txt',
+      // The languages of the app that the installer's own texts are written in; English for the others.
+      installerLanguages: ['en_US', 'it_IT', 'fr_FR', 'es_ES', 'de_DE'],
       installerIcon: 'build/icon.ico',
       uninstallerIcon: 'build/icon.ico',
       createDesktopShortcut: 'always',
       createStartMenuShortcut: true,
       shortcutName: 'CodeCLI',
       runAfterFinish: true,
-      ...(isBundled ? { include: 'build/installer.nsh' } : {}),
+      include: 'build/installer.nsh',
     },
   },
 }, null, 2)}\n`);

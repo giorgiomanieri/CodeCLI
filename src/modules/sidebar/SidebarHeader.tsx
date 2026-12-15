@@ -104,7 +104,7 @@ export default function SidebarHeader({
   ];
 
   return (
-    <div className="flex-shrink-0 px-2.5 pb-1.5 pt-2.5" style={isPWA && isMobile ? { paddingTop: '16px' } : undefined}>
+    <div className="flex-shrink-0 px-2 pb-1.5 pt-2.5" style={isPWA && isMobile ? { paddingTop: '16px' } : undefined}>
       {isMobile && (
         <div className="mb-1 flex items-center justify-between pl-1.5">
           <h1 className="text-base font-semibold text-foreground">{t('header.title')}</h1>

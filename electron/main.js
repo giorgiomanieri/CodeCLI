@@ -27,6 +27,8 @@ let desktopNotifications = null;
 let isQuitting = false;
 let quitRequested = false;
 let supervisor = null;
+// The app stays open for days: a release published meanwhile is noticed too.
+const UPDATE_CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000;
 let updater = null;
 let startupError = null;
 let startupInProgress = false;
@@ -94,6 +96,8 @@ function getTrayState() {
 function guarded(titleKey, action) {
   return () => void Promise.resolve().then(action).catch((error) => showError(t(titleKey), error));
 }
+
+const checkUpdates = guarded('updateFailed', () => updater?.checkNow());
 
 function setServerStatus(status) {
   serverStatus = status;
@@ -300,7 +304,11 @@ function createUpdater() {
     // The installer stops the server even when it is set to outlive the app.
     confirmClosing: () => confirmEndOfServer(true),
     quit: () => app.quit(),
-    onChange: () => desktopWindow?.buildTrayMenu(),
+    onChange: () => {
+      desktopWindow?.buildTrayMenu();
+      const contents = desktopWindow?.getMainWindow()?.webContents;
+      if (contents && !contents.isDestroyed()) contents.send('codecli-desktop:update-changed', updater?.getState() || null);
+    },
     onProgress: (progress) => desktopWindow?.getMainWindow()?.setProgressBar(progress),
   });
 }
@@ -517,6 +525,10 @@ async function revealPath(event, target) {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle('codecli-desktop:get-update', (event) => (isLocalAppSender(event) && updater?.getState()) || null);
+  ipcMain.on('codecli-desktop:check-updates', (event) => {
+    if (isLocalAppSender(event)) checkUpdates();
+  });
   ipcMain.handle('codecli-desktop:reveal-path', revealPath);
   ipcMain.handle('cloudcli-desktop:choose-folder', chooseFolder);
   ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {
@@ -613,7 +625,7 @@ async function createDesktopWindow({ showWindow = true } = {}) {
           'keepLocalServerRunning',
           !localServer.getSettings().keepLocalServerRunning,
         )),
-        checkUpdates: guarded('updateFailed', () => updater?.checkNow()),
+        checkUpdates,
         quit: guarded('quitFailed', quitApp),
       },
       shouldHideOnClose: () => decideWindowClose({ quitRequested }) === 'hide',
@@ -704,6 +716,7 @@ async function bootstrap() {
   // Con --hidden (avvio con Windows) si parte solo nel tray, senza finestra.
   await createDesktopWindow({ showWindow: !startHidden });
   await startServer();
+  if (updater) setInterval(() => void updater.checkQuietly(), UPDATE_CHECK_INTERVAL_MS);
   await updater?.checkAtStartup().catch((error) => showError(t('updateFailed'), error));
 }
 

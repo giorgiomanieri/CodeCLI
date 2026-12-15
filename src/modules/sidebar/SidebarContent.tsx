@@ -203,7 +203,7 @@ export default function SidebarContent({
         t={t}
       />
 
-      <ScrollArea className="flex-1 overflow-y-auto overscroll-contain px-1.5 py-1">
+      <ScrollArea className="flex-1 overflow-y-auto overscroll-contain px-2 py-1">
         <SessionPinsError t={t} />
         {searchMode === 'archived' ? (
           isArchivedSessionsLoading ? (

@@ -57,8 +57,8 @@ export function saveCodeModeChoice(enabled: boolean, sessionId: string | null = 
   fs.writeFileSync(target, `${JSON.stringify(next)}\n`);
 }
 
-/** The `env` settings that start Claude with Code Mode on or off. Used here and by the claude-mods module for its comparisons. */
-export const codeModeEnv = (enabled: boolean): Record<string, string> => ({ [CODE_MODE_ENV]: enabled ? '1' : '0' });
+/** The `env` settings that start Claude with Code Mode on or off. */
+const codeModeEnv = (enabled: boolean): Record<string, string> => ({ [CODE_MODE_ENV]: enabled ? '1' : '0' });
 
 /**
  * The `env` settings a launch needs for the choice, or null while there is none. Used by the shell service (through the server) and the Claude runtime.

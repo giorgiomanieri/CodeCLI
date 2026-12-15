@@ -10,7 +10,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageCircleQuestion, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
+import { EraserIcon, PaperclipIcon, MessageCircleQuestion, SquareSlashIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -83,7 +83,6 @@ type ChatComposerProps = {
   onShowTokenUsage: () => void;
   /** Clears the session's context; absent when the session cannot be cleared. */
   onClearContext?: () => void;
-  slashCommandsCount: number;
   onToggleCommandMenu: () => void;
   hasInput: boolean;
   onClearInput: () => void;
@@ -191,7 +190,6 @@ export default function ChatComposer({
   tokenBudget,
   onClearContext,
   onShowTokenUsage,
-  slashCommandsCount,
   onToggleCommandMenu,
   hasInput,
   onClearInput,
@@ -336,12 +334,12 @@ export default function ChatComposer({
     isLoading && !hasAnyInput && !isRecording && !isTranscribing ? t('input.stop') : t('input.send');
 
   return (
-    <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-4 md:pb-6">
+    <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-0 md:pb-6">
       {!hasPendingPermissions && (
         // The outer box is inset by the shell's horizontal padding so it matches the
         // shell's content box. The input below takes its percentage width from that
         // content box, so the tabs line up with the input's edges at every pane width.
-        <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4">
+        <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4 md:inset-x-0">
           <div className="chat-content-width mx-auto">
             <ActivityIndicator activity={activity} operation={runningOperation} onAbort={onAbortSession} runningSubagents={runningSubagents} sessionId={sessionId} isInputFocused={isInputFocused} />
           </div>
@@ -565,16 +563,9 @@ export default function ChatComposer({
             <PromptInputButton
               tooltip={{ content: t('input.showAllCommands') }}
               onClick={onToggleCommandMenu}
-              className="relative"
+              aria-label={t('input.showAllCommands')}
             >
-              <MessageSquareIcon />
-              {slashCommandsCount > 0 && (
-                <span
-                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
-                >
-                  {slashCommandsCount}
-                </span>
-              )}
+              <SquareSlashIcon />
             </PromptInputButton>
 
             {supportsSideQuestions && onToggleSideChat && (
@@ -593,7 +584,7 @@ export default function ChatComposer({
               <PromptInputButton
                 tooltip={{ content: t('input.clearInput', { defaultValue: 'Clear input' }) }}
                 onClick={onClearInput}
-                className="hidden sm:flex"
+                className="composer-wide-only hidden sm:flex"
               >
                 <XIcon />
               </PromptInputButton>
@@ -678,7 +669,7 @@ export default function ChatComposer({
                         : !hasAnyInput
                 }
                 aria-label={submitAriaLabel}
-                title={submitAriaLabel}
+                title={isLoading ? submitAriaLabel : `${submitAriaLabel}\n${submitHint}`}
               >
                 {isTranscribing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -687,13 +678,12 @@ export default function ChatComposer({
             )}
           </div>
 
-          <div
-            className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 lg:block ${
-              input.trim() && !canQueueDraft ? 'opacity-0' : 'opacity-100'
-            }`}
-          >
-            {submitHint}
-          </div>
+          {/* Only while Enter does something else than sending; the send button's tooltip has the shortcuts. */}
+          {canQueueDraft && (
+            <div className="order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground lg:block">
+              {submitHint}
+            </div>
+          )}
         </PromptInputFooter>
       </PromptInput>
       </div>}

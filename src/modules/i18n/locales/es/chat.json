@@ -21,6 +21,7 @@
     "counter": "{{current}} / {{total}}"
   },
   "filePath": {
+    "preview": "Abrir la vista previa",
     "show": "Mostrar en el explorador de archivos",
     "notFound": "No encontrado"
   },

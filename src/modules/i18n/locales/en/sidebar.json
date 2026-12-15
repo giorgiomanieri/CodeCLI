@@ -165,6 +165,10 @@
     "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again."
   },
   "version": {
+    "check": "Check for updates",
+    "updateTo": "Update to {{version}}",
+    "checking": "Checking…",
+    "downloading": "Downloading {{percent}}%",
     "updateAvailable": "Update available",
     "restartRequired": "Update installed — restart the server to apply"
   },

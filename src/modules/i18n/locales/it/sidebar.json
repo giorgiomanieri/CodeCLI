@@ -165,6 +165,10 @@
     "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova."
   },
   "version": {
+    "check": "Cerca aggiornamenti",
+    "updateTo": "Aggiorna alla {{version}}",
+    "checking": "Ricerca in corso…",
+    "downloading": "Scarico {{percent}}%",
     "updateAvailable": "Aggiornamento disponibile",
     "restartRequired": "Aggiornamento installato — riavvia il server per applicarlo"
   },

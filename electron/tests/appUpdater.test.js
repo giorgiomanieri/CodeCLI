@@ -119,3 +119,10 @@ test('without releases or without network the startup stays silent', async () =>
   await updater.checkNow();
   assert.equal(seen.asked[0].message, 'CodeCLI 1.0.0 è la versione più recente');
 });
+
+test('while the app is open a new version is marked without a question', async () => {
+  const { updater, seen } = setup();
+  await updater.checkQuietly();
+  assert.equal(updater.getState().version, '2.0.0');
+  assert.equal(seen.asked.length, 0);
+});

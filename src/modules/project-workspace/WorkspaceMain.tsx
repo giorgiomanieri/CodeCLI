@@ -338,7 +338,7 @@ function WorkspaceMain({
             </div>
           )}
 
-          {activeTab === 'mods' && <ClaudeModsPanel project={selectedProject} />}
+          {activeTab === 'mods' && <ClaudeModsPanel />}
 
           {activeTab.startsWith('plugin:') && (
             <div className="h-full overflow-hidden">

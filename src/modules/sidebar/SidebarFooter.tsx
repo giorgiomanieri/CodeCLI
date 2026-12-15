@@ -1,6 +1,7 @@
 import { ArrowUpCircle, AlertTriangle } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
+import SidebarUpdateButton from '@/modules/sidebar/SidebarUpdateButton';
 import type { ReleaseInfo } from '@/shared/types';
 
 type SidebarFooterProps = {
@@ -12,7 +13,7 @@ type SidebarFooterProps = {
   t: TFunction;
 };
 
-/** Rendered by SidebarContent at the bottom of the panel only when there is something to say: a restart or an update is due. */
+/** Rendered by SidebarContent at the bottom of the panel : a due restart, and in the installed desktop app its updates. */
 export default function SidebarFooter({
   updateAvailable,
   restartRequired,
@@ -87,6 +88,9 @@ export default function SidebarFooter({
         </>
       )}
 
+      <div className="px-2 py-1 empty:hidden">
+        <SidebarUpdateButton t={t} />
+      </div>
     </div>
   );
 }

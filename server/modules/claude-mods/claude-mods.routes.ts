@@ -4,12 +4,10 @@ import { isCodeModeEnabled, saveCodeModeChoice } from '@/shared/claude-code-mode
 import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
 
 import type { createClaudeModsService } from './claude-mods.service.js';
-import type { createCodeModeComparisonService } from './code-mode-comparison.service.js';
 
 /** `/api/claude-mods`, behind the user's login: what the Mods tab lists and toggles. */
 export function createClaudeModsRouter(
   service: ReturnType<typeof createClaudeModsService>,
-  comparisons: ReturnType<typeof createCodeModeComparisonService>,
   /** Makes a session's running terminal take (true) or keep (false) the mode; returns whether that waits for its agent. */
   applyToTerminal: (sessionId: string, isTurnedOff: boolean) => { isWaiting: boolean },
 ): express.Router {
@@ -37,15 +35,5 @@ export function createClaudeModsRouter(
     const { isWaiting } = sessionId ? applyToTerminal(sessionId, !enabled) : { isWaiting: false };
     res.json(createApiSuccessResponse({ enabled: isCodeModeEnabled(sessionId), isWaiting }));
   }));
-  // The last comparison between Claude with and without Code Mode: read it, start one, stop it.
-  router.get('/code-mode/comparison', (_req, res) => {
-    res.json(createApiSuccessResponse({ comparison: comparisons.get() }));
-  });
-  router.post('/code-mode/comparison', (req, res) => {
-    res.json(createApiSuccessResponse({ comparison: comparisons.startTask((req.body ?? {}) as Record<string, unknown>) }));
-  });
-  router.delete('/code-mode/comparison', (_req, res) => {
-    res.json(createApiSuccessResponse({ comparison: comparisons.cancel() }));
-  });
   return router;
 }

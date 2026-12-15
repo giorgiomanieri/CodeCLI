@@ -78,9 +78,9 @@ export default function TerminalHooksPrompt() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-sm">
+    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1 text-xs">
       <BellRingIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1 text-foreground">{t('terminalHooks.prompt')}</span>
+      <span className="min-w-0 flex-1 text-muted-foreground">{t('terminalHooks.prompt')}</span>
       {error && (
         <span className="text-xs text-destructive">{t('terminalHooks.installFailed', { error })}</span>
       )}
@@ -88,7 +88,7 @@ export default function TerminalHooksPrompt() {
         type="button"
         onClick={() => { void install(); }}
         disabled={isInstalling}
-        className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+        className="rounded-md px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-60"
       >
         {t('terminalHooks.enable')}
       </button>

@@ -134,12 +134,36 @@ export class AppUpdater {
     Object.assign(this, { currentVersion, directory, settingsPath, ask, isWindowVisible, confirmClosing, quit, onChange, onProgress, fetchImpl, launch });
     this.update = null;
     this.isBusy = false;
+    // 0 to 1 while the installer is downloaded, null otherwise.
+    this.progress = null;
     this.hasOffered = false;
   }
 
-  /** For the tray: the version to install, and whether a check or a download is under way. */
+  /** For the tray and the sidebar: the version to install, and whether a check or a download is under way. */
   getState() {
-    return { version: this.update?.version || null, isBusy: this.isBusy };
+    return { version: this.update?.version || null, isBusy: this.isBusy, currentVersion: this.currentVersion, progress: this.progress };
+  }
+
+  /** While the app stays open: only marks the update in the tray and the sidebar, without a question. */
+  async checkQuietly() {
+    if (this.isBusy) return;
+    try {
+      const update = await fetchUpdate(this.currentVersion, this.fetchImpl);
+      if (this.isBusy) return;
+      this.update = update;
+      this.onChange();
+    } catch (error) {
+      console.error('[Updates] check failed:', error?.message || error);
+    }
+  }
+
+  reportProgress(progress) {
+    this.onProgress(progress);
+    // Told once per point: a download has thousands of chunks.
+    const next = progress < 0 ? null : Math.round(progress * 100) / 100;
+    if (next === this.progress) return;
+    this.progress = next;
+    this.onChange();
   }
 
   readSkippedVersion() {
@@ -202,13 +226,13 @@ export class AppUpdater {
     if (this.isBusy) return;
     this.setBusy(true);
     try {
-      const installer = await downloadUpdate(update, this.directory, { fetchImpl: this.fetchImpl, onProgress: this.onProgress });
-      this.onProgress(-1);
+      const installer = await downloadUpdate(update, this.directory, { fetchImpl: this.fetchImpl, onProgress: (progress) => this.reportProgress(progress) });
+      this.reportProgress(-1);
       if (!(await this.confirmClosing())) return;
       await this.launch(installer);
       this.quit();
     } finally {
-      this.onProgress(-1);
+      this.reportProgress(-1);
       this.setBusy(false);
     }
   }

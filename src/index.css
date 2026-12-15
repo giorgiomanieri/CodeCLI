@@ -25,7 +25,7 @@
     --secondary: 44 15% 91%;
     --secondary-foreground: 36 15% 18%;
     --muted: 44 15% 91%;
-    --muted-foreground: 40 5% 44%;
+    --muted-foreground: 40 5% 38%;
     --accent: 44 15% 91%;
     --accent-foreground: 36 15% 18%;
     --destructive: 0 84.2% 60.2%;
@@ -95,7 +95,7 @@
     --secondary: 0 0% 17%;
     --secondary-foreground: 40 8% 93%;
     --muted: 0 0% 17%;
-    --muted-foreground: 0 0% 60%;
+    --muted-foreground: 0 0% 66%;
     --accent: 0 0% 17%;
     --accent-foreground: 40 8% 93%;
     --destructive: 0 62.8% 30.6%;
@@ -488,7 +488,7 @@
   }
   
   .dark textarea::placeholder {
-    color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    color: rgb(140 146 156) !important;
     -webkit-text-fill-color: currentColor !important; /* or it takes the typed text's */
     opacity: 1 !important;
   }
@@ -496,9 +496,9 @@
   /* More specific selector for chat input textarea */
   .dark .bg-gray-800 textarea::placeholder,
   .dark textarea.bg-transparent::placeholder {
-    color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    color: rgb(140 146 156) !important;
     opacity: 1 !important;
-    -webkit-text-fill-color: rgb(75 85 99) !important;
+    -webkit-text-fill-color: rgb(140 146 156) !important;
   }
   
   /* Custom class for chat input placeholder */
@@ -523,7 +523,7 @@
   }
   
   .dark textarea::-webkit-input-placeholder {
-    color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    color: rgb(140 146 156) !important;
     opacity: 1 !important;
   }
   
@@ -534,7 +534,7 @@
   }
   
   .dark textarea::-moz-placeholder {
-    color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    color: rgb(140 146 156) !important;
     opacity: 1 !important;
   }
   
@@ -545,7 +545,7 @@
   }
   
   .dark textarea:-ms-input-placeholder {
-    color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    color: rgb(140 146 156) !important;
     opacity: 1 !important;
   }
 }
@@ -558,6 +558,26 @@
 
   .chat-composer-shell {
     contain: layout style;
+    container: composer / inline-size;
+  }
+
+  /* The composer stands on the edges of the messages' text, which is inset by
+     1rem in the same column. */
+  @media (min-width: 768px) {
+    .chat-composer-shell .chat-content-width {
+      max-width: min(calc(var(--chat-width, 47.5rem) - 2rem), calc(100% - 2rem));
+    }
+  }
+
+  /* A label that gives its room up, so the tools stay on one line. */
+  @container composer (max-width: 640px) {
+    .composer-wide-only {
+      display: none !important;
+    }
+
+    .composer-narrow-only {
+      display: block !important;
+    }
   }
 
   .chat-activity-enter {

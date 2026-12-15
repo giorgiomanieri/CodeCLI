@@ -25,13 +25,12 @@ La Code Mode è una funzione sperimentale di Claude Code: invece di chiamare gli
 | [Chiamate da codice nell'API di Claude](https://www.anthropic.com/engineering/advanced-tool-use), ricerche complesse | da 43.588 a 27.297 in media (−37%) | Nessuna percentuale: uno script con 20 o più chiamate evita almeno 19 passaggi dal modello |
 | [Esecuzione di codice con MCP](https://www.anthropic.com/engineering/code-execution-with-mcp), un esempio | da 150.000 a 2.000 (−98,7%) | Indicato come lo stesso risparmio, per quell'esempio |
 
-Sui compiti brevi il risparmio può essere nullo o negativo: per questo CodeCLI ha un confronto.
+Sui compiti brevi il risparmio può essere nullo o negativo.
 
 L'interfaccia di CodeCLI è pensata per sfruttare la Code Mode:
 
 - si sceglie prima di avviare una sessione; un interruttore nella barra di scrittura la spegne per quella sessione dal messaggio successivo, mantenendo la conversazione. Claude Code non può accenderla in una sessione iniziata senza;
-- la chat mostra l'operazione in corso e che cosa eseguono gli script;
-- un confronto esegue lo stesso compito con e senza, così vedi sul tuo progetto se fa risparmiare tempo e token.
+- la chat mostra l'operazione in corso e che cosa eseguono gli script.
 
 **Che cosa si perde con la Code Mode accesa:** in quella sessione non sono disponibili il computer use e l'estensione Claude in Chrome. Per le sessioni che ne hanno bisogno, spegni la Code Mode.
 

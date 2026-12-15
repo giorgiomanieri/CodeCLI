@@ -173,6 +173,10 @@
     "deleteSessionsPartialFailure_many": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo."
   },
   "version": {
+    "check": "Buscar actualizaciones",
+    "updateTo": "Actualizar a {{version}}",
+    "checking": "Buscando…",
+    "downloading": "Descargando {{percent}} %",
     "updateAvailable": "Actualización disponible",
     "restartRequired": "Actualización instalada — reinicia el servidor para aplicarla"
   },

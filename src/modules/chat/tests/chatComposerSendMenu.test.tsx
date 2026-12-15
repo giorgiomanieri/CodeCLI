@@ -44,7 +44,6 @@ const props = (overrides: Partial<Props>): Props => ({
   modelsLoading: false,
   tokenBudget: null,
   onShowTokenUsage: () => undefined,
-  slashCommandsCount: 0,
   onToggleCommandMenu: () => undefined,
   hasInput: true,
   onClearInput: () => undefined,

@@ -34,6 +34,15 @@ if (isLocalAppOrigin(window.location)) {
   contextBridge.exposeInMainWorld('codecliDesktopLanguage', {
     set: (language) => ipcRenderer.send('codecli-desktop:set-language', language),
   });
+  contextBridge.exposeInMainWorld('codecliDesktopUpdates', {
+    getState: () => ipcRenderer.invoke('codecli-desktop:get-update'),
+    check: () => ipcRenderer.send('codecli-desktop:check-updates'),
+    onChanged: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('codecli-desktop:update-changed', listener);
+      return () => ipcRenderer.removeListener('codecli-desktop:update-changed', listener);
+    },
+  });
   contextBridge.exposeInMainWorld('codecliDesktopFolders', {
     choose: (defaultPath) => ipcRenderer.invoke('cloudcli-desktop:choose-folder', defaultPath),
     reveal: (path) => ipcRenderer.invoke('codecli-desktop:reveal-path', path),
