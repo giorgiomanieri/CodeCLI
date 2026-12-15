@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Archive, Check, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Archive, Check, CornerDownRight, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
+import { api } from '@/shared/api';
 import { ActionMenu } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
@@ -95,6 +96,14 @@ export default function SessionOptions({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [showRename, onCancelEditingSession]);
 
+  // Its row arrives over the websocket, under this one; a double click renames it.
+  const createNestedSession = async () => {
+    const response = await api.createNestedSession(sessionId, t('sessions.nestedSessionName')).catch(() => null);
+    if (!response?.ok) {
+      alert(t('messages.nestedSessionError'));
+    }
+  };
+
   const saveRename = () => {
     if (projectId === null) {
       onCancelEditingSession();
@@ -184,6 +193,13 @@ export default function SessionOptions({
               closeOnSelect: false,
               onSelect: handleCopyAction,
             },
+            ...(provider === 'claude' ? [{
+              key: 'nested',
+              label: t('sessions.newNestedSession'),
+              description: t('sessions.newNestedSessionHint'),
+              icon: CornerDownRight,
+              onSelect: () => void createNestedSession(),
+            }] : []),
             ...(canFork && onFork ? [{
               key: 'fork',
               label: 'Fork session',

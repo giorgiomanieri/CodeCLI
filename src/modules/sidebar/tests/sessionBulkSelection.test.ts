@@ -437,7 +437,7 @@ test('a bulk delete that only partly succeeds keeps the failed rows ticked and s
   consoleError.mockRestore();
 });
 
-test('a bulk delete prunes the recents feed, lowers its total and refetches the archive', async () => {
+test('a bulk delete prunes the recents feed and refetches the archive', async () => {
   recentConversations.mockImplementation(() =>
     jsonResponse({
       conversations: ['s1', 's2', 's9'].map((sessionId) => ({ sessionId, provider: 'claude', projectId: 'project-1' })),
@@ -451,7 +451,6 @@ test('a bulk delete prunes the recents feed, lowers its total and refetches the 
     result.current.setSearchMode('conversations');
   });
   await waitFor(() => assert.equal(result.current.recentConversations.length, 3));
-  assert.equal(result.current.recentConversationsTotal, 7);
   const archiveFetchesBefore = getArchivedSessions.mock.calls.length;
 
   act(() => {
@@ -462,7 +461,6 @@ test('a bulk delete prunes the recents feed, lowers its total and refetches the 
   });
 
   assert.deepEqual(result.current.recentConversations.map((conversation) => conversation.sessionId), ['s9']);
-  assert.equal(result.current.recentConversationsTotal, 5, 'the total drops by the rows that left the feed');
   assert.equal(getArchivedSessions.mock.calls.length, archiveFetchesBefore + 1, 'the archive is refetched once');
 });
 

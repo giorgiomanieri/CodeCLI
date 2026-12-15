@@ -23,6 +23,10 @@ function getTabTitle(activeTab: AppTab, t: (key: string) => string, pluginDispla
     return t('tabs.browser');
   }
 
+  if (activeTab === 'mods') {
+    return t('tabs.mods');
+  }
+
   return t('misc.projectFallback');
 }
 

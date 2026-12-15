@@ -10,6 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
 
 import { claudeTranscriptExists, handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
+import { TRUST_DIALOG_RAW } from '@/modules/websocket/tests/tui-output.fixture.js';
 
 const FRESH_SESSION_ID = '33333333-3333-4333-8333-333333333333';
 
@@ -690,7 +691,7 @@ test('a settings file that cannot be written drops the flag, logs once and still
       assert.deepEqual(frames.map((frame) => frame.type), ['output', 'shell_state']);
     }
     assert.equal(warn.mock.callCount(), 1);
-    assert.match(String(warn.mock.calls[0].arguments[0]), /Claude theme settings file/);
+    assert.match(String(warn.mock.calls[0].arguments[0]), /Claude settings file/);
   });
 });
 
@@ -974,6 +975,47 @@ test('a preassigned Claude session without a transcript starts with --session-id
   assert.equal(lookups[0].projectPath, path.resolve(process.cwd()));
 });
 
+test('a Claude session gets the nested-sessions tool, a plain shell does not', () => {
+  const providerSessionId = randomUUID();
+  const { calls, dependencies } = preassignedRecorder(providerSessionId, false);
+  const withTool = { ...dependencies, getMcpConfigPath: () => '/home/me/.codecli/tool.json' };
+
+  initPreassigned(withTool);
+  initPreassigned(withTool, { provider: 'plain-shell', isPlainShell: true, initialCommand: 'ls' });
+
+  assert.deepEqual(calls, [`claude --session-id "${providerSessionId}" --mcp-config '/home/me/.codecli/tool.json'`, 'ls']);
+});
+
+test('the trust dialog reaches the chat, refuses typed text and takes its answer', async () => {
+  const pty = createFakePty();
+  const writes: string[] = [];
+  pty.write = ((data: string) => { writes.push(data); }) as never;
+  const { dependencies } = preassignedRecorder(randomUUID(), false);
+  const socket = initPreassigned({ ...dependencies, spawnPty: () => pty as never }, { role: 'bridge' });
+  const frames = (type: string) => socket.frames
+    .map((frame) => JSON.parse(frame) as Record<string, unknown>)
+    .filter((frame) => frame.type === type);
+  const waitFor = async (done: () => boolean) => {
+    for (let attempt = 0; attempt < 100 && !done(); attempt += 1) await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.ok(done());
+  };
+
+  pty.emitData(TRUST_DIALOG_RAW);
+  await waitFor(() => Boolean((frames('tui_state').at(-1) as { dialog?: unknown } | undefined)?.dialog));
+  const { ready, dialog } = frames('tui_state').at(-1) as { ready: boolean; dialog: { id: string; options: Array<{ label: string }> } };
+  assert.equal(ready, false);
+  assert.deepEqual(dialog.options.map((option) => option.label), ['No, exit', 'Yes, I trust this folder']);
+
+  socket.emit('message', JSON.stringify({ type: 'input', id: 'm1', data: 'first prompt' }));
+  await waitFor(() => frames('input_error').length === 1);
+  assert.deepEqual(writes, []);
+
+  socket.emit('message', JSON.stringify({ type: 'tui_dialog_answer', id: 'a1', dialogId: dialog.id, optionIndex: 1 }));
+  await waitFor(() => writes.length > 0);
+  assert.equal(writes[0], '\x1b[B');
+  pty.emitExit();
+});
+
 test('a preassigned Claude session keeps the launch flags with --session-id', () => {
   const providerSessionId = randomUUID();
   const { calls, dependencies } = preassignedRecorder(providerSessionId, false);
@@ -1122,11 +1164,11 @@ test('bridgeResizeIsIgnored', (t) => {
   assert.deepEqual(shell.pty.resizes, []);
 });
 
-test('a bridge creating the pty gets the 120x40 default, whatever size it reports', (t) => {
+test('a bridge creating the pty gets the 180x45 default, whatever size it reports', (t) => {
   const shell = startSharedShell(t);
   shell.attach('bridge', { cols: 40, rows: 20 });
 
-  assert.deepEqual(shell.spawns, [{ cols: 120, rows: 40 }]);
+  assert.deepEqual(shell.spawns, [{ cols: 180, rows: 45 }]);
 });
 
 test('panelResizeApplies', (t) => {
@@ -1136,7 +1178,40 @@ test('panelResizeApplies', (t) => {
 
   panel.emit('message', JSON.stringify({ type: 'resize', role: 'panel', cols: 100, rows: 30 }));
 
-  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+  assert.deepEqual(shell.pty.resizes.at(-1), [100, 30]);
+});
+
+test('a phone never changes the size the terminal has on a larger screen', (t) => {
+  const shell = startSharedShell(t);
+  const desktop = shell.attach('panel');
+  const phone = shell.attach('panel');
+  const resize = (socket: typeof desktop, cols: number, rows: number) =>
+    socket.emit('message', JSON.stringify({ type: 'resize', role: 'panel', cols, rows }));
+  const lastSize = (socket: typeof desktop) => socket.frames
+    .map((frame) => JSON.parse(frame) as { type: string })
+    .filter((frame) => frame.type === 'pty_size')
+    .at(-1);
+
+  resize(desktop, 150, 45);
+  resize(phone, 40, 60);
+  assert.deepEqual(shell.pty.resizes.at(-1), [150, 45]);
+  assert.deepEqual(lastSize(phone), { type: 'pty_size', cols: 150, rows: 45 });
+  assert.deepEqual(lastSize(desktop), { type: 'pty_size', cols: 150, rows: 45 });
+
+  desktop.emit('close');
+  assert.deepEqual(shell.pty.resizes.at(-1), [40, 60]);
+  assert.deepEqual(lastSize(phone), { type: 'pty_size', cols: 40, rows: 60 });
+});
+
+test('a screen that joined a running terminal keeps its size when a phone opens it', (t) => {
+  const shell = startSharedShell(t);
+  shell.attach('bridge');
+  // The PC reconnects: its size comes with the init, and it has no reason to report it again.
+  shell.attach('panel', { cols: 150, rows: 45 });
+  assert.deepEqual(shell.pty.resizes.at(-1), [150, 45]);
+
+  shell.attach('panel', { cols: 40, rows: 60 });
+  assert.deepEqual(shell.pty.resizes.at(-1), [150, 45]);
 });
 
 test('a client without a role resizes like a panel', (t) => {
@@ -1185,7 +1260,7 @@ test('lastClientCloseStartsTimer', (t) => {
   assert.equal(shell.pty.killed, true);
 });
 
-test('the pty size stays when the panel that set it closes', (t) => {
+test('with only hidden bridges left the pty goes back to their size', (t) => {
   const shell = startSharedShell(t);
   const panel = shell.attach('panel');
   const phone = shell.attach('bridge');
@@ -1193,10 +1268,10 @@ test('the pty size stays when the panel that set it closes', (t) => {
 
   panel.emit('close');
 
-  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+  assert.deepEqual(shell.pty.resizes, [[100, 30], [180, 45]]);
   assert.equal(shell.pty.killed, false);
   phone.emit('message', JSON.stringify({ type: 'resize', role: 'bridge', cols: 40, rows: 20 }));
-  assert.deepEqual(shell.pty.resizes, [[100, 30]]);
+  assert.deepEqual(shell.pty.resizes, [[100, 30], [180, 45]]);
 });
 
 test('inputFromBothClientsReachesPty', (t) => {
@@ -1475,4 +1550,19 @@ test('output from a pty killed by a restart never reaches the new session', (t) 
   assert.ok(!restartedPanel.frames.some((frame) => frame.includes('late output')));
   const reattached = shell.attach('panel');
   assert.ok(!reattached.frames.some((frame) => frame.includes('late output')), 'not kept in the replay buffer either');
+});
+
+test('the Code Mode choice and the light theme share one settings file', () => {
+  withClaudeConfig(({ home, projectPath }) => {
+    const { calls, dependencies } = spawnRecorder('resumed-session-id');
+    const withChoice = { ...dependencies, getClaudeSettingsEnv: () => ({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' }) };
+    launch(withChoice, { provider: 'claude', colorScheme: 'light' }, projectPath);
+    launch(withChoice, { provider: 'claude', colorScheme: 'dark' }, projectPath);
+    const read = (name: string) => JSON.parse(fs.readFileSync(path.join(home, '.codecli', name), 'utf8')) as unknown;
+    const env = { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' };
+    assert.deepEqual(read('claude-shell-env-0-theme-light.json'), { theme: 'light', env });
+    assert.deepEqual(read('claude-shell-env-0.json'), { env });
+    assert.equal(calls.length, 2);
+    for (const call of calls) assert.equal(call.args.join(' ').split('--settings').length, 2);
+  });
 });

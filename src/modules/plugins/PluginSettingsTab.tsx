@@ -454,7 +454,7 @@ function PluginRecommendationCard({
 /** Rendered by the settings module as its Plugins tab, for installing, updating and toggling plugins. */
 export default function PluginSettingsTab() {
   const { t } = useTranslation('settings');
-  const { plugins, loading, installPlugin, uninstallPlugin, updatePlugin, togglePlugin } =
+  const { plugins, loading, pluginsError, installPlugin, uninstallPlugin, updatePlugin, togglePlugin } =
     usePlugins();
 
   const [gitUrl, setGitUrl] = useState('');
@@ -605,8 +605,8 @@ export default function PluginSettingsTab() {
         </button>
       </div>
 
-      {installError && (
-        <p className="-mt-4 text-sm text-red-500">{installError}</p>
+      {(installError ?? pluginsError) && (
+        <p role="alert" className="-mt-4 text-sm text-red-500">{installError ?? pluginsError}</p>
       )}
 
       <p className="-mt-4 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground/50">

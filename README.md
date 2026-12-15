@@ -29,7 +29,7 @@ npm run build
 ## Avvio
 
 - **App desktop:** `npm run desktop`. L'app avvia il server, resta nel tray e può partire con Windows.
-- **CodeCLI.exe:** `npm run desktop:exe` crea `release/desktop/CodeCLI-Setup-<versione>.exe`, che installa CodeCLI per l'utente con le icone sul desktop e nel menu Start. L'exe avvia l'app da questa cartella con il Node che l'ha compilata: dopo `git pull` e `npm run build` basta riavviarlo, senza rifare l'installer. Se sposti la cartella, rifai l'installer.
+- **CodeCLI.exe:** `npm run desktop:exe` crea `release/desktop/CodeCLI-Setup-<versione>.exe`, che installa CodeCLI completo per l'utente, con le icone sul desktop e nel menu Start. Funziona su qualsiasi PC Windows con Claude Code installato e usa la configurazione di Claude di chi lo avvia. L'exe non è firmato: al primo avvio Windows può mostrare un avviso.
 - **Solo server:** `npm start` (compila e avvia), poi apri `http://localhost:3011`.
 
 La porta predefinita è **3011** e si cambia con `SERVER_PORT` (per esempio nel file `.env`, vedi `.env.example`).

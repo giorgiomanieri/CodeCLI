@@ -94,7 +94,6 @@ type SidebarContentProps = {
   archivedSessionsCount: number;
   isArchivedSessionsLoading: boolean;
   recentConversations: RecentConversationListItem[];
-  recentConversationsTotal: number;
   recentConversationsHasMore: boolean;
   isRecentConversationsLoading: boolean;
   isLoadingMoreRecentConversations: boolean;
@@ -143,7 +142,6 @@ export default function SidebarContent({
   archivedSessionsCount,
   isArchivedSessionsLoading,
   recentConversations,
-  recentConversationsTotal,
   recentConversationsHasMore,
   isRecentConversationsLoading,
   isLoadingMoreRecentConversations,
@@ -254,7 +252,6 @@ export default function SidebarContent({
           <SidebarPinnedSessions
             showSessions={showPinsAboveLists && searchMode === 'conversations'}
             selectedSession={projectListProps.selectedSession}
-            currentTime={projectListProps.currentTime}
             sessionActions={projectListProps}
             onConversationSelect={onConversationResultClick}
             t={t}
@@ -442,13 +439,11 @@ export default function SidebarContent({
           <SidebarRecentConversations
             excludePinned={!searchFilter.trim()}
             conversations={recentConversations}
-            total={recentConversationsTotal}
             hasMore={recentConversationsHasMore}
             isLoading={isRecentConversationsLoading}
             isLoadingMore={isLoadingMoreRecentConversations}
             hasError={recentConversationsError}
             selectedSession={projectListProps.selectedSession}
-            currentTime={projectListProps.currentTime}
             sessionActions={projectListProps}
             onConversationSelect={onConversationResultClick}
             onLoadMore={onLoadMoreRecentConversations}
@@ -680,18 +675,13 @@ export default function SidebarContent({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <h3 className="truncate text-[13px] font-medium text-foreground">
+                        <h3 className="truncate text-[13px] font-medium text-foreground" title={group.projectPath ?? undefined}>
                           {group.projectDisplayName}
                         </h3>
                         <span className="flex-shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 text-[9px] tabular-nums text-muted-foreground">
                           {group.sessions.length}
                         </span>
                       </div>
-                      {group.projectPath && (
-                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground/70" title={group.projectPath}>
-                          {group.projectPath}
-                        </p>
-                      )}
                     </div>
                     {renderArchiveProjectToggle(group.key, group.projectDisplayName)}
                   </div>

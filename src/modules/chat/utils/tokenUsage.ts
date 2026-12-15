@@ -74,25 +74,6 @@ export function sumSessionTokens(messages: readonly TokenUsageCarrier[]): TokenC
   );
 }
 
-/** One decimal below 10 ("1,2"), none above ("18"); a trailing ",0" is dropped. */
-const compact = (value: number): string =>
-  value < 10 ? String(Math.round(value * 10) / 10).replace('.', ',') : String(Math.round(value));
-
-/** A token count in the short Italian spelling: "340", "1,2k", "18k", "1,1M". */
-export function formatTokenCount(n: number): string {
-  const value = Math.max(0, Math.round(n));
-  if (value < 1000) {
-    return String(value);
-  }
-
-  const thousands = Math.round(value / 100) / 10;
-  if (thousands < 1000) {
-    return `${compact(value / 1000)}k`;
-  }
-
-  return `${compact(value / 1_000_000)}M`;
-}
-
 // ---------------------------------------------------------------------------
 // The open session's total, shared with the workspace header. The chat owns the
 // transcript and the header sits outside it, so the chat publishes the total

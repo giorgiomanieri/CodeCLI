@@ -309,6 +309,20 @@ for (const [situation, expectedCode, stderr] of MEASURED_FAILURES) {
   });
 }
 
+test('installing a plugin that is already there answers 409 with its name, not a bare error', async () => {
+  const directory = path.join(getPluginsDir(), 'already-here');
+  fs.mkdirSync(directory, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify({ name: 'already-here', displayName: 'Already here', entry: 'index.js' }));
+    const error = await rejection(installPluginFromGit('https://example.invalid/someone/already-here'));
+    assert.equal(error.statusCode, 409);
+    assert.equal(error.code, 'PLUGIN_ALREADY_INSTALLED');
+    assert.match(error.message, /"Already here" is already installed/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('createPluginGitError strips credentials from URLs before showing git output', () => {
   const error = createPluginGitError(
     'install',

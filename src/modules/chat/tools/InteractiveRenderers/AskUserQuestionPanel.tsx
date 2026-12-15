@@ -162,14 +162,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
       else setCurrentStep(s => s + 1);
       return;
     }
-
-    // Escape to skip
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      handleSkip();
-      return;
-    }
-  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip]);
+  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit]);
 
   if (questions.length === 0) return null;
 
@@ -388,7 +381,6 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
               {answersAsLabelLists
                 ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
                 : isSingle ? t('chat:misc.skipOne') : t('chat:misc.skipAll')}
-              <span className="ml-1 text-[9px] text-muted-foreground/60">Esc</span>
             </button>
             {onDeferToTerminal && (
               <button

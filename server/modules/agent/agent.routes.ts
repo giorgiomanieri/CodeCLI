@@ -5,7 +5,7 @@ import express from 'express';
 
 import type { ProviderRunFunction } from '@/shared/types.js';
 
-import { normalizeProjectPath } from '../../shared/utils.js';
+import { normalizeProjectPath, resolveClaudeConfigDir } from '../../shared/utils.js';
 
 /** The providers an Agent API run can start: the ones with a runtime and a model catalog. */
 const AGENT_RUN_PROVIDERS = ['claude', 'cursor', 'codex', 'opencode'];
@@ -481,7 +481,7 @@ export function createAgentRouter(dependencies: AgentRouterDependencies): expres
   async function cleanupProject(projectPath, sessionId = null) {
     try {
       const externalProjectsRoot = await fs.realpath(
-        path.join(os.homedir(), '.claude', 'external-projects')
+        path.join(resolveClaudeConfigDir(), 'external-projects')
       );
       const canonicalProjectPath = await fs.realpath(projectPath);
       const relativeProjectPath = path.relative(externalProjectsRoot, canonicalProjectPath);
@@ -502,7 +502,7 @@ export function createAgentRouter(dependencies: AgentRouterDependencies): expres
       // Also clean up the Claude session directory if sessionId provided
       if (sessionId) {
         try {
-          const sessionPath = path.join(os.homedir(), '.claude', 'sessions', sessionId);
+          const sessionPath = path.join(resolveClaudeConfigDir(), 'sessions', sessionId);
           console.log('🧹 Cleaning up session directory:', sessionPath);
           await fs.rm(sessionPath, { recursive: true, force: true });
           console.log('✅ Session directory cleaned up');
@@ -1019,7 +1019,7 @@ export function createAgentRouter(dependencies: AgentRouterDependencies): expres
         } else {
           // Generate a unique path for cloning
           const repoHash = crypto.createHash('md5').update(githubUrl + Date.now()).digest('hex');
-          targetPath = path.join(os.homedir(), '.claude', 'external-projects', repoHash);
+          targetPath = path.join(resolveClaudeConfigDir(), 'external-projects', repoHash);
         }
 
         const clonedProject = await cloneGitHubRepo(githubUrl.trim(), tokenToUse, targetPath);

@@ -1,4 +1,3 @@
-import os from 'node:os';
 import path from 'node:path';
 import fs, { promises as fsPromises } from 'node:fs';
 
@@ -6,10 +5,11 @@ import chokidar, { type FSWatcher } from 'chokidar';
 
 import { sessionsDb } from '@/modules/database/index.js';
 import { broadcastToConnectedClients } from '@/modules/websocket/index.js';
+import { TRANSCRIPT_POLL_INTERVAL_MS, resolveClaudeConfigDir } from '@/shared/utils.js';
 
 const SUBAGENT_FILE_PATTERN = /^agent-.+\.jsonl$/;
 const DEFAULT_THROTTLE_MS = 1_000;
-const DEFAULT_POLL_INTERVAL_MS = 1_000;
+const DEFAULT_POLL_INTERVAL_MS = TRANSCRIPT_POLL_INTERVAL_MS;
 // Only the subagent folders of recent sessions are polled: every folder ever
 // written (about 1,600 paths on a real machine, and growing) cost a stat each
 // second. A session is recent while its transcript was written in the last
@@ -155,7 +155,7 @@ function defaultResolveSessionId(providerSessionId: string): string | undefined 
 }
 
 export async function initializeSubagentsWatcher(
-  rootPath: string = path.join(os.homedir(), '.claude', 'projects'),
+  rootPath: string = path.join(resolveClaudeConfigDir(), 'projects'),
   options: SubagentsWatcherOptions = {},
 ): Promise<void> {
   await closeSubagentsWatcher();

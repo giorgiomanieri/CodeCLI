@@ -311,6 +311,8 @@ export default function Shell({
     );
   }
 
+  const terminalKind = isPlainShell ? 'plain' : shellProvider === 'claude' ? 'claude' : 'agent';
+
   if (minimal) {
     return (
       <>
@@ -319,7 +321,8 @@ export default function Shell({
           wsRef={wsRef}
           terminalRef={terminalRef}
           isConnected={isConnected}
-          bottomOffset="bottom-0"
+          kind={terminalKind}
+          smallScreensOnly
         />
       </>
     );
@@ -431,6 +434,7 @@ export default function Shell({
         wsRef={wsRef}
         terminalRef={terminalRef}
         isConnected={isConnected}
+        kind={terminalKind}
       />
 
     </div>

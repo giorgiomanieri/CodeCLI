@@ -6,18 +6,17 @@ import {
   SideQuestionsPanel,
   useOnSideQuestionThreadStarted,
   useSessionModel,
-  useSessionTokenTotal,
   useSideQuestionThreadCount,
 } from '@/modules/chat';
 import { StandaloneShell } from '@/modules/standalone-shell';
 import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
+import { ClaudeModsPanel } from '@/modules/claude-mods';
 import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
-import { useSessionCache } from '@/shared/sessionCache';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { useCopyPathNotice } from '@/modules/project-workspace/hooks/useCopyPathNotice';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
@@ -138,12 +137,11 @@ function WorkspaceMain({
   // the chat (split view included), desktop only. It opens on each new `/btw`.
   const sideQuestionSessionId = routeAgentId ? null : selectedSession?.id ?? null;
   const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
-  // The session's token total. A subagent view shows none: its own per-response
-  // counts are under its replies, and the header total is the parent session's.
-  const sessionTokens = useSessionTokenTotal(routeAgentId ? null : selectedSession?.id ?? null);
   const sessionModel = useSessionModel(routeAgentId ? null : selectedSession?.id ?? null);
-  const sessionCache = useSessionCache(routeAgentId ? null : selectedSession?.id ?? null);
+  // The session whose side chat was opened with the composer's button: there it shows even without threads.
+  const [sideChatSessionId, setSideChatSessionId] = useState<string | null>(null);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
+    isRequested: sideQuestionSessionId !== null && sideChatSessionId === sideQuestionSessionId,
     isMobile,
     isChatVisible: activeTab === 'chat',
     isOpen: sideQuestionsPanelOpen,
@@ -154,10 +152,12 @@ function WorkspaceMain({
   }, [setPreference]);
   const closeSideQuestionsPanel = useCallback(() => {
     setPreference('sideQuestionsPanelOpen', false);
+    setSideChatSessionId(null);
   }, [setPreference]);
   const toggleSideQuestionsPanel = useCallback(() => {
-    setPreference('sideQuestionsPanelOpen', !sideQuestionsPanelOpen);
-  }, [setPreference, sideQuestionsPanelOpen]);
+    setPreference('sideQuestionsPanelOpen', !sideQuestionsPanel.visible);
+    setSideChatSessionId(sideQuestionsPanel.visible ? null : sideQuestionSessionId);
+  }, [setPreference, sideQuestionsPanel.visible, sideQuestionSessionId]);
   useOnSideQuestionThreadStarted(sideQuestionSessionId, sideQuestionsPanel.inPanel, openSideQuestionsPanel);
 
   const toggleTerminalPanel = useCallback(() => {
@@ -247,9 +247,7 @@ function WorkspaceMain({
         sideQuestionThreadCount={sideQuestionsPanel.inPanel && activeTab === 'chat' ? sideQuestionThreadCount : 0}
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
-        sessionTokens={sessionTokens}
         sessionModel={sessionModel}
-        sessionCache={sessionCache}
       />
 
       {isClaude && <TerminalHooksPrompt />}
@@ -290,6 +288,8 @@ function WorkspaceMain({
                 newSessionTrigger={newSessionTrigger}
                 onShowShell={openTerminalPanel}
                 sideQuestionsInPanel={sideQuestionsPanel.inPanel}
+                isSideChatOpen={sideQuestionsPanel.visible}
+                onToggleSideChat={sideQuestionSessionId ? toggleSideQuestionsPanel : undefined}
               />
             </WorkspaceErrorBoundary>
             </div>
@@ -299,6 +299,8 @@ function WorkspaceMain({
                 sendMessage={sendMessage}
                 isConnected={isConnected}
                 onClose={closeSideQuestionsPanel}
+                model={sessionModel}
+                isFullScreen={isMobile}
               />
             )}
           </div>
@@ -329,6 +331,8 @@ function WorkspaceMain({
               <BrowserUsePanel isVisible={activeTab === 'browser'} onShowSettings={onShowSettings} />
             </div>
           )}
+
+          {activeTab === 'mods' && <ClaudeModsPanel project={selectedProject} />}
 
           {activeTab.startsWith('plugin:') && (
             <div className="h-full overflow-hidden">

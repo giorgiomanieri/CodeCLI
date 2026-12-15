@@ -154,7 +154,7 @@ export default function SidebarProjectSessions({
       forkAncestors: pin.forkAncestors,
       ...ancestors.get(pin.sessionId),
       id: pin.sessionId, summary: pin.sessionTitle, __provider: pin.provider,
-      __projectId: project.projectId, lastActivity: pin.lastActivity ?? undefined,
+      __projectId: project.projectId, lastActivity: pin.lastActivity ?? undefined, createdAt: pin.createdAt ?? undefined,
     }));
     return buildProjectSessionTree([...sessions, ...offPagePins], project.projectId, projectPins.map((pin) => pin.sessionId));
   }, [sessions, project.projectId, pins?.sessions, includeOffPagePins]);
@@ -453,7 +453,7 @@ export default function SidebarProjectSessions({
       )}
 
       {(isSelecting || (initialSessionsLoaded && selectableSessionIds.length > 0)) && (
-        <div className={cn('space-y-1', isCompact && 'px-3')}>
+        <div className={cn('space-y-0.5', isCompact && 'px-3')}>
           {isSelecting ? (
             <>
               {/* Wraps rather than clips: at the narrowest sidebar width a long

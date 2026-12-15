@@ -7,11 +7,11 @@ const STATUS_LABELS = {
 };
 
 /**
- * "Esci" del menu applicazione: passa da quit (la stessa conferma del tray, "agenti al
- * lavoro"), mai da role 'quit', che chiuderebbe l'app senza chiedere.
+ * Ctrl+Q del menu applicazione: riduce l'app nel tray come la X della finestra, col server
+ * acceso. Si esce solo da "Esci" dell'icona nel tray.
  */
-export function buildAppQuitMenuItem(appName, quit) {
-  return { label: `Esci da ${appName}`, accelerator: 'CmdOrCtrl+Q', click: () => quit() };
+export function buildAppHideMenuItem(appName, hide) {
+  return { label: `Riduci ${appName} a icona`, accelerator: 'CmdOrCtrl+Q', click: () => hide() };
 }
 
 /**

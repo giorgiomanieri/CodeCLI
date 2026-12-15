@@ -33,21 +33,20 @@ type ToolGroupContainerProps = {
  * not render a diff at all.
  */
 function useGroupDiffStats(
-  toolName: string,
   messages: ChatMessage[],
   createDiff: (oldStr: string, newStr: string) => DiffLine[],
 ): DiffStats | null {
   return useMemo(() => {
-    const config = getToolConfig(toolName).input;
-    if (config.contentType !== 'diff' || !config.getContentProps) {
-      return null;
-    }
-
     let added = 0;
     let removed = 0;
     let counted = 0;
 
     for (const message of messages) {
+      // A run mixes tools: only its file edits count.
+      const config = getToolConfig(message.toolName ?? '').input;
+      if (config.contentType !== 'diff' || !config.getContentProps) {
+        continue;
+      }
       const contentProps = config.getContentProps(parseToolPayload(message.toolInput) ?? {});
       if (typeof contentProps?.oldContent !== 'string' || typeof contentProps?.newContent !== 'string') {
         continue;
@@ -60,12 +59,12 @@ function useGroupDiffStats(
     }
 
     return counted > 0 ? { added, removed } : null;
-  }, [createDiff, messages, toolName]);
+  }, [createDiff, messages]);
 }
 
 /**
- * Rendered by chat's ChatMessagesPane to collapse a run of consecutive tool
- * calls into a single expandable group in the transcript.
+ * Rendered by chat's ChatMessagesPane to show a run of consecutive tool calls as one row: the
+ * latest operation and how many there were, the others a click away.
  */
 function ToolGroupContainer({
   group,
@@ -90,7 +89,7 @@ function ToolGroupContainer({
   const label = config.label || group.toolName;
 
   const preview = group.preview;
-  const groupDiffStats = useGroupDiffStats(group.toolName, group.messages, createDiff);
+  const groupDiffStats = useGroupDiffStats(group.messages, createDiff);
 
   // Keys only have to be unique among this group's own rows, so repeats of the
   // same key are disambiguated here by occurrence.

@@ -83,3 +83,22 @@ it('keeps the whole-session total the server sent with a partial page', async ()
   assert.equal(slot?.hasMore, true);
   assert.deepEqual(slot?.sessionTokens, WHOLE_SESSION);
 });
+
+it('counts the turn over the whole session, a message not yet in the transcript included', async () => {
+  sessionMessages.mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: { messages: lastPageOnly, total: 40, hasMore: true, userTurns: 12 } }),
+  });
+  const { useSessionStore } = await import('@/modules/chat/hooks/useSessionStore');
+  const { readSessionTurn } = await import('@/modules/chat/utils/sessionTurn');
+  const { result } = renderHook(() => useSessionStore());
+  await act(async () => {
+    await result.current.fetchFromServer('session-turn', { limit: 1, offset: 0 });
+  });
+  assert.equal(readSessionTurn(result.current.getSessionSlot('session-turn')), 12);
+
+  act(() => result.current.appendRealtime('session-turn', {
+    id: 'local-1', kind: 'text', role: 'user', provider: 'claude', sessionId: 'session-turn', content: 'next', timestamp: '2026-01-01T00:01:00.000Z',
+  } as NormalizedMessage));
+  assert.equal(readSessionTurn(result.current.getSessionSlot('session-turn')), 13);
+});

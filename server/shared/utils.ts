@@ -43,21 +43,27 @@ import type {
  */
 export const IS_PLATFORM = process.env.VITE_IS_PLATFORM === 'true';
 
-/**
- * The Claude CLI's user settings file. The CLI reads it from
- * `CLAUDE_CONFIG_DIR` when that holds an absolute path, and from `~/.claude`
- * otherwise. The server forwards its whole environment to every CLI it
- * spawns, and the same override applies here. Used by the Claude settings
- * permissions service and the Claude auth adapter, which both read the file
- * the CLI reads. Evaluated on each call: tests change the environment.
- */
-export const resolveClaudeUserSettingsPath = (): string => {
+const claudeConfigDirOverride = (): string | null => {
   const configDirectory = process.env.CLAUDE_CONFIG_DIR?.trim();
-  const baseDirectory = configDirectory && path.isAbsolute(configDirectory)
-    ? configDirectory
-    : path.join(os.homedir(), '.claude');
-  return path.join(baseDirectory, 'settings.json');
+  return configDirectory && path.isAbsolute(configDirectory) ? configDirectory : null;
 };
+
+/**
+ * The folder Claude Code keeps its configuration and transcripts in:
+ * `CLAUDE_CONFIG_DIR` when that holds an absolute path, `~/.claude` otherwise.
+ * The server forwards its whole environment to every CLI it spawns, so both
+ * use the same folder on any computer. Used by every module that reads or
+ * watches what the CLI writes. Evaluated on each call: tests change the environment.
+ */
+export const resolveClaudeConfigDir = (homeDirectory: string = os.homedir()): string =>
+  claudeConfigDirOverride() ?? path.join(homeDirectory, '.claude');
+
+/** Claude Code's global configuration (its MCP servers): beside `~/.claude`, but inside a folder set with `CLAUDE_CONFIG_DIR`. Used by the Claude provider and TaskMaster. */
+export const resolveClaudeGlobalConfigPath = (homeDirectory: string = os.homedir()): string =>
+  path.join(claudeConfigDirOverride() ?? homeDirectory, '.claude.json');
+
+/** The Claude CLI's user settings file. Used by the Claude settings permissions service and the Claude auth adapter. */
+export const resolveClaudeUserSettingsPath = (): string => path.join(resolveClaudeConfigDir(), 'settings.json');
 
 // ---------------------------
 //----------------- SECRET COMPARISON UTILITIES ------------
@@ -281,7 +287,7 @@ export const FORBIDDEN_WORKSPACE_PATHS = [
 const READ_ONLY_ROOTS = [...new Set([
   '/tmp',
   os.tmpdir(),
-  path.join(os.homedir(), '.claude', 'projects'),
+  path.join(resolveClaudeConfigDir(), 'projects'),
 ])];
 
 /**
@@ -1341,6 +1347,14 @@ export async function buildLookupMap(
 
   return lookup;
 }
+
+/**
+ * How often the transcript watchers poll, where they poll. One value for the sessions watcher and
+ * the subagents watcher, which cover the same folders: chokidar keeps a single `fs.watchFile` per
+ * path in the process, and a watcher that asks for a shorter interval replaces the listeners of
+ * the one already there, which then never reports anything again.
+ */
+export const TRANSCRIPT_POLL_INTERVAL_MS = 2_000;
 
 /**
  * Reads a JSONL file and returns the first extracted payload that matches caller criteria.

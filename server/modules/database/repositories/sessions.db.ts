@@ -647,14 +647,16 @@ export const sessionsDb = {
     launchedTitle: string | null;
     startedTitles: Array<{ title: string; at: string }>;
     launchedBySessionId: string | null;
+    /** The parent chosen at creation (see `nestSessionUnder`); it wins over any derived one. */
+    nestedUnderSessionId: string | null;
   }> {
     const rows = getConnection().prepare(
-      `SELECT session_id, project_path, created_at, launched_title, started_titles, launched_by_session_id
+      `SELECT session_id, project_path, created_at, launched_title, started_titles, launched_by_session_id, nested_under_session_id
        FROM sessions
        WHERE provider = ?
          AND project_path IS NOT NULL
          AND (? IS NULL OR project_path = ?)
-         AND (launched_title IS NOT NULL OR started_titles IS NOT NULL OR launched_by_session_id IS NOT NULL)`
+         AND (launched_title IS NOT NULL OR started_titles IS NOT NULL OR launched_by_session_id IS NOT NULL OR nested_under_session_id IS NOT NULL)`
     ).all(provider, projectPath ?? null, projectPath ?? null) as Array<{
       session_id: string;
       project_path: string;
@@ -662,6 +664,7 @@ export const sessionsDb = {
       launched_title: string | null;
       started_titles: string | null;
       launched_by_session_id: string | null;
+      nested_under_session_id: string | null;
     }>;
 
     return rows.map((row) => {
@@ -684,8 +687,25 @@ export const sessionsDb = {
         launchedTitle: row.launched_title,
         startedTitles,
         launchedBySessionId: row.launched_by_session_id,
+        nestedUnderSessionId: row.nested_under_session_id,
       };
     });
+  },
+
+  /** Nests a session under another one for good: unlike a derived launch link, no transcript scan changes it. Used by the nested-sessions module. */
+  nestSessionUnder(sessionId: string, parentSessionId: string): void {
+    getConnection().prepare(
+      'UPDATE sessions SET nested_under_session_id = ?, launched_by_session_id = ? WHERE session_id = ?'
+    ).run(parentSessionId, parentSessionId, sessionId);
+  },
+
+  /** The unarchived sessions created nested under this one, oldest first. Used by the nested-sessions module. */
+  getNestedSessions(parentSessionId: string): SessionRow[] {
+    return getConnection().prepare(
+      `SELECT ${SESSION_ROW_COLUMNS} FROM sessions
+       WHERE nested_under_session_id = ? AND isArchived = 0
+       ORDER BY created_at, rowid`
+    ).all(parentSessionId) as SessionRow[];
   },
 
   /** Records (or clears, with null) the session that launched this one. */

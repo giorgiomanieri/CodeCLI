@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 
 import { sendSocketMessage } from '@/modules/shell/utils/socket';
-import type { ShellInputBridge, TerminalDeliveryOutcome } from '@/shared/types';
+import type { ShellInputBridge, TerminalDeliveryOutcome, TuiMods, TuiState } from '@/shared/types';
 
 type UseShellBridgeLinkOptions = {
   inputBridge: ShellInputBridge | null;
@@ -65,6 +65,65 @@ function deliverThrough(socket: WebSocket | null, data: string): Promise<Termina
   });
 }
 
+/** How long choosing an option may take: the server walks to it one arrow key at a time. */
+const DIALOG_ANSWER_TIMEOUT_MS = 35000;
+
+function readFrame(event: MessageEvent): Record<string, unknown> | null {
+  if (typeof event.data !== 'string') return null;
+  try {
+    return JSON.parse(event.data) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Answers the dialog on the terminal's screen; true once the server confirmed the option there. */
+function answerDialogThrough(socket: WebSocket, dialogId: string, optionIndex: number | null): Promise<boolean> {
+  if (socket.readyState !== WebSocket.OPEN) return Promise.resolve(false);
+  nextInputId += 1;
+  const id = `dialog-${Date.now().toString(36)}-${nextInputId}`;
+  return new Promise<boolean>((resolve) => {
+    const finish = (answered: boolean) => {
+      window.clearTimeout(timer);
+      socket.removeEventListener('message', onMessage);
+      socket.removeEventListener('close', onClose);
+      resolve(answered);
+    };
+    const onMessage = (event: MessageEvent) => {
+      const frame = readFrame(event);
+      if (frame?.type === 'tui_dialog_answered' && frame.id === id) finish(frame.ok === true);
+    };
+    const onClose = () => finish(false);
+    const timer = window.setTimeout(() => finish(false), DIALOG_ANSWER_TIMEOUT_MS);
+    socket.addEventListener('message', onMessage);
+    socket.addEventListener('close', onClose);
+    sendSocketMessage(socket, { type: 'tui_dialog_answer', id, dialogId, optionIndex });
+  });
+}
+
+/** Reports the terminal's screen to the bridge for as long as the socket is linked; returns the unlink function. */
+function linkScreen(inputBridge: ShellInputBridge, socket: WebSocket | null): () => void {
+  const screen = socket ? inputBridge.attachScreen?.(
+    (dialogId, optionIndex) => answerDialogThrough(socket, dialogId, optionIndex),
+    (col, row, action) => sendSocketMessage(socket, { type: 'tui_mouse', col, row, action }),
+  ) : undefined;
+  if (!socket || !screen) return () => undefined;
+  const onMessage = (event: MessageEvent) => {
+    const frame = readFrame(event);
+    if (frame?.type === 'tui_state') {
+      screen.update({ ready: frame.ready === true, dialog: (frame.dialog as TuiState['dialog']) ?? null });
+    } else if (frame?.type === 'tui_mods' && frame.mods) {
+      screen.updateMods(frame.mods as TuiMods);
+    }
+  };
+  socket.addEventListener('message', onMessage);
+  sendSocketMessage(socket, { type: 'tui_state_request' });
+  return () => {
+    socket.removeEventListener('message', onMessage);
+    screen.detach();
+  };
+}
+
 /**
  * Links the Shell's connection to the chat composer's input bridge.
  *
@@ -92,7 +151,9 @@ export function useShellBridgeLink({
       return undefined;
     }
 
-    return inputBridge.attach((data) => {
+    // Before the sender: a composer that waits for the terminal reads its screen as soon as it is attached.
+    const unlinkScreen = linkScreen(inputBridge, wsRef.current);
+    const detach = inputBridge.attach((data) => {
       const socket = wsRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         return false;
@@ -100,6 +161,10 @@ export function useShellBridgeLink({
       sendSocketMessage(socket, { type: 'input', data });
       return true;
     }, (data) => deliverThrough(wsRef.current, data));
+    return () => {
+      unlinkScreen();
+      detach();
+    };
   }, [inputBridge, isConnected, isPtyLive, wsRef]);
 
   // Read through a ref so the handler registered once always sees current state.

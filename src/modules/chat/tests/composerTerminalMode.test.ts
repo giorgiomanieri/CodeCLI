@@ -261,3 +261,17 @@ test('switching chat during the upload sends nothing to the terminal', async () 
 
   assert.deepEqual(bridge.written, [], 'the message belonged to the chat that was left');
 });
+
+test('a message sent to a busy terminal shows in the chat at once; a command does not', async () => {
+  const bridge = createFakeBridge(true);
+  const { view, messages } = renderComposer({ isLoading: true, terminalInput: { bridge, enabled: true } });
+  await act(async () => { view.result.current.setInput('quanto manca?'); });
+  await submit(view);
+  await flushEnter();
+  assert.deepEqual(messages.map(({ type, content }) => [type, content]), [['user', 'quanto manca?']]);
+
+  await act(async () => { view.result.current.setInput('/compact'); });
+  await submit(view);
+  await flushEnter();
+  assert.equal(messages.length, 1);
+});

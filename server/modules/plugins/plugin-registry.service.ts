@@ -5,6 +5,8 @@ import os from 'os';
 
 import { spawn } from 'cross-spawn';
 
+import { AppError } from '@/shared/utils.js';
+
 import {
   createPluginGitError, createPluginGitSpawnError, getPluginGitSpawnOptions, stopPluginGitOnServerExit,
 } from './plugin-git.service.js';
@@ -108,7 +110,23 @@ export function validateManifest(manifest) {
   return { valid: true };
 }
 
-const BUILD_TIMEOUT_MS = 60_000;
+/** An install or update failure the person can act on: without it the API answers a bare "Internal server error". */
+function pluginError(message, code = 'PLUGIN_INSTALL_FAILED', statusCode = 422) {
+  return new AppError(message, { code, statusCode });
+}
+
+/** The end of a command's output, where npm puts the reason it failed. */
+function outputTail(output) {
+  const text = output.trim().slice(-1500);
+  return text ? `:\n${text}` : '';
+}
+
+/** Whether the files the manifest points at are there, so the plugin runs as cloned. */
+function shipsBuiltFiles(dir, manifest) {
+  return [manifest.entry, manifest.server].filter(Boolean).every((file) => fs.existsSync(path.join(dir, file)));
+}
+
+const BUILD_TIMEOUT_MS = 180_000;
 
 /** Run `npm run build` if the plugin's package.json declares a build script. */
 function runBuildIfNeeded(dir, packageJsonPath, onSuccess, onError) {
@@ -127,6 +145,7 @@ function runBuildIfNeeded(dir, packageJsonPath, onSuccess, onError) {
     windowsHide: true,
   });
 
+  // tsc reports its errors on stdout, so both streams are kept.
   let stderr = '';
   let settled = false;
 
@@ -135,9 +154,10 @@ function runBuildIfNeeded(dir, packageJsonPath, onSuccess, onError) {
     settled = true;
     buildProcess.removeAllListeners();
     buildProcess.kill();
-    onError(new Error('npm run build timed out'));
+    onError(pluginError('npm run build timed out'));
   }, BUILD_TIMEOUT_MS);
 
+  buildProcess.stdout.on('data', (data) => { stderr += data.toString(); });
   buildProcess.stderr.on('data', (data) => { stderr += data.toString(); });
 
   buildProcess.on('close', (code) => {
@@ -145,7 +165,7 @@ function runBuildIfNeeded(dir, packageJsonPath, onSuccess, onError) {
     settled = true;
     clearTimeout(timer);
     if (code !== 0) {
-      return onError(new Error(`npm run build failed (exit code ${code}): ${stderr.trim()}`));
+      return onError(pluginError(`npm run build failed (exit code ${code})${outputTail(stderr)}`));
     }
     onSuccess();
   });
@@ -154,7 +174,7 @@ function runBuildIfNeeded(dir, packageJsonPath, onSuccess, onError) {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
-    onError(new Error(`Failed to spawn build: ${err.message}`));
+    onError(pluginError(`Failed to start npm run build: ${err.message}`));
   });
 }
 
@@ -267,10 +287,10 @@ export function resolvePluginAssetPath(name, assetPath) {
 export function installPluginFromGit(url) {
   return new Promise((resolve, reject) => {
     if (typeof url !== 'string' || !url.trim()) {
-      return reject(new Error('Invalid URL: must be a non-empty string'));
+      return reject(pluginError('Invalid URL: must be a non-empty string', 'INVALID_PLUGIN_URL', 400));
     }
     if (url.startsWith('-')) {
-      return reject(new Error('Invalid URL: must not start with "-"'));
+      return reject(pluginError('Invalid URL: must not start with "-"', 'INVALID_PLUGIN_URL', 400));
     }
 
     // Extract repo name from URL for directory name
@@ -278,7 +298,7 @@ export function installPluginFromGit(url) {
     const repoName = urlClean.split('/').pop();
 
     if (!repoName || !/^[a-zA-Z0-9_.-]+$/.test(repoName)) {
-      return reject(new Error('Could not determine a valid directory name from the URL'));
+      return reject(pluginError('Could not determine a valid directory name from the URL', 'INVALID_PLUGIN_URL', 400));
     }
 
     const pluginsDir = getPluginsDir();
@@ -286,11 +306,18 @@ export function installPluginFromGit(url) {
 
     // Ensure the resolved target directory stays within the plugins directory
     if (!targetDir.startsWith(pluginsDir + path.sep)) {
-      return reject(new Error('Invalid plugin directory path'));
+      return reject(pluginError('Invalid plugin directory path', 'INVALID_PLUGIN_URL', 400));
     }
 
     if (fs.existsSync(targetDir)) {
-      return reject(new Error(`Plugin directory "${repoName}" already exists`));
+      const installed = scanPlugins().find((plugin) => plugin.dirName === repoName);
+      return reject(pluginError(
+        installed
+          ? `"${installed.displayName}" is already installed.`
+          : `The folder ${targetDir} already exists but holds no valid plugin. Rename or remove it, then install again.`,
+        'PLUGIN_ALREADY_INSTALLED',
+        409,
+      ));
     }
 
     // Clone into a temp directory so scanPlugins() never sees a partially-installed plugin
@@ -305,7 +332,7 @@ export function installPluginFromGit(url) {
         fs.renameSync(tempDir, targetDir);
       } catch (err) {
         cleanupTemp();
-        return reject(new Error(`Failed to move plugin into place: ${err.message}`));
+        return reject(pluginError(`Failed to move plugin into place: ${err.message}`));
       }
       resolve(manifest);
     };
@@ -335,7 +362,7 @@ export function installPluginFromGit(url) {
       const manifestPath = path.join(tempDir, 'manifest.json');
       if (!fs.existsSync(manifestPath)) {
         cleanupTemp();
-        return reject(new Error('Cloned repository does not contain a manifest.json'));
+        return reject(pluginError('Cloned repository does not contain a manifest.json'));
       }
 
       let manifest;
@@ -343,43 +370,57 @@ export function installPluginFromGit(url) {
         manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
       } catch {
         cleanupTemp();
-        return reject(new Error('manifest.json is not valid JSON'));
+        return reject(pluginError('manifest.json is not valid JSON'));
       }
 
       const validation = validateManifest(manifest);
       if (!validation.valid) {
         cleanupTemp();
-        return reject(new Error(`Invalid manifest: ${validation.error}`));
+        return reject(pluginError(`Invalid manifest: ${validation.error}`));
       }
 
       // Reject if another installed plugin already uses this name
       const existing = scanPlugins().find(p => p.name === manifest.name);
       if (existing) {
         cleanupTemp();
-        return reject(new Error(`A plugin named "${manifest.name}" is already installed (in "${existing.dirName}")`));
+        return reject(pluginError(`A plugin named "${manifest.name}" is already installed (in "${existing.dirName}")`, 'PLUGIN_ALREADY_INSTALLED', 409));
       }
 
       // Run npm install if package.json exists.
       // --ignore-scripts prevents postinstall hooks from executing arbitrary code.
       const packageJsonPath = path.join(tempDir, 'package.json');
       if (fs.existsSync(packageJsonPath)) {
+        const runsAsCloned = shipsBuiltFiles(tempDir, manifest);
         const npmProcess = spawn('npm', ['install', '--ignore-scripts'], {
           cwd: tempDir,
           stdio: ['ignore', 'pipe', 'pipe'],
           windowsHide: true,
         });
+        // Read as it comes: an unread pipe fills up and stops npm.
+        let npmOutput = '';
+        npmProcess.stdout.on('data', (data) => { npmOutput += data.toString(); });
+        npmProcess.stderr.on('data', (data) => { npmOutput += data.toString(); });
 
         npmProcess.on('close', (npmCode) => {
           if (npmCode !== 0) {
             cleanupTemp();
-            return reject(new Error(`npm install for ${repoName} failed (exit code ${npmCode})`));
+            return reject(pluginError(`npm install for ${repoName} failed (exit code ${npmCode})${outputTail(npmOutput)}`));
           }
-          runBuildIfNeeded(tempDir, packageJsonPath, () => finalize(manifest), (err) => { cleanupTemp(); reject(err); });
+          runBuildIfNeeded(tempDir, packageJsonPath, () => finalize(manifest), (err) => {
+            // Some build scripts only run on Unix (`cp`); a repository that ships its built files works without them.
+            if (runsAsCloned) {
+              console.warn(`[Plugins] ${repoName}: using the built files in the repository. ${err.message}`);
+              finalize(manifest);
+              return;
+            }
+            cleanupTemp();
+            reject(err);
+          });
         });
 
         npmProcess.on('error', (err) => {
           cleanupTemp();
-          reject(err);
+          reject(pluginError(`npm could not be started: ${err.message}`));
         });
       } else {
         finalize(manifest);
@@ -399,7 +440,7 @@ export function updatePluginFromGit(name) {
   return new Promise((resolve, reject) => {
     const pluginDir = getPluginDir(name);
     if (!pluginDir) {
-      return reject(new Error(`Plugin "${name}" not found`));
+      return reject(pluginError(`Plugin "${name}" not found`, 'PLUGIN_NOT_FOUND', 404));
     }
 
     // Only fast-forward to avoid silent divergence
@@ -430,12 +471,12 @@ export function updatePluginFromGit(name) {
       try {
         manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
       } catch {
-        return reject(new Error('manifest.json is not valid JSON after update'));
+        return reject(pluginError('manifest.json is not valid JSON after update', 'PLUGIN_UPDATE_FAILED'));
       }
 
       const validation = validateManifest(manifest);
       if (!validation.valid) {
-        return reject(new Error(`Invalid manifest after update: ${validation.error}`));
+        return reject(pluginError(`Invalid manifest after update: ${validation.error}`, 'PLUGIN_UPDATE_FAILED'));
       }
 
       // Re-run npm install if package.json exists
@@ -448,7 +489,7 @@ export function updatePluginFromGit(name) {
         });
         npmProcess.on('close', (npmCode) => {
           if (npmCode !== 0) {
-            return reject(new Error(`npm install for ${name} failed (exit code ${npmCode})`));
+            return reject(pluginError(`npm install for ${name} failed (exit code ${npmCode})`, 'PLUGIN_UPDATE_FAILED'));
           }
           runBuildIfNeeded(pluginDir, packageJsonPath, () => resolve(manifest), (err) => reject(err));
         });
@@ -469,7 +510,7 @@ export function updatePluginFromGit(name) {
 export async function uninstallPlugin(name) {
   const pluginDir = getPluginDir(name);
   if (!pluginDir) {
-    throw new Error(`Plugin "${name}" not found`);
+    throw pluginError(`Plugin "${name}" not found`, 'PLUGIN_NOT_FOUND', 404);
   }
 
   // On Windows, file handles may be released slightly after process exit.

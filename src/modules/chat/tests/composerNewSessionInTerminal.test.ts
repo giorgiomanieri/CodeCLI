@@ -16,6 +16,7 @@ import type {
   ProjectSession,
   SessionEstablishedContext,
   ShellInputBridge,
+  TuiState,
 } from '@/shared/types';
 
 /**
@@ -218,6 +219,42 @@ test('the first message and its Enter go through acknowledged writes, and a refu
   assert.deepEqual(delivered, ['hello terminal', '\r']);
   assert.deepEqual(terminal.written, [], 'nothing goes through the unacknowledged send');
   assert.equal(view.result.current.input, 'hello terminal', 'the draft stays when the Enter did not arrive');
+});
+
+test('a security dialog in the new terminal holds the first message until it is answered', async () => {
+  const terminal = createTerminal();
+  const dialog = { id: 'trust', body: ['Accessing workspace:'], options: [{ label: 'No, exit', selected: true }, { label: 'Yes, I trust this folder', selected: false }] };
+  let state: TuiState = { ready: false, dialog };
+  terminal.bridge.getTuiState = () => state;
+  const { view } = renderComposer({ newSessionTerminal: terminal.newSessionTerminal });
+
+  await typeAndSubmit(view, 'first prompt');
+  await releaseTerminalCreate();
+  await act(async () => { terminal.attach(); });
+  await flushEnter();
+  assert.deepEqual(terminal.written, [], 'nothing may be typed into the dialog');
+
+  state = { ready: true, dialog: null };
+  // Any notice of the bridge makes the composer read the state again.
+  await act(async () => { terminal.attach(); });
+  await flushEnter();
+  assert.deepEqual(terminal.written, ['first prompt', '\r']);
+});
+
+test('answering "No, exit" to the security dialog keeps the first message as a draft', async () => {
+  const terminal = createTerminal();
+  terminal.bridge.getTuiState = () => ({ ready: false, dialog: { id: 'trust', body: [], options: [] } });
+  const { view } = renderComposer({ newSessionTerminal: terminal.newSessionTerminal });
+
+  await typeAndSubmit(view, 'first prompt');
+  await releaseTerminalCreate();
+  let detach = () => undefined as void;
+  await act(async () => { detach = terminal.attach(); });
+  await act(async () => { detach(); });
+  await flushEnter();
+
+  assert.deepEqual(terminal.written, []);
+  assert.equal(view.result.current.input, 'first prompt');
 });
 
 test('a terminal still attached from before is not mistaken for the new session\'s one', async () => {

@@ -126,8 +126,16 @@ const CLAUDE_ALIASES = ['default', 'best', 'fable', 'sonnet', 'sonnet[1m]', 'opu
 test('Claude off Bedrock answers with the built-in catalog', async () => {
   const models = new ClaudeProviderModels({ readBedrockTarget: async () => null });
 
-  assert.equal(await models.getSupportedModels(), CLAUDE_PREDEFINED_MODELS);
-  assert.equal(await models.refreshSupportedModels(), CLAUDE_PREDEFINED_MODELS);
+  const catalog = await models.getSupportedModels();
+  assert.equal(await models.refreshSupportedModels(), catalog);
+  assert.deepEqual(
+    catalog.OPTIONS.map(({ label: _label, ...option }) => option),
+    CLAUDE_PREDEFINED_MODELS.OPTIONS.map(({ label: _label, ...option }) => option),
+  );
+  // An alias says which version it runs; the pinned row of that version keeps its own name.
+  const label = (value: string) => catalog.OPTIONS.find((option) => option.value === value)?.label;
+  assert.equal(label('opus'), `${label('claude-opus-5-5')} (latest)`);
+  assert.equal(label('sonnet[1m]'), `${label('claude-sonnet-5-5')} (latest, 1M context)`);
 });
 
 test('Claude on Bedrock lists the aliases, then one row per Anthropic inference profile whose model Bedrock lists', async () => {

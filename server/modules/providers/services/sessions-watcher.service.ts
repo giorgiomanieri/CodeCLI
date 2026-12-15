@@ -2,20 +2,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { promises as fsPromises } from 'node:fs';
 
-import chokidar, { type FSWatcher } from 'chokidar';
+import chokidar, { type ChokidarOptions, type FSWatcher } from 'chokidar';
 
 import { sessionActivityTracker } from '@/modules/claude-hooks/index.js';
 import { sessionsDb } from '@/modules/database/index.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/session-synchronizer.service.js';
 import { broadcastSessionUpsertedBatch } from '@/modules/websocket/index.js';
 import type { LLMProvider } from '@/shared/types.js';
+import { TRANSCRIPT_POLL_INTERVAL_MS, resolveClaudeConfigDir } from '@/shared/utils.js';
 
 type WatcherEventType = 'add' | 'change';
 
 const PROVIDER_WATCH_PATHS: Array<{ provider: LLMProvider; rootPath: string }> = [
   {
     provider: 'claude',
-    rootPath: path.join(os.homedir(), '.claude', 'projects'),
+    rootPath: path.join(resolveClaudeConfigDir(), 'projects'),
   },
   {
     provider: 'cursor',
@@ -79,6 +80,27 @@ export function createWatcherIgnoredMatcher(rootPath: string): (filePath: string
     }
 
     return segments.some((segment) => IGNORED_DIRECTORY_NAMES.has(segment));
+  };
+}
+
+/**
+ * chokidar's options for one provider root. Exported for the providers module's tests, which run
+ * them beside the subagents watcher.
+ */
+export function createSessionsWatchOptions(rootPath: string): ChokidarOptions {
+  return {
+    ignored: createWatcherIgnoredMatcher(rootPath),
+    persistent: true,
+    ignoreInitial: true,
+    followSymlinks: false,
+    depth: 6,
+    // Polling reaches filesystems that native events cannot: WSL's /mnt/c, network shares, some
+    // container mounts. Windows and macOS homes have native events, and the chat follows the
+    // terminal through them within a moment. chokidar's own CHOKIDAR_USEPOLLING overrides this.
+    usePolling: process.platform === 'linux',
+    // The same interval as the subagents watcher, never a longer one: see the constant.
+    interval: TRANSCRIPT_POLL_INTERVAL_MS,
+    binaryInterval: TRANSCRIPT_POLL_INTERVAL_MS,
   };
 }
 
@@ -255,20 +277,7 @@ export async function initializeSessionsWatcher(): Promise<void> {
     try {
       await fsPromises.mkdir(rootPath, { recursive: true });
 
-      const watcher = chokidar.watch(rootPath, {
-        ignored: createWatcherIgnoredMatcher(rootPath),
-        persistent: true,
-        ignoreInitial: true,
-        followSymlinks: false,
-        depth: 6,
-        // Polling reaches filesystems that native events cannot: WSL's /mnt/c,
-        // network shares, some container mounts. Where native events do work,
-        // chokidar's own CHOKIDAR_USEPOLLING=false overrides this and a finished
-        // turn reaches the sidebar at once instead of up to 6 s later.
-        usePolling: true,
-        interval: 6_000,
-        binaryInterval: 6_000,
-      });
+      const watcher = chokidar.watch(rootPath, createSessionsWatchOptions(rootPath));
 
       watcher
         .on('add', (filePath: string) => {

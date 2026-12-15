@@ -13,6 +13,12 @@
     "noProjects": "No projects found",
     "loadingProjects": "Loading projects...",
     "searchPlaceholder": "Search projects...",
+    "lastModified": "Last changed: {{date}}",
+    "sort": {
+      "label": "Sort by",
+      "date": "Last changed",
+      "name": "Name"
+    },
     "projectNamePlaceholder": "Project name",
     "starred": "Starred",
     "all": "All",
@@ -30,6 +36,9 @@
     "subtitle": "AI coding assistant interface"
   },
   "sessions": {
+    "newNestedSession": "New nested session",
+    "newNestedSessionHint": "An independent session under this one, in the same project.",
+    "nestedSessionName": "Nested session",
     "title": "Sessions",
     "newSession": "New Session",
     "deleteSession": "Delete Session",
@@ -139,6 +148,7 @@
     "restoreProjectError": "Error restoring project. Please try again.",
     "restoreSessionFailed": "Failed to restore session. Please try again.",
     "restoreSessionError": "Error restoring session. Please try again.",
+    "nestedSessionError": "Could not create the nested session. Please try again.",
     "forkSessionError": "Could not fork this session. Please try again.",
     "deleteSessionsPartialFailure_one": "{{count}} session out of {{total}} could not be deleted. Please try again.",
     "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again."

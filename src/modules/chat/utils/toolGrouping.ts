@@ -3,9 +3,8 @@ import { getToolConfig } from '@/modules/chat/tools/configs/toolConfigs';
 
 export const TOOL_GROUP_THRESHOLD = 2;
 
-/** How many of a group's tool inputs the collapsed summary line spells out. */
-const PREVIEWED_TOOL_COUNT = 2;
-
+// Tools that ask the person something keep a row of their own: what they ask must stay in sight.
+const UNGROUPED_TOOLS = new Set(['Workflow', 'AskUserQuestion', 'ExitPlanMode', 'exit_plan_mode']);
 
 export type MessageListItem = ChatMessage | ToolGroupItem;
 
@@ -36,6 +35,7 @@ function isSameRun(cachedRun: GroupableToolRun, run: GroupableToolRun): boolean 
 /** The group object for a run, reused unchanged while the run's rows are unchanged. */
 function getToolGroup(run: GroupableToolRun, showThinking: boolean): ToolGroupItem {
   const first = run[0];
+  const latest = run[run.length - 1];
   const cached = toolGroupCache.get(first);
   if (cached && cached.showThinking === showThinking && isSameRun(cached.run, run)) {
     return cached.group;
@@ -43,10 +43,10 @@ function getToolGroup(run: GroupableToolRun, showThinking: boolean): ToolGroupIt
 
   const group: ToolGroupItem = {
     _isGroup: true,
-    toolName: first.toolName,
+    toolName: latest.toolName,
     messages: run,
     timestamp: first.timestamp,
-    preview: buildGroupPreview(run),
+    preview: getToolInputPreview(latest),
   };
   toolGroupCache.set(first, { run, showThinking, group });
   return group;
@@ -59,11 +59,11 @@ export function isToolGroupItem(item: MessageListItem): item is ToolGroupItem {
 // An agent's or a workflow's row is its whole card — status, timeline, result —
 // so it never folds into a collapsed run with its neighbours.
 function isGroupableToolMessage(message: ChatMessage): message is ChatMessage & { toolName: string } {
-  return Boolean(message.isToolUse && message.toolName && !message.isSubagentContainer && message.toolName !== 'Workflow');
+  return Boolean(message.isToolUse && message.toolName && !message.isSubagentContainer && !UNGROUPED_TOOLS.has(message.toolName));
 }
 
 // Messages that render nothing (e.g. reasoning hidden when showThinking is off)
-// shouldn't split an otherwise-continuous run of the same tool — providers like
+// shouldn't split an otherwise-continuous run of tools — providers like
 // Codex interleave hidden reasoning between consecutive tool calls.
 function rendersNothing(message: ChatMessage, showThinking: boolean): boolean {
   return Boolean(message.isThinking && !showThinking);
@@ -81,7 +81,8 @@ function parseToolInput(toolInput: unknown): unknown {
   }
 }
 
-function getToolInputPreview(message: ChatMessage): string {
+/** What a tool call works on, as one text. Also used by runningOperation.ts. */
+export function getToolInputPreview(message: ChatMessage): string {
   const config = getToolConfig(message.toolName || 'UnknownTool').input;
   const parsedInput = parseToolInput(message.toolInput);
   const title = typeof config.title === 'function' ? config.title(parsedInput) : config.title;
@@ -91,35 +92,9 @@ function getToolInputPreview(message: ChatMessage): string {
 }
 
 /**
- * Builds the collapsed group's summary line.
- *
- * Computed here rather than in the component so it happens once per grouping
- * pass instead of once per group render, and skipped entirely for runs the tool
- * group cache above can reuse — a run's preview depends on the whole run, which
- * is exactly what that cache compares.
+ * Folds every run of consecutive tool calls into one item, whatever the tools: the transcript
+ * keeps a single row that always names the latest operation, instead of one row for each.
  */
-function buildGroupPreview(messages: ChatMessage[]): string {
-  const named = messages
-    .slice(0, PREVIEWED_TOOL_COUNT)
-    .map(getToolInputPreview)
-    .filter(Boolean);
-
-  const previewText = named.join(', ');
-  // Subtracted from the previews actually printed, not from the two slots the
-  // line reserves, so that named + extraCount === messages.length for every
-  // input. A tool whose input yields no text — a Read with no file_path, an
-  // input still arriving as partial JSON — is genuinely not named, so it
-  // belongs in the remainder. Counting slots instead makes a group of three
-  // whose first preview is empty render "/b.ts, +1 more" beside an x3 badge.
-  const extraCount = messages.length - named.length;
-
-  if (!previewText) {
-    return extraCount > 0 ? `+${extraCount} more` : '';
-  }
-
-  return extraCount > 0 ? `${previewText}, +${extraCount} more` : previewText;
-}
-
 export function groupConsecutiveTools(
   messages: ChatMessage[],
   showThinking: boolean = true,
@@ -148,7 +123,7 @@ export function groupConsecutiveTools(
         continue;
       }
 
-      if (isGroupableToolMessage(candidate) && candidate.toolName === message.toolName) {
+      if (isGroupableToolMessage(candidate)) {
         run.push(candidate);
         nextIndex += 1;
         continue;

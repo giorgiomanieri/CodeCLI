@@ -12,6 +12,8 @@ type SessionSummary = {
   provider: string;
   summary: string;
   messageCount: number;
+  /** When the session was started. */
+  createdAt: string | null;
   lastActivity: string;
   forkedFromSessionId: string | null;
   forkAncestors: SessionForkAncestor[];
@@ -134,6 +136,7 @@ async function mapSessionRowToSummary(row: SessionRepositoryRow): Promise<Sessio
     provider: row.provider,
     summary: row.custom_name || '',
     messageCount: 0,
+    createdAt: row.created_at ?? null,
     lastActivity: row.updated_at ?? row.created_at ?? new Date().toISOString(),
     forkedFromSessionId: row.forked_from_session_id ?? null,
     forkAncestors: row.forked_from_session_id ? sessionsDb.getForkAncestors(row.session_id) : [],

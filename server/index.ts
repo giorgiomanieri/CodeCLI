@@ -4,14 +4,15 @@ import './load-env.js';
 import { guardStdioAgainstBrokenPipe } from './shared/stdio-guard.js';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
-import os from 'os';
 import http from 'http';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 
 import { APP_ID, appDataDir, DEFAULT_SERVER_PORT } from '@/shared/app-identity.js';
-import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, terminalTextStyles } from '@/shared/utils.js';
+import { codeModeSettingsEnv } from './shared/claude-code-mode.js';
+import { writeNestedSessionsMcpConfig } from '@/shared/nested-sessions-mcp.js';
+import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, resolveClaudeConfigDir, terminalTextStyles } from '@/shared/utils.js';
 import {
     closeSessionsWatcher,
     closeSubagentsWatcher,
@@ -22,11 +23,13 @@ import {
     reapOrphanedOpenCodeServers,
 } from '@/modules/providers/index.js';
 import {
+    broadcastSessionUpserted,
     chatRunRegistry,
     claudeTranscriptExists,
     createWebSocketServer,
     listLivePtySessionIds,
     noteClaudeHookEvent,
+    runDetachedChatTurn,
 } from '@/modules/websocket/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
@@ -45,6 +48,8 @@ import { createSystemModule } from './modules/system/index.js';
 import { createAgentModule } from './modules/agent/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
+import { claudeModsRoutes } from './modules/claude-mods/index.js';
+import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter } from './modules/nested-sessions/index.js';
 import { userRoutes } from './modules/user/index.js';
 import { createSessionImagesRouter } from './modules/session-images/index.js';
 import {
@@ -109,7 +114,7 @@ const queryOpenCode = providerRuntimeService.getRunner('opencode');
 const appSessionResolver = createAppSessionResolver(sessionsDb);
 // Whether a session's Claude is at work (a turn open, a subagent running or
 // writing): its terminal is then never ended on its own.
-const CLAUDE_PROJECTS_ROOT = path.join(os.homedir(), '.claude', 'projects');
+const CLAUDE_PROJECTS_ROOT = path.join(resolveClaudeConfigDir(), 'projects');
 const isSessionBusy = createSessionBusyCheck({
     isActivityBusy: (appSessionId) => sessionActivityTracker.isBusy(appSessionId),
     providerSessionIdOf: (appSessionId) => sessionsDb.getSessionById(appSessionId)?.provider_session_id ?? null,
@@ -141,6 +146,16 @@ const agentRoutes = createAgentModule({
 // (agents, workflows, backgrounded commands) is still reporting through it.
 chatRunRegistry.setRetentionGuard((sessionId) => providerRuntimeService.hasBackgroundWork(sessionId));
 
+const nestedSessionsMcpConfigPath = writeNestedSessionsMcpConfig();
+const nestedSessionsService = createNestedSessionsService({
+    announce: broadcastSessionUpserted,
+    isRunning: (sessionId) => chatRunRegistry.getRun(sessionId)?.status === 'running' || isSessionBusy(sessionId),
+    runTurn: (sessionId, prompt) => runDetachedChatTurn(
+        { sessionId, userId: userDb.getFirstUser()?.id ?? null, content: prompt },
+        { runtime: providerRuntimeService },
+    ),
+});
+
 createWebSocketServer(server, {
     verifyClient: {
         isPlatform: IS_PLATFORM,
@@ -164,6 +179,8 @@ createWebSocketServer(server, {
         isSessionBusy: (appSessionId) => isSessionBusy(appSessionId),
         onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
             appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
+        getMcpConfigPath: () => nestedSessionsMcpConfigPath,
+        getClaudeSettingsEnv: (appSessionId) => codeModeSettingsEnv(appSessionId),
         hasOpenHookRequest: (appSessionId) =>
             Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
         // A terminal that exits mid-tool sends no PostToolUse: clear its status line.
@@ -257,6 +274,12 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 // Browser MCP bridge API (local token protected)
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
 
+// The tool Claude creates nested sessions with (loopback + local token protected)
+app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, {
+    getToken: getOrCreateClaudeHooksToken,
+    isLocal: isLoopbackAddress,
+}));
+
 // What each session's agent is doing, for the sidebar and chat (protected). Before the hook bridge, which owns the rest of the path.
 app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivityRouter());
 
@@ -311,6 +334,12 @@ app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUs
 
 // Unified provider MCP routes (protected)
 app.use('/api/providers', authenticateToken, parseAuthenticatedBody, providerRoutes);
+// Sessions nested under another one, created from the sidebar (protected)
+app.use('/api/nested-sessions', authenticateToken, parseAuthenticatedBody, createNestedSessionsRouter(nestedSessionsService));
+
+// Claude Code's installed mods, for the Mods tab (protected)
+app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, claudeModsRoutes);
+
 app.use('/api/scheduled-messages', authenticateToken, parseAuthenticatedBody, scheduledMessagesRoutes);
 
 // Images a session's transcript names, for the chat's inline previews (protected)

@@ -29,12 +29,14 @@ import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHan
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import ModelBadge from '@/shared/components/ModelBadge';
+import { CodeModeToggle } from '@/modules/claude-mods';
+import { findRunningOperation, type RunningOperation } from '@/modules/chat/utils/runningOperation';
 import { publishSessionModel } from '@/modules/chat/utils/sessionModel';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
 import BypassPermissionsNotice from '@/modules/chat/composer/BypassPermissionsNotice';
+import { readSessionTurn } from '@/modules/chat/utils/sessionTurn';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
-import { useEscapeToAbortSession } from '@/modules/chat/hooks/useEscapeToAbortSession';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
 import { useSessionCachePublication } from '@/modules/chat/hooks/useSessionCachePublication';
@@ -46,9 +48,15 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
+import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
+import { TerminalModsBands, TerminalModsPane } from '@/modules/chat/terminal-mods/TerminalMods';
+import { useTerminalDialog } from '@/modules/chat/hooks/useTerminalDialog';
 import ParentQuestionNotice from '@/modules/chat/composer/ParentQuestionNotice';
 import { useParentSessionQuestions } from '@/modules/chat/hooks/useParentSessionQuestions';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
+
+/** Ctrl+B: Claude Code moves the running command to the background. */
+const SEND_TO_BACKGROUND_KEY = '\x02';
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -79,6 +87,10 @@ type ChatInterfaceProps = {
   onShowShell?: () => void;
   /** The side questions panel beside the chat shows the asides (desktop), so the transcript leaves them out. */
   sideQuestionsInPanel?: boolean;
+  /** Whether the side chat is open on this session. */
+  isSideChatOpen?: boolean;
+  /** Opens or closes the side chat; absent while there is no session to ask about. */
+  onToggleSideChat?: () => void;
   /**
    * Shows one subagent of `selectedSession` as a read-only chat: its transcript
    * is read from the server (and again whenever it changes), the composer and
@@ -115,6 +127,8 @@ function ChatInterface({
   onShowAllTasks,
   onShowShell,
   sideQuestionsInPanel = false,
+  isSideChatOpen = false,
+  onToggleSideChat,
   readOnly = null,
 }: ChatInterfaceProps) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
@@ -561,12 +575,6 @@ function ChatInterface({
     }
   }, [onNavigateToSession, quoteSourceSessionId, revealQuoteSource]);
 
-  useEscapeToAbortSession({
-    canAbortSession,
-    onAbortSession: handleAbortSession,
-    composerRef: textareaRef,
-  });
-
   useEffect(() => {
     return () => {
       resetStreamingState();
@@ -744,6 +752,17 @@ function ChatInterface({
   // Mirrors ChatComposer's own visibility check so the message pane can
   // reserve enough bottom space to keep the floating status tab from
   // overlapping the last message.
+  // What the hidden terminal asks, for the card above the composer.
+  const terminalBridge = terminalInput?.bridge ?? newSessionTerminal?.bridge ?? null;
+  const { dialog: terminalDialog, answer: answerTerminalDialog } = useTerminalDialog(terminalBridge);
+  // The running tool call as the transcript shows it, else the phase the terminal's hooks report.
+  const runningOperation = useMemo<RunningOperation | null>(() => {
+    const operation = findRunningOperation(chatMessages);
+    const { activity, toolName, since } = agentActivity;
+    if (operation || activity === 'idle') return operation;
+    const name = activity === 'tool' ? toolName ?? t('agentActivity.toolUnknown') : t(`agentActivity.${activity}`);
+    return { toolName: name, detail: '', since };
+  }, [agentActivity, chatMessages, t]);
   const hasActivityIndicator = Boolean(sessionActivity && pendingPermissionRequests.length === 0);
 
   const selectedProviderLabel =
@@ -773,7 +792,8 @@ function ChatInterface({
 
   return (
     <PermissionContext.Provider value={permissionContextValue}>
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-full min-h-0">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {readOnly && (
           <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
@@ -877,7 +897,8 @@ function ChatInterface({
             </div>
           )}
 
-          {agentActivity.activity !== 'idle' && (
+          {/* A subagent's view has no composer, whose status line says this everywhere else. */}
+          {readOnly && agentActivity.activity !== 'idle' && (
             <div className="chat-content-width mx-auto px-2 pb-2 sm:px-4">
               <AgentActivityIcon
                 activity={agentActivity.activity}
@@ -887,7 +908,17 @@ function ChatInterface({
               />
             </div>
           )}
-          {!readOnly && shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
+          {!readOnly && terminalDialog && pendingPermissionRequests.length === 0 && (
+            <div className="chat-content-width mx-auto px-2 sm:px-4">
+              <TerminalDialogCard
+                key={terminalDialog.id}
+                dialog={terminalDialog}
+                onAnswer={answerTerminalDialog}
+                onShowShell={onShowShell}
+              />
+            </div>
+          )}
+          {!readOnly && !terminalDialog && shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}
@@ -930,6 +961,11 @@ function ChatInterface({
             </div>
           )}
           {!readOnly && provider === 'claude' && <BypassPermissionsNotice sessionId={selectedSession?.id || currentSessionId || null} />}
+          {!readOnly && provider === 'claude' && !selectedSession && !currentSessionId && (
+            <div className="chat-content-width mx-auto mb-2 px-2 sm:px-4">
+              <CodeModeToggle />
+            </div>
+          )}
           {!readOnly && terminalNotice && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div
@@ -961,6 +997,7 @@ function ChatInterface({
               </div>
             </div>
           )}
+          {!readOnly && provider === 'claude' && <TerminalModsBands bridge={terminalBridge} />}
           {!readOnly && (
           <ChatComposer
           onShowShell={onShowShell}
@@ -1005,6 +1042,16 @@ function ChatInterface({
           supportsSteering={supportsSteering}
           pendingSteers={pendingSteers}
           attachedFiles={attachedFiles}
+          runningOperation={runningOperation}
+          onSendToBackground={provider === 'claude' && terminalInput ? () => { terminalInput.bridge.send(SEND_TO_BACKGROUND_KEY); } : undefined}
+          sessionId={tokenTotalSessionId ?? undefined}
+          turn={readSessionTurn(tokenTotalSessionId ? sessionStore.getSessionSlot(tokenTotalSessionId) : undefined)}
+          codeModeSessionId={provider === 'claude' ? selectedSession?.id ?? currentSessionId ?? undefined : undefined}
+          onReplaceAttachment={(index, edited) =>
+            setAttachedFiles((previous) =>
+              previous.map((file, currentIndex) => (currentIndex === index ? edited : file)),
+            )
+          }
           onRemoveAttachment={(index) =>
             setAttachedFiles((previous) =>
               previous.filter((_, currentIndex) => currentIndex !== index),
@@ -1042,13 +1089,19 @@ function ChatInterface({
           isTextareaExpanded={isTextareaExpanded}
           sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
+          isSideChatOpen={isSideChatOpen}
+          onToggleSideChat={onToggleSideChat}
         />
           )}
         </div>
       </div>
+      {!readOnly && provider === 'claude' && <TerminalModsPane bridge={terminalBridge} />}
+      </div>
 
       <CommandResultModal
         payload={commandModalPayload}
+        contextUsage={tokenBudget}
+        sessionId={tokenTotalSessionId}
         onClose={closeCommandModal}
         providerModelCatalog={providerModelCatalog}
         providerModelActions={providerModelActions}

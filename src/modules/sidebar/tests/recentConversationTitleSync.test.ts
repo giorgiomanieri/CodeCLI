@@ -33,7 +33,7 @@ const conversation = (sessionId: string, sessionTitle: string): RecentConversati
   projectId: 'project-1',
   projectDisplayName: 'repo',
   sessionTitle,
-  lastActivity: '2026-09-22T09:30:00.000Z',
+  createdAt: null, lastActivity: '2026-09-22T09:30:00.000Z',
 });
 
 const buildProject = (summaries: Record<string, string>): Project => ({

@@ -1,6 +1,7 @@
-// CodeCLI.exe: a thin launcher. It runs the app straight from the project folder
-// recorded at build time (codecli-root.json), so git pull + npm run build update
-// CodeCLI without rebuilding this exe. Built by scripts/release/prepare-desktop-launcher.js.
+// CodeCLI.exe. The installer for everyone carries the whole app and its Node in the exe's own
+// resources (codecli-root.json: { bundled: true }), so it runs wherever it was installed. The
+// developer's exe is a thin launcher: it runs the app from the project folder recorded at build
+// time, so git pull + npm run build update it. Both built by scripts/release/prepare-desktop-launcher.js.
 import { app, dialog } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +21,17 @@ try {
   fail(`Configurazione del programma mancante o non valida: ${error.message}`);
 }
 
+if (config?.bundled) {
+  config.root = path.join(process.resourcesPath, 'codecli');
+  config.nodePath = path.join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node');
+}
+
 if (config) {
   const entry = path.join(config.root, 'electron', 'main.js');
   if (!fs.existsSync(entry)) {
-    fail(`Non trovo CodeCLI in ${config.root}.\nSe hai spostato la cartella, ricrea l'installer con npm run desktop:exe.`);
+    fail(config.bundled
+      ? `L'installazione di CodeCLI è incompleta: manca ${entry}.\nInstalla di nuovo il programma.`
+      : `Non trovo CodeCLI in ${config.root}.\nSe hai spostato la cartella, ricrea l'installer con npm run desktop:launcher.`);
   } else {
     // The server runs on the Node that built its native modules, not on Electron's.
     if (config.nodePath && fs.existsSync(config.nodePath)) {

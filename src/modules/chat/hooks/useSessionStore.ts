@@ -52,6 +52,8 @@ export type SessionSlot = {
   tokenUsage: unknown;
   /** What the whole session has used, as the server summed it over the full transcript; undefined until a page reports it. */
   sessionTokens: ResponseUsage | undefined;
+  /** How many messages the user has sent, counted by the server over the full transcript; undefined until a page reports it. */
+  userTurns: number | undefined;
   /** When the model last answered and how long the prompt cache lasts, as the server read it from the transcript; undefined until a page reports it. */
   cache: SessionCacheInfo | undefined;
 };
@@ -87,6 +89,7 @@ function createEmptySlot(): SessionSlot {
     // endpoint with it.
     tokenUsage: undefined,
     sessionTokens: undefined,
+    userTurns: undefined,
     cache: undefined,
     _historyMutationQueue: Promise.resolve(),
   };
@@ -98,6 +101,7 @@ type SessionHistoryPage = {
   hasMore: boolean;
   tokenUsage?: unknown;
   sessionTokens?: ResponseUsage;
+  userTurns?: number;
   /** `null` is the server saying no response has run yet. */
   cache?: SessionCacheInfo | null;
 };
@@ -146,6 +150,7 @@ async function requestSessionHistoryPage(
     total: typeof data.total === 'number' ? data.total : messages.length,
     hasMore: Boolean(data.hasMore),
     ...(data?.sessionTokens && typeof data.sessionTokens === 'object' ? { sessionTokens: data.sessionTokens as ResponseUsage } : {}),
+    ...(typeof data?.userTurns === 'number' ? { userTurns: data.userTurns } : {}),
     ...(data?.cache === null || isCacheInfo(data?.cache) ? { cache: data.cache as SessionCacheInfo | null } : {}),
     ...(
       data && typeof data === 'object' && 'tokenUsage' in data
@@ -563,6 +568,10 @@ async function refreshLatestSlotFromServer(
     slot.sessionTokens = latestPage.sessionTokens;
     changed = true;
   }
+  if (latestPage.userTurns !== undefined && latestPage.userTurns !== slot.userTurns) {
+    slot.userTurns = latestPage.userTurns;
+    changed = true;
+  }
   // A refresh after the transcript changed carries the new last response, which restarts the timer.
   if (latestPage.cache !== undefined && !sameCacheInfo(latestPage.cache ?? undefined, slot.cache)) {
     slot.cache = latestPage.cache ?? undefined;
@@ -665,6 +674,7 @@ export function useSessionStore() {
           slot.tokenUsage = data.tokenUsage;
         }
         slot.sessionTokens = data.sessionTokens;
+        slot.userTurns = data.userTurns;
         slot.cache = data.cache ?? undefined;
 
         notify(sessionId);
@@ -736,6 +746,7 @@ export function useSessionStore() {
           if (data.tokenUsage !== undefined) {
             slot.tokenUsage = data.tokenUsage;
           }
+          if (data.userTurns !== undefined) slot.userTurns = data.userTurns;
           if (data.sessionTokens) {
             slot.sessionTokens = data.sessionTokens;
           }

@@ -454,6 +454,8 @@ const addLaunchedBySessionColumns = (db: Database): void => {
   addColumnToTableIfNotExists(db, 'sessions', columnNames, 'launched_by_session_id', 'TEXT');
   addColumnToTableIfNotExists(db, 'sessions', columnNames, 'launched_title', 'TEXT');
   addColumnToTableIfNotExists(db, 'sessions', columnNames, 'started_titles', 'TEXT');
+  // Chosen by the user or by Claude when the session was created, so no scan may change it.
+  addColumnToTableIfNotExists(db, 'sessions', columnNames, 'nested_under_session_id', 'TEXT');
 };
 
 /**

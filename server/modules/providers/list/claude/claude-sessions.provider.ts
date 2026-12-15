@@ -41,12 +41,11 @@ import {
 
 const PROVIDER = 'claude';
 
-/** Tokens the way the CLI writes them: 725k rather than 724,871. */
+/** Tokens in few characters, as the chat writes them: 725K rather than 724,871. */
 const formatTokenCount = (tokens: number): string => {
-  if (tokens >= 1_000_000) {
-    return `${(tokens / 1_000_000).toFixed(1)}M`;
-  }
-  return tokens >= 1_000 ? `${Math.round(tokens / 1_000)}k` : `${tokens}`;
+  if (tokens < 1_000) return `${tokens}`;
+  if (tokens < 999_500) return `${Math.round(tokens / 1_000)}K`;
+  return tokens < 999_500_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${(tokens / 1_000_000_000).toFixed(1)}B`;
 };
 
 /** A duration the way the CLI writes one: `2m 22s`. */
@@ -992,6 +991,24 @@ function unwrapPastedContent(text: string): string {
   return result.replace(/^[\r\n]+|[\r\n]+$/g, '');
 }
 
+/** How Claude Code opens the summary it continues a compacted conversation from. */
+const COMPACT_SUMMARY_PREFIX = 'This session is being continued from a previous conversation';
+
+/**
+ * The text of a compaction's summary, or null for any other user row. Only the
+ * transcript flags it (`isCompactSummary`): the copy a chat run streams live is
+ * an ordinary user message, recognised by how it opens.
+ */
+function readCompactSummary(raw: AnyRecord): string | null {
+  const content: unknown = raw.message?.content;
+  const text = typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.filter((part: AnyRecord) => part?.type === 'text').map((part: AnyRecord) => part.text).join('\n')
+      : '';
+  return text.trim() && (raw.isCompactSummary === true || text.startsWith(COMPACT_SUMMARY_PREFIX)) ? text : null;
+}
+
 function isInternalContent(content: string): boolean {
   return INTERNAL_CONTENT_PREFIXES.some((prefix) => content.startsWith(prefix));
 }
@@ -1473,6 +1490,28 @@ export class ClaudeSessionsProvider implements IProviderSessions {
     }
 
     if (raw.message?.role === 'user' && raw.message?.content && raw.isMeta !== true) {
+      /**
+       * Claude stores compact summaries as synthetic "user" rows so the CLI
+       * can resume the next session turn with the summary in-context.
+       *
+       * For the web UI this is much more useful as assistant-authored summary
+       * text, which the client folds into the compaction's row.
+       */
+      const compactSummary = readCompactSummary(raw);
+      if (compactSummary !== null) {
+        messages.push(createNormalizedMessage({
+          id: baseId,
+          sessionId,
+          timestamp: ts,
+          provider: PROVIDER,
+          kind: 'text',
+          role: 'assistant',
+          content: compactSummary,
+          isCompactSummary: true,
+        }));
+        return messages;
+      }
+
       if (Array.isArray(raw.message.content)) {
         // Image attachments sent through the SDK are persisted as base64
         // `image` blocks next to the prompt text. Collect them so the UI can
@@ -1570,28 +1609,6 @@ export class ClaudeSessionsProvider implements IProviderSessions {
         }
       } else if (typeof raw.message.content === 'string') {
         const text = raw.message.content;
-
-        /**
-         * Claude stores compact summaries as synthetic "user" rows so the CLI
-         * can resume the next session turn with the summary in-context.
-         *
-         * For the web UI this is much more useful as assistant-authored summary
-         * text; otherwise it is both filtered by the generic internal-prefix
-         * check and visually mislabeled as a user message.
-         */
-        if (raw.isCompactSummary === true && text.trim()) {
-          messages.push(createNormalizedMessage({
-            id: baseId,
-            sessionId,
-            timestamp: ts,
-            provider: PROVIDER,
-            kind: 'text',
-            role: 'assistant',
-            content: text,
-            isCompactSummary: true,
-          }));
-          return messages;
-        }
 
         /**
          * Local slash commands are serialized as tagged text even though they
@@ -1986,6 +2003,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
       offset: normalizedOffset,
       limit: normalizedLimit,
       sessionTokens: sumSessionUsage(rawMessages),
+      userTurns: transcript.filter((row) => row.kind === 'text' && row.role === 'user' && !row.isLocalCommand).length,
       cache: deriveCacheTimer(rawMessages),
       serverNow: Date.now(),
       // Carried on every page, like the Codex and OpenCode readers do, so the

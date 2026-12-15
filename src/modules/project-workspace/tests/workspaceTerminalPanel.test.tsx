@@ -48,7 +48,6 @@ vi.mock('@/modules/chat', () => ({
   resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
   useOnSideQuestionThreadStarted: () => undefined,
   useSideQuestionThreadCount: () => 0,
-  useSessionTokenTotal: () => null,
   useSessionModel: () => null,
 }));
 vi.mock('@/modules/standalone-shell', () => ({
@@ -133,12 +132,12 @@ test('the chat always renders, on desktop, on mobile and for other providers', (
   assert.equal(captured.chat?.isActive, true);
 });
 
-test('there is no shell tab: the tab list has the chat only', async () => {
+test('there is no shell tab: the tab list has the chat and the mods only', async () => {
   const { default: WorkspaceTabs } = await import('@/modules/project-workspace/WorkspaceTabs');
   render(<WorkspaceTabs activeTab="chat" setActiveTab={() => undefined} shouldShowBrowserTab={false} />);
 
   const labels = screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'));
-  assert.deepEqual(labels, ['Chat']);
+  assert.deepEqual(labels, ['Chat', 'Mods']);
 });
 
 test('the terminal button toggles the panel preference', () => {

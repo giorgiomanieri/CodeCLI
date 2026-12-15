@@ -85,3 +85,13 @@ test('a response in flight still shows the Stop button and the primary dot', () 
   assert.ok(container.querySelector('.bg-primary'));
   assert.equal(container.querySelector('.bg-purple-500'), null);
 });
+
+test('the time counts from the operation on show, and starts again with the next one', () => {
+  const turn = { statusText: null, canInterrupt: true, startedAt: Date.now() - 3_600_000 };
+  const { container, rerender } = render(
+    <ActivityIndicator activity={turn} operation={{ toolName: 'Bash', detail: 'npm test', since: Date.now() - 12_000 }} />,
+  );
+  assert.match(container.textContent ?? '', /Bash.*npm test.*12/);
+  rerender(<ActivityIndicator activity={turn} operation={{ toolName: 'Read', detail: 'a.ts', since: Date.now() - 2_000 }} />);
+  assert.match(container.textContent ?? '', /Read.*a\.ts2/);
+});

@@ -122,6 +122,7 @@ test('recent sessions map project metadata and preserve database pagination', { 
         projectId: project?.project_id ?? null,
         projectDisplayName: 'Recent Project',
         sessionTitle: 'Newer conversation',
+        createdAt: '2026-08-01T10:00:00.000Z',
         lastActivity: '2026-08-01T11:00:00.000Z',
       }],
       total: 2,
@@ -352,7 +353,6 @@ test('running sessions report a turn driven by the Claude CLI', { concurrency: f
             startedAt: 4_000,
             lastSeq: 0,
             canInterrupt: false,
-            statusText: 'Running in the Claude CLI',
           }]);
         },
       ),

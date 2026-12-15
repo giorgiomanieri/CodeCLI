@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { Button, Input } from '@/shared/ui';
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
 import type { SidebarSearchMode } from '@/shared/types';
+import ProjectSortSelect from '@/modules/sidebar/ProjectSortSelect';
 import SidebarModeTabs from '@/modules/sidebar/SidebarModeTabs';
 
 const MOD_KEY =
@@ -161,6 +162,7 @@ export default function SidebarHeader({
                 </kbd>
               )}
             </div>
+            {(searchMode === 'projects' || searchMode === 'running') && <ProjectSortSelect t={t} />}
           </div>
         )}
       </div>
@@ -221,6 +223,7 @@ export default function SidebarHeader({
                 </button>
               )}
             </div>
+            {(searchMode === 'projects' || searchMode === 'running') && <ProjectSortSelect t={t} />}
           </div>
         )}
       </div>

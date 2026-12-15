@@ -77,6 +77,8 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         await refreshPlugins();
         return { success: true };
       }
+      // "Already installed" means this list is behind the disk: the plugin then shows up as installed.
+      await refreshPlugins();
       return { success: false, error: readApiErrorMessage(data) ?? 'Install failed' };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Install failed' };

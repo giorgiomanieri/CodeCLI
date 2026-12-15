@@ -6,14 +6,14 @@ import { describe, it, vi } from 'vitest';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
 const shownCount = (used: number) => {
   const { getByRole, unmount } = render(<TokenUsageSummary usage={{ used }} />);
   const text = getByRole('button').textContent;
   unmount();
-  return text?.replace('chat:misc.tokensLabel', '');
+  return text?.replace('chat:composer.contextLabel', '');
 };
 
 describe('TokenUsageSummary count', () => {
@@ -22,7 +22,7 @@ describe('TokenUsageSummary count', () => {
     assert.equal(shownCount(9_960), '10K');
     assert.equal(shownCount(376_000), '376K');
     assert.equal(shownCount(999_499), '999K');
-    assert.equal(shownCount(999_600), '1.0M');
+    assert.equal(shownCount(999_600), '1M');
     assert.equal(shownCount(9_960_000), '10M');
   });
 });

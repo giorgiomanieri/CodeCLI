@@ -57,7 +57,6 @@ function scrollSentinelIntoView(isIntersecting = true): void {
 }
 
 const t = ((key: string, fallback?: string) => fallback ?? key) as unknown as SidebarProjectListProps['t'];
-const NOW = new Date('2026-08-21T10:00:00.000Z');
 const noop = () => {};
 
 const conversations = (count: number): RecentConversationListItem[] =>
@@ -67,6 +66,7 @@ const conversations = (count: number): RecentConversationListItem[] =>
     projectId: 'project-1',
     projectDisplayName: 'project one',
     sessionTitle: `title ${index}`,
+    createdAt: '2026-08-20T08:15:00.000Z',
     lastActivity: '2026-08-21T09:30:00.000Z',
   }));
 
@@ -95,13 +95,11 @@ function renderList(state: ListState, onLoadMore: () => void) {
   const element = (next: ListState) => (
     <SidebarRecentConversations
       conversations={next.items}
-      total={100}
       hasMore={next.hasMore ?? true}
       isLoading={next.isLoading ?? false}
       isLoadingMore={next.isLoadingMore ?? false}
       hasError={next.hasError ?? false}
       selectedSession={null}
-      currentTime={NOW}
       sessionActions={sessionActions}
       onConversationSelect={noop}
       onLoadMore={onLoadMore}

@@ -6,7 +6,7 @@ import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 /** Conversations shows all pins; Projects uses this only for retryable pin errors. */
 export default function SidebarPinnedSessions(props: Pick<ComponentProps<typeof SidebarRecentConversations>,
-  'selectedSession' | 'currentTime' | 'sessionActions' | 'onConversationSelect' | 't'
+  'selectedSession' | 'sessionActions' | 'onConversationSelect' | 't'
 > & { showSessions?: boolean }) {
   const { showSessions = true } = props;
   const pins = useSessionPins();
@@ -26,7 +26,6 @@ export default function SidebarPinnedSessions(props: Pick<ComponentProps<typeof 
           {...props}
           listKind="pinned"
           conversations={pins.sessions}
-          total={pins.sessions.length}
           hasMore={false}
           isLoading={false}
           isLoadingMore={false}

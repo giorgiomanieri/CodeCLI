@@ -152,6 +152,9 @@ CREATE TABLE IF NOT EXISTS sessions (
     launched_by_session_id TEXT,
     launched_title TEXT,
     started_titles TEXT,
+    -- The parent chosen when a nested session was created. It wins over the
+    -- launch links derived above, which would otherwise clear it.
+    nested_under_session_id TEXT,
     isArchived BOOLEAN DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,

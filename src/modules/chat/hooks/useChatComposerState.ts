@@ -23,7 +23,7 @@ import { isImageAttachment } from '@/shared/utils';
 import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge,TerminalDeliveryOutcome } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
-import { buildTerminalInput } from '@/modules/chat/utils/terminalInput';
+import { buildTerminalInput, readTerminalInputText } from '@/modules/chat/utils/terminalInput';
 import {
   appendQueuedMessage,
   clearQueuedMessage,
@@ -189,6 +189,38 @@ async function deliverToTerminal(bridge: ShellInputBridge, data: string): Promis
  */
 type TerminalMessageOutcome = 'delivered' | 'resend' | 'tui-dialog' | 'unknown';
 
+// How long a terminal may take to draw its input prompt; afterwards the message is typed anyway.
+const TERMINAL_PROMPT_TIMEOUT_MS = 30_000;
+
+/**
+ * Waits until the terminal can take a message. A terminal counts as attached from its first
+ * output, when Claude Code is still starting or asks first whether the folder is trusted: text
+ * typed then is lost, and its Enter confirms that dialog's highlighted "No, exit". While a dialog
+ * is open this waits for the person's answer, however long it takes. Resolves false when the
+ * terminal went away meanwhile (they answered "No, exit").
+ */
+function waitForTerminalPrompt(bridge: ShellInputBridge): Promise<boolean> {
+  const state = bridge.getTuiState?.();
+  if (!state || state.ready) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    let timer: number | undefined;
+    const finish = (ready: boolean) => {
+      window.clearTimeout(timer);
+      unsubscribe();
+      resolve(ready);
+    };
+    const check = () => {
+      const current = bridge.getTuiState?.();
+      window.clearTimeout(timer);
+      if (!current || !bridge.isReady()) finish(false);
+      else if (current.ready) finish(true);
+      else if (!current.dialog) timer = window.setTimeout(() => finish(true), TERMINAL_PROMPT_TIMEOUT_MS);
+    };
+    const unsubscribe = bridge.subscribe(check);
+    check();
+  });
+}
+
 /**
  * Types a message into the terminal: the text, then Enter as a write of its
  * own a moment later, so the CLI reads it as a key press rather than as the
@@ -196,6 +228,7 @@ type TerminalMessageOutcome = 'delivered' | 'resend' | 'tui-dialog' | 'unknown';
  * the caller keeps the draft.
  */
 async function deliverTerminalMessage(bridge: ShellInputBridge, text: string): Promise<TerminalMessageOutcome> {
+  if (!(await waitForTerminalPrompt(bridge))) return 'resend';
   const textOutcome = await deliverToTerminal(bridge, text);
   if (textOutcome === 'refused' || textOutcome === 'not-sent') return 'resend';
   if (textOutcome !== 'delivered') return textOutcome;
@@ -1315,6 +1348,8 @@ export function useChatComposerState({
 
   // True while a new Claude session's first message waits for its terminal; see `submitMessage`.
   const newTerminalSessionStartingRef = useRef(false);
+  // The chat whose message is being typed into its terminal, or waits for a dialog there.
+  const terminalDeliveryScopeRef = useRef<string | null>(null);
 
   const submitMessage = useCallback(
     async (
@@ -1531,8 +1566,21 @@ export function useChatComposerState({
         // write whose arrival is unknown is never typed again (it may be in the
         // prompt already), and a dialog in the TUI is left for the terminal.
         const bridge = terminalInput.bridge;
-        const deliverOnce = () => deliverTerminalMessage(bridge, terminalPayload);
+        // One message at a time: while this one waits for a dialog to be answered, another
+        // submit of the same draft would type it twice.
+        if (terminalDeliveryScopeRef.current === submittedScope) {
+          return;
+        }
+        const deliverOnce = async () => {
+          terminalDeliveryScopeRef.current = submittedScope;
+          try {
+            return await deliverTerminalMessage(bridge, terminalPayload);
+          } finally {
+            terminalDeliveryScopeRef.current = null;
+          }
+        };
         setTerminalNotice(null);
+        const sentAt = new Date();
         let delivery = await deliverOnce();
         if (delivery === 'resend' && draftScopeRef.current === submittedScope && resumingRef.current?.scope !== submittedScope) {
           const resume = { scope: submittedScope };
@@ -1561,6 +1609,14 @@ export function useChatComposerState({
         if (delivery !== 'delivered') {
           refuse('input.terminalNotDelivered');
           return;
+        }
+        // While a tool runs the CLI only holds the message: it reaches the transcript when
+        // Claude reads it, minutes later at times. Until then this echo shows it, with the
+        // text the transcript will hold so that the two become one. A command leaves no such row.
+        if (!/^[/!]/.test(currentInput.trimStart())) {
+          addMessage({ type: 'user', content: readTerminalInputText(terminalPayload), timestamp: sentAt });
+          setIsUserScrolledUp(false);
+          setTimeout(() => scrollToBottom(), 100);
         }
         recordSentMessage(currentInput);
         // Clear only if nothing was typed during the upload.

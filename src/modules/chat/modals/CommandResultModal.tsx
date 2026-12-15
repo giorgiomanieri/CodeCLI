@@ -26,9 +26,14 @@ import type {
   ProviderModelsDefinition,CommandModalPayload,CostCommandData,HelpCommandData,ModelCommandData,StatusCommandData
 } from '@/shared/types';
 import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
+import { useSessionTokenTotal } from '@/modules/chat/utils/tokenUsage';
+import { formatTokenCount } from '@/shared/utils';
 
 type CommandResultModalProps = {
   payload: CommandModalPayload | null;
+  /** The context use the composer shows, and the session whose total goes with it. */
+  contextUsage?: Record<string, unknown> | null;
+  sessionId?: string | null;
   onClose: () => void;
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
   providerModelActions: ProviderModelActions;
@@ -75,13 +80,6 @@ const getProviderLabel = (provider: string | undefined, fallback = 'Unknown') =>
   }
 
   return PROVIDER_LABELS[provider] || provider;
-};
-
-const formatNumber = (value: number) => {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-  return value.toLocaleString();
 };
 
 function MetricCard({
@@ -420,68 +418,70 @@ function ModelsContent({
   );
 }
 
-function CostContent({ data }: { data: CostCommandData }) {
-  const used = Number(data.tokenUsage?.used ?? 0);
-  const total = Number(data.tokenUsage?.total ?? 0);
+function CostContent({ data, contextUsage, sessionId }: {
+  data: CostCommandData;
+  contextUsage: CommandResultModalProps['contextUsage'];
+  sessionId: CommandResultModalProps['sessionId'];
+}) {
+  const { t, i18n } = useTranslation('chat');
+  const session = useSessionTokenTotal(sessionId ?? null);
+  // The composer's own figure, which goes on moving while the dialog is open.
+  const used = Number(contextUsage?.used ?? data.tokenUsage?.used ?? 0);
+  const total = Number(contextUsage?.total ?? data.tokenUsage?.total ?? 0);
   const model = data.model || 'Unknown';
   const provider = getProviderLabel(data.provider, data.provider || 'Unknown');
-  const hasBreakdown =
-    typeof data.tokenBreakdown?.input === 'number' ||
-    typeof data.tokenBreakdown?.output === 'number';
-  const usageRows = [
-    { label: 'Total tokens used', value: formatNumber(used), icon: Activity },
-    ...(hasBreakdown
-      ? [
-          {
-            label: 'Input tokens',
-            value: formatNumber(Number(data.tokenBreakdown?.input ?? 0)),
-            icon: TerminalSquare,
-          },
-          {
-            label: 'Output tokens',
-            value: formatNumber(Number(data.tokenBreakdown?.output ?? 0)),
-            icon: Coins,
-          },
-        ]
-      : [
-          {
-            label: 'Breakdown',
-            value: 'Unavailable',
-            icon: TerminalSquare,
-          },
-        ]),
-    // Only when it is consistent with what was actually used. Claude reports
-    // the window its model has once a turn completes, but until then (and for
-    // providers that report none) it is the CONTEXT_WINDOW setting, which cannot
-    // know whether a session runs a 200K or a 1M variant of the same model —
-    // and a row reading "used 404,009 / window 160,000" is worse than no row.
-    ...(total > used
-      ? [{ label: 'Context window', value: formatNumber(total), icon: Gauge }]
-      : []),
+  const groups = [
+    {
+      title: null,
+      rows: [
+        { label: t('usageDialog.context'), value: used, icon: Activity },
+        // Only when it is consistent with what was actually used. Claude reports
+        // the window its model has once a turn completes, but until then (and for
+        // providers that report none) it is the CONTEXT_WINDOW setting, which cannot
+        // know whether a session runs a 200K or a 1M variant of the same model —
+        // and a row reading "used 404,009 / window 160,000" is worse than no row.
+        ...(total > used ? [{ label: t('usageDialog.window'), value: total, icon: Gauge }] : []),
+      ],
+    },
+    ...(session ? [{
+      title: t('usageDialog.session'),
+      rows: [
+        { label: t('usageDialog.input'), value: session.input, icon: TerminalSquare },
+        { label: t('usageDialog.output'), value: session.output, icon: Coins },
+        { label: t('usageDialog.cacheRead'), value: session.cacheRead, icon: Package },
+        { label: t('usageDialog.cacheWrite'), value: session.cacheWrite, icon: Package },
+      ],
+    }] : []),
   ];
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-border/70 bg-background/75">
-        {usageRows.map((row) => {
-          const Icon = row.icon;
+      {groups.map((group) => (
+        <div key={group.title ?? 'context'} className="overflow-hidden rounded-2xl border border-border/70 bg-background/75">
+          {group.title && (
+            <p className="border-b border-border/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{group.title}</p>
+          )}
+          {group.rows.map((row) => {
+            const Icon = row.icon;
 
-          return (
-            <div
-              key={row.label}
-              className="flex items-center justify-between gap-4 border-b border-border/60 px-4 py-3 last:border-b-0"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                  <Icon className="h-4 w-4" />
+            return (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-4 border-b border-border/60 px-4 py-2.5 last:border-b-0"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Icon className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="truncate text-sm font-medium text-foreground">{row.label}</span>
+                </div>
+                <span className="shrink-0 font-mono text-sm font-semibold text-foreground" title={row.value.toLocaleString(i18n.language)}>
+                  {formatTokenCount(row.value, i18n.language)}
                 </span>
-                <span className="truncate text-sm font-medium text-foreground">{row.label}</span>
               </div>
-              <span className="shrink-0 font-mono text-sm font-semibold text-foreground">{row.value}</span>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ))}
+      {session && <p className="text-xs text-muted-foreground">{t('usageDialog.note')}</p>}
 
       <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -542,6 +542,8 @@ function StatusContent({ data }: { data: StatusCommandData }) {
  * (help, model picker, cost or status) in a modal over the transcript.
  */
 function CommandResultModal({
+  contextUsage,
+  sessionId,
   payload,
   onClose,
   providerModelCatalog,
@@ -642,7 +644,7 @@ function CommandResultModal({
               onSelectProviderModel={onSelectProviderModel}
             />
           )}
-          {payload?.kind === 'cost' && <CostContent data={payload.data as CostCommandData} />}
+          {payload?.kind === 'cost' && <CostContent data={payload.data as CostCommandData} contextUsage={contextUsage} sessionId={sessionId} />}
           {payload?.kind === 'status' && <StatusContent data={payload.data as StatusCommandData} />}
         </div>
 

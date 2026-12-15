@@ -172,7 +172,6 @@ export function useSidebarController({
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSessionListItem[]>([]);
   const [isArchivedSessionsLoading, setIsArchivedSessionsLoading] = useState(false);
   const [recentConversations, setRecentConversations] = useState<RecentConversationListItem[]>([]);
-  const [recentConversationsTotal, setRecentConversationsTotal] = useState(0);
   const [recentConversationsHasMore, setRecentConversationsHasMore] = useState(false);
   const [isRecentConversationsLoading, setIsRecentConversationsLoading] = useState(false);
   const [isLoadingMoreRecentConversations, setIsLoadingMoreRecentConversations] = useState(false);
@@ -328,7 +327,6 @@ export function useSidebarController({
           ...conversations.filter((conversation) => !existingIds.has(conversation.sessionId)),
         ];
       });
-      setRecentConversationsTotal(Number(payload.data?.total ?? conversations.length));
       setRecentConversationsHasMore(Boolean(payload.data?.hasMore));
     } catch (error) {
       if (requestSequence !== recentConversationsSeqRef.current) {
@@ -924,15 +922,8 @@ export function useSidebarController({
       if (response.ok) {
         onSessionDelete?.(sessionId);
         // Same gap as rename: nothing refetched the recents feed, so the row the
-        // user just archived stayed in the list. Archiving keeps the session, so
-        // only the non-archived total moves.
-        setRecentConversations((previous) => {
-          const remaining = previous.filter((conversation) => conversation.sessionId !== sessionId);
-          if (remaining.length !== previous.length) {
-            setRecentConversationsTotal((total) => Math.max(0, total - 1));
-          }
-          return remaining;
-        });
+        // user just archived stayed in the list.
+        setRecentConversations((previous) => previous.filter((conversation) => conversation.sessionId !== sessionId));
         await fetchArchivedSessions();
       } else {
         const errorText = await response.text();
@@ -1062,15 +1053,9 @@ export function useSidebarController({
       deletedSessionIds.forEach((sessionId) => onSessionDelete?.(sessionId));
       // Same bookkeeping as the single delete, batched: the recents feed is not
       // refetched here, so the rows that just went are pruned from it by hand.
-      // Counted outside the updater so both updaters stay pure: React may run an
-      // updater twice, which would take the rows off the total twice.
-      const removed = recentConversations.filter((conversation) => deletedIdSet.has(conversation.sessionId)).length;
       setRecentConversations((previous) =>
         previous.filter((conversation) => !deletedIdSet.has(conversation.sessionId)),
       );
-      if (removed > 0) {
-        setRecentConversationsTotal((total) => Math.max(0, total - removed));
-      }
       await fetchArchivedSessions();
     }
 
@@ -1333,7 +1318,6 @@ export function useSidebarController({
     archivedSessionsCount: archivedProjects.length + archivedSessions.length,
     isArchivedSessionsLoading,
     recentConversations: recentConversationsWithCurrentTitles,
-    recentConversationsTotal,
     recentConversationsHasMore,
     isRecentConversationsLoading,
     isLoadingMoreRecentConversations,

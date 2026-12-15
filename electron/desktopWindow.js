@@ -1,7 +1,7 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
 import { decideReveal } from './startup/flow.js';
-import { buildAppQuitMenuItem, buildTrayMenuTemplate } from './trayMenu.js';
+import { buildAppHideMenuItem, buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
 
 const LOCAL_VIEW_ID = 'local';
@@ -46,6 +46,7 @@ export class DesktopWindowManager {
     this.mainWindow = null;
     this.tray = null;
     this.logsWindow = null;
+    this.hasExplainedTray = false;
     this.viewHost = new ViewHost({
       appName: this.appName,
       getMainWindow: () => this.mainWindow,
@@ -174,7 +175,7 @@ export class DesktopWindowManager {
             role: 'hide',
             visible: process.platform === 'darwin',
           },
-          buildAppQuitMenuItem(this.appName, () => this.actions.tray.quit()),
+          buildAppHideMenuItem(this.appName, () => this.hideToTray()),
         ],
       },
       {
@@ -225,6 +226,18 @@ export class DesktopWindowManager {
     this.buildTrayMenu();
   }
 
+  /** La finestra sparisce, app e server restano attivi nel tray. La prima volta lo dice, o sembrerebbe chiusa. */
+  hideToTray() {
+    this.mainWindow?.hide();
+    if (this.hasExplainedTray || process.platform !== 'win32' || !this.tray) return;
+    this.hasExplainedTray = true;
+    this.tray.displayBalloon({
+      iconType: 'info',
+      title: `${this.appName} è ancora attivo`,
+      content: 'Il server resta acceso. Per chiudere del tutto: tasto destro su questa icona, poi Esci.',
+    });
+  }
+
   buildTrayMenu() {
     if (!this.tray) return;
     const template = buildTrayMenuTemplate(this.getTrayState(), this.actions.tray);
@@ -257,7 +270,7 @@ export class DesktopWindowManager {
 
   configurePermissions() {
     const isAllowedPermission = (webContents, permission) => {
-      const allowedPermissions = new Set(['clipboard-read', 'media', 'notifications']);
+      const allowedPermissions = new Set(['clipboard-read', 'clipboard-sanitized-write', 'media', 'notifications']);
       return isAllowedPermissionOrigin(webContents.getURL()) && allowedPermissions.has(permission);
     };
 
@@ -326,7 +339,7 @@ export class DesktopWindowManager {
     this.mainWindow.on('close', (event) => {
       if (this.actions.shouldHideOnClose?.()) {
         event.preventDefault();
-        this.mainWindow.hide();
+        this.hideToTray();
       }
     });
 

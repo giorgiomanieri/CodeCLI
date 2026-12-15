@@ -30,16 +30,32 @@ type SideQuestionsPanelProps = {
   isConnected: boolean;
   /** Hides the panel (the threads stay). */
   onClose: () => void;
+  /** The model the open session runs on; a new thread is asked on it. */
+  model?: string | null;
+  /** Covers the chat instead of standing beside it: a phone has no room for both. */
+  isFullScreen?: boolean;
 };
 
 /**
  * Rendered by WorkspaceMain to the right of the chat (also in split view) on
- * desktop: the open session's `/btw` threads, most recent first, each
- * continuable from its own small composer. Its width is set by dragging its
+ * desktop, over it on a phone: a composer that starts a new side chat, then the
+ * open session's threads, most recent first, each continuable from its own. Its width is set by dragging its
  * left edge and kept as a preference.
  */
-function SideQuestionsPanel({ sessionId, sendMessage, isConnected, onClose }: SideQuestionsPanelProps) {
+function SideQuestionsPanel({
+  sessionId,
+  sendMessage,
+  isConnected,
+  onClose,
+  model = null,
+  isFullScreen = false,
+}: SideQuestionsPanelProps) {
   const { t } = useTranslation('chat');
+  const askSideQuestion = useAskSideQuestion(sendMessage);
+  const startThread = useCallback(
+    (question: string) => askSideQuestion(sessionId, question, { model: model ?? undefined }, isConnected),
+    [askSideQuestion, isConnected, model, sessionId],
+  );
   const threads = useSideQuestionThreads(sessionId);
   const [width, setWidth] = useState(() => clampWidth(readUserPreference('sideQuestionsPanelWidth', DEFAULT_WIDTH)));
   const panelRef = useRef<HTMLElement>(null);
@@ -67,17 +83,19 @@ function SideQuestionsPanel({ sessionId, sendMessage, isConnected, onClose }: Si
     <aside
       ref={panelRef}
       aria-label={t('sideQuestion.panel.title')}
-      className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-border bg-background"
-      style={{ width }}
+      className={`flex h-full min-h-0 shrink-0 flex-col border-l border-border bg-background ${isFullScreen ? 'absolute inset-0 z-30' : 'relative'}`}
+      style={isFullScreen ? undefined : { width }}
     >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t('sideQuestion.panel.resize')}
-        aria-valuenow={width}
-        className="absolute inset-y-0 left-0 z-10 w-1 -translate-x-1/2 cursor-col-resize transition-colors hover:bg-primary/40"
-        onPointerDown={handleResizeStart}
-      />
+      {!isFullScreen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('sideQuestion.panel.resize')}
+          aria-valuenow={width}
+          className="absolute inset-y-0 left-0 z-10 w-1 -translate-x-1/2 cursor-col-resize transition-colors hover:bg-primary/40"
+          onPointerDown={handleResizeStart}
+        />
+      )}
       <div className="flex flex-shrink-0 items-center gap-1.5 border-b border-border/60 px-3 py-2">
         <MessageCircleQuestion className="h-4 w-4 flex-shrink-0 text-purple-500 dark:text-purple-400" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{t('sideQuestion.panel.title')}</h2>
@@ -91,7 +109,21 @@ function SideQuestionsPanel({ sessionId, sendMessage, isConnected, onClose }: Si
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
+      <div className="flex-shrink-0 border-b border-border/60 p-2">
+        <SideQuestionComposer
+          // A draft belongs to the session it was written in.
+          key={sessionId ?? ''}
+          label={t('sideQuestion.panel.newLabel')}
+          placeholder={t('sideQuestion.panel.newPlaceholder')}
+          sendLabel={t('sideQuestion.panel.newSend')}
+          canWrite={isConnected && Boolean(sessionId)}
+          onSend={startThread}
+        />
+      </div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+        {threads.length === 0 && (
+          <p className="px-2 py-4 text-center text-xs text-muted-foreground">{t('sideQuestion.panel.empty')}</p>
+        )}
         {sessionId && threads.map((thread) => (
           <SideQuestionThreadView
             key={thread.threadId}
@@ -103,6 +135,55 @@ function SideQuestionsPanel({ sessionId, sendMessage, isConnected, onClose }: Si
         ))}
       </div>
     </aside>
+  );
+}
+
+/** The panel's text field: starts a side chat, or continues one. `onSend` returns whether the text was sent. */
+function SideQuestionComposer({ label, placeholder, sendLabel, canWrite, onSend }: {
+  label: string;
+  placeholder: string;
+  sendLabel: string;
+  canWrite: boolean;
+  onSend: (text: string) => boolean;
+}) {
+  // What is being written, kept until it is sent.
+  const [draft, setDraft] = useState('');
+
+  const send = () => {
+    if (!canWrite || !draft.trim()) return;
+    if (onSend(draft)) setDraft('');
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      send();
+    }
+  };
+
+  return (
+    <div className="flex items-end gap-1">
+      <textarea
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={handleKeyDown}
+        disabled={!canWrite}
+        rows={1}
+        aria-label={label}
+        placeholder={placeholder}
+        className="min-h-8 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1 text-sm disabled:opacity-60"
+      />
+      <button
+        type="button"
+        onClick={send}
+        disabled={!canWrite || !draft.trim()}
+        title={sendLabel}
+        aria-label={sendLabel}
+        className="rounded-md p-1.5 text-primary transition-colors hover:bg-accent disabled:opacity-40"
+      >
+        <SendHorizontal className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
@@ -154,30 +235,15 @@ const SideQuestionThreadView = memo(function SideQuestionThreadView({
 }) {
   const { t } = useTranslation('chat');
   const [isExpanded, setIsExpanded] = useState(true);
-  const [draft, setDraft] = useState('');
   const askSideQuestion = useAskSideQuestion(sendMessage);
   const dismissSideQuestion = useDismissSideQuestion();
   const first = thread.questions[0];
   const canWrite = isConnected && !thread.isRunning && !thread.isUnavailable;
 
-  const send = useCallback(() => {
-    if (!canWrite || !draft.trim()) return;
+  const send = useCallback((text: string) => (
     // The thread's own model keeps every turn on the same prompt cache.
-    const asked = askSideQuestion(
-      sessionId,
-      draft,
-      { model: first.model ?? undefined, threadId: thread.threadId },
-      isConnected,
-    );
-    if (asked) setDraft('');
-  }, [askSideQuestion, canWrite, draft, first.model, isConnected, sessionId, thread.threadId]);
-
-  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      send();
-    }
-  }, [send]);
+    askSideQuestion(sessionId, text, { model: first.model ?? undefined, threadId: thread.threadId }, isConnected)
+  ), [askSideQuestion, first.model, isConnected, sessionId, thread.threadId]);
 
   const closeThread = useCallback(() => {
     for (const item of thread.questions) {
@@ -218,28 +284,13 @@ const SideQuestionThreadView = memo(function SideQuestionThreadView({
           {thread.isUnavailable && !thread.isRunning && (
             <p className="text-xs text-muted-foreground">{t('sideQuestion.panel.unavailable')}</p>
           )}
-          <div className="flex items-end gap-1">
-            <textarea
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={!canWrite}
-              rows={1}
-              aria-label={t('sideQuestion.panel.continueLabel')}
-              placeholder={t('sideQuestion.panel.continuePlaceholder')}
-              className="min-h-8 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1 text-sm disabled:opacity-60"
-            />
-            <button
-              type="button"
-              onClick={send}
-              disabled={!canWrite || !draft.trim()}
-              title={t('sideQuestion.panel.send')}
-              aria-label={t('sideQuestion.panel.send')}
-              className="rounded-md p-1.5 text-primary transition-colors hover:bg-accent disabled:opacity-40"
-            >
-              <SendHorizontal className="h-4 w-4" />
-            </button>
-          </div>
+          <SideQuestionComposer
+            label={t('sideQuestion.panel.continueLabel')}
+            placeholder={t('sideQuestion.panel.continuePlaceholder')}
+            sendLabel={t('sideQuestion.panel.send')}
+            canWrite={canWrite}
+            onSend={send}
+          />
         </div>
       )}
     </section>

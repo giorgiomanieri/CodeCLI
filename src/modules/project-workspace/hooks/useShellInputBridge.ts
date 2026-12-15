@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { ShellInputBridge, TerminalDeliveryOutcome } from '@/shared/types';
+import type { ShellInputBridge, TerminalDeliveryOutcome, TuiMods, TuiMouseAction, TuiState } from '@/shared/types';
 
 /** How long the composer waits for a closed terminal to come back before giving up. */
 const ENSURE_READY_TIMEOUT_MS = 20000;
@@ -12,6 +12,12 @@ export function createShellInputBridge(): ShellInputBridge {
   let currentSender: ((data: string) => boolean) | null = null;
   // The acknowledged write of the same terminal, when it has one.
   let currentDeliverer: ((data: string) => Promise<boolean | TerminalDeliveryOutcome>) | null = null;
+  // The screen of the same terminal: what it shows, and how to answer its dialogs.
+  let tuiState: TuiState | null = null;
+  let dialogAnswerer: ((dialogId: string, optionIndex: number | null) => Promise<boolean>) | null = null;
+  // What the mods draw on that screen, and how to press it.
+  let tuiMods: TuiMods | null = null;
+  let mouseSender: ((col: number, row: number, action: TuiMouseAction) => void) | null = null;
   const listeners = new Set<() => void>();
   let resumeHandler: (() => void) | null = null;
 
@@ -61,6 +67,36 @@ export function createShellInputBridge(): ShellInputBridge {
       return (await deliverWithOutcome(data)) === 'delivered';
     },
     deliverWithOutcome,
+    attachScreen(answerDialog, sendMouse) {
+      dialogAnswerer = answerDialog;
+      mouseSender = sendMouse ?? null;
+      tuiMods = null;
+      tuiState = { ready: false, dialog: null };
+      return {
+        update(state) {
+          if (dialogAnswerer !== answerDialog) return;
+          tuiState = state;
+          notify();
+        },
+        updateMods(mods) {
+          if (dialogAnswerer !== answerDialog) return;
+          tuiMods = mods;
+          notify();
+        },
+        detach() {
+          if (dialogAnswerer !== answerDialog) return;
+          dialogAnswerer = null;
+          mouseSender = null;
+          tuiMods = null;
+          tuiState = null;
+          notify();
+        },
+      };
+    },
+    getTuiState: () => tuiState,
+    getTuiMods: () => tuiMods,
+    sendTuiMouse: (col, row, action) => mouseSender?.(col, row, action),
+    answerDialog: (dialogId, optionIndex) => dialogAnswerer?.(dialogId, optionIndex) ?? Promise.resolve(false),
     isReady: () => currentSender !== null,
     setResumeHandler(handler) {
       resumeHandler = handler;

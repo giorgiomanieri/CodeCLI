@@ -14,7 +14,6 @@
 
 import crypto from 'crypto';
 import { promises as fs } from 'fs';
-import os from 'os';
 import path from 'path';
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
@@ -43,7 +42,9 @@ import {
   getReportedClaudeContextWindow,
   rememberClaudeContextWindow
 } from '@/modules/providers/services/provider-token-usage.service.js';
-import { createCompleteMessage, createNormalizedMessage, errorMessage } from '@/shared/utils.js';
+import { codeModeSettingsEnv } from '@/shared/claude-code-mode.js';
+import { buildNestedSessionsMcpServer, NESTED_SESSIONS_MCP_NAME } from '@/shared/nested-sessions-mcp.js';
+import { createCompleteMessage, createNormalizedMessage, errorMessage, resolveClaudeGlobalConfigPath } from '@/shared/utils.js';
 import type {
   AnyRecord,
   BackgroundTaskSummary,
@@ -1145,7 +1146,7 @@ function createHeldPromptStream(messages: unknown[]) {
  */
 async function loadMcpConfig(cwd: string | undefined): Promise<AnyRecord | null> {
   try {
-    const claudeConfigPath = path.join(os.homedir(), '.claude.json');
+    const claudeConfigPath = resolveClaudeGlobalConfigPath();
 
     // Check if config file exists
     try {
@@ -1387,8 +1388,20 @@ async function queryClaudeSDK(
     });
 
     const mcpServers = await loadMcpConfig(options.cwd);
-    if (mcpServers) {
-      sdkOptions.mcpServers = mcpServers;
+    const nestedSessions = typeof options.sessionId === 'string' ? buildNestedSessionsMcpServer(options.sessionId) : null;
+    if (mcpServers || nestedSessions) {
+      sdkOptions.mcpServers = {
+        ...mcpServers,
+        ...(nestedSessions ? { [NESTED_SESSIONS_MCP_NAME]: nestedSessions } : {}),
+      };
+    }
+
+    const codeModeEnv = codeModeSettingsEnv(typeof options.sessionId === 'string' ? options.sessionId : null);
+    if (codeModeEnv) {
+      sdkOptions.settings = {
+        ...(sdkOptions.settings || {}),
+        env: { ...(sdkOptions.settings?.env || {}), ...codeModeEnv },
+      };
     }
 
     // Makes the CLI echo each message it reads from stdin, at the moment it

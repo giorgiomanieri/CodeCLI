@@ -1,12 +1,13 @@
 import { memo, useEffect, useRef } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, Edit3, FolderMinus, Plus, Star, X, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
 import { copyTextToClipboard, cn } from '@/shared/utils';
 import type { LLMProvider, MCPServerStatus, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
-import { getTaskIndicatorStatus } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { formatDateTime, getProjectLastActivity, getTaskIndicatorStatus } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import TaskIndicator from '@/modules/sidebar/TaskIndicator';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
@@ -60,11 +61,6 @@ type SidebarProjectItemProps = {
   t: TFunction;
 };
 
-const getSessionCountDisplay = (project: Project, sessions: SessionWithProvider[]): string => {
-  const total = Number(project.sessionMeta?.total ?? sessions.length);
-  return String(total);
-};
-
 /** Rendered by SidebarProjectList for one project row, including its expand, rename, star and delete controls. */
 function SidebarProjectItem({
   project,
@@ -114,9 +110,18 @@ function SidebarProjectItem({
   // Project identity is tracked by the DB-assigned `projectId` everywhere
   // after the projectName → projectId migration.
   const isSelected = selectedProject?.projectId === project.projectId;
-  const totalSessionCount = Number(project.sessionMeta?.total ?? sessions.length);
-  const sessionCountDisplay = getSessionCountDisplay(project, sessions);
-  const sessionCountLabel = `${sessionCountDisplay} session${totalSessionCount === 1 ? '' : 's'}`;
+  const { i18n } = useTranslation();
+  const lastActivity = getProjectLastActivity(project);
+  const lastActivityDate = lastActivity && (
+    <time
+      data-project-date=""
+      dateTime={lastActivity.toISOString()}
+      title={t('projects.lastModified', { date: formatDateTime(lastActivity.toISOString(), i18n.language) })}
+      className="flex-shrink-0 text-xs tabular-nums text-muted-foreground"
+    >
+      {new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short' }).format(lastActivity)}
+    </time>
+  );
   const taskStatus = getTaskIndicatorStatus(project, mcpServerStatus);
   const mobileRenameInputRef = useRef<HTMLInputElement>(null);
 
@@ -275,7 +280,7 @@ function SidebarProjectItem({
                   ) : (
                     <>
                       <div className="flex min-w-0 flex-1 items-center justify-between">
-                        <h3 className="truncate text-sm font-medium text-foreground">{project.displayName}</h3>
+                        <h3 className="truncate text-sm font-medium text-foreground" title={project.fullPath}>{project.displayName}</h3>
                         {tasksEnabled && (
                           <TaskIndicator
                             status={taskStatus}
@@ -284,7 +289,6 @@ function SidebarProjectItem({
                           />
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">{sessionCountLabel}</p>
                     </>
                   )}
                 </div>
@@ -314,6 +318,7 @@ function SidebarProjectItem({
                   </>
                 ) : (
                   <>
+                    {lastActivityDate}
                     <button
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-500/10 active:scale-90 dark:border-red-800 dark:bg-red-900/30"
                       onClick={(event) => {
@@ -408,19 +413,9 @@ function SidebarProjectItem({
                   </div>
                 </div>
               ) : (
-                <div>
-                  <div className="truncate text-sm font-medium text-foreground" title={project.displayName}>
-                    {project.displayName}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {sessionCountDisplay}
-                    {project.fullPath !== project.displayName && (
-                      <span className="ml-1 opacity-60" title={project.fullPath}>
-                        {' - '}
-                        {project.fullPath.length > 25 ? `...${project.fullPath.slice(-22)}` : project.fullPath}
-                      </span>
-                    )}
-                  </div>
+                // The folder stays in the tooltip: two projects can have the same name.
+                <div className="truncate text-sm font-medium text-foreground" title={project.fullPath}>
+                  {project.displayName}
                 </div>
               )}
             </div>
@@ -450,8 +445,9 @@ function SidebarProjectItem({
               </>
             ) : (
               <>
+                {lastActivityDate}
                 <div
-                  className="touch:opacity-100 flex h-7 w-7 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-accent group-hover:opacity-100"
+                  className="hidden h-7 w-7 cursor-pointer items-center justify-center rounded hover:bg-accent group-hover:flex touch:flex"
                   onClick={(event) => {
                     event.stopPropagation();
                     onStartEditingProject(project);
@@ -461,7 +457,7 @@ function SidebarProjectItem({
                   <Edit3 className="h-[18px] w-[18px]" strokeWidth={2.25} />
                 </div>
                 <div
-                  className="touch:opacity-100 flex h-7 w-7 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-destructive/10 group-hover:opacity-100"
+                  className="hidden h-7 w-7 cursor-pointer items-center justify-center rounded hover:bg-destructive/10 group-hover:flex touch:flex"
                   onClick={(event) => {
                     event.stopPropagation();
                     onDeleteProject(project);

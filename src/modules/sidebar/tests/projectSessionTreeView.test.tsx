@@ -187,11 +187,11 @@ test('bulk selection includes displayed ancestor context and hidden forks, exclu
 test('Conversations stays flat and newest first even when sessions have fork metadata', () => {
   const conversations = [child, unrelated, root].map((session) => ({
     ...session, sessionId: session.id, provider: session.__provider, projectId: 'project',
-    projectDisplayName: 'Project', sessionTitle: session.summary!, lastActivity: null,
+    projectDisplayName: 'Project', sessionTitle: session.summary!, createdAt: null, lastActivity: null,
   }));
   const { container } = render(<SidebarRecentConversations
-    conversations={conversations} total={3} hasMore={false} isLoading={false} isLoadingMore={false} hasError={false}
-    selectedSession={null} currentTime={new Date()} t={t}
+    conversations={conversations} hasMore={false} isLoading={false} isLoadingMore={false} hasError={false}
+    selectedSession={null} t={t}
     sessionActions={{
       activeSessions: new Set(), backgroundSessionIds: new Set(), attentionSessionIds: new Set(),
       activeRename: null, onRenameDraftChange: noop, onStartEditingSession: noop,

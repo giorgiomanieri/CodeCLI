@@ -102,7 +102,6 @@ function Sidebar({
     archivedSessionsCount,
     isArchivedSessionsLoading,
     recentConversations,
-    recentConversationsTotal,
     recentConversationsHasMore,
     isRecentConversationsLoading,
     isLoadingMoreRecentConversations,
@@ -283,7 +282,6 @@ function Sidebar({
             archivedSessionsCount={archivedSessionsCount}
             isArchivedSessionsLoading={isArchivedSessionsLoading}
             recentConversations={recentConversations}
-            recentConversationsTotal={recentConversationsTotal}
             recentConversationsHasMore={recentConversationsHasMore}
             isRecentConversationsLoading={isRecentConversationsLoading}
             isLoadingMoreRecentConversations={isLoadingMoreRecentConversations}

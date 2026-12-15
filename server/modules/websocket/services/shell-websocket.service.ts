@@ -8,9 +8,11 @@ import { WebSocket, type RawData } from 'ws';
 
 import { resolveCodexCommandLine } from '@/modules/providers/index.js';
 import { appDataDir } from '@/shared/app-identity.js';
-import { parseIncomingJsonObject, stripAnsiSequences } from '@/shared/utils.js';
+import { parseIncomingJsonObject, resolveClaudeConfigDir, resolveClaudeGlobalConfigPath, stripAnsiSequences } from '@/shared/utils.js';
 
 import { createTuiDialogTracker, type TuiDialogTracker } from './tui-dialog.js';
+import type { TuiState } from '@/shared/types.js';
+import { answerTuiDialog, createTuiScreen, type TuiScreen } from './tui-screen.js';
 
 type ShellIncomingMessage = {
   type?: string;
@@ -23,6 +25,13 @@ type ShellIncomingMessage = {
   role?: string;
   /** On an input from the chat bridge: the id the server acknowledges or refuses the write under. */
   id?: string;
+  /** On a `tui_dialog_answer`: the dialog answered, and the index of the chosen option (null: just Enter). */
+  dialogId?: string;
+  optionIndex?: number | null;
+  /** On a `tui_mouse`: the cell of the screen and what the mouse does there. */
+  col?: number;
+  row?: number;
+  action?: string;
   provider?: string;
   initialCommand?: string;
   isPlainShell?: boolean;
@@ -37,15 +46,14 @@ type ShellColorScheme = 'light' | 'dark';
 // pty size; a 'panel' client is a visible terminal whose size is the pty's size.
 type ShellClientRole = 'bridge' | 'panel';
 
-const BRIDGE_DEFAULT_COLS = 120;
-const BRIDGE_DEFAULT_ROWS = 40;
+// Claude Code seats the pane of a mod beside the conversation from 144 columns on.
+const BRIDGE_DEFAULT_COLS = 180;
+const BRIDGE_DEFAULT_ROWS = 45;
 
 type PtySessionEntry = {
   pty: IPty;
   // Every browser attached to this pty (PC and phone share one pty per session).
   clients: Set<WebSocket>;
-  // The panel client whose size the pty currently has; the size stays when it leaves.
-  sizeOwner: WebSocket | null;
   buffer: string[];
   timeoutId: NodeJS.Timeout | null;
   // When the pty last showed signs of life (ms since the epoch): its latest
@@ -60,6 +68,10 @@ type PtySessionEntry = {
   claudeColorScheme: ShellColorScheme | null;
   // Whether the TUI shows a selection dialog, read from its output: see tui-dialog.ts.
   tuiDialog: TuiDialogTracker;
+  // The rendered screen of a Claude terminal, whose dialogs the chat shows; null for any other program.
+  tuiScreen: TuiScreen | null;
+  // The size the pty has now.
+  size: { cols: number; rows: number };
   // Whether the program in this pty was launched with --dangerously-skip-permissions: the mode
   // it runs in, whatever a client that attaches later would launch with.
   bypassPermissions: boolean;
@@ -178,6 +190,10 @@ type ShellWebSocketDependencies = {
   onResumeFallbackPlanned?: (appSessionId: string, fallbackSessionId: string) => void;
   /** Whether a hook request (a card in the chat) is open for the session: the chat then answers it, not the TUI. */
   hasOpenHookRequest?: (appSessionId: string | null) => boolean;
+  /** The `--mcp-config` file that gives Claude the nested-sessions tool; null launches it without. */
+  getMcpConfigPath?: () => string | null;
+  /** The `env` settings that turn Claude's Code Mode on or off as chosen in the app; null leaves it to Claude's own configuration. */
+  getClaudeSettingsEnv?: (appSessionId: string | null) => Record<string, string> | null;
 };
 
 /**
@@ -200,7 +216,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export function claudeTranscriptExists(
   providerSessionId: string,
   projectPath: string,
-  claudeHome: string = path.join(os.homedir(), '.claude'),
+  claudeHome: string = resolveClaudeConfigDir(),
 ): boolean {
   const projectsRoot = path.join(claudeHome, 'projects');
   const fileName = `${providerSessionId}.jsonl`;
@@ -369,8 +385,15 @@ function buildShellCommand(
   const bypassFlag = readBoolean(message.bypassPermissions)
     ? ' --dangerously-skip-permissions'
     : '';
-  const theme = buildClaudeThemeLaunch(readColorScheme(message.colorScheme), projectPath);
-  const launchFlags = `${bypassFlag}${theme.flag}`;
+  const theme = buildClaudeSettingsLaunch(
+    readColorScheme(message.colorScheme),
+    projectPath,
+    dependencies.getClaudeSettingsEnv?.(readString(message.sessionId) || null) ?? null,
+  );
+  // The tool that creates nested sessions; only for a session of the app, which is what it nests under.
+  const mcpConfigPath = readString(message.sessionId) ? dependencies.getMcpConfigPath?.() ?? null : null;
+  const mcpFlag = mcpConfigPath ? ` --mcp-config ${quoteShellArgument(mcpConfigPath)}` : '';
+  const launchFlags = `${bypassFlag}${theme.flag}${mcpFlag}`;
   if (
     resumeSessionId &&
     dependencies.transcriptExists &&
@@ -480,8 +503,7 @@ function readClaudeThemeFile(filePath: string, maxBytes: number): string | null 
  * they outrank `--settings`, so no flag could change their theme anyway.
  */
 function resolveClaudeTheme(projectPath: string): string {
-  const configDirOverride = process.env.CLAUDE_CONFIG_DIR;
-  const configHome = configDirOverride || path.join(os.homedir(), '.claude');
+  const configHome = resolveClaudeConfigDir();
   const legacyGlobalConfigPath = path.join(configHome, '.config.json');
   const configFiles: Array<[string, number]> = [
     [path.join(projectPath, '.claude', 'settings.local.json'), MAX_CLAUDE_SETTINGS_FILE_BYTES],
@@ -490,7 +512,7 @@ function resolveClaudeTheme(projectPath: string): string {
     [
       fs.existsSync(legacyGlobalConfigPath)
         ? legacyGlobalConfigPath
-        : path.join(configDirOverride || os.homedir(), '.claude.json'),
+        : resolveClaudeGlobalConfigPath(),
       MAX_CLAUDE_GLOBAL_CONFIG_FILE_BYTES,
     ],
   ];
@@ -507,19 +529,19 @@ function resolveClaudeTheme(projectPath: string): string {
 let hasLoggedThemeSettingsFileError = false;
 
 /**
- * Returns a settings file that holds only `{"theme": theme}`, writing it when
- * it is missing or differs. It lives in the app's own data folder
+ * Returns the settings file `name` holding only `settings`, writing it when it
+ * is missing or differs. It lives in the app's own data folder
  * (`~/.codecli`, like the chat assets); the user's Claude config is never
  * written. The write goes through a temp file and a rename, so a CLI starting
  * at the same time never reads half a file. Returns null, and logs once, when
  * the file cannot be written (a read-only home, say): the launch then simply
- * goes ahead without a theme.
+ * goes ahead without it.
  */
-function ensureClaudeThemeSettingsFile(theme: string): string | null {
-  const contents = `${JSON.stringify({ theme })}\n`;
+function ensureClaudeSettingsFile(name: string, settings: Record<string, unknown>): string | null {
+  const contents = `${JSON.stringify(settings)}\n`;
   let tempPath: string | null = null;
   try {
-    const filePath = path.join(appDataDir(), `claude-shell-theme-${theme}.json`);
+    const filePath = path.join(appDataDir(), name);
     // Anything but the expected regular file is replaced; the rename never
     // opens what it replaces.
     if (readRegularConfigFile(filePath) !== contents) {
@@ -537,7 +559,7 @@ function ensureClaudeThemeSettingsFile(theme: string): string | null {
     if (!hasLoggedThemeSettingsFileError) {
       hasLoggedThemeSettingsFileError = true;
       const message = error instanceof Error ? error.message : String(error);
-      console.warn(`[WARN] Shell: cannot write the Claude theme settings file, launching without it: ${message}`);
+      console.warn(`[WARN] Shell: cannot write the Claude settings file, launching without it: ${message}`);
     }
     return null;
   }
@@ -558,7 +580,8 @@ function quoteShellArgument(value: string): string {
 }
 
 type ClaudeThemeLaunch = {
-  flag: string;
+  /** The theme to launch with instead of the user's, or null. */
+  theme: string | null;
   /** Whether the CLI will paint in the app's colour scheme. */
   followsAppTheme: boolean;
 };
@@ -577,25 +600,41 @@ type ClaudeThemeLaunch = {
  * could not be written, paints the same in either app theme, so restarting
  * after a toggle would change nothing.
  */
-function buildClaudeThemeLaunch(colorScheme: ShellColorScheme | null, projectPath: string): ClaudeThemeLaunch {
+function resolveClaudeThemeLaunch(colorScheme: ShellColorScheme | null, projectPath: string): ClaudeThemeLaunch {
   if (!colorScheme) {
-    return { flag: '', followsAppTheme: false };
+    return { theme: null, followsAppTheme: false };
   }
   const userTheme = resolveClaudeTheme(projectPath);
   if (userTheme === 'auto') {
-    return { flag: '', followsAppTheme: true };
+    return { theme: null, followsAppTheme: true };
   }
   const lightTheme = LIGHT_CLAUDE_THEME_BY_DARK_THEME.get(userTheme);
   if (!lightTheme) {
-    return { flag: '', followsAppTheme: false };
+    return { theme: null, followsAppTheme: false };
   }
-  if (colorScheme === 'dark') {
-    return { flag: '', followsAppTheme: true };
+  return { theme: colorScheme === 'dark' ? null : lightTheme, followsAppTheme: true };
+}
+
+/**
+ * The one `--settings` flag of a launch: its theme and its environment share a
+ * file, named after what it holds so that two launches never fight over one.
+ */
+function buildClaudeSettingsLaunch(
+  colorScheme: ShellColorScheme | null,
+  projectPath: string,
+  env: Record<string, string> | null,
+): { flag: string; followsAppTheme: boolean } {
+  const { theme, followsAppTheme } = resolveClaudeThemeLaunch(colorScheme, projectPath);
+  if (!theme && !env) {
+    return { flag: '', followsAppTheme };
   }
-  const settingsPath = ensureClaudeThemeSettingsFile(lightTheme);
+  const name = env
+    ? `claude-shell-env-${Object.values(env).join('-')}${theme ? `-theme-${theme}` : ''}.json`
+    : `claude-shell-theme-${theme}.json`;
+  const settingsPath = ensureClaudeSettingsFile(name, { ...(theme ? { theme } : {}), ...(env ? { env } : {}) });
   return settingsPath
-    ? { flag: ` --settings ${quoteShellArgument(settingsPath)}`, followsAppTheme: true }
-    : { flag: '', followsAppTheme: false };
+    ? { flag: ` --settings ${quoteShellArgument(settingsPath)}`, followsAppTheme }
+    : { flag: '', followsAppTheme: followsAppTheme && !theme };
 }
 
 function readEnvValue(env: NodeJS.ProcessEnv, key: string): string | undefined {
@@ -729,6 +768,68 @@ export function noteClaudeHookEvent(appSessionId: string | null): void {
   }
 }
 
+// How long after a change of the screen its state is sent to the chat.
+const TUI_STATE_DELAY_MS = 250;
+
+/** The size of each visible terminal, by its socket. A hidden bridge has none. */
+const panelSizes = new WeakMap<WebSocket, { cols: number; rows: number }>();
+
+/**
+ * Gives the pty the size of the largest screen showing it. A program draws its
+ * terminal once, for one size, so every device has to share it: this way
+ * opening the session on a phone never changes what the PC shows. Every client
+ * is told a new size, and `reporter` (the one that gave its own) the size in
+ * any case: a smaller screen scales the picture down.
+ */
+function applyPanelSize(session: PtySessionEntry, reporter?: WebSocket): void {
+  let largest: { cols: number; rows: number } | null = null;
+  for (const client of session.clients) {
+    const size = panelSizes.get(client);
+    if (size && (!largest || size.cols > largest.cols || (size.cols === largest.cols && size.rows > largest.rows))) {
+      largest = size;
+    }
+  }
+  // Only hidden bridges are left: back to the size they start a terminal at.
+  largest ??= { cols: BRIDGE_DEFAULT_COLS, rows: BRIDGE_DEFAULT_ROWS };
+  // The same size again would only make the program repaint on every screen.
+  const isNew = session.size.cols !== largest.cols || session.size.rows !== largest.rows;
+  if (isNew) {
+    session.size = largest;
+    session.pty.resize(largest.cols, largest.rows);
+    session.tuiScreen?.resize(largest.cols, largest.rows);
+  }
+  const message = JSON.stringify({ type: 'pty_size', ...largest });
+  for (const client of isNew ? session.clients : reporter ? [reporter] : []) {
+    if (client.readyState === WebSocket.OPEN) client.send(message);
+  }
+}
+
+/**
+ * Tells a client what the Claude terminal shows: a dialog to answer, or the prompt ready for a
+ * message. Any other program is not read, so it always counts as ready.
+ */
+function sendTuiState(client: WebSocket, session: PtySessionEntry): void {
+  if (client.readyState !== WebSocket.OPEN) return;
+  const state: TuiState = session.tuiScreen?.state() ?? { ready: true, dialog: null };
+  client.send(JSON.stringify({ type: 'tui_state', ...state }));
+}
+
+// How often, at most, what the mods draw is read and sent: their clocks and counters never stop.
+const TUI_MODS_DELAY_MS = 400;
+/** The chats that show what the mods draw, each with the last `tui_mods` it was sent. */
+const tuiModsSent = new WeakMap<WebSocket, string>();
+
+function sendTuiMods(session: PtySessionEntry): void {
+  const watchers = [...session.clients].filter((client) => tuiModsSent.has(client) && client.readyState === WebSocket.OPEN);
+  if (watchers.length === 0) return;
+  const message = JSON.stringify({ type: 'tui_mods', mods: session.tuiScreen?.mods() ?? { pane: null, bands: null } });
+  for (const client of watchers) {
+    if (tuiModsSent.get(client) === message) continue;
+    tuiModsSent.set(client, message);
+    client.send(message);
+  }
+}
+
 // The pty each socket was last attached to, and the dead pty whose end it
 // was already told about: a dead pty is announced once, not on every input.
 const lastPtyOf = new WeakMap<WebSocket, IPty>();
@@ -848,6 +949,15 @@ export function handleShellConnection(
             existingSession.timeoutId = null;
           }
 
+          // A screen that joins a running terminal counts from now on: without its size here, the
+          // next device to report one (a phone) would shrink the terminal on this screen too.
+          // Before the replay, which has to be drawn at the size it was written for.
+          existingSession.clients.add(ws);
+          if (clientRole === 'panel') {
+            panelSizes.set(ws, { cols: readNumber(data.cols, 80), rows: readNumber(data.rows, 24) });
+            applyPanelSize(existingSession, ws);
+          }
+
           ws.send(
             JSON.stringify({
               type: 'output',
@@ -866,7 +976,6 @@ export function handleShellConnection(
             });
           }
 
-          existingSession.clients.add(ws);
           rememberAttachedPty(ws, existingSession.pty);
           sendClaudeColorScheme(ws, existingSession.claudeColorScheme);
           sendShellState(ws, existingSession.bypassPermissions);
@@ -929,6 +1038,7 @@ export function handleShellConnection(
           delete ptyEnv[APP_SESSION_ID_ENV];
         }
 
+        if (clientRole === 'panel') panelSizes.set(ws, { cols: termCols, rows: termRows });
         const spawnedPty = (dependencies.spawnPty ?? pty.spawn)(shell, shellArgs, {
           name: 'xterm-256color',
           cols: termCols,
@@ -939,10 +1049,37 @@ export function handleShellConnection(
 
         shellProcess = spawnedPty;
         const launchedBypassPermissions = shellCommand.includes('--dangerously-skip-permissions');
+        const sessionKey = ptySessionKey;
+        let tuiStateTimer: NodeJS.Timeout | null = null;
+        let tuiModsTimer: NodeJS.Timeout | null = null;
+        const tuiScreen = !isPlainShell && provider === 'claude'
+          ? createTuiScreen({
+            cols: termCols,
+            rows: termRows,
+            onDraw: () => {
+              if (tuiModsTimer) return;
+              tuiModsTimer = setTimeout(() => {
+                tuiModsTimer = null;
+                const session = ptySessionsMap.get(sessionKey);
+                if (session?.pty === spawnedPty) sendTuiMods(session);
+              }, TUI_MODS_DELAY_MS);
+              tuiModsTimer.unref?.();
+            },
+            // A moment later, so a dialog drawn in several chunks is sent once and whole.
+            onChange: () => {
+              if (tuiStateTimer) return;
+              tuiStateTimer = setTimeout(() => {
+                tuiStateTimer = null;
+                const session = ptySessionsMap.get(sessionKey);
+                if (session?.pty === spawnedPty) session.clients.forEach((client) => sendTuiState(client, session));
+              }, TUI_STATE_DELAY_MS);
+              tuiStateTimer.unref?.();
+            },
+          })
+          : null;
         ptySessionsMap.set(ptySessionKey, {
           pty: spawnedPty,
           clients: new Set([ws, ...carriedClients]),
-          sizeOwner: clientRole === 'panel' ? ws : null,
           buffer: [],
           timeoutId: null,
           lastActivityAt: Date.now(),
@@ -950,6 +1087,8 @@ export function handleShellConnection(
           sessionId,
           claudeColorScheme,
           tuiDialog: createTuiDialogTracker(),
+          tuiScreen,
+          size: { cols: termCols, rows: termRows },
           bypassPermissions: launchedBypassPermissions,
         });
 
@@ -972,6 +1111,7 @@ export function handleShellConnection(
           // is not ended; see scheduleDetachedPtyCleanup.
           session.lastActivityAt = Date.now();
           session.tuiDialog.push(chunk);
+          session.tuiScreen?.write(chunk);
 
           if (session.buffer.length < 5000) {
             session.buffer.push(chunk);
@@ -1041,6 +1181,8 @@ export function handleShellConnection(
         });
 
         spawnedPty.onExit((exitCode) => {
+          if (tuiStateTimer) clearTimeout(tuiStateTimer);
+          tuiScreen?.dispose();
           if (!ptySessionKey) {
             return;
           }
@@ -1124,7 +1266,8 @@ export function handleShellConnection(
         const inputId = readString(data.id);
         const ptySession = livePty && ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
         const inputData = readString(data.data);
-        if (livePty && inputId && clientRole === 'bridge' && ptySession?.tuiDialog.isOpenFor(inputData)
+        if (livePty && inputId && clientRole === 'bridge' && ptySession
+          && (ptySession.tuiDialog.isOpenFor(inputData) || ptySession.tuiScreen?.state().dialog)
           && !dependencies.hasOpenHookRequest?.(ptySession.sessionId)) {
           // The TUI asks for a choice the chat has no card for: this write (and its Enter)
           // would answer it unseen. Refused; the chat keeps the draft and offers the terminal.
@@ -1156,15 +1299,47 @@ export function handleShellConnection(
         return;
       }
 
+      if (data.type === 'tui_state_request') {
+        const session = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
+        if (session?.clients.has(ws)) {
+          sendTuiState(ws, session);
+          tuiModsSent.set(ws, '');
+          sendTuiMods(session);
+        }
+        return;
+      }
+
+      if (data.type === 'tui_mouse') {
+        const livePty = livePtyOf(ptySessionKey, ws);
+        const screen = livePty && ptySessionKey ? ptySessionsMap.get(ptySessionKey)?.tuiScreen : null;
+        const action = data.action === 'up' || data.action === 'down' ? data.action : 'click';
+        const keys = screen?.mouseInput(Number(data.col), Number(data.row), action);
+        if (livePty && keys) livePty.write(keys);
+        return;
+      }
+
+      if (data.type === 'tui_dialog_answer') {
+        const livePty = livePtyOf(ptySessionKey, ws);
+        const screen = livePty && ptySessionKey ? ptySessionsMap.get(ptySessionKey)?.tuiScreen : null;
+        const answered = Boolean(livePty && screen && await answerTuiDialog(screen, (keys) => livePty.write(keys), {
+          dialogId: readString(data.dialogId),
+          optionIndex: typeof data.optionIndex === 'number' ? data.optionIndex : null,
+        }));
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'tui_dialog_answered', id: readString(data.id), ok: answered }));
+        }
+        return;
+      }
+
       if (data.type === 'resize') {
         // A bridge (hidden Shell) never changes the pty size: another device may
         // be showing the terminal panel at its own size.
         const livePty = livePtyOf(ptySessionKey, ws);
         if (livePty && readClientRole(data.role, clientRole) === 'panel') {
-          livePty.resize(readNumber(data.cols, 80), readNumber(data.rows, 24));
           const resizedSession = ptySessionKey ? ptySessionsMap.get(ptySessionKey) : undefined;
           if (resizedSession) {
-            resizedSession.sizeOwner = ws;
+            panelSizes.set(ws, { cols: readNumber(data.cols, 80), rows: readNumber(data.rows, 24) });
+            applyPanelSize(resizedSession, ws);
           }
         }
       }
@@ -1198,9 +1373,8 @@ export function handleShellConnection(
       return;
     }
 
-    if (session.sizeOwner === ws) {
-      session.sizeOwner = null;
-    }
+    // The screens still showing the terminal no longer have to fit the one that left.
+    if (panelSizes.delete(ws) && session.clients.size > 0) applyPanelSize(session);
     if (session.clients.size > 0) {
       return;
     }

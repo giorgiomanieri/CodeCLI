@@ -513,6 +513,7 @@ export type SessionUpsertedEvent = {
     id: string;
     summary: string;
     messageCount: number;
+    createdAt?: string | null;
     lastActivity: string;
     /** App-facing parent id; null for a session without a recorded fork source. */
     forkedFromSessionId?: string | null;
@@ -559,6 +560,7 @@ export type SessionPinRecord = {
   project_path: string | null;
   custom_project_name: string | null;
   custom_name: string | null;
+  created_at: string | null;
   last_activity: string | null;
 };
 
@@ -1026,6 +1028,8 @@ export type FetchHistoryResult = {
    * Providers that report no usage omit it.
    */
   sessionTokens?: ResponseUsage;
+  /** How many messages the user has sent over the entire transcript, sent with every page for the same reason. */
+  userTurns?: number;
   /**
    * When the model last answered and how long the prompt cache lasts (5 min or
    * 1 h), so the UI can show the time left to answer cheaply. Null when no
@@ -1992,3 +1996,50 @@ export type CliApplication = {
 export type SandboxCommandService = {
   execute(argumentsList: string[]): Promise<number>;
 };
+
+// ---------------------------
+//----------------- CLAUDE TERMINAL SCREEN ------------
+/** One choice of a dialog of the Claude Code TUI, as drawn: `selected` is the highlighted one, which Enter confirms. */
+export type TuiDialogOption = {
+  label: string;
+  description?: string;
+  selected: boolean;
+};
+
+/**
+ * A dialog the Claude Code TUI waits on ("Do you trust this folder?", a permission, a menu).
+ * `body` holds its paragraphs. `id` stays the same while the question does, so an answer can
+ * never reach a later dialog. No `options` means it only waits for Enter.
+ */
+export type TuiDialog = {
+  id: string;
+  body: string[];
+  options: TuiDialogOption[];
+};
+
+/**
+ * What a Claude terminal shows: `ready` once its input prompt has been drawn and while no
+ * dialog covers it. The shell websocket sends it to the chat as a `tui_state` frame.
+ */
+export type TuiState = {
+  ready: boolean;
+  dialog: TuiDialog | null;
+};
+
+/** Text of one look on a terminal row. A colour is `#rrggbb`, or `ansi0` to `ansi15` for one of the theme's own. */
+export type TuiRun = {
+  text: string;
+  fg?: string;
+  bg?: string;
+  bold?: boolean;
+  dim?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  inverse?: boolean;
+};
+
+/** A rectangle of the terminal's screen: where it starts, its width in cells and its rows. */
+export type TuiRegion = { row: number; col: number; cols: number; rows: TuiRun[][] };
+
+/** What Claude Code's mods draw on the terminal (the shell socket's `tui_mods`): their pane and the bands above the prompt. */
+export type TuiMods = { pane: TuiRegion | null; bands: TuiRegion | null };

@@ -1,12 +1,13 @@
 import { Loader2, MessageSquare } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { Button, LLMProviderLogo, Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions } from '@/shared/types';
-import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { formatDateTime } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
@@ -15,13 +16,11 @@ type SidebarRecentConversationsProps = {
   /** Only remove pinned duplicates while SidebarContent is actually showing the pinned section. */
   excludePinned?: boolean;
   conversations: RecentConversationListItem[];
-  total: number;
   hasMore: boolean;
   isLoading: boolean;
   isLoadingMore: boolean;
   hasError: boolean;
   selectedSession: ProjectSession | null;
-  currentTime: Date;
   /**
    * The same row state and callbacks the Projects list hands its rows, so a
    * conversation can be renamed, copied, forked or archived from here too.
@@ -58,19 +57,18 @@ export default function SidebarRecentConversations({
   listKind = 'recent',
   excludePinned = false,
   conversations,
-  total,
   hasMore,
   isLoading,
   isLoadingMore,
   hasError,
   selectedSession,
-  currentTime,
   sessionActions,
   onConversationSelect,
   onLoadMore,
   onRetry,
   t,
 }: SidebarRecentConversationsProps) {
+  const { i18n } = useTranslation();
   // The row after the last conversation: once it scrolls into view, the next
   // page loads, so older conversations arrive without clicking the button.
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
@@ -169,16 +167,13 @@ export default function SidebarRecentConversations({
           <span className="text-[11px] font-medium text-muted-foreground">
             {t('recent.title', 'Recent conversations')}
           </span>
-          <span className="text-[10px] tabular-nums text-muted-foreground/70">
-            {!excludePinned ? total : Math.max(0, total - (pins?.sessions.length ?? 0))}
-          </span>
         </div>
       )}
 
       <div className="space-y-0.5">
         {visibleConversations.map((conversation) => {
           const isSelected = String(selectedSession?.id ?? '') === conversation.sessionId;
-          const age = formatCompactAge(conversation.lastActivity, currentTime);
+          const startDate = formatDateTime(conversation.createdAt, i18n.language);
           const hasBackgroundWork = sessionActions.backgroundSessionIds.has(conversation.sessionId);
           const isProcessing = sessionActions.activeSessions.has(conversation.sessionId) && !hasBackgroundWork;
           const showAttentionIndicator =
@@ -208,7 +203,7 @@ export default function SidebarRecentConversations({
                 * which carries no information in a list ordered by recency.
                 */}
               {showAttentionIndicator && (
-                <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 transform">
+                <div className="absolute left-0 top-4 -translate-x-1 -translate-y-1/2 transform">
                   <Tooltip
                     content={t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' })}
                     position="right"
@@ -227,7 +222,7 @@ export default function SidebarRecentConversations({
                 onClick={handleClick}
                 data-testid="recent-conversation-row"
                 className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',
+                  'flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors',
                   pins ? 'pr-[4.5rem]' : 'pr-11',
                   isSelected
                     ? 'bg-primary/10 text-foreground'
@@ -235,7 +230,7 @@ export default function SidebarRecentConversations({
                 )}
               >
                 <span className={cn(
-                  'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md',
+                  '-mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center self-start rounded-md',
                   isSelected ? 'bg-primary/10' : 'bg-muted/60',
                 )}>
                   <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5" />
@@ -247,6 +242,14 @@ export default function SidebarRecentConversations({
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
                     <span className="truncate">{conversation.projectDisplayName}</span>
+                    {startDate && (
+                      <>
+                        <span className="flex-shrink-0 text-muted-foreground/40">·</span>
+                        <time className="flex-shrink-0 tabular-nums" dateTime={conversation.createdAt ?? undefined}>
+                          {startDate}
+                        </time>
+                      </>
+                    )}
                     {isProcessing ? (
                       <>
                         <span className="flex-shrink-0 text-muted-foreground/40">·</span>
@@ -267,14 +270,7 @@ export default function SidebarRecentConversations({
                           />
                         </Tooltip>
                       </>
-                    ) : age && (
-                      <>
-                        <span className="flex-shrink-0 text-muted-foreground/40">·</span>
-                        <time className="flex-shrink-0 tabular-nums" dateTime={conversation.lastActivity ?? undefined}>
-                          {age}
-                        </time>
-                      </>
-                    )}
+                    ) : null}
                   </span>
                 </span>
               </a>

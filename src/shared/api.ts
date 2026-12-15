@@ -285,6 +285,24 @@ export const api = {
   providerSessionId: (sessionId: string) =>
     get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/provider-id`),
   restoreSession: (sessionId: string) => post(`/api/providers/sessions/${sessionId}/restore`),
+  /** Creates a session nested under `parentSessionId`; its row arrives over the websocket. */
+  createNestedSession: (parentSessionId: string, name: string) =>
+    post('/api/nested-sessions', { parentSessionId, name }),
+  /** Claude Code's installed mods: list them, turn one on or off (both answer with the list). */
+  claudeMods: {
+    list: () => get('/api/claude-mods'),
+    setEnabled: (id: string, enabled: boolean) =>
+      put(`/api/claude-mods/${encodeURIComponent(id)}/enabled`, { enabled }),
+    /** Whether the next sessions, or the given one, start in Claude's Code Mode: read it, or change it. */
+    codeMode: (sessionId?: string) =>
+      get(`/api/claude-mods/code-mode${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
+    setCodeMode: (enabled: boolean, sessionId?: string) => put('/api/claude-mods/code-mode', { enabled, sessionId }),
+    /** The last comparison with and without Code Mode: read it, start one, stop it. */
+    comparison: () => get('/api/claude-mods/code-mode/comparison'),
+    startComparison: (body: { projectId?: string; task: string; model: string }) =>
+      post('/api/claude-mods/code-mode/comparison', body),
+    cancelComparison: () => del('/api/claude-mods/code-mode/comparison'),
+  },
   // Creates an independent session holding this one's conversation up to
   // `upToAnchorId` (all of it when omitted). The source is left untouched.
   forkSession: (sessionId: string, body: { upToAnchorId?: string; title?: string } = {}) =>

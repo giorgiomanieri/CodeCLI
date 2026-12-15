@@ -54,3 +54,8 @@ export function buildTerminalInput({
     ? `${BRACKETED_PASTE_START}${body}${BRACKETED_PASTE_END}`
     : body;
 }
+
+/** The message inside a payload of `buildTerminalInput`, as the transcript will hold it. Used by the composer for its echo. */
+export function readTerminalInputText(payload: string): string {
+  return payload.replace(BRACKETED_PASTE_START, '').replace(BRACKETED_PASTE_END, '');
+}

@@ -91,14 +91,17 @@ export function useOnSideQuestionThreadStarted(
  * Where side questions are drawn. `inPanel`: the asides live in the panel
  * and leave the transcript (desktop only; on mobile there is no room for a
  * panel, so they stay in the transcript as before). `visible`: the panel is
- * on screen now — open, beside a visible chat, with a thread to show.
+ * on screen now — open, beside a visible chat, with a thread to show, or asked
+ * for with the composer's side chat button, which opens it empty and on mobile too.
  */
 export function resolveSideQuestionsPanel(input: {
   isMobile: boolean;
   isChatVisible: boolean;
   isOpen: boolean;
   threadCount: number;
+  /** The side chat button was pressed in this session. */
+  isRequested?: boolean;
 }): { inPanel: boolean; visible: boolean } {
   const inPanel = !input.isMobile;
-  return { inPanel, visible: inPanel && input.isChatVisible && input.isOpen && input.threadCount > 0 };
+  return { inPanel, visible: input.isChatVisible && (input.isRequested === true || (inPanel && input.isOpen && input.threadCount > 0)) };
 }

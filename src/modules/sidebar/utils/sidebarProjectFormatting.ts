@@ -13,7 +13,6 @@ import type {
 type SessionViewModel = {
   isActive: boolean;
   sessionName: string;
-  sessionTime: string;
   messageCount: number;
 };
 
@@ -32,6 +31,14 @@ export const formatCompactAge = (
 
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `${hours}hr` : `${Math.floor(hours / 24)}d`;
+};
+
+/** A short date and time in the app's language. Used by the sidebar's session rows (when one was started) and project rows. */
+export const formatDateTime = (dateString: string | null | undefined, language: string): string => {
+  const date = new Date(dateString ?? '');
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 };
 
 const getCreatedTimestamp = (session: SessionWithProvider): string => {
@@ -57,10 +64,6 @@ const getSessionName = (session: SessionWithProvider, t: TFunction): string => {
   return session.summary || session.name || t('projects.newSession');
 };
 
-const getSessionTime = (session: SessionWithProvider): string => {
-  return getUpdatedTimestamp(session) || getCreatedTimestamp(session);
-};
-
 export const createSessionViewModel = (
   session: SessionWithProvider,
   currentTime: Date,
@@ -72,7 +75,6 @@ export const createSessionViewModel = (
   return {
     isActive: diffInMinutes < 10,
     sessionName: getSessionName(session, t),
-    sessionTime: getSessionTime(session),
     messageCount: Number(session.messageCount || 0),
   };
 };
@@ -106,16 +108,12 @@ export const getAllSessions = (project: Project): SessionWithProvider[] => {
   return sessions;
 };
 
-const getProjectLastActivity = (project: Project): Date => {
-  const sessions = getAllSessions(project);
-  if (sessions.length === 0) {
-    return new Date(0);
-  }
-
-  return sessions.reduce((latest, session) => {
-    const sessionDate = getSessionDate(session);
-    return sessionDate > latest ? sessionDate : latest;
-  }, new Date(0));
+/** When a project's latest session last changed, null for one without sessions. Used by the sort and by the project rows. */
+export const getProjectLastActivity = (project: Project): Date | null => {
+  // Sorted from the latest.
+  const latest = getAllSessions(project)[0];
+  const date = latest && getSessionDate(latest);
+  return date && date.getTime() > 0 ? date : null;
 };
 
 export const sortProjects = (
@@ -138,7 +136,7 @@ export const sortProjects = (
     }
 
     if (projectSortOrder === 'date') {
-      return getProjectLastActivity(projectB).getTime() - getProjectLastActivity(projectA).getTime();
+      return (getProjectLastActivity(projectB)?.getTime() ?? 0) - (getProjectLastActivity(projectA)?.getTime() ?? 0);
     }
 
     return (projectA.displayName || projectA.projectId).localeCompare(projectB.displayName || projectB.projectId);

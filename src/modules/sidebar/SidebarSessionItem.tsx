@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Archive, Check, CheckSquare, ChevronRight, Edit2, ExternalLink, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, Square, Terminal, Trash2, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
@@ -8,12 +9,10 @@ import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
-import CacheTimerRing from '@/shared/components/CacheTimerRing';
 import ModelBadge from '@/shared/components/ModelBadge';
-import { useSessionCache } from '@/shared/sessionCache';
 import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
-import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { PROVIDER_LABELS, createSessionViewModel, formatDateTime } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
@@ -59,23 +58,6 @@ type SidebarSessionItemProps = {
   t: TFunction;
 };
 
-/**
- * The row's prompt-cache ring, only while the cache is still valid. The open
- * session uses the live timer its chat publishes; any other row uses the one
- * the session list carries (read from the end of its transcript).
- */
-function SessionCacheRing({ sessionId, listed, activity }: { sessionId: string; listed?: ProjectSession['cache']; activity?: SessionActivityState }) {
-  const published = useSessionCache(sessionId);
-  const cache = published ?? listed;
-  if (!cache) return null;
-  const working = activity?.activity === 'thinking' || activity?.activity === 'writing' || activity?.activity === 'tool';
-  return (
-    <span data-session-cache="" className="flex-shrink-0">
-      <CacheTimerRing lastRequestAt={cache.lastRequestAt} ttlMs={cache.ttlMs} working={working} size={12} hideWhenExpired />
-    </span>
-  );
-}
-
 /** Rendered by SidebarProjectSessions for one session row, including its rename, copy, fork, archive and delete controls. */
 function SidebarSessionItem({
   project,
@@ -109,7 +91,24 @@ function SidebarSessionItem({
   const pins = useSessionPins();
   const sessionView = createSessionViewModel(session, currentTime, t);
   const isSelected = selectedSession?.id === session.id;
-  const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
+  const { i18n } = useTranslation();
+  const startedAt = session.createdAt ?? session.created_at;
+  const startDate = formatDateTime(startedAt, i18n.language);
+  const startDateLabel = startDate && (
+    <time data-session-start="" className="truncate text-[11px] text-muted-foreground" dateTime={startedAt}>{startDate}</time>
+  );
+  // The line under the name, only when there is something to say: an empty one left a gap between rows.
+  const details = (startDateLabel || sessionView.messageCount > 0 || isLaunched) ? (
+    <div className="flex items-center gap-1 leading-4">
+      {startDateLabel}
+      {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-[11px] leading-4">{sessionView.messageCount}</Badge>}
+      {isLaunched && (
+        <span data-launched-label="" className="text-[11px] text-muted-foreground">
+          {t('sessions.launchedLabel', { defaultValue: 'launched' })}
+        </span>
+      )}
+    </div>
+  ) : null;
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
   const setUiPreference = useOptionalSetUiPreference();
   const showAttentionIndicator = needsAttention && !isSelected;
@@ -134,7 +133,7 @@ function SidebarSessionItem({
       aria-label={subagentsOpen
         ? t('sessions.collapseSubagents', { session: sessionTitle, defaultValue: 'Collapse subagents of {{session}}' })
         : t('sessions.expandSubagents', { session: sessionTitle, defaultValue: 'Expand subagents of {{session}}' })}
-      className="ml-auto flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="-my-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -191,7 +190,7 @@ function SidebarSessionItem({
     <SelectionIcon
       strokeWidth={2.25}
       className={cn(
-        'h-[18px] w-[18px] flex-shrink-0',
+        'mt-px h-[18px] w-[18px] flex-shrink-0 self-start',
         isChecked ? 'text-primary' : 'text-muted-foreground',
         !isSelectable && 'opacity-40',
       )}
@@ -280,7 +279,7 @@ function SidebarSessionItem({
     >
     <div className="group relative">
       {(showAttentionIndicator || showBackgroundIndicator || showRecentIndicator) && (
-        <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 transform">
+        <div className="absolute left-0 top-4 -translate-x-1 -translate-y-1/2 transform">
           <Tooltip content={indicatorLabel} position="right">
             <div
               role="status"
@@ -306,7 +305,7 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           tabIndex={isSelecting ? 0 : undefined}
           className={cn(
-            'relative rounded-md px-2 py-1.5 transition-colors duration-150 active:bg-accent/60',
+            'relative rounded-md px-2 py-1 transition-colors duration-150 active:bg-accent/60',
             isSelected && 'bg-accent text-accent-foreground',
             !isSelected && isProcessing && 'bg-muted/40',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
@@ -318,7 +317,8 @@ function SidebarSessionItem({
             {selectionIcon}
             <div
               className={cn(
-                'w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0',
+                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
+                details && 'self-start',
                 isSelected ? 'bg-primary/10' : 'bg-muted/50',
               )}
             >
@@ -334,10 +334,9 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
-                <SessionCacheRing sessionId={session.id} listed={session.cache} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} size="md" showSeconds={false} />
                   </span>
                 )}
                 {isProcessing ? (
@@ -348,24 +347,11 @@ function SidebarSessionItem({
                       </span>
                     </Tooltip>
                   </span>
-                ) : compactSessionAge && (
-                  <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
-                )}
+                ) : null}
               </div>
-              <div className="mt-0.5 flex items-center gap-1">
-                {sessionView.messageCount > 0 && (
-                  <Badge variant="secondary" className="px-1 py-0 text-xs">
-                    {sessionView.messageCount}
-                  </Badge>
-                )}
-                {isLaunched && (
-                  <span data-launched-label="" className="text-[11px] text-muted-foreground">
-                    {t('sessions.launchedLabel', { defaultValue: 'launched' })}
-                  </span>
-                )}
-                {subagentToggle}
-              </div>
+              {details}
             </div>
+            {subagentToggle}
 
             {!isSelecting && (
               <>
@@ -561,7 +547,7 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
             buttonVariants({ variant: 'ghost' }),
-            'h-auto min-h-9 w-full justify-start rounded-md px-2 py-1.5 text-left font-normal transition-colors duration-150 touch:min-h-11',
+            'h-auto min-h-8 w-full justify-start rounded-md px-2 py-1 text-left font-normal transition-colors duration-150 touch:min-h-11',
             isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
             isSelected
               ? 'bg-accent text-accent-foreground hover:bg-accent'
@@ -592,11 +578,13 @@ function SidebarSessionItem({
             {selectionIcon}
             <div
               className={cn(
-                'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md',
+                // As tall as the name's line and beside it, not between the name and the date.
+                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
+                details && 'self-start',
                 isSelected ? 'bg-primary/10' : 'bg-muted/50',
               )}
             >
-              <LLMProviderLogo provider={session.__provider} className="h-[18px] w-[18px]" />
+              <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -613,10 +601,9 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </div>
                 <ModelBadge model={session.model} data-session-model="" />
-                <SessionCacheRing sessionId={session.id} listed={session.cache} activity={activity} />
 {activity && activity.activity !== 'idle' && (
                   <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} since={activity.since} size="md" />
+                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} size="md" showSeconds={false} />
                   </span>
                 )}
                 {isProcessing ? (
@@ -632,27 +619,11 @@ function SidebarSessionItem({
                       </span>
                     </Tooltip>
                   </span>
-                ) : compactSessionAge && (
-                  <span
-                    className={cn(
-                      'ml-auto flex-shrink-0 text-[11px] text-muted-foreground transition-opacity duration-200',
-                      isEditing ? 'opacity-0' : !isSelecting && 'group-hover:opacity-0',
-                    )}
-                  >
-                    {compactSessionAge}
-                  </span>
-                )}
+                ) : null}
               </div>
-              <div className="mt-0.5 flex items-center gap-1">
-                {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
-                {isLaunched && (
-                  <span data-launched-label="" className="text-[11px] text-muted-foreground">
-                    {t('sessions.launchedLabel', { defaultValue: 'launched' })}
-                  </span>
-                )}
-                {subagentToggle}
-              </div>
+              {details}
             </div>
+            {subagentToggle}
           </div>
         </a>
 

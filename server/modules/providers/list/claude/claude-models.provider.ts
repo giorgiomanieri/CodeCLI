@@ -415,6 +415,30 @@ const CLAUDE_ALIAS_MODEL_OPTIONS = CLAUDE_PREDEFINED_MODELS.OPTIONS.filter(
   (option) => !CLAUDE_PINNED_MODEL_OPTIONS.includes(option),
 );
 
+/** The newest release of a family as the catalog pins it, "Opus 5.5": the pinned rows run newest first. */
+const newestRelease = (family: string): string =>
+  CLAUDE_PINNED_MODEL_OPTIONS.find((option) => option.label.startsWith(`${family} `))?.label ?? family;
+
+/**
+ * The alias rows with the version each one runs now. "(latest)" tells them from
+ * the pinned row of the same release. Not used on Amazon Bedrock, where the
+ * aliases run whatever release its settings pin.
+ */
+const VERSIONED_ALIAS_LABELS: Record<string, string> = {
+  best: `Best available (${newestRelease('Fable')} or ${newestRelease('Opus')})`,
+  fable: `${newestRelease('Fable')} (latest)`,
+  sonnet: `${newestRelease('Sonnet')} (latest)`,
+  'sonnet[1m]': `${newestRelease('Sonnet')} (latest, 1M context)`,
+  opus: `${newestRelease('Opus')} (latest)`,
+  'opus[1m]': `${newestRelease('Opus')} (latest, 1M context)`,
+  haiku: `${newestRelease('Haiku')} (latest)`,
+  opusplan: `Opus Plan (${newestRelease('Opus')} + ${newestRelease('Sonnet')})`,
+};
+const CLAUDE_VERSIONED_MODELS: ProviderModelsDefinition = {
+  ...CLAUDE_PREDEFINED_MODELS,
+  OPTIONS: CLAUDE_PREDEFINED_MODELS.OPTIONS.map((option) => ({ ...option, label: VERSIONED_ALIAS_LABELS[option.value] ?? option.label })),
+};
+
 /**
  * The id the built-in catalog pins a release under, from Bedrock's foundation
  * model id: `anthropic.claude-opus-4-6-v1` gives `claude-opus-4-6`.
@@ -520,7 +544,7 @@ export class ClaudeProviderModels implements IProviderModels {
   private async readCatalog(refresh: boolean): Promise<ProviderModelsDefinition> {
     const target = await this.readBedrockTarget();
     if (!target) {
-      return CLAUDE_PREDEFINED_MODELS;
+      return CLAUDE_VERSIONED_MODELS;
     }
 
     const { options, source } = await this.loadBedrockCatalog({

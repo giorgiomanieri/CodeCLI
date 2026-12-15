@@ -316,3 +316,16 @@ export function isImageAttachment(attachment: ChatAttachment): boolean {
   if (attachment.mimeType?.startsWith('image/')) return true;
   return /\.(gif|jpe?g|png|svg|webp)$/i.test(attachment.path || attachment.name || '');
 }
+
+/**
+ * A token count in few characters: "340", "1,2K", "18K", "1,1M", "2B". Used wherever the app
+ * shows tokens (composer, replies, usage dialog, workflows, Code Mode comparison).
+ */
+export function formatTokenCount(count: number, language = 'it'): string {
+  const value = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;
+  if (value < 1000) return String(value);
+  // Each step starts where the one below would round up to 1000.
+  const [size, unit] = value < 999_500 ? [1e3, 'K'] : value < 999_500_000 ? [1e6, 'M'] : [1e9, 'B'];
+  const scaled = value / Number(size);
+  return `${scaled.toLocaleString(language, { maximumFractionDigits: scaled < 9.95 ? 1 : 0 })}${unit}`;
+}

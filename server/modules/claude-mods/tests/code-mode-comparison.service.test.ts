@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { createCodeModeComparisonService } from '../code-mode-comparison.service.js';
+
+const result = (tokens: number) => JSON.stringify({
+  total_cost_usd: tokens / 1000, duration_ms: 5, num_turns: 2, result: 'done', is_error: false, permission_denials: [],
+  modelUsage: {
+    main: { inputTokens: 1, outputTokens: tokens, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 },
+    helper: { inputTokens: 1, outputTokens: 1 },
+  },
+});
+
+async function withFolder(run: (folder: string) => Promise<void>) {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'codecli-comparison-test-'));
+  try {
+    await run(folder);
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true });
+  }
+}
+
+async function finished(service: ReturnType<typeof createCodeModeComparisonService>) {
+  while (service.get()?.status === 'running') await new Promise((resolve) => setTimeout(resolve, 20));
+  return service.get();
+}
+
+const serviceOver = (folder: string, runTask: Parameters<typeof createCodeModeComparisonService>[0]['runTask']) =>
+  createCodeModeComparisonService({ runTask, getProjectPath: (id) => (id === 'p' ? folder : null) });
+
+test('a task runs once each way on copies that hold uncommitted work, and the project stays as it was', () => withFolder(async (folder) => {
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: folder });
+  git('init', '-q');
+  await fs.writeFile(path.join(folder, '.gitignore'), 'ignored.txt\n');
+  await fs.writeFile(path.join(folder, 'a.txt'), 'one\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  await fs.writeFile(path.join(folder, 'a.txt'), 'two\n');
+  await fs.writeFile(path.join(folder, 'ignored.txt'), 'x');
+
+  const seen: string[] = [];
+  const service = serviceOver(folder, async ({ cwd, codeMode }) => {
+    seen.push(cwd);
+    assert.equal(await fs.readFile(path.join(cwd, 'a.txt'), 'utf8'), 'two\n');
+    await assert.rejects(fs.access(path.join(cwd, 'ignored.txt')));
+    await fs.writeFile(path.join(cwd, 'a.txt'), 'two\nthree\n');
+    return result(codeMode ? 10 : 20);
+  });
+  service.startTask({ projectId: 'p', task: 'do it' });
+  assert.throws(() => service.startTask({ projectId: 'p', task: 'again' }), { code: 'COMPARISON_RUNNING' });
+  const comparison = await finished(service);
+
+  assert.equal(comparison?.error, null);
+  assert.deepEqual(comparison?.sides.map((side) => [side?.outputTokens, side?.inputTokens]), [[21, 2], [11, 2]]);
+  assert.deepEqual(comparison?.sides[0]?.files, [{ path: 'a.txt', added: 1, removed: 0 }]);
+  assert.equal(await fs.readFile(path.join(folder, 'a.txt'), 'utf8'), 'two\n');
+  for (const copy of seen) await assert.rejects(fs.access(copy));
+}));
+
+test('a folder without git is copied too, and a stop ends both runs', () => withFolder(async (folder) => {
+  await fs.mkdir(path.join(folder, 'node_modules'));
+  await fs.writeFile(path.join(folder, 'node_modules', 'x'), 'x');
+  await fs.writeFile(path.join(folder, 'a.txt'), 'one');
+  let started = 0;
+  const service = serviceOver(folder, async ({ cwd, signal }) => {
+    assert.deepEqual((await fs.readdir(cwd)).sort(), ['.git', 'a.txt']);
+    started += 1;
+    if (started === 2) service.cancel();
+    return new Promise((_resolve, reject) => {
+      if (signal.aborted) reject(new Error('stopped'));
+      signal.addEventListener('abort', () => reject(new Error('stopped')));
+    });
+  });
+  service.startTask({ projectId: 'p', task: 'do it' });
+  assert.equal((await finished(service))?.status, 'cancelled');
+}));
+
+test('a task that names the original folder is refused', () => withFolder(async (folder) => {
+  const service = serviceOver(folder, async () => result(1));
+  assert.throws(() => service.startTask({ projectId: 'p', task: `fix ${folder.toUpperCase()}/a.txt` }), { code: 'COMPARISON_ABSOLUTE_PATH' });
+  assert.throws(() => service.startTask({ projectId: 'other', task: 'x' }), { code: 'PROJECT_NOT_FOUND' });
+}));

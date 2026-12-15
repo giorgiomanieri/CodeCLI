@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ImageOff } from 'lucide-react';
 
 import { api } from '@/shared/api';
+import CopyImageButton from '@/shared/components/CopyImageButton';
 import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 import { useOptionalUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
@@ -100,21 +101,23 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
           }
           const loadedIndex = loadedImages.findIndex((image) => image.path === imagePath);
           return (
-            <button
-              key={imagePath}
-              type="button"
-              onClick={() => setOpenIndex(loadedIndex)}
-              aria-label={t('misc.expandImage', { name: imagePath })}
-              title={imagePath}
-              className="block overflow-hidden rounded-xl border border-border/50 bg-muted/30 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
-            >
-              <img
-                src={source.url}
-                alt={imagePath}
-                loading="lazy"
-                className="block h-36 w-auto max-w-64 cursor-zoom-in object-contain"
-              />
-            </button>
+            <div key={imagePath} className="group/image relative">
+              <button
+                type="button"
+                onClick={() => setOpenIndex(loadedIndex)}
+                aria-label={t('misc.expandImage', { name: imagePath })}
+                title={imagePath}
+                className="block overflow-hidden rounded-xl border border-border/50 bg-muted/30 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
+              >
+                <img
+                  src={source.url}
+                  alt={imagePath}
+                  loading="lazy"
+                  className="block h-36 w-auto max-w-64 cursor-zoom-in object-contain"
+                />
+              </button>
+              <CopyImageButton src={source.url} iconClassName="h-3.5 w-3.5" className="absolute right-1.5 top-1.5 flex items-center rounded-md bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover/image:opacity-100 touch:opacity-100" />
+            </div>
           );
         })}
       </div>

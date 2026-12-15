@@ -304,3 +304,28 @@ test('on mobile there is no panel and the asides stay in the transcript', () => 
   assert.equal(withoutSideQuestionRows(messages, false).length, 2, 'mobile keeps the aside rows');
   assert.deepEqual(withoutSideQuestionRows(messages, true).map((message) => message.content), ['main turn']);
 });
+
+test('an empty side chat opens on request, on mobile too, and its first question starts a thread', () => {
+  assert.equal(resolveSideQuestionsPanel({ isMobile: true, isChatVisible: true, isOpen: false, threadCount: 0, isRequested: true }).visible, true);
+  assert.equal(resolveSideQuestionsPanel({ isMobile: false, isChatVisible: true, isOpen: true, threadCount: 0 }).visible, false);
+
+  const frames: Frame[] = [];
+  render(
+    <UiPreferencesProvider>
+      <SideQuestionsPanel
+        sessionId="session-empty"
+        sendMessage={(message) => { frames.push(message as Frame); }}
+        isConnected
+        model="claude-opus-5-5"
+        onClose={() => undefined}
+      />
+    </UiPreferencesProvider>,
+  );
+  const field = screen.getAllByRole('textbox')[0];
+  fireEvent.change(field, { target: { value: 'what is left?' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].question, 'what is left?');
+  assert.equal(frames[0].threadId, undefined);
+  assert.deepEqual(frames[0].options, { model: 'claude-opus-5-5' });
+});

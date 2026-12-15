@@ -86,9 +86,6 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
   const queueShortcut = state === 'responding'
     ? (sendByCtrlEnter ? (isApplePlatform ? '⌘↵' : 'Ctrl+↵') : '↵')
     : null;
-  // Esc stops a running turn; background work has no key for Send anyway,
-  // so the last row's hint follows the same gate as Queue's.
-  const lastShortcut = state === 'responding' ? 'esc' : null;
 
   return (
     <>
@@ -157,7 +154,6 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
             role="menuitem"
             label={lastLabel}
             description={lastDescription}
-            trailing={lastShortcut ? <ShortcutHint>{lastShortcut}</ShortcutHint> : undefined}
             onSelect={() => select(lastChoice)}
             destructive
           />

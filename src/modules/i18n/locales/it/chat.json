@@ -1,8 +1,22 @@
 {
+  "misc": {
+    "closeImagePreview": "Chiudi l'anteprima",
+    "expandImage": "Ingrandisci {{name}}",
+    "modalMeta": {
+      "costEyebrow": "Sessione",
+      "costTitle": "Consumo dei token",
+      "costSubtitle": "Quanto contesto è occupato ora e quanto ha consumato la sessione."
+    },
+    "compacted": "Conversazione compattata",
+    "compactionSummary": "Leggi il riassunto"
+  },
   "imageZoom": {
     "zoomIn": "Ingrandisci",
     "zoomOut": "Riduci",
-    "fit": "Adatta"
+    "fit": "Adatta",
+    "copy": "Copia immagine",
+    "copied": "Immagine copiata",
+    "copyFailed": "Copia non riuscita: il browser la consente solo su localhost o https."
   },
   "mediaPlayer": {
     "label": "Lettori audio e video",
@@ -92,6 +106,7 @@
     "shared": "(un altro comando è stato eseguito contemporaneamente in questo repository; una modifica fatta da uno dei due può comparire sotto entrambi i risultati)"
   },
   "thinking": {
+    "label": "Ragionamento",
     "title": "Sto pensando...",
     "emoji": "💭 Sto pensando..."
   },
@@ -149,8 +164,60 @@
     "disable": "Disattiva",
     "offFromNextStart": "Modalità senza conferme ancora attiva in questo terminale: si spegne al prossimo avvio"
   },
+  "terminalDialog": {
+    "title": "Il terminale chiede una conferma",
+    "continue": "Continua",
+    "answerFailed": "La risposta non è arrivata al terminale: riprova, oppure rispondi lì.",
+    "openTerminal": "Apri terminale",
+    "known": {
+      "letsGetStarted": "Iniziamo.",
+      "themeQuestion": "Scegli lo stile di testo più adatto al tuo terminale. Per cambiarlo in seguito, scrivi /theme.",
+      "themeAuto": "Automatico (come il terminale)",
+      "themeDark": "Modalità scura",
+      "themeLight": "Modalità chiara",
+      "themeDarkColorblind": "Modalità scura (adatta ai daltonici)",
+      "themeLightColorblind": "Modalità chiara (adatta ai daltonici)",
+      "themeDarkAnsi": "Modalità scura (solo colori ANSI)",
+      "themeLightAnsi": "Modalità chiara (solo colori ANSI)",
+      "accessingWorkspace": "Accesso alla cartella di lavoro:",
+      "trustQuestion": "Controllo di sicurezza: è un progetto creato da te o di cui ti fidi? (Per esempio codice tuo, un progetto open source noto o lavoro del tuo team.) In caso contrario, controlla prima cosa contiene la cartella.",
+      "trustHomeScope": "Claude Code potrà leggere, modificare ed eseguire i file di questa cartella. È la tua cartella personale, quindi il Sì vale solo per questa sessione.",
+      "trustScope": "Claude Code potrà leggere, modificare ed eseguire i file di questa cartella.",
+      "trustRisk": "I file di questa cartella possono eseguire codice e cambiare le impostazioni senza chiedere.",
+      "yesTrust": "Sì, mi fido di questa cartella",
+      "noExit": "No, esci",
+      "bypassTitle": "ATTENZIONE: Claude Code è in modalità senza richieste di permesso",
+      "bypassScope": "In questa modalità Claude Code non chiede l'approvazione prima di eseguire comandi potenzialmente pericolosi. Usala solo in un contenitore o una macchina virtuale isolata, con accesso a Internet limitato e facile da ripristinare.",
+      "bypassResponsibility": "Proseguendo accetti ogni responsabilità per le azioni eseguite in questa modalità.",
+      "yesAccept": "Sì, accetto",
+      "apiKeyFound": "Trovata una chiave API personalizzata nell'ambiente. Vuoi usarla?",
+      "noRecommended": "No (consigliato)",
+      "externalImports": "Consentire l'importazione di file CLAUDE.md esterni?",
+      "externalImportsRisk": "Il CLAUDE.md o le .claude/rules di questo progetto importano file esterni alla cartella di lavoro. Non consentirlo mai per repository di terzi.",
+      "allowImports": "Sì, consenti le importazioni esterne",
+      "denyImports": "No, disattiva le importazioni esterne",
+      "mcpFound": "Nuovo server MCP trovato in questo progetto: {{value}}",
+      "mcpRisk": "I server MCP possono eseguire codice o accedere alle risorse del sistema. Ogni chiamata richiede l'approvazione.",
+      "mcpUse": "Usa questo server MCP",
+      "mcpUseAll": "Usa questo e tutti i futuri server MCP di questo progetto",
+      "mcpSkip": "Continua senza questo server MCP",
+      "resumeCost": "Riprendere la sessione intera consuma molto dei tuoi limiti di utilizzo. Riprendere da un riassunto consuma meno.",
+      "resumeSummary": "Riprendi da un riassunto (consigliato)",
+      "resumeFull": "Riprendi la sessione intera così com'è",
+      "proceed": "Vuoi procedere?",
+      "allowConnection": "Vuoi consentire questa connessione?",
+      "yesDontAskAgain": "Sì, e non chiedere più per {{value}}",
+      "yesAutoAccept": "Sì, e accetta le modifiche in automatico",
+      "yesManual": "Sì, ma approvo io ogni modifica",
+      "noTellClaude": "No, e di' a Claude cosa fare di diverso",
+      "noKeepPlanning": "No, continua a pianificare",
+      "pressEnter": "Premi Invio per continuare",
+      "yes": "Sì",
+      "no": "No"
+    }
+  },
   "terminalNotice": {
-    "tuiDialog": "Il terminale chiede una scelta: rispondi lì. Il messaggio resta nel campo di scrittura.",
+    "tuiDialog": "Il terminale chiede una scelta: rispondi qui sopra o nel terminale. Il messaggio resta nel campo di scrittura.",
     "deliveryUnknown": "Non so se il messaggio è arrivato: controlla il terminale. Il messaggio resta nel campo di scrittura."
   },
   "subagentView": {
@@ -268,7 +335,37 @@
     "startCli": "Avvio Claude CLI in {{projectName}}",
     "defaultCommand": "comando"
   },
+  "imageEditor": {
+    "title": "Modifica immagine",
+    "edit": "Modifica {{name}}",
+    "draw": "Disegna",
+    "line": "Linea",
+    "arrow": "Freccia",
+    "rectangle": "Rettangolo",
+    "ellipse": "Ellisse",
+    "text": "Scrivi",
+    "crop": "Ritaglia",
+    "applyCrop": "Applica ritaglio",
+    "color": "Colore {{color}}",
+    "thickness": "Spessore",
+    "undo": "Annulla ultima modifica",
+    "cancel": "Annulla",
+    "save": "Conferma",
+    "textField": "Testo da scrivere",
+    "error": "Impossibile aprire o salvare questa immagine.",
+    "hint": {
+      "draw": "Trascina sull'immagine per disegnare.",
+      "shape": "Trascina da un punto all'altro. Tieni premuto Maiusc per quadrati, cerchi e linee dritte.",
+      "text": "Tocca il punto in cui scrivere, poi premi Invio.",
+      "crop": "Trascina per scegliere la parte da tenere, poi applica il ritaglio."
+    }
+  },
+  "terminalMods": {
+    "pane": "Pannello delle mod",
+    "bands": "Stato delle mod"
+  },
   "claudeStatus": {
+    "sendToBackground": "Continua in background",
     "actions": {
       "thinking": "Ragionamento",
       "processing": "Elaborazione",
@@ -319,7 +416,22 @@
     "goToSource": "Vai al messaggio citato",
     "untitledSource": "sessione precedente"
   },
+  "usageDialog": {
+    "context": "Contesto in uso ora",
+    "window": "Finestra di contesto",
+    "session": "Tutta la sessione",
+    "input": "Nuovi in ingresso",
+    "output": "In uscita",
+    "cacheRead": "Riletti dalla cache",
+    "cacheWrite": "Scritti in cache",
+    "note": "Il contesto è ciò che Claude tiene a mente nell'ultima richiesta. Il totale della sessione somma tutte le richieste, e ognuna rilegge il contesto dalla cache: per questo è molto più alto."
+  },
   "composer": {
+    "contextLabel": "contesto",
+    "contextTokens": "Contesto in uso: {{count}} token.",
+    "sessionTokens": "Tutta la sessione: {{input}} nuovi in ingresso, {{output}} in uscita, {{cacheRead}} riletti dalla cache, {{cacheWrite}} scritti in cache.",
+    "turn": "Turno {{number}}",
+    "turnHint": "Messaggi che hai inviato in questa sessione",
     "permissionHeading": "Come approvare le azioni di {{provider}}?",
     "permissionCycleHint": "Premi Tab nel campo di testo per cambiare modalità",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
@@ -405,6 +517,8 @@
     "feedbackPlaceholder": "Cosa cambiare nel piano (facoltativo)"
   },
   "sideQuestion": {
+    "openSideChat": "Apri chat laterale",
+    "closeSideChat": "Chiudi chat laterale",
     "label": "Domanda a parte · non fa parte della sessione",
     "pending": "Risposta a parte in corso",
     "failed": "La domanda a parte non è riuscita.",
@@ -416,6 +530,10 @@
       "hide": "Nascondi le domande a parte",
       "resize": "Ridimensiona il pannello delle domande a parte",
       "closeThread": "Chiudi il filo",
+      "newSend": "Chiedi",
+      "newLabel": "Nuova domanda a parte",
+      "newPlaceholder": "Chiedi qualcosa a parte…",
+      "empty": "Fai una domanda su questa conversazione: l'agente principale non la vede e continua il suo lavoro.",
       "continueLabel": "Continua questa domanda a parte",
       "continuePlaceholder": "Chiedi ancora su questa domanda…",
       "send": "Invia",

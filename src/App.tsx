@@ -117,10 +117,11 @@ export default function App() {
         <UiPreferencesProvider>
         <AuthProvider>
           <WebSocketProvider>
-            <PluginsProvider>
               <TasksSettingsProvider>
                 <TaskMasterProvider>
                 <ProtectedRoute>
+                  {/* Inside the auth gate: it loads the list once when it mounts, and before the login that request is refused. */}
+                  <PluginsProvider>
                   <Router basename={routerBasename}>
                     <Routes>
                       <Route path="/" element={<ProjectWorkspaceRoute />} />
@@ -128,10 +129,10 @@ export default function App() {
                       <Route path="/session/:sessionId/agent/:agentId" element={<ProjectWorkspaceRoute />} />
                     </Routes>
                   </Router>
+                  </PluginsProvider>
                 </ProtectedRoute>
                 </TaskMasterProvider>
               </TasksSettingsProvider>
-            </PluginsProvider>
           </WebSocketProvider>
         </AuthProvider>
         </UiPreferencesProvider>

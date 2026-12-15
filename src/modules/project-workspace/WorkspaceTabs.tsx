@@ -1,4 +1,4 @@
-import { MessageSquare, MonitorPlay, type LucideIcon } from 'lucide-react';
+import { Blocks, MessageSquare, MonitorPlay, type LucideIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,8 @@ const BROWSER_TAB: BuiltInTab = {
   icon: MonitorPlay,
 };
 
+const MODS_TAB: BuiltInTab = { kind: 'builtin', id: 'mods', labelKey: 'tabs.mods', icon: Blocks };
+
 /** Rendered by WorkspaceHeader to show the built-in workspace tabs plus any enabled plugin tabs. */
 export default function WorkspaceTabs({
   activeTab,
@@ -54,6 +56,7 @@ export default function WorkspaceTabs({
   const builtInTabs: BuiltInTab[] = [
     ...BASE_TABS,
     ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
+    MODS_TAB,
   ];
 
   const pluginTabs: PluginTab[] = plugins

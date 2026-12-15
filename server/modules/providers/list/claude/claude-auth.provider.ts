@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 
 import { resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
@@ -10,7 +9,7 @@ import type {
   ProviderAuthStatus,
   ProviderAuthSubscriptionOverride,
 } from '@/shared/types.js';
-import { probeCliVersion, readObjectRecord, readOptionalString, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
+import { probeCliVersion, readObjectRecord, readOptionalString, resolveClaudeConfigDir, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
 
 type ClaudeCredentialsStatus = {
   authenticated: boolean;
@@ -247,7 +246,7 @@ export class ClaudeProviderAuth implements IProviderAuth {
     const missingCredentialsError = 'Claude CLI is not authenticated. Run claude /login or configure ANTHROPIC_API_KEY.';
 
     try {
-      const credPath = path.join(os.homedir(), '.claude', '.credentials.json');
+      const credPath = path.join(resolveClaudeConfigDir(), '.credentials.json');
       const content = await readFile(credPath, 'utf8');
       const creds = readObjectRecord(JSON.parse(content)) ?? {};
       const oauth = readObjectRecord(creds.claudeAiOauth);

@@ -10,7 +10,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
+import { EraserIcon, PaperclipIcon, MessageCircleQuestion, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -27,12 +27,15 @@ import {
   PromptInputSubmit,
 } from '@/modules/chat/composer/PromptInput';
 import CommandMenu from '@/modules/chat/composer/CommandMenu';
+import { CodeModeToggle } from '@/modules/claude-mods';
 import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
+import type { RunningOperation } from '@/modules/chat/utils/runningOperation';
 import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
 import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
+import ComposerSessionStatus from '@/modules/chat/composer/ComposerSessionStatus';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
 import SteeredMessageCard from '@/modules/chat/composer/SteeredMessageCard';
 import BackgroundSendDialog from '@/modules/chat/composer/BackgroundSendDialog';
@@ -100,12 +103,27 @@ type ChatComposerProps = {
   onSendMenuChoice?: (choice: 'queue' | 'steer' | 'sideQuestion' | 'send') => void;
   /** False until the capability matrix has loaded, or for a provider it does not list; passed through to the send menu and the background-send dialog so neither offers a side question that would be refused. */
   supportsSideQuestions?: boolean;
+  isSideChatOpen?: boolean;
+  /** Opens or closes the side chat; no button without it. */
+  onToggleSideChat?: () => void;
   /** Whether the provider can take a message into a running turn; gates the send menu's Steer row the same way `supportsSideQuestions` gates its row. */
   supportsSteering?: boolean;
   /** Messages sent into the running turn that the agent has not read yet, each shown as a card above the composer until its echo lands in the transcript. */
   pendingSteers?: PendingSteer[];
   attachedFiles: File[];
   onRemoveAttachment: (index: number) => void;
+  /** Puts an edited image in the place of the attachment at `index`. */
+  onReplaceAttachment?: (index: number, edited: File) => void;
+  /** Shows the Code Mode button: for a Claude session already open, whose start screen with the full switch is gone. */
+  codeModeSessionId?: string;
+  /** The open session, whose turn, tokens and cache are shown; none before the first message. */
+  sessionId?: string;
+  /** How many messages have been sent in it; undefined while unknown. */
+  turn?: number;
+  /** The tool the agent runs right now, named in the status line; null while it thinks or writes. */
+  runningOperation?: RunningOperation | null;
+  /** Moves the running command to the background; absent where no terminal runs the session. */
+  onSendToBackground?: () => void;
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
   attachmentRejections: AttachmentRejection[];
   onDismissAttachmentRejections: () => void;
@@ -187,10 +205,18 @@ export default function ChatComposer({
   onDeleteQueuedDraft,
   onSendMenuChoice,
   supportsSideQuestions,
+  isSideChatOpen = false,
+  onToggleSideChat,
   supportsSteering = false,
   pendingSteers = NO_PENDING_STEERS,
   attachedFiles,
   onRemoveAttachment,
+  onReplaceAttachment,
+  runningOperation = null,
+  onSendToBackground,
+  codeModeSessionId,
+  sessionId,
+  turn,
   attachmentRejections,
   onDismissAttachmentRejections,
   showFileDropdown,
@@ -312,7 +338,7 @@ export default function ChatComposer({
         // content box, so the tabs line up with the input's edges at every pane width.
         <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4">
           <div className="chat-content-width mx-auto">
-            <ActivityIndicator activity={activity} onAbort={onAbortSession} isInputFocused={isInputFocused} />
+            <ActivityIndicator activity={activity} operation={runningOperation} onSendToBackground={onSendToBackground} onAbort={onAbortSession} isInputFocused={isInputFocused} />
           </div>
         </div>
       )}
@@ -463,6 +489,7 @@ export default function ChatComposer({
                         key={`${file.name}-${file.lastModified}-${index}`}
                         file={file}
                         onRemove={() => onRemoveAttachment(index)}
+                        onReplace={(edited) => onReplaceAttachment?.(index, edited)}
                       />
                     ))}
                   </div>
@@ -510,7 +537,9 @@ export default function ChatComposer({
               <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />
             )}
 
-            <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
+            <TokenUsageSummary usage={tokenBudget} sessionId={sessionId} onClick={onShowTokenUsage} />
+
+            {sessionId && <ComposerSessionStatus sessionId={sessionId} turn={turn} />}
 
             {onClearContext && (
               <PromptInputButton
@@ -539,6 +568,18 @@ export default function ChatComposer({
               )}
             </PromptInputButton>
 
+            {supportsSideQuestions && onToggleSideChat && (
+              <PromptInputButton
+                tooltip={{ content: t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat') }}
+                onClick={onToggleSideChat}
+                aria-label={t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat')}
+                aria-pressed={isSideChatOpen}
+                className={isSideChatOpen ? 'text-purple-500 dark:text-purple-400' : undefined}
+              >
+                <MessageCircleQuestion />
+              </PromptInputButton>
+            )}
+
             {hasInput && (
               <PromptInputButton
                 tooltip={{ content: t('input.clearInput', { defaultValue: 'Clear input' }) }}
@@ -566,6 +607,8 @@ export default function ChatComposer({
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
             />
+
+            {codeModeSessionId && <CodeModeToggle key={codeModeSessionId} sessionId={codeModeSessionId} />}
 
             <ComposerPermissionMenu
               permissionMode={permissionMode}

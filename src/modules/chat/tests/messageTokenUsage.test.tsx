@@ -8,12 +8,12 @@ import { i18n } from '@/modules/i18n';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import {
-  formatTokenCount,
   messageTokenCounts,
   sumSessionTokens,
 } from '@/modules/chat/utils/tokenUsage';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage, NormalizedMessage } from '@/shared/types';
+import { formatTokenCount } from '@/shared/utils';
 
 const usage = (input: number, output: number, cacheRead = 0, cacheWrite = 0) => ({
   input_tokens: input,
@@ -76,11 +76,14 @@ describe('formatsItalianCompact', () => {
   it('shortens counts with the Italian decimal comma', () => {
     expect(formatTokenCount(0)).toBe('0');
     expect(formatTokenCount(340)).toBe('340');
-    expect(formatTokenCount(1234)).toBe('1,2k');
-    expect(formatTokenCount(1000)).toBe('1k');
-    expect(formatTokenCount(18000)).toBe('18k');
+    expect(formatTokenCount(1234)).toBe('1,2K');
+    expect(formatTokenCount(1000)).toBe('1K');
+    expect(formatTokenCount(18000)).toBe('18K');
     expect(formatTokenCount(999999)).toBe('1M');
     expect(formatTokenCount(1100000)).toBe('1,1M');
+    expect(formatTokenCount(999_600_000)).toBe('1B');
+    expect(formatTokenCount(2_340_000_000)).toBe('2,3B');
+    expect(formatTokenCount(1234, 'en')).toBe('1.2K');
   });
 });
 
@@ -119,7 +122,7 @@ describe('the row under a response', () => {
 
     const row = container.querySelector('[data-token-usage]');
     assert.ok(row, 'the footer must carry the token row');
-    assert.equal(row?.textContent, '↑ 1,2k · ↓ 340 · cache 5,1k');
+    assert.equal(row?.textContent, '↑ 1,2K · ↓ 340 · cache 5,1K');
     const title = row?.getAttribute('title') ?? '';
     for (const exact of ['1234', '340', '5000', '70']) {
       assert.ok(title.includes(exact), `the tooltip must carry ${exact}: ${title}`);

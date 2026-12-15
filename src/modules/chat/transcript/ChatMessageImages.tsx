@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/shared/api';
+import CopyImageButton from '@/shared/components/CopyImageButton';
 import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
+import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import type { ChatImage } from '@/shared/types';
 
 type ChatMessageImagesProps = {
@@ -85,6 +87,7 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
   const { t } = useTranslation();
   const { src, failed } = useChatImageSrc(image, projectId);
   const [expanded, setExpanded] = useState(false);
+  const isExporting = useIsExportingTranscript();
   const alt = image.name || 'Attached image';
 
   if (failed) {
@@ -100,7 +103,7 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
   }
 
   return (
-    <>
+    <div className="group/image relative">
       <button
         type="button"
         onClick={() => setExpanded(true)}
@@ -113,8 +116,9 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
           className="h-28 w-28 cursor-zoom-in object-cover transition-transform duration-200 hover:scale-105"
         />
       </button>
+      {!isExporting && <CopyImageButton src={src} iconClassName="h-3.5 w-3.5" className="absolute right-1.5 top-1.5 flex items-center rounded-md bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover/image:opacity-100 touch:opacity-100" />}
       <ImageZoomViewer open={expanded} src={src} alt={alt} onClose={() => setExpanded(false)} />
-    </>
+    </div>
   );
 }
 

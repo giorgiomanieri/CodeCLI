@@ -8,7 +8,7 @@ export const sessionPinsDb = {
     return getConnection().prepare(`
       SELECT sessions.session_id, sessions.provider, sessions.project_path, sessions.forked_from_session_id,
              projects.project_id, projects.custom_project_name, sessions.custom_name,
-             COALESCE(sessions.updated_at, sessions.created_at) AS last_activity
+             sessions.created_at, COALESCE(sessions.updated_at, sessions.created_at) AS last_activity
       FROM session_pins
       JOIN sessions ON sessions.session_id = session_pins.session_id
       LEFT JOIN projects ON projects.project_path = sessions.project_path

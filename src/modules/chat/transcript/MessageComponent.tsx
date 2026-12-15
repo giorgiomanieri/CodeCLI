@@ -1,15 +1,17 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, GitBranchIcon, PencilIcon, Wrench, XIcon } from 'lucide-react';
+import { Bot, ChevronRight, GitBranchIcon, PencilIcon, Wrench, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project,QuoteReference } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHideToolResult } from '@/modules/chat/tools';
-import { LLMProviderLogo, Shimmer } from '@/shared/ui';
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
+import { Shimmer } from '@/shared/ui';
+import { Reasoning } from '@/modules/chat/transcript/Reasoning';
+import ReplyAuthor from '@/modules/chat/transcript/ReplyAuthor';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
 import { Markdown } from '@/modules/chat/transcript/Markdown';
+import { splitStoredImages } from '@/modules/chat/utils/storedImages';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageModelLabel from '@/modules/chat/transcript/MessageModelLabel';
@@ -82,6 +84,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       (prevMessage?.type === 'user') ||
       (prevMessage?.type === 'tool') ||
       (prevMessage?.type === 'error'));
+  // Every reply and every piece of reasoning names its author; the rows of tool calls never do.
+  const showsAuthor = message.type === 'assistant' && !message.isToolUse;
   const messageRef = useRef<HTMLDivElement | null>(null);
   const dismissSideQuestion = useDismissSideQuestion();
   const handleDismissSideQuestion = useCallback(() => {
@@ -92,7 +96,12 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       console.error('Failed to dismiss side question:', error);
     });
   }, [dismissSideQuestion, message.sideQuestion]);
-  const userCopyContent = String(message.content || '');
+  // A picture sent through the terminal is a path in the text: it is drawn as a thumbnail instead.
+  const { text: userCopyContent, images: storedImages } = useMemo(
+    () => (message.type === 'user' ? splitStoredImages(String(message.content || '')) : { text: String(message.content || ''), images: [] }),
+    [message.content, message.type],
+  );
+  const userImages = message.images?.length ? message.images : storedImages;
   const formattedMessageContent = useMemo(
     () => {
       const content = formatUsageLimitText(String(message.content || ''));
@@ -203,16 +212,16 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
         /* User turn on the right: claude.ai-style attachment cards above the bubble */
         <div className="flex w-full items-end sm:w-auto sm:max-w-[85%]">
           <div className="flex min-w-0 flex-1 flex-col items-end gap-2 sm:flex-initial">
-            {message.images && message.images.length > 0 && (
+            {userImages.length > 0 && (
               <ChatMessageImages
-                images={message.images}
+                images={userImages}
                 projectId={selectedProject?.projectId}
               />
             )}
             {message.files && message.files.length > 0 && (
               <ChatMessageFiles files={message.files} />
             )}
-            {userCopyContent.trim().length > 0 || (!message.images?.length && !message.files?.length) ? (
+            {userCopyContent.trim().length > 0 || (!userImages.length && !message.files?.length) ? (
               <div className="group max-w-full rounded-2xl bg-muted px-4 py-2.5 text-foreground">
                 <div dir="auto" className="break-words">
                   <Markdown
@@ -220,7 +229,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     className="chat-prose prose prose-sm max-w-none font-serif dark:prose-invert"
                     onQuoteClick={handleQuoteClick}
                   >
-                    {message.content}
+                    {userCopyContent}
                   </Markdown>
                 </div>
                 <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
@@ -270,9 +279,13 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
           <span className="h-px flex-1 bg-border" />
         </div>
       ) : message.compact ? (
-        /* A compaction: one row, its numbers, and its summary folded into it */
-        <div className="w-full">
-          <div className="flex items-center gap-2 py-0.5">
+        /* A compaction: one row with its numbers, which opens its summary when there is one */
+        <details className="group/compact w-full">
+          <summary
+            className={`flex list-none items-center gap-2 py-0.5 [&::-webkit-details-marker]:hidden ${
+              message.compactSummary ? 'cursor-pointer' : 'pointer-events-none'
+            }`}
+          >
             <span
               className={`inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full ${
                 message.compact.phase === 'running'
@@ -283,22 +296,23 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               }`}
             />
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              {message.content || t('chat:misc.compacted', 'Compacted')}
+              {(message.content || 'Compacted').replace(/^Compacted/, () => t('chat:misc.compacted', 'Compacted'))}
             </span>
-          </div>
+            {message.compactSummary && (
+              <ChevronRight
+                className="h-3 w-3 flex-shrink-0 text-gray-400 transition-transform group-open/compact:rotate-90"
+                aria-label={t('chat:misc.compactionSummary', 'full summary')}
+              />
+            )}
+          </summary>
           {message.compactSummary && (
-            <details className="ml-3.5 mt-0.5">
-              <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-                {t('chat:misc.compactionSummary', 'full summary')}
-              </summary>
-              <div className="mt-1">
-                <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
-                  {message.compactSummary}
-                </Markdown>
-              </div>
-            </details>
+            <div className="ml-3.5 mt-1">
+              <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                {message.compactSummary}
+              </Markdown>
+            </div>
           )}
-        </div>
+        </details>
       ) : message.isTaskNotification ? (
         /* Compact task notification on the left */
         <div className="w-full">
@@ -310,33 +324,20 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {!isGrouped && (
+          {showsAuthor && <ReplyAuthor provider={provider} />}
+          {!isGrouped && (message.type === 'error' || message.type === 'tool') && (
             <div className="mb-1.5 flex items-center gap-2">
               {message.type === 'error' ? (
                 <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-destructive/10 text-xs font-semibold text-destructive">
                   !
                 </div>
-              ) : message.type === 'tool' ? (
+              ) : (
                 <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
-              ) : (
-                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full p-0.5 text-foreground">
-                  <LLMProviderLogo provider={provider} className="h-full w-full" />
-                </div>
               )}
               <div className="text-xs font-medium text-muted-foreground">
-                {message.type === 'error'
-                  ? t('messageTypes.error')
-                  : message.type === 'tool'
-                    ? t('messageTypes.tool')
-                    : (provider === 'cursor'
-                        ? t('messageTypes.cursor')
-                        : provider === 'codex'
-                          ? t('messageTypes.codex')
-                          : provider === 'opencode'
-                              ? t('messageTypes.opencode', { defaultValue: 'OpenCode' })
-                              : t('messageTypes.claude'))}
+                {t(message.type === 'error' ? 'messageTypes.error' : 'messageTypes.tool')}
               </div>
             </div>
           )}
@@ -432,31 +433,23 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 )}
               </>
             ) : message.isThinking ? (
-              /* Thinking messages — Reasoning component (ai-elements pattern) */
-              <Reasoning defaultOpen={isExporting}>
-                <ReasoningTrigger />
-                <ReasoningContent>
-                  <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
-                    {message.content}
-                  </Markdown>
-                  {!isExporting && (
-                    <div className="mt-3 flex items-center text-[11px]">
-                      <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
-                    </div>
-                  )}
-                </ReasoningContent>
+              <Reasoning>
+                <Markdown className="chat-prose prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                  {message.content}
+                </Markdown>
+                {!isExporting && (
+                  <div className="mt-3 flex items-center text-[11px]">
+                    <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
+                  </div>
+                )}
               </Reasoning>
             ) : (
               <div dir="auto" className="text-sm text-gray-700 dark:text-gray-300">
-                {/* Reasoning accordion */}
                 {showThinking && message.reasoning && (
-                  <Reasoning className="mb-3" defaultOpen={false}>
-                    <ReasoningTrigger />
-                    <ReasoningContent>
-                      <div className="whitespace-pre-wrap">
-                        {message.reasoning}
-                      </div>
-                    </ReasoningContent>
+                  <Reasoning className="mb-3">
+                    <Markdown className="chat-prose prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                      {message.reasoning}
+                    </Markdown>
                   </Reasoning>
                 )}
 

@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
+
+import { resolveClaudeConfigDir } from '@/shared/utils.js';
 
 /**
  * One Claude CLI process that is currently producing a response.
@@ -17,7 +18,7 @@ type LiveClaudeCliSession = {
  * Claude Code keeps one file per running session here, named `<pid>.json`.
  * The directory belongs to the CLI, not to CodeCLI: it is only ever read.
  */
-const registryDirectory = () => path.join(os.homedir(), '.claude', 'sessions');
+const registryDirectory = () => path.join(resolveClaudeConfigDir(), 'sessions');
 
 /**
  * Upper bound on registry files inspected per poll.

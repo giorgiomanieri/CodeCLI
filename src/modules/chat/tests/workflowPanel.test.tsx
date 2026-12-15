@@ -248,7 +248,7 @@ describe('the agents of a workflow card', () => {
 
     expect(agentRows().map((row) => row.textContent)).toEqual([
       'audit:chat· AuditdoneThree large hooks carry most of the module.',
-      'audit:sidebar· AuditrunningGrep: useSidebar4k tokens12 tool calls',
+      'audit:sidebar· AuditrunningGrep: useSidebar4K tokens12 tool calls',
       // Not yet started: named from its prompt, since it has no id or label.
       'You are the synthesis step of a code-quality audit.queued',
     ]);
@@ -330,7 +330,7 @@ describe('the agents of a workflow card', () => {
     openCard();
 
     expect(agentRows().map((row) => row.textContent)).toEqual([
-      'audit:sidebar· AuditrunningGrep: useSidebar4k tokens12 tool calls',
+      'audit:sidebar· AuditrunningGrep: useSidebar4K tokens12 tool calls',
     ]);
   });
 

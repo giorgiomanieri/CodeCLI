@@ -80,7 +80,7 @@ export type ProviderModelActions = {
 //----------------- PROJECTS AND SESSIONS ------------
 
 /** Identifies the workspace pane the user is looking at; plugin panes are namespaced by plugin id. */
-export type AppTab = 'chat' | 'browser' | `plugin:${string}`;
+export type AppTab = 'chat' | 'browser' | 'mods' | `plugin:${string}`;
 
 /** A message queued to be sent to a session at a future time. */
 export type ScheduledMessage = {
@@ -981,14 +981,14 @@ export type QueuedSendOptions = Record<string, unknown>;
 /** Function that turns an old/new string pair into rendered diff lines; the chat session state supplies one memoized, caching instance so each file diff is computed only once. */
 export type DiffCalculator = (oldStr: string, newStr: string) => DiffLine[];
 
-/** A synthetic transcript entry standing for a run of consecutive calls to the same tool, produced by the message grouping pass and identified by its `_isGroup` flag so the message list can collapse the run into one expandable block. */
+/** A synthetic transcript entry standing for a run of consecutive tool calls, whatever the tools (`toolName` is the latest one's), produced by the message grouping pass and identified by its `_isGroup` flag so the message list can collapse the run into one expandable block. */
 export type ToolGroupItem = {
   _isGroup: true;
   toolName: string;
   messages: ChatMessage[];
   timestamp: ChatMessage['timestamp'];
   /**
-   * Summary line for the collapsed group, built while grouping so the tool-input
+   * What the run's latest call works on, for the collapsed row; built while grouping so the tool-input
    * JSON parsing it needs never runs during render.
    */
   preview: string;
@@ -1818,7 +1818,7 @@ export type ArchivedSessionListItem = {
 /** The subset of archived-session fields needed to render a recent-conversations row and reopen the session it points at. */
 export type RecentConversationListItem = Pick<
   ArchivedSessionListItem,
-  'sessionId' | 'provider' | 'projectId' | 'projectDisplayName' | 'sessionTitle' | 'lastActivity'
+  'sessionId' | 'provider' | 'projectId' | 'projectDisplayName' | 'sessionTitle' | 'createdAt' | 'lastActivity'
 >;
 
 /** Pin summaries include canonical ancestry so Projects can attach forks outside the loaded page. */
@@ -2094,6 +2094,40 @@ type TaskPriority = 'high' | 'medium' | 'low' | string;
  */
 export type TerminalDeliveryOutcome = 'delivered' | 'refused' | 'tui-dialog' | 'not-sent' | 'unknown';
 
+/** A dialog the hidden Claude Code terminal waits on, as the server read it from the screen: its paragraphs and its options (none: it only waits for Enter). `id` names the question, so an answer never reaches a later one. */
+export type TuiDialog = {
+  id: string;
+  body: string[];
+  options: Array<{ label: string; description?: string; selected: boolean }>;
+};
+
+/** What the Claude Code terminal shows (the shell socket's `tui_state`): `ready` once its input prompt is there and no dialog covers it. */
+export type TuiState = {
+  ready: boolean;
+  dialog: TuiDialog | null;
+};
+
+/** Text of one look on a terminal row. A colour is `#rrggbb`, or `ansi0` to `ansi15` for one of the theme's own. */
+export type TuiRun = {
+  text: string;
+  fg?: string;
+  bg?: string;
+  bold?: boolean;
+  dim?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  inverse?: boolean;
+};
+
+/** A rectangle of the terminal's screen: where it starts, its width in cells and its rows. */
+export type TuiRegion = { row: number; col: number; cols: number; rows: TuiRun[][] };
+
+/** What the mouse does on a cell of the terminal: a press, or a turn of the wheel. */
+export type TuiMouseAction = 'click' | 'up' | 'down';
+
+/** What Claude Code's mods draw on the terminal (the shell socket's `tui_mods`): their pane and the bands above the prompt. */
+export type TuiMods = { pane: TuiRegion | null; bands: TuiRegion | null };
+
 /** Lets the chat composer write to the terminal of the Shell tab: the Shell attaches a sender while its socket is open, the composer calls `send`, and watchers (via `subscribe`) learn when the terminal becomes available or goes away. */
 export type ShellInputBridge = {
   /** Registers the function that writes to the terminal (returning false when it could not write) and returns a function that removes it again. A later attach replaces an earlier sender. */
@@ -2104,6 +2138,19 @@ export type ShellInputBridge = {
   deliver?: (data: string) => Promise<boolean>;
   /** As `deliver`, with how the write ended (see TerminalDeliveryOutcome). Only `refused` and `not-sent` detach the terminal. Optional: a bridge without it is read through `deliver`. */
   deliverWithOutcome?: (data: string) => Promise<TerminalDeliveryOutcome>;
+  /** Links the attached terminal's screen: the Shell passes how to answer a dialog, then reports each `TuiState` through `update`. Optional, like the two below: without them the terminal counts as ready. */
+  attachScreen?: (
+    answerDialog: (dialogId: string, optionIndex: number | null) => Promise<boolean>,
+    sendMouse?: (col: number, row: number, action: TuiMouseAction) => void,
+  ) => { update: (state: TuiState) => void; updateMods: (mods: TuiMods) => void; detach: () => void };
+  /** What Claude Code's mods draw on the terminal, null while no screen is linked. Keeps its identity between changes. */
+  getTuiMods?: () => TuiMods | null;
+  /** Presses or scrolls a cell of the terminal's screen, as the mouse would there. */
+  sendTuiMouse?: (col: number, row: number, action: TuiMouseAction) => void;
+  /** What the terminal shows, null while no screen is linked; changes reach `subscribe`'s listeners. The object keeps its identity between changes. */
+  getTuiState?: () => TuiState | null;
+  /** Chooses an option of the open dialog (null: just Enter); resolves false when it was not confirmed in the terminal. */
+  answerDialog?: (dialogId: string, optionIndex: number | null) => Promise<boolean>;
   /** Whether a terminal is attached right now; stable between changes so it can back `useSyncExternalStore`. */
   isReady: () => boolean;
   /** Calls the listener whenever a terminal is attached or detached; returns the unsubscribe function. */
@@ -2150,3 +2197,42 @@ export type SessionActivityState = {
 };
 
 // ---------------------------
+
+/** What one side of a Code Mode comparison used and produced; shown by the Mods tab. */
+export type CodeModeMeasure = {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** Null where Claude did not report it. */
+  costUsd: number | null;
+  durationMs: number | null;
+  steps: number;
+  models: string[];
+  answer: string | null;
+  files: Array<{ path: string; added: number | null; removed: number | null }>;
+  deniedCalls: number;
+  error: string | null;
+};
+
+/** The server's last comparison of Claude with and without Code Mode, as `/api/claude-mods/code-mode/comparison` answers it. */
+export type CodeModeComparison = {
+  status: 'running' | 'done' | 'cancelled' | 'failed';
+  startedAt: string;
+  task: string;
+  error: string | null;
+  /** Without Code Mode, then with it. */
+  sides: [CodeModeMeasure | null, CodeModeMeasure | null];
+};
+
+/** One installed Claude Code mod (a plugin that changes Claude's own interface or behaviour), as `/api/claude-mods` lists it; shown by the Mods tab. */
+export type ClaudeMod = {
+  /** `name@marketplace`, the id `claude plugin` commands take. */
+  id: string;
+  name: string;
+  marketplace: string;
+  version: string | null;
+  description: string | null;
+  enabled: boolean;
+  scope: string | null;
+};

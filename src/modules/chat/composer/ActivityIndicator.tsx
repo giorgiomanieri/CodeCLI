@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { SquareArrowDownRightIcon } from 'lucide-react';
 
 import { Shimmer } from '@/shared/ui';
 import type { BackgroundTaskSummary, SessionActivity } from '@/shared/types';
+import type { RunningOperation } from '@/modules/chat/utils/runningOperation';
 import { describeBackgroundTask, ownBackgroundTasks } from '@/modules/chat/utils/backgroundTasks';
 
 type ActivityIndicatorProps = {
   activity: SessionActivity | null;
+  /** What the agent does now, shown instead of the generic label and timed from its own start; null while unknown. */
+  operation?: RunningOperation | null;
+  /** Moves the running command to the background, as Ctrl+B in the terminal. */
+  onSendToBackground?: () => void;
   onAbort?: () => void;
   isInputFocused?: boolean;
 };
@@ -21,6 +27,8 @@ const ACTION_KEYS = [
   'claudeStatus.actions.reasoning',
 ];
 const DEFAULT_ACTION_WORDS = ['Thinking', 'Processing', 'Analyzing', 'Working', 'Computing', 'Reasoning'];
+/** The tools Claude Code can move to the background while they run. */
+const BACKGROUND_TOOLS = /^(Bash|PowerShell|REPL|Agent|Task)$/;
 const EXIT_ANIMATION_MS = 220;
 
 /** What the background work is: the one task by kind and name, or how many when there are several. */
@@ -45,16 +53,20 @@ function describeBackgroundTasks(allTasks: BackgroundTaskSummary[], t: TFunction
  * Rendered by chat's ChatComposer above the input so the user can see and
  * interrupt the in-flight turn without leaving the composer.
  */
-export default function ActivityIndicator({ activity, onAbort, isInputFocused = false }: ActivityIndicatorProps) {
+export default function ActivityIndicator({ activity, operation = null, onSendToBackground, onAbort, isInputFocused = false }: ActivityIndicatorProps) {
   const { t } = useTranslation('chat');
   const [renderedActivity, setRenderedActivity] = useState<SessionActivity | null>(activity);
+  // Kept beside renderedActivity, so the text does not change while the line fades out.
+  const [renderedOperation, setRenderedOperation] = useState(operation);
   const [isExiting, setIsExiting] = useState(false);
-  const startedAt = renderedActivity?.startedAt ?? null;
+  // The time of what is written, not of the whole turn.
+  const startedAt = (renderedActivity?.background ? null : renderedOperation?.since) ?? renderedActivity?.startedAt ?? null;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
     if (activity) {
       setRenderedActivity(activity);
+      setRenderedOperation(operation);
       setIsExiting(false);
       return;
     }
@@ -68,7 +80,7 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
     }, EXIT_ANIMATION_MS);
 
     return () => clearTimeout(timer);
-  }, [activity, renderedActivity]);
+  }, [activity, operation, renderedActivity]);
 
   useEffect(() => {
     if (startedAt === null) return;
@@ -84,9 +96,9 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
   const actionWords = ACTION_KEYS.map((key, i) => t(key, { defaultValue: DEFAULT_ACTION_WORDS[i] }));
   const label = isBackground
     ? t('claudeStatus.backgroundWork', 'Background work')
-    : (renderedActivity.statusText || actionWords[Math.floor(elapsedSeconds / 4) % actionWords.length])
+    : (renderedOperation?.toolName || renderedActivity.statusText || actionWords[Math.floor(elapsedSeconds / 4) % actionWords.length])
       .replace(/\.+$/, '');
-  const detail = isBackground ? describeBackgroundTasks(renderedActivity.tasks ?? [], t) : '';
+  const detail = isBackground ? describeBackgroundTasks(renderedActivity.tasks ?? [], t) : renderedOperation?.detail ?? '';
 
   const minutes = Math.floor(elapsedSeconds / 60);
   const seconds = elapsedSeconds % 60;
@@ -116,11 +128,23 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
           />
           <Shimmer className="shrink-0 font-medium">{`${label}…`}</Shimmer>
           {detail && (
-            <span className="min-w-0 truncate text-muted-foreground" title={detail}>{detail}</span>
+            <span className={`min-w-0 truncate text-muted-foreground ${isBackground ? '' : 'font-mono'}`} title={detail}>{detail}</span>
           )}
           <span className="shrink-0 tabular-nums text-muted-foreground/60">{elapsedLabel}</span>
         </div>
 
+        <div className="flex shrink-0 items-end gap-1">
+        {!isBackground && !isExiting && onSendToBackground && BACKGROUND_TOOLS.test(renderedOperation?.toolName ?? '') && (
+          <button
+            type="button"
+            onClick={onSendToBackground}
+            className={`${tabSurfaceClassName} pointer-events-auto text-muted-foreground hover:bg-card hover:text-foreground`}
+            aria-label={t('claudeStatus.sendToBackground')}
+            title={t('claudeStatus.sendToBackground')}
+          >
+            <SquareArrowDownRightIcon className="h-4 w-4" aria-hidden />
+          </button>
+        )}
         {renderedActivity.canInterrupt && onAbort && (
           <button
             type="button"
@@ -132,11 +156,9 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
               <rect x="5" y="5" width="14" height="14" rx="2" />
             </svg>
             <span>{t('claudeStatus.stop', { defaultValue: 'Stop' })}</span>
-            <kbd className="hidden rounded border border-border/60 px-1 text-[10px] text-muted-foreground/70 sm:inline-block">
-              esc
-            </kbd>
           </button>
         )}
+        </div>
       </div>
     </div>
   );

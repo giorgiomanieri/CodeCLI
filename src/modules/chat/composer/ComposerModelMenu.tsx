@@ -73,7 +73,8 @@ function ComposerModelMenu({
     return null;
   }
 
-  const triggerLabel = hasModelSection ? modelLabel : effortLabel;
+  // The button keeps to the version: "Opus 5.5 (latest)" reads "Opus 5.5".
+  const triggerLabel = hasModelSection ? modelLabel.replace(/ \(latest(?:, (1M) context)?\)$/, (_match, size?: string) => (size ? ` ${size}` : '')) : effortLabel;
   const ariaLabel = t('composer.modelMenu', {
     defaultValue: 'Select model and reasoning effort',
   });

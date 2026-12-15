@@ -13,6 +13,8 @@ type AgentActivityIconProps = {
   since?: number;
   /** Writes the label beside the icon (the chat, where a phone has no hover); the sidebar keeps the icon alone. */
   showLabel?: boolean;
+  /** Counts the seconds of a running tool; off in the sidebar, whose rows show no timer. */
+  showSeconds?: boolean;
 };
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -46,10 +48,10 @@ function useToolSeconds(active: boolean, since?: number): number {
  * swinging bell in the accent colour (waiting for the person). Idle shows
  * nothing. With reduced motion the icons stand still.
  */
-export default function AgentActivityIcon({ activity, size = 'md', toolName, since, showLabel = false }: AgentActivityIconProps) {
+export default function AgentActivityIcon({ activity, size = 'md', toolName, since, showLabel = false, showSeconds = true }: AgentActivityIconProps) {
   const { t } = useTranslation('chat');
   const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => false);
-  const seconds = useToolSeconds(activity === 'tool', since);
+  const seconds = useToolSeconds(activity === 'tool' && showSeconds, since);
 
   if (activity === 'idle') return null;
 
@@ -88,7 +90,7 @@ export default function AgentActivityIcon({ activity, size = 'md', toolName, sin
       {activity === 'tool' && (
         <>
           <CogIcon className={`${iconSize} ${motion('agent-activity-gear')}`} aria-hidden />
-          <span aria-hidden>{toolName ? `${toolName} · ${seconds} s` : `${seconds} s`}</span>
+          <span aria-hidden>{[toolName, showSeconds && `${seconds} s`].filter(Boolean).join(' · ')}</span>
         </>
       )}
       {activity === 'waiting' && <BellRingIcon className={`${iconSize} ${motion('agent-activity-bell')}`} aria-hidden />}

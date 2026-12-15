@@ -44,10 +44,10 @@ test('a run of same-tool calls is grouped and carries a precomputed preview', ()
   assert.equal(items.length, 1);
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/a.ts, /b.ts');
+  assert.equal(group.preview, '/b.ts');
 });
 
-test('a group of more than two calls reports the remainder', () => {
+test('the row names the latest call, however many came before it', () => {
   const items = groupConsecutiveTools([
     toolMessage('Read', { file_path: '/a.ts' }),
     toolMessage('Read', { file_path: '/b.ts' }),
@@ -57,7 +57,7 @@ test('a group of more than two calls reports the remainder', () => {
 
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/a.ts, /b.ts, +2 more');
+  assert.equal(group.preview, '/d.ts');
 });
 
 test('a single tool call is not grouped', () => {
@@ -67,14 +67,30 @@ test('a single tool call is not grouped', () => {
   assert.equal(isToolGroupItem(items[0]), false);
 });
 
-test('different tools are not grouped together', () => {
+test('different tools fold into the same row, which names the latest one', () => {
   const items = groupConsecutiveTools([
     toolMessage('Read', { file_path: '/a.ts' }),
+    toolMessage('Bash', { command: 'npm test' }),
     toolMessage('Write', { file_path: '/b.ts' }),
   ]);
 
-  assert.equal(items.length, 2);
-  assert.equal(items.every((item) => !isToolGroupItem(item)), true);
+  assert.equal(items.length, 1);
+  const [group] = items;
+  assert.ok(isToolGroupItem(group));
+  assert.equal(group.toolName, 'Write');
+  assert.equal(group.preview, 'b.ts');
+  assert.equal(group.messages.length, 3);
+});
+
+test('a question or a plan for the person never hides inside a run', () => {
+  const items = groupConsecutiveTools([
+    toolMessage('Read', { file_path: '/a.ts' }),
+    toolMessage('AskUserQuestion', { questions: [] }),
+    toolMessage('ExitPlanMode', { plan: 'x' }),
+  ]);
+
+  assert.equal(items.length, 3);
+  assert.equal(items.some(isToolGroupItem), false);
 });
 
 test('a text turn splits a run', () => {
@@ -98,9 +114,8 @@ test('an unparsable tool input does not throw while grouping', () => {
   assert.ok(isToolGroupItem(group));
   // Read's getValue reads .file_path off the parsed input; the unparsable input
   // stays a string, so there is nothing to show. The group must still form, the
-  // raw JSON must not leak into the summary line, and both calls must be
-  // accounted for as unnamed.
-  assert.equal(group.preview, '+2 more');
+  // raw JSON must not leak into the summary line.
+  assert.equal(group.preview, '');
 });
 
 test('a tool with no config is previewed by what it operated on', () => {
@@ -115,7 +130,7 @@ test('a tool with no config is previewed by what it operated on', () => {
 
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, 'npm test, /repo/a.ts');
+  assert.equal(group.preview, '/repo/a.ts');
 });
 
 test('the group carries the run\u2019s first timestamp, which is what the search jump matches on', () => {
@@ -127,48 +142,6 @@ test('the group carries the run\u2019s first timestamp, which is what the search
   const [group] = items;
   assert.ok(isToolGroupItem(group));
   assert.equal(group.timestamp, '2024-01-01T10:00:00.000Z');
-});
-
-test('a call the line cannot name is counted in the remainder', () => {
-  // One of the two is named, so the other is "more" — the badge says x2 and the
-  // line accounts for two calls.
-  const items = groupConsecutiveTools([
-    toolMessage('Read', { file_path: '/a.ts' }),
-    toolMessage('Read', {}),
-  ]);
-
-  const [group] = items;
-  assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/a.ts, +1 more');
-});
-
-test('the named calls plus the remainder always add up to the group size', () => {
-  // The invariant that keeps the summary honest next to ToolGroupContainer's
-  // x{messages.length} badge. Subtracting the two preview slots instead of the
-  // previews that produced text renders "+1 more" for three hidden calls.
-  const items = groupConsecutiveTools([
-    toolMessage('Read', {}),
-    toolMessage('Read', { file_path: '/b.ts' }),
-    toolMessage('Read', { file_path: '/c.ts' }),
-  ]);
-
-  const [group] = items;
-  assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/b.ts, +2 more');
-});
-
-test('a group that can name nothing still accounts for every call', () => {
-  const items = groupConsecutiveTools([
-    toolMessage('Read', {}),
-    toolMessage('Read', {}),
-    toolMessage('Read', {}),
-    toolMessage('Read', {}),
-    toolMessage('Read', {}),
-  ]);
-
-  const [group] = items;
-  assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '+5 more');
 });
 
 test('hidden reasoning between two tool calls does not split the run', () => {
@@ -261,7 +234,7 @@ test('a run that grew, changed rows, or changed showThinking is rebuilt', () => 
   const [grown] = groupConsecutiveTools([first, second, toolMessage('Read', { file_path: '/c.ts' })]);
   assert.ok(isToolGroupItem(grown));
   assert.notEqual(grown, initial);
-  assert.equal(grown.preview, '/a.ts, /b.ts, +1 more');
+  assert.equal(grown.preview, '/c.ts');
 
   // A tool result arriving re-projects the row into a new object.
   const [replaced] = groupConsecutiveTools([first, { ...second, toolResult: { content: 'ok' } }]);

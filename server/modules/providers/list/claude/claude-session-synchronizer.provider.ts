@@ -1,4 +1,3 @@
-import os from 'node:os';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
@@ -9,6 +8,7 @@ import {
   findFilesRecursivelyCreatedAfter,
   normalizeSessionName,
   readFileTimestamps,
+  resolveClaudeConfigDir,
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
 import { assignLaunchParents, extractLaunchFacts } from '@/modules/providers/list/claude/claude-launched-sessions.js';
@@ -24,7 +24,7 @@ type ParsedSession = {
  */
 export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly provider = 'claude' as const;
-  private readonly claudeHome = path.join(os.homedir(), '.claude');
+  private readonly claudeHome = resolveClaudeConfigDir();
 
   /**
    * Returns true when a JSONL file is a subagent transcript or tool result
@@ -143,7 +143,7 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
     const rows = sessionsDb.getLaunchFactRows(this.provider, projectPath);
     const parents = assignLaunchParents(rows);
     for (const row of rows) {
-      const parent = parents.get(row.sessionId) ?? null;
+      const parent = row.nestedUnderSessionId ?? parents.get(row.sessionId) ?? null;
       if (parent !== row.launchedBySessionId) {
         sessionsDb.setLaunchedBySessionId(row.sessionId, parent);
       }

@@ -29,7 +29,7 @@ test('a compact boundary becomes one row carrying its numbers', () => {
   assert.equal(rest.length, 0);
   assert.equal(row.kind, 'text');
   assert.equal(row.role, 'assistant');
-  assert.equal(row.content, 'Compacted · manual · 335k → 10k tokens · 2m 22s');
+  assert.equal(row.content, 'Compacted · manual · 335K → 10K tokens · 2m 22s');
   assert.deepEqual(row.compact, {
     phase: 'done',
     trigger: 'manual',
@@ -46,7 +46,7 @@ test('the live spelling of the metadata reads the same', () => {
     compact_metadata: { trigger: 'auto', pre_tokens: 1_240_000, post_tokens: 18_000, duration_ms: 45_000 },
   }, SESSION_ID);
 
-  assert.equal(row.content, 'Compacted · auto · 1.2M → 18k tokens · 45s');
+  assert.equal(row.content, 'Compacted · auto · 1.2M → 18K tokens · 45s');
   assert.equal(row.compact?.trigger, 'auto');
 });
 
@@ -98,4 +98,12 @@ test('the summary keeps its flag, so the client can fold it into the row', () =>
 
   assert.equal(row.role, 'assistant');
   assert.equal(row.isCompactSummary, true);
+});
+
+test('the copy streamed live, which has no flag, is the summary too and not a message of the user', () => {
+  const text = 'This session is being continued from a previous conversation that ran out of context.';
+  for (const content of [text, [{ type: 'text', text }]]) {
+    const rows = provider.normalizeMessage({ type: 'user', message: { role: 'user', content } }, SESSION_ID);
+    assert.deepEqual(rows.map((row) => [row.role, row.isCompactSummary, row.content]), [['assistant', true, text]]);
+  }
 });

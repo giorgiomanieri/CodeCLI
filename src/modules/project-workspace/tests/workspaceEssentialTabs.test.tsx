@@ -24,7 +24,6 @@ vi.mock('@/modules/chat', () => ({
   resolveSideQuestionsPanel: () => ({ inPanel: false, visible: false }),
   useOnSideQuestionThreadStarted: () => undefined,
   useSideQuestionThreadCount: () => 0,
-  useSessionTokenTotal: () => null,
   useSessionModel: () => null,
 }));
 vi.mock('@/modules/standalone-shell', () => ({ StandaloneShell: () => null }));
@@ -124,14 +123,14 @@ test('onlyChatBrowserAndPluginTabs', () => {
   render(<WorkspaceTabs activeTab="chat" setActiveTab={() => undefined} shouldShowBrowserTab />);
 
   const labels = screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'));
-  assert.deepEqual(labels, ['Chat', 'Browser', 'Demo plugin']);
+  assert.deepEqual(labels, ['Chat', 'Browser', 'Mods', 'Demo plugin']);
 });
 
 test('the browser tab appears only when browser use is enabled', () => {
   render(<WorkspaceTabs activeTab="chat" setActiveTab={() => undefined} shouldShowBrowserTab={false} />);
 
   const labels = screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'));
-  assert.deepEqual(labels, ['Chat', 'Demo plugin']);
+  assert.deepEqual(labels, ['Chat', 'Mods', 'Demo plugin']);
 });
 
 test('noEditorSidebar', () => {

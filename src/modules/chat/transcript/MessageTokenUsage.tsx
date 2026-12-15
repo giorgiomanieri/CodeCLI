@@ -1,16 +1,17 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatTokenCount, messageTokenCounts, type TokenCounts } from '@/modules/chat/utils/tokenUsage';
+import { messageTokenCounts, type TokenCounts } from '@/modules/chat/utils/tokenUsage';
+import { formatTokenCount } from '@/shared/utils';
 import type { ChatMessage } from '@/shared/types';
 
-/** "↑ 1,2k · ↓ 340", plus "· cache 5,1k" when the response read or wrote cache. */
+/** "↑ 1,2K · ↓ 340", plus "· cache 5,1K" when the response read or wrote cache. */
 function useTokenLabels(counts: TokenCounts) {
-  const { t } = useTranslation('chat');
+  const { t, i18n } = useTranslation('chat');
   const cache = counts.cacheRead + counts.cacheWrite;
-  const base = `↑ ${formatTokenCount(counts.input)} · ↓ ${formatTokenCount(counts.output)}`;
+  const base = `↑ ${formatTokenCount(counts.input, i18n?.language)} · ↓ ${formatTokenCount(counts.output, i18n?.language)}`;
   const text = cache > 0
-    ? `${base} · ${t('message.tokenUsage.cache', { value: formatTokenCount(cache), defaultValue: 'cache {{value}}' })}`
+    ? `${base} · ${t('message.tokenUsage.cache', { value: formatTokenCount(cache, i18n?.language), defaultValue: 'cache {{value}}' })}`
     : base;
   const title = t('message.tokenUsage.exact', {
     input: counts.input,
@@ -20,7 +21,7 @@ function useTokenLabels(counts: TokenCounts) {
     defaultValue: 'Input: {{input}} · Output: {{output}} · Cache read: {{cacheRead}} · Cache written: {{cacheWrite}}',
   });
 
-  return { base, text, title, t };
+  return { text, title };
 }
 
 const TokenUsageRow = ({ counts }: { counts: TokenCounts }) => {
@@ -43,18 +44,5 @@ const MessageTokenUsage = memo(({ message }: { message: Pick<ChatMessage, 'respo
   return counts ? <TokenUsageRow counts={counts} /> : null;
 });
 MessageTokenUsage.displayName = 'MessageTokenUsage';
-
-/** Used by WorkspaceHeader: "Sessione: ↑ … · ↓ …" for the whole open session, with the exact figures in the tooltip. */
-export const SessionTokenTotal = memo(({ counts }: { counts: TokenCounts }) => {
-  // The cache figure stays in the tooltip: the header has little room.
-  const { base, title, t } = useTokenLabels(counts);
-
-  return (
-    <span data-session-token-total title={title} className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
-      {t('message.tokenUsage.session', { defaultValue: 'Session' })}: {base}
-    </span>
-  );
-});
-SessionTokenTotal.displayName = 'SessionTokenTotal';
 
 export default MessageTokenUsage;

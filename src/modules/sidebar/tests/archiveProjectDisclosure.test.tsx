@@ -58,7 +58,6 @@ test('archive disclosures hide only their own sessions and keep workspace restor
     archivedSessionsCount: 3,
     isArchivedSessionsLoading: false,
     recentConversations: [],
-    recentConversationsTotal: 0,
     recentConversationsHasMore: false,
     isRecentConversationsLoading: false,
     isLoadingMoreRecentConversations: false,

@@ -26,7 +26,6 @@ vi.mock('@/modules/sidebar/SessionOptions', () => ({
 const { default: SidebarRecentConversations } = await import('@/modules/sidebar/SidebarRecentConversations');
 
 const t = ((key: string) => key) as unknown as SidebarProjectListProps['t'];
-const NOW = new Date('2026-08-21T10:00:00.000Z');
 const noop = () => {};
 
 const conversation = (
@@ -38,7 +37,8 @@ const conversation = (
   projectId: 'project-1',
   projectDisplayName: 'project one',
   sessionTitle: `title of ${sessionId}`,
-  lastActivity: '2026-08-21T09:30:00.000Z',
+  createdAt: '2026-08-20T08:15:00.000Z',
+    lastActivity: '2026-08-21T09:30:00.000Z',
   ...overrides,
 });
 
@@ -62,13 +62,11 @@ const renderList = (
 ) => render(
   <SidebarRecentConversations
     conversations={conversations}
-    total={conversations.length}
     hasMore={false}
     isLoading={false}
     isLoadingMore={false}
     hasError={false}
     selectedSession={null}
-    currentTime={NOW}
     sessionActions={sessionActions}
     onConversationSelect={noop}
     onLoadMore={noop}
@@ -121,7 +119,7 @@ test('a project rename never puts a session row into editing', () => {
   assert.equal(recordedOptionsProps[0].isEditing, false);
 });
 
-test('a running session is marked processing and shows a spinner instead of its age', () => {
+test('a running session is marked processing and shows a spinner beside its start date', () => {
   const { container } = renderList(
     [conversation('s1'), conversation('s2')],
     makeActions({ activeSessions: new Set(['s1']) }),
@@ -130,7 +128,7 @@ test('a running session is marked processing and shows a spinner instead of its 
   assert.equal(recordedOptionsProps[0].isProcessing, true);
   assert.equal(recordedOptionsProps[1].isProcessing, false);
   assert.equal(container.querySelectorAll('.animate-spin').length, 1);
-  assert.equal(container.querySelectorAll('time').length, 1);
+  assert.equal(container.querySelectorAll('time').length, 2);
 });
 
 test('a session with only background work running gets the purple dot, not the spinner, and is not processing', () => {
@@ -146,7 +144,7 @@ test('a session with only background work running gets the purple dot, not the s
   const dots = container.querySelectorAll('[role="status"].bg-purple-500');
   assert.equal(dots.length, 1);
   assert.equal(dots[0].getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
-  assert.equal(container.querySelectorAll('time').length, 1, 'the other row shows its age');
+  assert.equal(container.querySelectorAll('time').length, 2, 'both rows show when they started');
 });
 
 test('a session needing attention gets the amber dot', () => {

@@ -11,6 +11,7 @@ import {
   sendSocketMessage,
   type ShellClientRole,
 } from '@/modules/shell/utils/socket';
+import { showAtSharedSize } from '@/modules/shell/utils/sharedTerminalSize';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { publishRunningBypassPermissions } from '@/shared/runningShellMode';
 import { pendingUserPreferencesHydration } from '@/shared/userSettings';
@@ -218,6 +219,18 @@ export function useShellConnection({
         return;
       }
 
+      if (message.type === 'pty_size') {
+        const { cols, rows } = message;
+        if (typeof cols === 'number' && typeof rows === 'number' && cols > 0 && rows > 0) {
+          const terminal = terminalRef.current;
+          const container = terminalContainerRef?.current;
+          if (terminal && container) {
+            showAtSharedSize(terminal, container, { cols, rows }, fitAddonRef.current?.proposeDimensions());
+          }
+        }
+        return;
+      }
+
       if (message.type === 'claude_theme') {
         const { colorScheme } = message;
         setClaudeLaunchColorScheme(colorScheme === 'light' || colorScheme === 'dark' ? colorScheme : null);
@@ -228,7 +241,7 @@ export function useShellConnection({
         setRunningMode(typeof message.bypassPermissions === 'boolean' ? message.bypassPermissions : null);
       }
     },
-    [handleProcessCompletion, onOutputRef, setRunningMode, terminalRef],
+    [fitAddonRef, handleProcessCompletion, onOutputRef, setRunningMode, terminalContainerRef, terminalRef],
   );
 
   const connectWebSocket = useCallback(

@@ -14,6 +14,7 @@ import type { MobileTerminalSelectionManager, Project } from '@/shared/types';
 import { copyTextToClipboard } from '@/shared/utils';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
 import { installMobileTerminalSelection } from '@/modules/shell/utils/mobileTerminalSelection';
+import { isAtSharedSize } from '@/modules/shell/utils/sharedTerminalSize';
 import { sendSocketMessage, type ShellClientRole } from '@/modules/shell/utils/socket';
 import { getTerminalColors } from '@/modules/shell/utils/terminalColors';
 import { ensureXtermFocusStyles } from '@/modules/shell/utils/terminalStyles';
@@ -83,6 +84,8 @@ type UseShellTerminalOptions = {
   role?: ShellClientRole;
   /** False while the shell is hidden (split view): nothing is fitted or reported to the pty. */
   isVisible?: boolean;
+  /** Read at each key: in a plain terminal Esc is needed (vim), beside an agent it is not sent. */
+  isPlainShellRef?: MutableRefObject<boolean>;
 };
 
 type UseShellTerminalResult = {
@@ -102,6 +105,7 @@ export function useShellTerminal({
   closeSocket,
   role = 'panel',
   isVisible = true,
+  isPlainShellRef,
 }: UseShellTerminalOptions): UseShellTerminalResult {
   const { isDarkMode } = useTheme();
   const { prefs, deviceFontScale } = useAppearance();
@@ -145,13 +149,13 @@ export function useShellTerminal({
       return;
     }
 
-    currentFitAddon.fit();
-    sendSocketMessage(wsRef.current, {
-      type: 'resize',
-      cols: currentTerminal.cols,
-      rows: currentTerminal.rows,
-      role,
-    });
+    // Drawn at a larger screen's size: only report this one, the server answers with the size to draw.
+    const isShared = isAtSharedSize(container);
+    if (!isShared) {
+      currentFitAddon.fit();
+    }
+    const own = (isShared ? currentFitAddon.proposeDimensions() : null) ?? currentTerminal;
+    sendSocketMessage(wsRef.current, { type: 'resize', cols: own.cols, rows: own.rows, role });
   }, [fitAddonRef, role, terminalContainerRef, terminalRef, wsRef]);
 
   // Showing the terminal again fits it once. It goes through the same debounce
@@ -274,6 +278,11 @@ export function useShellTerminal({
     terminalContainer.addEventListener('copy', handleTerminalCopy);
 
     nextTerminal.attachCustomKeyEventHandler((event) => {
+      // Esc pressed by mistake would stop the agent: its button does that.
+      if (event.key === 'Escape' && !isPlainShellRef?.current) {
+        return false;
+      }
+
       if (
         event.type === 'keydown' &&
         (event.ctrlKey || event.metaKey) &&
@@ -336,6 +345,7 @@ export function useShellTerminal({
     });
 
     resizeObserver.observe(terminalContainer);
+
 
     return () => {
       terminalContainer.removeEventListener('copy', handleTerminalCopy);

@@ -14,7 +14,7 @@ import type {
   WorkflowInfo,
 } from '@/shared/types';
 import { api, readApiJson } from '@/shared/api';
-import { cn } from '@/shared/utils';
+import { cn, formatTokenCount } from '@/shared/utils';
 import { MarkdownContent } from '@/modules/chat/tools/ContentRenderers/MarkdownContent';
 import { SubagentTimeline } from '@/modules/chat/tools/SubagentTimeline';
 import { ToolErrorDisplay } from '@/modules/chat/tools/ToolErrorDisplay';
@@ -76,14 +76,6 @@ function parseToolInput(toolInput: unknown): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-/** Tokens the way the CLI writes them: 725k rather than 724,871. */
-function formatTokenCount(tokens: number): string {
-  if (tokens >= 999_500) {
-    return `${(tokens / 1_000_000).toFixed(1)}M`;
-  }
-  return tokens >= 1_000 ? `${Math.round(tokens / 1_000)}k` : `${tokens}`;
 }
 
 /** Pretty-prints a JSON result so it reads as a document rather than one line. */

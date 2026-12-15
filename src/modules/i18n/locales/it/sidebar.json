@@ -7,6 +7,12 @@
     "noProjects": "Nessun progetto trovato",
     "loadingProjects": "Caricamento progetti...",
     "searchPlaceholder": "Cerca progetti...",
+    "lastModified": "Ultima modifica: {{date}}",
+    "sort": {
+      "label": "Ordina per",
+      "date": "Ultima modifica",
+      "name": "Nome"
+    },
     "projectNamePlaceholder": "Nome progetto",
     "starred": "Preferiti",
     "all": "Tutti",
@@ -24,6 +30,9 @@
     "subtitle": "Interfaccia assistente di programmazione AI"
   },
   "sessions": {
+    "newNestedSession": "Nuova sessione annidata",
+    "newNestedSessionHint": "Una sessione autonoma sotto questa, nello stesso progetto.",
+    "nestedSessionName": "Sessione annidata",
     "title": "Sessioni",
     "newSession": "Nuova sessione",
     "deleteSession": "Elimina sessione",
@@ -129,6 +138,7 @@
     "restoreProjectError": "Errore durante il ripristino del progetto. Riprova.",
     "restoreSessionFailed": "Impossibile ripristinare la sessione. Riprova.",
     "restoreSessionError": "Errore durante il ripristino della sessione. Riprova.",
+    "nestedSessionError": "Impossibile creare la sessione annidata. Riprova.",
     "forkSessionError": "Impossibile creare un ramo da questa sessione. Riprova.",
     "deleteSessionsPartialFailure_one": "Impossibile eliminare {{count}} sessione su {{total}}. Riprova.",
     "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova."

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { FileIcon, XIcon } from 'lucide-react';
+import { FileIcon, PencilIcon, XIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
+import ImageEditorDialog from '@/modules/chat/composer/ImageEditorDialog';
 import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 
 type ComposerAttachmentProps = {
   file: File;
   onRemove: () => void;
+  /** Takes an edited image in the file's place. */
+  onReplace: (edited: File) => void;
 };
 
 const formatFileSize = (size: number) => {
@@ -16,9 +20,12 @@ const formatFileSize = (size: number) => {
 
 /**
  * Rendered by chat's ChatComposer for each pending attachment, showing its
- * thumbnail or file chip and remove control.
+ * thumbnail or file chip, its remove control and, for an image, the editor.
  */
-const ComposerAttachment = ({ file, onRemove }: ComposerAttachmentProps) => {
+const ComposerAttachment = ({ file, onRemove, onReplace }: ComposerAttachmentProps) => {
+  const { t } = useTranslation('chat');
+  // Whether the image editor is open on this attachment.
+  const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState<string | undefined>(undefined);
   const [expanded, setExpanded] = useState(false);
   const isImage = file.type.startsWith('image/');
@@ -65,6 +72,27 @@ const ComposerAttachment = ({ file, onRemove }: ComposerAttachmentProps) => {
       >
         <XIcon className="h-3 w-3" aria-hidden />
       </button>
+      {isImage && (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="absolute bottom-1 right-1 rounded-full border border-border/40 bg-background/90 p-1.5 text-foreground shadow-sm backdrop-blur hover:bg-background"
+          aria-label={t('imageEditor.edit', { name: file.name })}
+          title={t('imageEditor.title')}
+        >
+          <PencilIcon className="h-3 w-3" aria-hidden />
+        </button>
+      )}
+      {editing && (
+        <ImageEditorDialog
+          file={file}
+          onCancel={() => setEditing(false)}
+          onSave={(edited) => {
+            setEditing(false);
+            onReplace(edited);
+          }}
+        />
+      )}
       {preview && (
         <ImageZoomViewer open={expanded} src={preview} alt={file.name} onClose={() => setExpanded(false)} />
       )}

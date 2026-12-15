@@ -112,6 +112,7 @@ export function useShellRuntime({
     closeSocket,
     role,
     isVisible,
+    isPlainShellRef,
   });
 
   const {

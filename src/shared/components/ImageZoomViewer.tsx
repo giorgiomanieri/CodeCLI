@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Maximize2, Minus, Plus, X } from 'lucide-react';
 
+import CopyImageButton from '@/shared/components/CopyImageButton';
+
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 /** Scale a double click / double tap zooms to from the fitted view. */
@@ -288,6 +290,7 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
           <button type="button" onClick={() => zoomBy(BUTTON_ZOOM_STEP)} aria-label={t('imageZoom.zoomIn')} className={controlClass}>
             <Plus className="h-5 w-5" />
           </button>
+          <CopyImageButton src={src} className={`flex items-center ${controlClass}`} />
         </div>
       </div>
     </div>,

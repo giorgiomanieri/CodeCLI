@@ -34,7 +34,7 @@ const EMPTY_PROJECTS: Project[] = [];
 const NOW = new Date('2026-10-23T12:00:00Z');
 const conversation = (sessionId: string): RecentConversationListItem => ({
   sessionId, provider: 'codex', projectId: 'project-1', projectDisplayName: 'Project one',
-  sessionTitle: `Title ${sessionId}`, lastActivity: '2026-10-23T11:00:00Z',
+  sessionTitle: `Title ${sessionId}`, createdAt: null, lastActivity: '2026-10-23T11:00:00Z',
 });
 const A = conversation('a'), B = conversation('b');
 const PROJECTS: Project[] = [{
@@ -61,7 +61,7 @@ const listProps: SidebarProjectListProps = {
 const contentProps = (mode: 'projects' | 'conversations'): ComponentProps<typeof SidebarContent> => ({
   isPWA: false, isMobile: false, isLoading: false, projects: PROJECTS, runningSessionsCount: 0,
   archivedProjects: [], archivedSessions: [], archivedSessionsCount: 0, isArchivedSessionsLoading: false,
-  recentConversations: [A, B], recentConversationsTotal: 2, recentConversationsHasMore: false,
+  recentConversations: [A, B], recentConversationsHasMore: false,
   isRecentConversationsLoading: false, isLoadingMoreRecentConversations: false, recentConversationsError: false,
   searchFilter: '', onSearchFilterChange: noop, onClearSearchFilter: noop, searchMode: mode,
   onSearchModeChange: noop, conversationResults: null, isSearching: false, searchProgress: null,
@@ -398,8 +398,8 @@ test('double taps serialize mutations and a focus refresh picks up another devic
 });
 
 test('standalone recent rows retain their existing controls without a pin provider', () => {
-  render(<SidebarRecentConversations conversations={[A]} total={1} hasMore={false} isLoading={false}
-    isLoadingMore={false} hasError={false} selectedSession={null} currentTime={NOW} sessionActions={actions}
+  render(<SidebarRecentConversations conversations={[A]} hasMore={false} isLoading={false}
+    isLoadingMore={false} hasError={false} selectedSession={null} sessionActions={actions}
     onConversationSelect={noop} onLoadMore={noop} onRetry={noop} t={t} />);
   assert.ok(screen.getByText('Title a'));
   assert.equal(Boolean(screen.queryByRole('button', { name: 'Pin session: Title a' })), false);

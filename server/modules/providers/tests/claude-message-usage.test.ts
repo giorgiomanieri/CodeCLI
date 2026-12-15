@@ -138,6 +138,9 @@ test('a paged history reports the whole session total on its first page', { conc
     assert.equal(firstPage.messages.length, 1);
     assert.equal(firstPage.hasMore, true);
     assert.deepEqual(firstPage.sessionTokens, usage(60, 150, 300, 7));
+    const wholeHistory = await new ClaudeSessionsProvider().fetchHistory(SESSION_ID, { providerSessionId: SESSION_ID });
+    assert.ok(firstPage.userTurns);
+    assert.equal(firstPage.userTurns, wholeHistory.messages.filter((row) => row.role === 'user' && row.kind === 'text').length);
     // The timer comes from the last real response, not the synthetic row after it.
     assert.deepEqual(firstPage.cache, { lastRequestAt: '2026-07-10T00:00:01.000Z', ttlMs: 300_000 });
   } finally {

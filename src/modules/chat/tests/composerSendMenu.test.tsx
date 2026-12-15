@@ -244,12 +244,13 @@ test('without the supportsSideQuestions prop, the menu has no side-question row'
 const hintOf = (row: HTMLElement) => row.querySelector('kbd')?.textContent ?? null;
 const hintClass = (row: HTMLElement) => row.querySelector('kbd')?.className ?? '';
 
-test('while a turn is written, Queue hints Enter and Stop hints esc', () => {
+test('while a turn is written, Queue hints Enter and Stop has no key', () => {
   renderMenu('responding', true);
   const menu = open();
 
   assert.equal(hintOf(item(menu, 'Queue')), '↵');
-  assert.equal(hintOf(item(menu, 'Stop')), 'esc');
+  // No key stops the agent: one pressed by mistake would end its work.
+  assert.equal(hintOf(item(menu, 'Stop')), null);
 });
 
 test('with "send with Ctrl+Enter" on, Queue hints the Ctrl/⌘ form instead', () => {
@@ -276,7 +277,7 @@ test('every hint, wherever it appears, gates on hover and a fine pointer', () =>
   renderMenu('responding', true);
   const menu = open();
 
-  for (const label of ['Queue', 'Side question', 'Stop']) {
+  for (const label of ['Queue', 'Side question']) {
     const hint = hintClass(item(menu, label));
     assert.ok(hint.includes('[@media(hover:hover)_and_(pointer:fine)]:inline-block'), `${label}'s hint carries the gate, got: ${hint}`);
   }

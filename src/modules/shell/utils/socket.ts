@@ -1,3 +1,4 @@
+import type { TuiMouseAction } from '@/shared/types';
 import { IS_PLATFORM } from '@/shared/utils';
 import { getStoredAuthToken } from '@/shared/authToken';
 
@@ -38,7 +39,27 @@ type ShellInputMessage = {
   id?: string;
 };
 
-type ShellOutgoingMessage = ShellInitMessage | ShellResizeMessage | ShellInputMessage;
+/** Asks for the `tui_state` of the terminal now; later changes come on their own. */
+type ShellTuiStateRequest = { type: 'tui_state_request' };
+
+/** Chooses an option of the dialog on the terminal's screen; answered by `tui_dialog_answered` with the same id. */
+type ShellTuiDialogAnswer = {
+  type: 'tui_dialog_answer';
+  id: string;
+  dialogId: string;
+  optionIndex: number | null;
+};
+
+/** Presses or scrolls a cell of the terminal's screen, for what the mods draw there. */
+type ShellTuiMouse = { type: 'tui_mouse'; col: number; row: number; action: TuiMouseAction };
+
+type ShellOutgoingMessage =
+  | ShellInitMessage
+  | ShellResizeMessage
+  | ShellInputMessage
+  | ShellTuiStateRequest
+  | ShellTuiDialogAnswer
+  | ShellTuiMouse;
 
 type ShellIncomingMessage =
   | { type: 'output'; data: string }
@@ -49,6 +70,8 @@ type ShellIncomingMessage =
   // The app theme the Claude CLI in the pty was launched for. A running CLI
   // keeps those colours, including one a reconnect reattaches to.
   | { type: 'claude_theme'; colorScheme?: string }
+  // The size the terminal has for every device showing it: the largest screen's.
+  | { type: 'pty_size'; cols: number; rows: number }
   | { type: string; [key: string]: unknown };
 
 export function getShellWebSocketUrl(): string | null {
