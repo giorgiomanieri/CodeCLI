@@ -325,10 +325,13 @@ async function queryCodex(
   const sessionKey = () => sessionId || capturedSessionId || null;
 
   try {
-    // The SDK finds the bundled CLI by itself; the user's own Codex is handed
+    // The SDK finds the bundled CLI by itself; any other Codex is handed
     // over with the PATH helpers the SDK would otherwise add for the bundle.
     const cli = resolveCodexCli();
-    codex = cli?.source === 'user'
+    if (!cli) {
+      throw new Error('Codex is not installed on this computer: install the Codex CLI or the Codex app.');
+    }
+    codex = cli.source !== 'bundled'
       ? new Codex({ codexPathOverride: cli.executablePath, env: createCodexProcessEnv(cli) })
       : new Codex();
 

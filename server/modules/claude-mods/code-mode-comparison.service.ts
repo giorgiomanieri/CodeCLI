@@ -95,7 +95,8 @@ async function listProjectFiles(projectPath: string): Promise<string[]> {
   } catch {
     const files: string[] = [];
     const walk = async (folder: string): Promise<void> => {
-      for (const entry of await fs.readdir(path.join(projectPath, folder), { withFileTypes: true })) {
+      // A folder the user may not read is left out: Claude could not read it either.
+      for (const entry of await fs.readdir(path.join(projectPath, folder), { withFileTypes: true }).catch(() => [])) {
         const name = path.join(folder, entry.name);
         if (entry.isFile()) files.push(name);
         else if (entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name)) await walk(name);
@@ -197,6 +198,14 @@ export function createCodeModeComparisonService({ runTask, getProjectPath }: Com
       if (!task || !MODELS.has(model)) throw invalid('A task and a known model are required.');
       const projectPath = typeof input.projectId === 'string' ? getProjectPath(input.projectId) : null;
       if (!projectPath) throw new AppError('Project not found.', { code: 'PROJECT_NOT_FOUND', statusCode: 404 });
+      // The whole home folder or a drive: everything the user has, and the folder of the copies itself.
+      const holds = (inner: string) => {
+        const way = path.relative(projectPath, inner);
+        return way !== '..' && !way.startsWith(`..${path.sep}`) && !path.isAbsolute(way);
+      };
+      if (holds(os.homedir()) || holds(os.tmpdir())) {
+        throw invalid('This folder is too broad to copy: open the folder of a single project.', 'COMPARISON_FOLDER_TOO_BROAD');
+      }
       const plain = (text: string) => text.replaceAll('\\', '/').toLowerCase();
       if (plain(task).includes(plain(projectPath))) {
         throw invalid('The task names the project by its full path, so Claude would change the original. Use paths inside the project.', 'COMPARISON_ABSOLUTE_PATH');

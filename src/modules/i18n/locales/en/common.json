@@ -45,6 +45,11 @@
     "cancelled": "Comparison stopped.",
     "failed": "The comparison failed: {{message}}",
     "error": "The request failed.",
+    "errors": {
+      "COMPARISON_FOLDER_TOO_BROAD": "The open project is your home folder or a whole drive: too broad to copy. Open the folder of a single project and try again.",
+      "COMPARISON_ABSOLUTE_PATH": "The task contains the full path of the project, so Claude would change the original. Use paths inside the project.",
+      "COMPARISON_RUNNING": "Another comparison is already running."
+    },
     "without": "Without Code Mode",
     "with": "With Code Mode",
     "difference": "Difference",

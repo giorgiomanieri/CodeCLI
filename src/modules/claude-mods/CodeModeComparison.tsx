@@ -55,9 +55,10 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
   const request = useCallback(async (call: () => Promise<Response>) => {
     try {
       const response = await call();
-      const body = await response.json().catch(() => null) as { data?: { comparison?: Comparison | null } } | null;
+      const body = await response.json().catch(() => null) as { data?: { comparison?: Comparison | null }; error?: { code?: string } } | null;
       if (!response.ok) {
-        setError(readApiErrorMessage(body) ?? t('codeModeComparison.error'));
+        const message = readApiErrorMessage(body) ?? t('codeModeComparison.error');
+        setError(body?.error?.code ? t(`codeModeComparison.errors.${body.error.code}`, { defaultValue: message }) : message);
         return;
       }
       setError(null);

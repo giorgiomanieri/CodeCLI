@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { appDataDir, legacyAppDataDir } from './shared/app-identity.js';
+import { withUserBinFolders } from './shared/user-bin-path.js';
 
 // This bootstrap cannot import shared/utils.ts: that module reads environment
 // defaults during evaluation, before this file has loaded `.env`.
@@ -38,6 +39,9 @@ try {
 } catch (e: any) {
   console.error('No .env file found or error reading it:', e.message);
 }
+
+// Every later lookup of a CLI, and the terminals, read it from here.
+process.env.PATH = withUserBinFolders(process.env.PATH);
 
 // Keep the default database in a stable user-level location so rebuilding dist-server
 // never changes where the backend stores auth.db when DATABASE_PATH is not set explicitly.

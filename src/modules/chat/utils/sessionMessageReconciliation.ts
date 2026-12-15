@@ -1,4 +1,5 @@
-import type { NormalizedMessage } from '@/shared/types';
+import { readUserMessage } from '@/modules/chat/utils/storedImages';
+import type { ChatImage, NormalizedMessage } from '@/shared/types';
 
 const LOCAL_USER_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
 const LOCAL_USER_DEDUPE_CLOCK_SKEW_MS = 10_000;
@@ -13,8 +14,8 @@ type UserTurnFingerprint = {
 function userTurnFingerprint(message: NormalizedMessage): UserTurnFingerprint | null {
   if (message.kind !== 'text' || message.role !== 'user') return null;
 
-  const text = (message.content || '').trim();
-  const imageCount = Array.isArray(message.images) ? message.images.length : 0;
+  const { text, images } = readUserMessage((message.content || '').trim(), Array.isArray(message.images) ? message.images as ChatImage[] : undefined);
+  const imageCount = images.length;
   const fileCount = Array.isArray(message.files) ? message.files.length : 0;
   if (!text && imageCount === 0 && fileCount === 0) return null;
 
@@ -56,7 +57,8 @@ function findServerEchoForLocalUser(
   // retire the message the user just sent.
   const firstEligibleIndex = localMessage.replacesAfterRowCount ?? 0;
 
-  const dedupeWindow = localFingerprint.text
+  // A picture sent through the terminal is text too: its path.
+  const dedupeWindow = (localMessage.content || '').trim()
     ? LOCAL_USER_DEDUPE_WINDOW_MS
     : LOCAL_ATTACHMENT_ONLY_DEDUPE_WINDOW_MS;
   let closestMatch: NormalizedMessage | null = null;

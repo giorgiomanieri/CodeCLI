@@ -99,3 +99,15 @@ test('a replacement echo survives a kept turn that repeats its text', () => {
   const persisted = [...kept, userRow('persisted', 'continue', '2026-01-01T00:00:25.000Z')];
   assert.deepEqual(removeOptimisticUserEchoes(persisted, [echo]), []);
 });
+
+test('a picture sent alone through the terminal becomes one row, also when Claude reads it minutes later', () => {
+  const local = createUserMessage('local_path', '2026-12-15T11:47:56.000Z', {
+    content: 'C:/Users/test/.codecli/assets/1797335276514-528118743-image.png',
+  });
+  const persisted = createUserMessage('claude_path', '2026-12-15T11:50:10.000Z', {
+    content: '[Image #1]',
+    images: [{ data: 'data:image/png;base64,AAAA' }],
+  });
+
+  assert.deepEqual(removeOptimisticUserEchoes([persisted], [local]), []);
+});

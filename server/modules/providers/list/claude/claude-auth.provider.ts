@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
+import { hasBundledClaudeCode, resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
 import type { IProviderAuth } from '@/shared/interfaces.js';
 import type {
   BedrockTarget,
@@ -47,8 +47,8 @@ export class ClaudeProviderAuth implements IProviderAuth {
     const cliPath = resolveClaudeCodeExecutablePath(process.env.CLAUDE_CLI_PATH);
     if (!cliPath) {
       // Windows with no resolvable CLI: the SDK falls back to the binary it
-      // bundles, so chats still work. Its version is not this CLI's to report.
-      return { installed: true, exitCode: null, version: null };
+      // bundles, if it is there, so chats still work. Its version is not this CLI's to report.
+      return { installed: hasBundledClaudeCode(), exitCode: null, version: null };
     }
     return probeCliVersion(cliPath);
   }

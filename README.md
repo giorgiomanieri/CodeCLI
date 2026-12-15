@@ -14,7 +14,8 @@ CodeCLI mette un'interfaccia sopra Claude Code installato sul tuo PC. Ogni messa
 
 - Windows 11 (piattaforma principale); macOS e Linux funzionano per la parte web.
 - [Node.js](https://nodejs.org/) 22 o più recente, con npm.
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installato e configurato (`claude` nel PATH).
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installato e configurato. CodeCLI lo cerca nel PATH e nelle cartelle in cui lo mettono i suoi programmi di installazione; non ne contiene una copia.
+- Facoltativo: Codex, dalla riga di comando o dall'app desktop.
 - git, per scaricare e aggiornare il progetto.
 
 ## Installazione

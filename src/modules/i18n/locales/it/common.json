@@ -45,6 +45,11 @@
     "cancelled": "Confronto interrotto.",
     "failed": "Confronto non riuscito: {{message}}",
     "error": "La richiesta non è riuscita.",
+    "errors": {
+      "COMPARISON_FOLDER_TOO_BROAD": "Il progetto aperto è la tua cartella utente o un intero disco: troppo ampio da copiare. Apri la cartella di un singolo progetto e riprova.",
+      "COMPARISON_ABSOLUTE_PATH": "Il compito contiene il percorso completo del progetto: Claude modificherebbe l'originale. Usa percorsi interni al progetto.",
+      "COMPARISON_RUNNING": "Un altro confronto è già in corso."
+    },
     "without": "Senza Code Mode",
     "with": "Con Code Mode",
     "difference": "Differenza",

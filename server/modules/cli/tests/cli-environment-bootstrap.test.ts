@@ -44,6 +44,10 @@ async function runCliBootstrapFixture(isPlatform: boolean): Promise<BootstrapRes
         path.join(fixtureServerDirectory, 'shared', 'app-identity.ts'),
       ),
       copyFile(
+        path.join(applicationRoot, 'server', 'shared', 'user-bin-path.ts'),
+        path.join(fixtureServerDirectory, 'shared', 'user-bin-path.ts'),
+      ),
+      copyFile(
         path.join(applicationRoot, 'server', 'modules', 'cli', 'cli.ts'),
         path.join(fixtureCliDirectory, 'cli.ts'),
       ),

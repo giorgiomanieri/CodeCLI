@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const DEFAULT_CLAUDE_COMMAND = 'claude';
@@ -154,6 +155,21 @@ export function resolveClaudeCodeExecutablePath(
   }
 
   return resolveWindowsClaudeExecutablePath(normalizedPath, configuredExplicitly, deps);
+}
+
+/**
+ * Whether the SDK has its own Claude Code to run when none is installed. The Windows installer of
+ * CodeCLI leaves it out. Used by Claude's auth provider to say if the CLI is missing.
+ */
+export function hasBundledClaudeCode(): boolean {
+  try {
+    const binary = process.platform === 'win32' ? 'claude.exe' : 'claude';
+    const sdk = createRequire(import.meta.url).resolve('@anthropic-ai/claude-agent-sdk');
+    createRequire(sdk).resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/${binary}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import spawn from 'cross-spawn';
 
-import { findUserCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
+import { findUserCodexCli, resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import { resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
@@ -69,11 +69,11 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
     // (standalone script, npm, bun, pnpm or Homebrew), also while CodeCLI
     // still runs the bundled copy because that one is newer. With no Codex of
     // the user's own, npm installs one, and CodeCLI runs it from then on: it
-    // is the newest (see codex-cli.ts).
+    // is the newest (see codex-cli.ts). The Codex app updates its own.
     resolveUpdate: () => {
       const userCodex = findUserCodexCli();
       if (!userCodex) {
-        return CODEX_NPM_INSTALL;
+        return resolveCodexCli()?.source === 'desktop' ? undefined : CODEX_NPM_INSTALL;
       }
       return {
         command: userCodex.command,
@@ -84,7 +84,7 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
     npmPackage: '@openai/codex',
     explainRun: (update, exitCode) => (
       update === CODEX_NPM_INSTALL && exitCode === 0 && !findUserCodexCli()
-        ? 'npm finished, but its codex command is not on the PATH CodeCLI started with, so CodeCLI still runs its bundled Codex. '
+        ? 'npm finished, but its codex command is not on the PATH CodeCLI started with, so CodeCLI cannot run it yet. '
           + 'Add the bin folder of `npm prefix -g` to that PATH and restart CodeCLI.'
         : null
     ),

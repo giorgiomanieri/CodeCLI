@@ -246,6 +246,11 @@
       "no": "No"
     }
   },
+  "missingCli": {
+    "message": "{{name}} is not installed on the computer CodeCLI runs on: install it, then press Check again.",
+    "guide": "How to install it",
+    "retry": "Check again"
+  },
   "terminalNotice": {
     "tuiDialog": "The terminal is asking for a choice: answer it above or in the terminal. Your message is still in the input.",
     "deliveryUnknown": "Not sure the message arrived: check the terminal. Your message is still in the input."

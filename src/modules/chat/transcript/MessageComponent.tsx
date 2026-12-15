@@ -11,7 +11,7 @@ import ReplyAuthor from '@/modules/chat/transcript/ReplyAuthor';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
 import { Markdown } from '@/modules/chat/transcript/Markdown';
-import { splitStoredImages } from '@/modules/chat/utils/storedImages';
+import { readUserMessage } from '@/modules/chat/utils/storedImages';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
 import MessageModelLabel from '@/modules/chat/transcript/MessageModelLabel';
@@ -97,11 +97,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     });
   }, [dismissSideQuestion, message.sideQuestion]);
   // A picture sent through the terminal is a path in the text: it is drawn as a thumbnail instead.
-  const { text: userCopyContent, images: storedImages } = useMemo(
-    () => (message.type === 'user' ? splitStoredImages(String(message.content || '')) : { text: String(message.content || ''), images: [] }),
-    [message.content, message.type],
+  const { text: userCopyContent, images: userImages } = useMemo(
+    () => (message.type === 'user' ? readUserMessage(String(message.content || ''), message.images) : { text: String(message.content || ''), images: [] }),
+    [message.content, message.images, message.type],
   );
-  const userImages = message.images?.length ? message.images : storedImages;
   const formattedMessageContent = useMemo(
     () => {
       const content = formatUsageLimitText(String(message.content || ''));

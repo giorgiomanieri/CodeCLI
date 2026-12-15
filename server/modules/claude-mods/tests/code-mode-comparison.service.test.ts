@@ -79,6 +79,14 @@ test('a folder without git is copied too, and a stop ends both runs', () => with
   assert.equal((await finished(service))?.status, 'cancelled');
 }));
 
+test('the home folder, or one that holds it, is refused before anything is copied', () => {
+  for (const folder of [os.homedir(), path.dirname(os.homedir()), path.parse(os.homedir()).root]) {
+    const service = serviceOver(folder, async () => result(1));
+    assert.throws(() => service.startTask({ projectId: 'p', task: 'do it' }), { code: 'COMPARISON_FOLDER_TOO_BROAD' });
+    assert.equal(service.get(), null);
+  }
+});
+
 test('a task that names the original folder is refused', () => withFolder(async (folder) => {
   const service = serviceOver(folder, async () => result(1));
   assert.throws(() => service.startTask({ projectId: 'p', task: `fix ${folder.toUpperCase()}/a.txt` }), { code: 'COMPARISON_ABSOLUTE_PATH' });

@@ -47,6 +47,7 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
+import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
 import { TerminalModsBands, TerminalModsPane } from '@/modules/chat/terminal-mods/TerminalMods';
@@ -966,6 +967,7 @@ function ChatInterface({
               <CodeModeToggle />
             </div>
           )}
+          {!readOnly && <MissingCliNotice provider={provider} />}
           {!readOnly && terminalNotice && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div

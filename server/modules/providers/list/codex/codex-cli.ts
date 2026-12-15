@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { CliVersionProbe } from '@/shared/types.js';
@@ -15,6 +17,9 @@ import { isNewerVersion, probeCliVersion } from '@/shared/utils.js';
  * wins whenever it is at least as new as the bundled one. An older install
  * loses: chats, forks and side questions are only known to work with the
  * version CodeCLI ships, so CodeCLI never runs one older than that.
+ *
+ * The Windows installer ships no Codex. There the user's own runs whatever its
+ * version, and without one on PATH, the CLI inside the Codex desktop app.
  *
  * Nothing is cached. An update replaces the binary, and the next chat, fork
  * or Shell launch must start the new one without a server restart. Resolving
@@ -35,8 +40,8 @@ const CODEX_TARGETS: Record<string, { triple: string; platformPackage: string }>
 
 /** One Codex installation and how to start it. */
 type CodexCli = {
-  /** `user`: the `codex` on the server's PATH. `bundled`: the `@openai/codex` package CodeCLI depends on. */
-  source: 'user' | 'bundled';
+  /** `user`: the `codex` on the server's PATH. `bundled`: the `@openai/codex` package CodeCLI depends on. `desktop`: the one inside the Codex app. */
+  source: 'user' | 'bundled' | 'desktop';
   /**
    * Program and leading arguments that start the CLI the way a terminal does.
    * An npm install runs its `bin/codex.js` through this server's Node: that
@@ -235,6 +240,51 @@ function describeUserCodexCli(pathEntry: string): CodexCli | null {
   };
 }
 
+/** Where Windows records the packages of the signed-in user. Their own folder cannot be listed. */
+const WINDOWS_PACKAGES_KEY = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages';
+
+function queryRegistry(args: string[]): string {
+  try {
+    return execFileSync('reg.exe', ['query', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  } catch {
+    // reg.exe exits with 1 when nothing matches.
+    return '';
+  }
+}
+
+/** The folders the Codex desktop app may keep its CLI in. On Windows they change at each update of the app and can be on any drive. */
+function desktopCodexFolders(): string[] {
+  if (process.platform === 'darwin') {
+    return ['/Applications', path.join(os.homedir(), 'Applications')].map((folder) => path.join(folder, 'Codex.app', 'Contents', 'Resources'));
+  }
+  if (process.platform !== 'win32') {
+    return [];
+  }
+  const packages = queryRegistry([WINDOWS_PACKAGES_KEY, '/f', 'OpenAI.Codex_', '/k']).match(/OpenAI\.Codex_[^\\\s]+/g) ?? [];
+  return packages.flatMap((name) => {
+    const root = /PackageRootFolder\s+REG_SZ\s+(.+?)\s*$/m.exec(queryRegistry([`${WINDOWS_PACKAGES_KEY}\\${name}`, '/v', 'PackageRootFolder']))?.[1];
+    return root ? [path.join(root, 'app', 'resources')] : [];
+  });
+}
+
+/** The CLI the Codex desktop app carries, null when the app is missing. */
+function describeDesktopCodexCli(): CodexCli | null {
+  const executablePath = desktopCodexFolders()
+    .map((folder) => path.join(folder, process.platform === 'win32' ? 'codex.exe' : 'codex'))
+    .find(isExecutableFile);
+  return executablePath
+    ? {
+      source: 'desktop',
+      command: executablePath,
+      commandArgs: [],
+      displayCommand: executablePath,
+      executablePath,
+      pathDirs: [],
+      probe: probeCliVersion(executablePath),
+    }
+    : null;
+}
+
 /**
  * Used by the provider CLI service to pick Codex's updater: the user's own
  * install updates itself with `codex update`, whichever install is running.
@@ -249,8 +299,8 @@ export function findUserCodexCli(env: NodeJS.ProcessEnv = process.env): CodexCli
  * Used by Codex auth, the SDK runtime, the app-server client and Shell
  * launches, so they all run the same install: the user's own when it is at
  * least as new as the bundled one, else the bundled one. A user install whose
- * version cannot be read only wins when nothing is bundled. null when neither
- * exists.
+ * version cannot be read only wins when nothing is bundled. With neither, the
+ * Codex desktop app's. null when there is none at all.
  */
 export function resolveCodexCli(env: NodeJS.ProcessEnv = process.env): CodexCli | null {
   const user = findUserCodexCli(env);
@@ -259,7 +309,7 @@ export function resolveCodexCli(env: NodeJS.ProcessEnv = process.env): CodexCli 
   if (user && userVersion && !(bundled?.probe.version && isNewerVersion(bundled.probe.version, userVersion))) {
     return user;
   }
-  return bundled ?? user;
+  return bundled ?? user ?? describeDesktopCodexCli();
 }
 
 /**

@@ -216,6 +216,11 @@
       "no": "No"
     }
   },
+  "missingCli": {
+    "message": "{{name}} non è installato sul computer dove gira CodeCLI: installalo, poi premi Ricontrolla.",
+    "guide": "Come si installa",
+    "retry": "Ricontrolla"
+  },
   "terminalNotice": {
     "tuiDialog": "Il terminale chiede una scelta: rispondi qui sopra o nel terminale. Il messaggio resta nel campo di scrittura.",
     "deliveryUnknown": "Non so se il messaggio è arrivato: controlla il terminale. Il messaggio resta nel campo di scrittura."

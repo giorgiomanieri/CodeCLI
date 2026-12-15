@@ -483,11 +483,13 @@
   /* Fix placeholder text color to be properly gray */
   textarea::placeholder {
     color: rgb(156 163 175) !important; /* gray-400 */
+    -webkit-text-fill-color: currentColor !important; /* or it takes the typed text's */
     opacity: 1 !important;
   }
   
   .dark textarea::placeholder {
     color: rgb(75 85 99) !important; /* gray-600 - darker gray */
+    -webkit-text-fill-color: currentColor !important; /* or it takes the typed text's */
     opacity: 1 !important;
   }
   

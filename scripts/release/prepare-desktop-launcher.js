@@ -50,6 +50,31 @@ if (isBundled) {
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
+  // The libraries only the interface uses are already inside dist. Those named nowhere in the code
+  // that runs on Node go, with what they alone bring: tens of thousands of files to install.
+  const nodeCode = (await Promise.all(['dist-server', 'shared', 'electron', 'scripts'].map(async (folder) => {
+    const files = await fs.readdir(path.join(appDir, folder), { recursive: true });
+    return Promise.all(files.filter((name) => /\.[cm]?js$/.test(name)).map((name) => fs.readFile(path.join(appDir, folder, name), 'utf8')));
+  }))).flat().join('\n');
+  const interfaceOnly = Object.keys(pkg.dependencies).filter((name) => !['\'', '"', '`'].some((quote) => nodeCode.includes(quote + name)));
+  console.log(`Solo per l'interfaccia, gia in dist: ${interfaceOnly.join(' ')}`);
+  execFileSync('npm', ['uninstall', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...interfaceOnly], {
+    cwd: appDir,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+  // The app runs the Claude Code and the Codex of the computer it is installed on. The libraries'
+  // own copies of them would be about 760 MB that nothing uses.
+  const modulesDir = path.join(appDir, 'node_modules');
+  for (const [scope, prefix] of [['@anthropic-ai', 'claude-agent-sdk-'], ['@openai', 'codex-']]) {
+    for (const name of await fs.readdir(path.join(modulesDir, scope))) {
+      if (name.startsWith(prefix) && name !== 'codex-sdk') await fs.rm(path.join(modulesDir, scope, name), { recursive: true });
+    }
+  }
+  // Source maps and type declarations are for who develops the libraries.
+  for (const name of await fs.readdir(modulesDir, { recursive: true })) {
+    if (/\.(?:map|d\.[cm]?ts)$/.test(name)) await fs.rm(path.join(modulesDir, name), { force: true, recursive: true });
+  }
   // The native modules were just built for this Node, so the app has to run on it.
   await fs.mkdir(path.join(stageDir, 'node'), { recursive: true });
   await fs.copyFile(process.execPath, path.join(stageDir, 'node', path.basename(process.execPath)));
