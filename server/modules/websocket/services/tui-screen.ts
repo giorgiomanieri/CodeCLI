@@ -206,7 +206,7 @@ export function createTuiScreen(
         === JSON.stringify([last.dialog.body, last.dialog.options.map((option) => option.label)]);
     if (dialog && !sameDialog) dialogCount += 1;
     promptSeen ||= showsInputPrompt(screenRows);
-    const liveText = dialog ? null : readLiveText(buffer, terminal.rows, pane ? pane.col : terminal.cols);
+    const liveText = dialog ? null : readLiveText(buffer, terminal.rows, pane ? pane.col : terminal.cols, last.liveText ?? null);
     return {
       ready: !dialog && promptSeen,
       dialog: dialog ? { id: sameDialog && last.dialog ? last.dialog.id : `dialog-${dialogCount}`, ...dialog } : null,

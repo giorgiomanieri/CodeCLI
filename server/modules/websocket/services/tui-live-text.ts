@@ -19,6 +19,7 @@ const TEXT_PATTERN = /^[●⏺]\s/;
 const TOOL_PATTERN = /^[\w:-]+(?: - [\w -]+)?(?: \(MCP\))?\(/;
 // "Running 1 shell command…", "Reading 2 files…": tools at work, drawn like a text.
 const PROGRESS_PATTERN = /^(?:[●⏺]\s|\s{2})[A-Z][a-z]+ing\b.*\d.*…/;
+const RESULT_PATTERN = /^\s*⎿/;
 const LIST_PATTERN = /^\s*(?:[-*•]|\d{1,2}\.)\s/;
 const TABLE_PATTERN = /[┌├└│┼]/;
 
@@ -37,6 +38,12 @@ function isCode(cell: Cell): boolean {
   const color = cell.getFgColor();
   const [red, green, blue] = [color >> 16, (color >> 8) & 255, color & 255];
   return blue > red + 40 && blue > green + 40;
+}
+
+/** A tool at work: its dot is grey, where a text's is not. The dot blinks, so its cell may be empty. */
+function isToolAtWork(row: Row | undefined): boolean {
+  const dot = row?.getCell(0);
+  return Boolean(dot && isNote(dot));
 }
 
 /** One row's text as Markdown, from the third column on and without notes. */
@@ -59,8 +66,11 @@ function readRow(row: Row, cols: number, withMarks: boolean): string {
   }).join('').trimEnd();
 }
 
-/** Used by tui-screen: `cols` is the width without a mod's pane. Null when no turn is open or its last text is not on screen. */
-export function readLiveText(buffer: Buffer, rowCount: number, cols: number): string | null {
+/**
+ * Used by tui-screen: `cols` is the width without a mod's pane. Null when no turn is open or it has no text yet;
+ * `previous`, the text read before, when the rows on screen no longer reach the start of the last one.
+ */
+export function readLiveText(buffer: Buffer, rowCount: number, cols: number, previous: string | null): string | null {
   const rowAt = (index: number) => buffer.getLine(buffer.baseY + index);
   const plain = (index: number) => rowAt(index)?.translateToString(true, 0, cols) ?? '';
 
@@ -72,15 +82,20 @@ export function readLiveText(buffer: Buffer, rowCount: number, cols: number): st
     const text = plain(start);
     // The person's own message: Claude has written nothing after it yet.
     if (/^❯\s/.test(text)) return null;
-    if (!TEXT_PATTERN.test(text) || PROGRESS_PATTERN.test(text)) continue;
+    if (!TEXT_PATTERN.test(text) || PROGRESS_PATTERN.test(text) || isToolAtWork(rowAt(start))) continue;
     const first = rowAt(start)?.getCell(2);
     if (!first || isNote(first) || TOOL_PATTERN.test(text.slice(2))) continue;
 
     const rows = Array.from({ length: end - start }, (_, offset) => start + offset);
     // It ends where a tool, or its result, begins.
     const tool = rows.findIndex((row) => row > start
-      && (TEXT_PATTERN.test(plain(row)) || /^\s*⎿/.test(plain(row)) || PROGRESS_PATTERN.test(plain(row))));
-    const own = tool < 0 ? rows : rows.slice(0, tool);
+      && (TEXT_PATTERN.test(plain(row)) || RESULT_PATTERN.test(plain(row)) || PROGRESS_PATTERN.test(plain(row)) || isToolAtWork(rowAt(row))));
+    let own = tool < 0 ? rows : rows.slice(0, tool);
+    // The rows right above a result name its tool, also when the dot there has blinked off.
+    if (tool > 0 && RESULT_PATTERN.test(plain(rows[tool]))) {
+      const gap = own.filter((row) => !plain(row).trim()).at(-1);
+      if (gap !== undefined) own = own.filter((row) => row < gap);
+    }
     const isTable = own.some((row) => TABLE_PATTERN.test(plain(row)));
     const lines = own.map((row) => { const line = rowAt(row); return line ? readRow(line, cols, !isTable) : ''; });
     if (isTable) return `\`\`\`\n${lines.join('\n').trim()}\n\`\`\``;
@@ -91,5 +106,5 @@ export function readLiveText(buffer: Buffer, rowCount: number, cols: number): st
       return LIST_PATTERN.test(line) ? `${joined}\n${line}` : `${joined} ${line.trim()}`;
     }, '').trim() || null;
   }
-  return null;
+  return previous;
 }

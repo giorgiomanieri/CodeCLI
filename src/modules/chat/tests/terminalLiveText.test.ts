@@ -17,6 +17,11 @@ test('the terminal text shows until the transcript has it, whatever its Markdown
   assert.equal(view.result.current, null);
 });
 
+test('a text the transcript has stays hidden however many tools ran after it', () => {
+  const tools = Array.from({ length: 60 }, () => says('', { isToolUse: true }));
+  assert.equal(renderHook(() => useTerminalLiveText(bridge, [says(LIVE), ...tools])).result.current, null);
+});
+
 test('no terminal, no text', () => {
   assert.equal(renderHook(() => useTerminalLiveText(null, [])).result.current, null);
 });

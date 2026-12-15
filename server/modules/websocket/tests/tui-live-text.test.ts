@@ -37,6 +37,27 @@ test('tools, their notes and their progress are not a text', async () => {
   ), 'Parto dalla agenda.');
 });
 
+test('a tool at work, whose grey dot blinks, never replaces the text nor joins it', async () => {
+  const rows = (dot: string) => [PERSON, '', `${DOT} Parto dalla agenda.`, '', `${dot} Controllo gli orari`, `  ${grey('⎿  $ sleep 8')}`, '', SPINNER];
+  assert.equal(await liveText(...rows(grey('●'))), 'Parto dalla agenda.');
+  assert.equal(await liveText(...rows(grey(' '))), 'Parto dalla agenda.');
+  assert.equal(await liveText(...rows(' ')), 'Parto dalla agenda.');
+  assert.equal(await liveText(PERSON, '', `${DOT} Parto dalla agenda.`, '', `${grey('●')} Working…`, '', SPINNER), 'Parto dalla agenda.');
+});
+
+test('a text whose first row has left the screen stays, until the turn is over', async () => {
+  const screen = createTuiScreen({ cols: 80, rows: 8 });
+  const draw = async (...rows: string[]) => {
+    const drawn = screen.nextChange(1_000);
+    screen.write(`${ESC}[2J${ESC}[H${rows.join('\r\n')}`);
+    await drawn;
+    return screen.state().liveText ?? null;
+  };
+  assert.equal(await draw(PERSON, '', `${DOT} Una spiegazione lunga.`, '', SPINNER), 'Una spiegazione lunga.');
+  assert.equal(await draw('  riga 7', '  riga 8', '', SPINNER), 'Una spiegazione lunga.');
+  assert.equal(await draw('  riga 7', '  riga 8', '', grey('✻ Brewed for 8s · done 18:51')), null);
+});
+
 test('nothing while the person waits for the first words, nor once the turn is over', async () => {
   assert.equal(await liveText(`${DOT} La risposta di prima.`, '', PERSON, '', SPINNER), null);
   assert.equal(await liveText(PERSON, '', `${DOT} Fatto.`, '', grey('✻ Brewed for 8s · done 18:51')), null);
