@@ -1,12 +1,24 @@
 {
+  "pinned": {
+    "title": "Sessions épinglées",
+    "pin": "Épingler la session",
+    "unpin": "Désépingler la session",
+    "error": "Impossible de charger ou d’enregistrer les sessions épinglées. Veuillez réessayer."
+  },
   "projects": {
     "title": "Projets",
     "newProject": "Nouveau projet",
-    "deleteProject": "Supprimer le projet",
+    "deleteProject": "Retirer le projet",
     "renameProject": "Renommer le projet",
     "noProjects": "Aucun projet trouvé",
-    "loadingProjects": "Chargement des projets...",
-    "searchPlaceholder": "Rechercher des projets...",
+    "loadingProjects": "Chargement des projets…",
+    "searchPlaceholder": "Rechercher des projets…",
+    "lastModified": "Dernière modification : {{date}}",
+    "sort": {
+      "label": "Trier par",
+      "date": "Dernière modification",
+      "name": "Nom"
+    },
     "projectNamePlaceholder": "Nom du projet",
     "starred": "Favoris",
     "all": "Tous",
@@ -16,22 +28,25 @@
     "fetchingProjects": "Récupération de vos projets et sessions Claude",
     "projects": "projets",
     "noMatchingProjects": "Aucun projet correspondant",
-    "tryDifferentSearch": "Essayez d'ajuster votre terme de recherche",
-    "runClaudeCli": "Exécutez le CLI Claude dans un répertoire de projet pour commencer"
+    "tryDifferentSearch": "Essayez un autre terme de recherche",
+    "runClaudeCli": "Exécutez la CLI Claude dans un dossier de projet pour commencer"
   },
   "app": {
     "title": "CodeCLI",
-    "subtitle": "Interface d'assistant de codage IA"
+    "subtitle": "Interface d’assistant de codage IA"
   },
   "sessions": {
+    "newNestedSession": "Nouvelle session imbriquée",
+    "newNestedSessionHint": "Une session indépendante sous celle-ci, dans le même projet.",
+    "nestedSessionName": "Session imbriquée",
     "title": "Sessions",
     "newSession": "Nouvelle session",
     "deleteSession": "Supprimer la session",
     "renameSession": "Renommer la session",
-    "noSessions": "Aucune session pour l'instant",
-    "loadingSessions": "Chargement des sessions...",
+    "noSessions": "Aucune session pour l’instant",
+    "loadingSessions": "Chargement des sessions…",
     "unnamed": "Sans nom",
-    "loading": "Chargement...",
+    "loading": "Chargement…",
     "showMore": "Afficher plus de sessions",
     "select": "Sélectionner",
     "selectAll": "Tout sélectionner",
@@ -39,8 +54,21 @@
     "clearSelection": "Tout désélectionner",
     "deleteSelected_one": "Supprimer {{count}} session",
     "deleteSelected_other": "Supprimer {{count}} sessions",
-    "expandForks": "Développer les branches de {{session}}",
-    "collapseForks": "Replier les branches de {{session}}"
+    "expandForks": "Développer les sessions dupliquées de {{session}}",
+    "collapseForks": "Replier les sessions dupliquées de {{session}}",
+    "launchedSessions_one": "{{count}} session lancée",
+    "launchedSessions_other": "{{count}} sessions lancées",
+    "launchedLabel": "lancée",
+    "expandSubagents": "Développer les sous-agents de {{session}}",
+    "collapseSubagents": "Réduire les sous-agents de {{session}}",
+    "noSubagents": "Aucun sous-agent",
+    "loadingSubagents": "Chargement des sous-agents…",
+    "loadMore": "Charger plus de sessions",
+    "subagents": "Sous-agents ({{count}})",
+    "expandBranch": "Afficher ce qui se trouve sous {{session}}",
+    "collapseBranch": "Masquer ce qui se trouve sous {{session}}",
+    "messageCount_one": "{{count}} message",
+    "messageCount_other": "{{count}} messages"
   },
   "tooltips": {
     "viewEnvironments": "Voir les environnements",
@@ -58,7 +86,9 @@
     "cancel": "Annuler",
     "clearSearch": "Effacer la recherche",
     "openCommandPalette": "Ouvrir la palette de commandes",
-    "attentionRequiredIndicator": "La session nécessite votre attention"
+    "attentionRequiredIndicator": "La session nécessite votre attention",
+    "backgroundWorkIndicator": "Travail en arrière-plan en cours",
+    "processingSessionIndicator": "Session en cours de traitement"
   },
   "navigation": {
     "chat": "Chat",
@@ -76,40 +106,47 @@
     "save": "Enregistrer",
     "delete": "Supprimer",
     "rename": "Renommer",
-    "joinCommunity": "Rejoindre la communauté",
     "reportIssue": "Signaler un problème",
-    "starOnGithub": "Étoile sur GitHub"
+    "starOnGithub": "Mettre une étoile sur GitHub"
   },
   "branding": {
-    "openSource": "Open Source"
+    "openSource": "Open source"
   },
   "status": {
     "active": "Actif",
     "inactive": "Inactif",
-    "thinking": "Réflexion...",
+    "thinking": "Réflexion…",
     "error": "Erreur",
     "aborted": "Annulé",
     "unknown": "Inconnu"
   },
   "time": {
-    "justNow": "À l'instant",
+    "justNow": "À l’instant",
     "oneMinuteAgo": "Il y a 1 min",
     "minutesAgo": "Il y a {{count}} min",
     "oneHourAgo": "Il y a 1 heure",
     "hoursAgo": "Il y a {{count}} heures",
     "oneDayAgo": "Il y a 1 jour",
-    "daysAgo": "Il y a {{count}} jours"
+    "daysAgo": "Il y a {{count}} jours",
+    "compact": {
+      "underMinute": "<1 min",
+      "minutes": "{{value}} min",
+      "hours": "{{value}} h",
+      "days": "{{value}} j"
+    }
   },
   "messages": {
-    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?",
+    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?",
     "renameSuccess": "Renommé avec succès",
     "deleteSuccess": "Supprimé avec succès",
-    "errorOccurred": "Une erreur s'est produite",
-    "deleteSessionConfirm": "Êtes-vous sûr de vouloir supprimer cette session ? Cette action est irréversible.",
-    "deleteProjectConfirm": "Retirer ce projet de la barre latérale ? Vos fichiers, mémoires et données de session ne seront pas supprimés.",
-    "enterProjectPath": "Veuillez entrer un chemin de projet",
+    "errorOccurred": "Une erreur s’est produite",
+    "deleteSessionConfirm": "Êtes-vous sûr de vouloir supprimer cette session ? Cette action est irréversible.",
+    "deleteProjectConfirm": "Retirer ce projet de la barre latérale ? Vos fichiers, mémoires et données de session ne seront pas supprimés.",
+    "enterProjectPath": "Veuillez saisir un chemin de projet",
     "deleteSessionFailed": "Échec de la suppression de la session. Veuillez réessayer.",
     "deleteSessionError": "Erreur lors de la suppression de la session. Veuillez réessayer.",
+    "archiveSessionFailed": "Impossible d’archiver la session. Veuillez réessayer.",
+    "archiveSessionError": "Erreur lors de l’archivage de la session. Veuillez réessayer.",
     "renameSessionFailed": "Échec du renommage de la session. Veuillez réessayer.",
     "renameSessionError": "Erreur lors du renommage de la session. Veuillez réessayer.",
     "deleteProjectFailed": "Échec de la suppression du projet. Veuillez réessayer.",
@@ -117,25 +154,26 @@
     "createProjectFailed": "Échec de la création du projet. Veuillez réessayer.",
     "createProjectError": "Erreur lors de la création du projet. Veuillez réessayer.",
     "updateProjectError": "Erreur lors de la mise à jour du projet. Veuillez réessayer.",
-    "refreshError": "Échec de l'actualisation. Veuillez réessayer.",
+    "refreshError": "Échec de l’actualisation. Veuillez réessayer.",
     "restoreProjectFailed": "Échec de la restauration du projet. Veuillez réessayer.",
     "restoreProjectError": "Erreur lors de la restauration du projet. Veuillez réessayer.",
     "restoreSessionFailed": "Échec de la restauration de la session. Veuillez réessayer.",
     "restoreSessionError": "Erreur lors de la restauration de la session. Veuillez réessayer.",
+    "nestedSessionError": "Impossible de créer la session imbriquée. Veuillez réessayer.",
     "forkSessionError": "Impossible de dupliquer cette session. Veuillez réessayer.",
-    "deleteSessionsPartialFailure_one": "{{count}} session sur {{total}} n'a pas pu être supprimée. Veuillez réessayer.",
-    "deleteSessionsPartialFailure_other": "{{count}} sessions sur {{total}} n'ont pas pu être supprimées. Veuillez réessayer."
+    "deleteSessionsPartialFailure_one": "{{count}} session sur {{total}} n’a pas pu être supprimée. Veuillez réessayer.",
+    "deleteSessionsPartialFailure_other": "{{count}} sessions sur {{total}} n’ont pas pu être supprimées. Veuillez réessayer."
   },
   "version": {
     "updateAvailable": "Mise à jour disponible",
-    "restartRequired": "Mise à jour installée — redémarrez le serveur pour l'appliquer"
+    "restartRequired": "Mise à jour installée — redémarrez le serveur pour l’appliquer"
   },
   "search": {
     "modeProjects": "Projets",
     "modeConversations": "Conversations",
     "modeMore": "Plus",
-    "conversationsPlaceholder": "Rechercher dans les conversations...",
-    "searching": "Recherche en cours...",
+    "conversationsPlaceholder": "Rechercher dans les conversations…",
+    "searching": "Recherche en cours…",
     "sessionTitles": "Titres des sessions",
     "conversationContents": "Contenu des conversations",
     "noResults": "Aucun résultat trouvé",
@@ -143,10 +181,25 @@
     "matches_one": "{{count}} résultat",
     "matches_other": "{{count}} résultats",
     "projectsScanned_one": "{{count}} projet analysé",
-    "projectsScanned_other": "{{count}} projets analysés"
+    "projectsScanned_other": "{{count}} projets analysés",
+    "runningTooltip": "Sessions en cours",
+    "archiveOnlyTooltip": "Archives uniquement",
+    "archivedPlaceholder": "Rechercher dans les sessions archivées…",
+    "runningPlaceholder": "Rechercher dans les sessions en cours…",
+    "placeholder": "Rechercher projets et sessions",
+    "inMessages": "Rechercher aussi dans les messages"
+  },
+  "recent": {
+    "title": "Conversations récentes",
+    "emptyTitle": "Aucune conversation pour l’instant",
+    "emptyDescription": "Vos conversations les plus récemment mises à jour apparaîtront ici.",
+    "loadFailed": "Impossible de charger les conversations récentes",
+    "loadMore": "Charger les conversations plus anciennes",
+    "loadingMore": "Chargement…",
+    "loading": "Chargement des conversations récentes"
   },
   "deleteConfirmation": {
-    "deleteProject": "Supprimer le projet",
+    "deleteProject": "Retirer le projet",
     "deleteSession": "Supprimer la session",
     "confirmDelete": "Que souhaitez-vous faire avec",
     "sessionCount_one": "Ce projet contient {{count}} conversation.",
@@ -154,6 +207,8 @@
     "removeFromSidebar": "Retirer de la barre latérale uniquement",
     "archiveProject": "Archiver le projet",
     "deleteSessionPermanently": "Supprimer définitivement",
+    "confirmDeleteSession": "Supprimer définitivement",
+    "deleteSessionNotice": "La session et son historique seront supprimés. Cette action est irréversible.",
     "deleteAllData": "Supprimer toutes les données définitivement",
     "allConversationsDeleted": "Le projet sera retiré de la barre latérale. Vos fichiers, mémoires et données de session seront conservés.",
     "cannotUndo": "Vous pourrez rajouter le projet ultérieurement.",
@@ -164,7 +219,91 @@
     "selectedSessions_other": "{{count}} sessions sélectionnées",
     "archiveSessions_one": "Archiver {{count}} session",
     "archiveSessions_other": "Archiver {{count}} sessions",
-    "archiveSessionsNotice_one": "L'archivage retire la session de la liste active tout en conservant son historique.",
-    "archiveSessionsNotice_other": "L'archivage retire les sessions de la liste active tout en conservant leur historique."
+    "archiveSessionsNotice_one": "L’archivage retire la session de la liste active tout en conservant son historique.",
+    "archiveSessionsNotice_other": "L’archivage retire les sessions de la liste active tout en conservant leur historique."
+  },
+  "running": {
+    "emptyTitle": "Aucune session en cours",
+    "noMatchingSessions": "Aucune session en cours ne correspond à cette recherche.",
+    "emptyDescription": "Le travail actif apparaîtra ici pendant qu’un fournisseur traite une demande.",
+    "title": "En cours"
+  },
+  "archived": {
+    "loadingTitle": "Chargement des archives…",
+    "loadingDescription": "Récupération des espaces de travail et des sessions masqués que vous pourrez restaurer plus tard.",
+    "noMatchingSessions": "Aucun élément archivé correspondant",
+    "emptyTitle": "Aucun élément archivé",
+    "tryDifferentSearch": "Essayez un autre terme de recherche.",
+    "emptyDescription": "Les espaces de travail et les sessions archivés apparaîtront ici lorsque vous les masquerez de la liste active.",
+    "title": "Archives",
+    "restoreHint": "Restaurez les éléments quand vous en avez besoin",
+    "collapseProject": "Réduire {{project}}",
+    "expandProject": "Développer {{project}}",
+    "restoreProject": "Restaurer l’espace de travail",
+    "restoreAction": "Restaurer",
+    "restore": "Restaurer la session",
+    "deletePermanently": "Supprimer définitivement",
+    "visibleOfTotal": "{{visible}} sur {{total}}"
+  },
+  "contextMenu": {
+    "open": "Ouvrir",
+    "rename": "Renommer",
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "openTerminal": "Ouvrir le terminal",
+    "delete": "Supprimer",
+    "sessionLabel": "Actions de la session",
+    "newSession": "Nouvelle session",
+    "collapse": "Replier",
+    "expand": "Déplier",
+    "favorite": "Ajouter aux favoris",
+    "unfavorite": "Retirer des favoris",
+    "copyPath": "Copier le chemin",
+    "removeFromList": "Retirer de la liste",
+    "projectLabel": "Actions du projet",
+    "copyAgentId": "Copier l’ID de l’agent",
+    "goToParent": "Aller à la session parente",
+    "subagentLabel": "Actions du sous-agent"
+  },
+  "sessionOptions": {
+    "title": "Options de la session",
+    "titleFor": "Options de la session {{session}}",
+    "providerSession": "Session {{provider}}",
+    "name": "Nom de la session",
+    "rename": "Renommer la session",
+    "fork": "Dupliquer la session",
+    "forkHint": "Continuez à partir d’une copie, sans toucher à celle-ci.",
+    "archive": "Archiver la session",
+    "delete": "Supprimer la session",
+    "clickToRetry": "Cliquez pour réessayer.",
+    "tapToRetry": "Touchez pour réessayer.",
+    "copyId": {
+      "idle": "Copier l’ID de la session {{provider}}",
+      "loading": "Chargement de l’ID de la session {{provider}}…",
+      "copied": "ID de la session {{provider}} copié",
+      "failed": "Impossible de copier l’ID de la session {{provider}}",
+      "unavailable": "ID de la session {{provider}} indisponible"
+    }
+  },
+  "header": {
+    "title": "Sessions",
+    "projects": "Projets",
+    "more": "Plus",
+    "close": "Fermer",
+    "newProject": "Nouveau projet",
+    "refresh": "Actualiser la liste",
+    "sortByName": "Trier par nom",
+    "sortByDate": "Trier par date",
+    "backToSessions": "Retour aux sessions",
+    "favorite": "Projet favori"
+  },
+  "filters": {
+    "label": "Sessions à afficher",
+    "all": "Toutes",
+    "pinned": "Épinglées",
+    "running": "En cours",
+    "pinnedSession": "Épinglée",
+    "nonePinned": "Aucune session épinglée. Épinglez-en une depuis son menu « … ».",
+    "noneRunning": "Aucune session en cours."
   }
 }

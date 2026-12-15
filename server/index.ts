@@ -10,6 +10,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 
 import { APP_ID, appDataDir, DEFAULT_SERVER_PORT } from '@/shared/app-identity.js';
+import { ensureClaudeOnPath } from './shared/claude-cli-path.js';
 import { codeModeSettingsEnv } from './shared/claude-code-mode.js';
 import { writeNestedSessionsMcpConfig } from '@/shared/nested-sessions-mcp.js';
 import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, resolveClaudeConfigDir, terminalTextStyles } from '@/shared/utils.js';
@@ -24,9 +25,11 @@ import {
 } from '@/modules/providers/index.js';
 import {
     broadcastSessionUpserted,
+    cancelSessionTerminalEnd,
     chatRunRegistry,
     claudeTranscriptExists,
     createWebSocketServer,
+    endSessionTerminalWhenIdle,
     listLivePtySessionIds,
     noteClaudeHookEvent,
     runDetachedChatTurn,
@@ -48,7 +51,7 @@ import { createSystemModule } from './modules/system/index.js';
 import { createAgentModule } from './modules/agent/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
-import { claudeModsRoutes } from './modules/claude-mods/index.js';
+import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
 import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter } from './modules/nested-sessions/index.js';
 import { userRoutes } from './modules/user/index.js';
 import { createSessionImagesRouter } from './modules/session-images/index.js';
@@ -77,6 +80,8 @@ import { configureWebPush, createNotificationEvent, notifyUserIfEnabled } from '
 
 // Before anything logs: a closed stdout/stderr (desktop app gone) must not end the server.
 guardStdioAgainstBrokenPipe();
+// Before anything starts `claude` by name: it may be installed without being on PATH.
+ensureClaudeOnPath();
 
 const __dirname = getModuleDirectory(import.meta.url);
 // The server source runs from /server, while the compiled output runs from /dist-server/server.
@@ -338,7 +343,11 @@ app.use('/api/providers', authenticateToken, parseAuthenticatedBody, providerRou
 app.use('/api/nested-sessions', authenticateToken, parseAuthenticatedBody, createNestedSessionsRouter(nestedSessionsService));
 
 // Claude Code's installed mods, for the Mods tab (protected)
-app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, claudeModsRoutes);
+app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, createClaudeModsRoutes((sessionId, isTurnedOff) => {
+    if (isTurnedOff) return endSessionTerminalWhenIdle(sessionId, isSessionBusy);
+    cancelSessionTerminalEnd(sessionId);
+    return { isWaiting: false };
+}));
 
 app.use('/api/scheduled-messages', authenticateToken, parseAuthenticatedBody, scheduledMessagesRoutes);
 
@@ -410,6 +419,7 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
         code: err.code,
         message: err.message,
         details: err.details,
+        params: err.params,
       },
     });
   }

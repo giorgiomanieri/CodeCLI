@@ -10,7 +10,6 @@ import {
   backupSqliteDatabase,
   countSqliteUsers,
   findLegacyLoginItems,
-  IMPORT_DONE_MESSAGE,
   LEGACY_IMPORT_STATE_FILE,
   LEGACY_LOGIN_ITEM_NAME,
   offerLegacyImport,
@@ -178,13 +177,6 @@ test('conta gli utenti di un database, zero se la tabella non c\'è ancora', asy
   again.prepare('INSERT INTO users VALUES (?)').run('b');
   again.close();
   assert.equal(await countUsers(file), 2);
-});
-
-test('il messaggio dopo l\'importazione avvisa delle preferenze del browser e della porta nuova', () => {
-  assert.equal(
-    IMPORT_DONE_MESSAGE,
-    'Importati login e impostazioni. Le preferenze del browser (tema, caratteri) vanno reimpostate perché l\'indirizzo è cambiato (porta 3011).',
-  );
 });
 
 test('avvio con Windows: si toglie la vecchia voce ai.cloudcli.desktop solo se avvia questo eseguibile', () => {

@@ -7,6 +7,23 @@ import type { SubagentSummary } from '@/shared/types';
 const byNewestActivity = (a: SubagentSummary, b: SubagentSummary) =>
   Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
 
+/** How long ago an agent may have written last and still count as at work. */
+const GUESSED_WINDOW_MS = 15_000;
+const QUIET_WINDOW_MS = 5 * 60_000;
+const BUSY_WINDOW_MS = 30 * 60_000;
+
+/**
+ * Whether a subagent is at work. Its transcript says when it ended, but not
+ * when it was killed, so a silent one is given up after a while: later while
+ * its session is busy, since a long command writes nothing until it ends. An
+ * older server does not say; then only a write just made in a busy session counts.
+ */
+export function isSubagentAtWork(subagent: SubagentSummary, isSessionBusy: boolean, now: number): boolean {
+  const age = now - Date.parse(subagent.lastActivityAt);
+  if (subagent.isRunning === undefined) return isSessionBusy && age <= GUESSED_WINDOW_MS;
+  return subagent.isRunning && age <= (isSessionBusy ? BUSY_WINDOW_MS : QUIET_WINDOW_MS);
+}
+
 /**
  * The subagents of one session, newest activity first. Nothing is requested
  * until `open` turns true (the row's list was opened), so a sidebar full of
@@ -46,7 +63,12 @@ export function useSessionSubagents(sessionId: string, open: boolean): { subagen
 
   useEffect(() => {
     staleRef.current = true;
-  }, [sessionId]);
+    // Another session's subagents are not this one's.
+    if (subagentsRef.current.length > 0) {
+      apply([]);
+      setLoaded(false);
+    }
+  }, [sessionId, apply]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +91,7 @@ export function useSessionSubagents(sessionId: string, open: boolean): { subagen
         staleRef.current = true;
         return;
       }
-      const { agentId, lastActivityAt } = event;
+      const { agentId, lastActivityAt, isRunning } = event;
       if (typeof agentId !== 'string' || typeof lastActivityAt !== 'string') return;
       const known = subagentsRef.current.find((subagent) => subagent.agentId === agentId);
       // The server said this subagent had not replied yet: its model is in the
@@ -77,7 +99,7 @@ export function useSessionSubagents(sessionId: string, open: boolean): { subagen
       if (known && known.model !== null) {
         apply(
           subagentsRef.current
-            .map((subagent) => (subagent.agentId === agentId ? { ...subagent, lastActivityAt } : subagent))
+            .map((subagent) => (subagent.agentId === agentId ? { ...subagent, lastActivityAt, ...(typeof isRunning === 'boolean' ? { isRunning } : {}) } : subagent))
             .sort(byNewestActivity),
         );
       } else {

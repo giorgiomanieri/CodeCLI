@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { test } from 'vitest';
 
-import '@/modules/i18n';
+import { i18n } from '@/modules/i18n';
 import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
 import type { LLMProvider, ProviderModelActions, ProviderModelsDefinition } from '@/shared/types';
 
@@ -51,8 +51,8 @@ test('the model library names the Bedrock Region and the listing time, and refre
   );
 
   assert.equal(isShown('Amazon Bedrock, us-east-1'), true);
-  // The time is shown in the browser's own locale and zone.
-  assert.equal(isShown(`Listed ${new Date('2026-12-03T00:00:00.000Z').toLocaleString()}`), true);
+  // The time is shown in the app's language and the browser's zone.
+  assert.equal(isShown(`Listed ${new Date('2026-12-03T00:00:00.000Z').toLocaleString(i18n.language)}`), true);
   assert.equal(isShown('Listed from Amazon Bedrock and read-only'), true);
   assert.equal(isShown('Maintained by CodeCLI and read-only'), false);
 

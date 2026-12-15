@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
@@ -18,12 +18,12 @@
 </head>
 <body>
 <div class="shell">
-  <h1>Il server non è partito</h1>
+  <h1 id="title"></h1>
   <p id="message"></p>
   <pre id="logs"></pre>
   <div class="actions">
-    <button id="retry" class="primary" type="button">Riprova</button>
-    <button id="show-logs" type="button">Mostra log</button>
+    <button id="retry" class="primary" type="button"></button>
+    <button id="show-logs" type="button"></button>
   </div>
 </div>
 <script src="error.js"></script>

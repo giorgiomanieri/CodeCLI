@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { appDataDir, appEnvKeys, DEFAULT_PORT } from './appIdentity.js';
+import { t } from './i18n.js';
 
 const HOST = '127.0.0.1';
 const DISPLAY_HOST = 'localhost';
@@ -466,10 +467,7 @@ export class LocalServerController {
     if (await pathExists(bundledEntry)) {
       return bundledEntry;
     }
-    throw new Error(
-      `Il server di CodeCLI non è stato compilato (manca ${bundledEntry}). `
-      + 'Esegui npm ci && npm run build nella cartella del progetto, poi riavvia l\'app.',
-    );
+    throw new Error(t('serverNotBuilt', { entry: bundledEntry }));
   }
 
   startBundledServer(port, serverEntry) {
@@ -670,7 +668,7 @@ export class LocalServerController {
     }
     if (kind === 'unknown') {
       this.appendStartupLog(`pid ${record.pid} cannot be identified and does not answer on port ${record.port}: no second server is started`);
-      throw new Error(`The previous Local CodeCLI (pid ${record.pid}) may still be running and cannot be identified`);
+      throw new Error(`${t('serverNotStopped')} (pid ${record.pid})`);
     }
 
     if (await this.isHealthyWithRetries(baseUrl, record.pid)) {
@@ -691,7 +689,7 @@ export class LocalServerController {
     this.adoptedRecord = record;
     if (!(await this.stopOwnedProcess())) {
       // Still alive after the hard kill: a second server must not start beside it.
-      throw new Error(`The previous Local CodeCLI (pid ${record.pid}) is still running and could not be stopped`);
+      throw new Error(`${t('serverNotStopped')} (pid ${record.pid})`);
     }
     return { relaunchPort: record.port };
   }
@@ -735,8 +733,8 @@ export class LocalServerController {
       await this.stopOwnedProcess();
       this.localServerPort = null;
       throw new Error([
-        `Bundled backend did not become ready at ${displayUrl}.`,
-        recentLogs ? `Recent startup output:\n${recentLogs}` : 'No startup output was captured.',
+        t('serverNotReady', { url: displayUrl }),
+        recentLogs || t('noLogs'),
       ].join('\n\n'));
     }
 
@@ -753,7 +751,7 @@ export class LocalServerController {
     if (devUrl) {
       const ready = await waitForCodeCliServer(defaultUrl, SERVER_START_TIMEOUT_MS, this.deps.requestJson);
       if (!ready) {
-        throw new Error(`Development backend did not become ready at ${defaultDisplayUrl}`);
+        throw new Error(t('serverNotReady', { url: defaultDisplayUrl }));
       }
       this.localServerPort = DEFAULT_PORT;
       return devUrl;
@@ -951,7 +949,7 @@ export class LocalServerController {
       if (this.ownedServerProcess || this.adoptedPid !== null) {
         this.ownsServer = false;
         if (!(await this.stopOwnedProcess())) {
-          throw new Error('Il server di CodeCLI avviato dall\'app non si è fermato: importazione rimandata al prossimo avvio.');
+          throw new Error(t('importServerNotStopped'));
         }
       }
       this.localServerUrl = null;
@@ -959,7 +957,7 @@ export class LocalServerController {
       const candidateUrls = await getExistingServerCandidateUrls(`http://${HOST}:${DEFAULT_PORT}`, this.serverMarkerPath);
       for (const candidateUrl of candidateUrls) {
         if (await isCodeCliServer(candidateUrl, this.deps.requestJson)) {
-          throw new Error(`Un server CodeCLI è acceso a ${getDisplayUrl(candidateUrl)} e usa i dati: chiudilo e riavvia l'app per importare.`);
+          throw new Error(t('importServerInUse', { url: getDisplayUrl(candidateUrl) }));
         }
       }
     });
@@ -981,7 +979,7 @@ export class LocalServerController {
 
     return this.runExclusive(async () => {
       if (!(await this.stopOwnedProcess())) {
-        throw new Error('The Local CodeCLI is still running and could not be stopped');
+        throw new Error(t('serverNotStopped'));
       }
       this.localServerUrl = null;
       this.localServerPort = null;

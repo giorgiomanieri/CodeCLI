@@ -4,6 +4,7 @@ import fs, { promises as fsPromises } from 'node:fs';
 import chokidar, { type FSWatcher } from 'chokidar';
 
 import { sessionsDb } from '@/modules/database/index.js';
+import { readSubagentIsRunning } from '@/modules/providers/list/claude/claude-subagents.service.js';
 import { broadcastToConnectedClients } from '@/modules/websocket/index.js';
 import { TRANSCRIPT_POLL_INTERVAL_MS, resolveClaudeConfigDir } from '@/shared/utils.js';
 
@@ -26,6 +27,8 @@ export type SubagentsUpdatedEvent = {
   sessionId?: string;
   agentId: string;
   lastActivityAt: string;
+  /** False once its transcript shows that the agent is done. */
+  isRunning: boolean;
 };
 
 export type SubagentsWatcherOptions = {
@@ -179,6 +182,7 @@ export async function initializeSubagentsWatcher(
         ...(sessionId ? { sessionId } : {}),
         agentId: segments[3].replace(/^agent-/, '').replace(/\.jsonl$/, ''),
         lastActivityAt: stats.mtime.toISOString(),
+        isRunning: await readSubagentIsRunning(filePath),
       };
       broadcast(JSON.stringify(event));
     } catch (error) {

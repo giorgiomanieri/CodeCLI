@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import { setProjectsForSpokenNames } from '@/shared/spokenSessionNames';
 import type { ServerEvent,
   AppTab,
@@ -1244,14 +1244,8 @@ export function useProjectsState({
     });
 
     if (!response.ok) {
-      const payload = (await response.json().catch(() => ({}))) as { error?: string | { message?: string } };
-      const errorPayload = payload.error;
-      const message =
-        typeof errorPayload === 'string'
-          ? errorPayload
-          : errorPayload && typeof errorPayload === 'object' && errorPayload.message
-            ? errorPayload.message
-            : `Failed to load more sessions for project ${projectId}`;
+      const message = readApiErrorMessage(await response.json().catch(() => null))
+        ?? `Failed to load more sessions for project ${projectId}`;
       throw new Error(message);
     }
 

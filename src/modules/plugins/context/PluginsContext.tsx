@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { api, readApiErrorMessage } from '@/shared/api';
 import type { Plugin } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 import { invalidateToolRendererModules } from '@/modules/plugins/tool-renderers/loadToolRendererModule';
 
 
@@ -47,7 +48,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         setPlugins(data.plugins || []);
         setPluginsError(null);
       } else {
-        let errorMessage = `Failed to fetch plugins (${res.status})`;
+        let errorMessage = i18n.t('settings:pluginSettings.fetchFailedStatus', { status: res.status });
         try {
           const data = await res.json();
           errorMessage = readApiErrorMessage(data) ?? errorMessage;
@@ -57,7 +58,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         setPluginsError(errorMessage);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch plugins';
+      const message = err instanceof Error ? err.message : i18n.t('settings:pluginSettings.fetchFailed');
       setPluginsError(message);
       console.error('[Plugins] Failed to fetch plugins:', err);
     } finally {
@@ -79,9 +80,9 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
       }
       // "Already installed" means this list is behind the disk: the plugin then shows up as installed.
       await refreshPlugins();
-      return { success: false, error: readApiErrorMessage(data) ?? 'Install failed' };
+      return { success: false, error: readApiErrorMessage(data) ?? i18n.t('settings:pluginSettings.installFailed') };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'Install failed' };
+      return { success: false, error: err instanceof Error ? err.message : i18n.t('settings:pluginSettings.installFailed') };
     }
   }, [refreshPlugins]);
 
@@ -94,9 +95,9 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         await refreshPlugins();
         return { success: true };
       }
-      return { success: false, error: readApiErrorMessage(data) ?? 'Uninstall failed' };
+      return { success: false, error: readApiErrorMessage(data) ?? i18n.t('settings:pluginSettings.uninstallFailed') };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'Uninstall failed' };
+      return { success: false, error: err instanceof Error ? err.message : i18n.t('settings:pluginSettings.uninstallFailed') };
     }
   }, [refreshPlugins]);
 
@@ -109,9 +110,9 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         await refreshPlugins();
         return { success: true };
       }
-      return { success: false, error: readApiErrorMessage(data) ?? 'Update failed' };
+      return { success: false, error: readApiErrorMessage(data) ?? i18n.t('settings:pluginSettings.updateFailed') };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'Update failed' };
+      return { success: false, error: err instanceof Error ? err.message : i18n.t('settings:pluginSettings.updateFailed') };
     }
   }, [refreshPlugins]);
 
@@ -119,7 +120,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
     try {
       const res = await api.plugins.toggle(name, enabled);
       if (!res.ok) {
-        let errorMessage = `Toggle failed (${res.status})`;
+        let errorMessage = i18n.t('settings:pluginSettings.toggleFailedStatus', { status: res.status });
         try {
           const data = await res.json();
           errorMessage = readApiErrorMessage(data) ?? errorMessage;
@@ -132,7 +133,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
       await refreshPlugins();
       return { success: true, error: null };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'Toggle failed' };
+      return { success: false, error: err instanceof Error ? err.message : i18n.t('settings:pluginSettings.toggleFailed') };
     }
   }, [refreshPlugins]);
 

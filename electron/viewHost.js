@@ -1,5 +1,8 @@
 import { BrowserView, dialog } from 'electron';
 
+import { t } from './i18n.js';
+import { recoverRenderer } from './rendererRecovery.js';
+
 const TARGET_LOAD_TIMEOUT_MS = 20000;
 
 function escapeHtml(value) {
@@ -13,7 +16,7 @@ function escapeHtml(value) {
 function buildPlaceholderHtml(title, message, logs = []) {
   const logHtml = logs.length
     ? `<pre>${logs.map(escapeHtml).join('\n')}</pre>`
-    : '<pre>Waiting for process output...</pre>';
+    : `<pre>${escapeHtml(t('waitingForOutput'))}</pre>`;
   return [
     '<!doctype html><meta charset="utf-8">',
     '<style>',
@@ -25,7 +28,7 @@ function buildPlaceholderHtml(title, message, logs = []) {
     'pre{margin:0;flex:1;overflow:auto;border:1px solid #262626;border-radius:10px;background:#050505;color:#d4d4d4;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;white-space:pre-wrap;user-select:text}',
     '</style>',
     '<div class="shell">',
-    `<div class="box"><span class="dot"></span><span>${escapeHtml(message || `Opening ${title}...`)}</span></div>`,
+    `<div class="box"><span class="dot"></span><span>${escapeHtml(message || t('opening', { app: title }))}</span></div>`,
     logHtml,
     '</div>',
   ].join('');
@@ -52,7 +55,7 @@ async function loadUrlWithTimeout(webContents, url, timeoutMs = TARGET_LOAD_TIME
       } catch {
         // Ignore teardown races while reporting the original timeout.
       }
-      reject(new Error(`Timed out loading ${url} after ${Math.round(timeoutMs / 1000)} seconds.`));
+      reject(new Error(t('loadTimeout', { target: url, seconds: Math.round(timeoutMs / 1000) })));
     }, timeoutMs);
   });
 
@@ -81,8 +84,9 @@ export class ViewHost {
   }
 
   configureChildWebContents(webContents) {
+    recoverRenderer(webContents);
     webContents.setWindowOpenHandler(({ url }) => {
-      void this.openExternalUrl(url).catch((error) => this.showError('Could not open external link', error));
+      void this.openExternalUrl(url).catch((error) => this.showError(t('linkFailed'), error));
       return { action: 'deny' };
     });
 
@@ -93,12 +97,12 @@ export class ViewHost {
       const mainWindow = this.getMainWindow();
       const options = {
         type: 'question',
-        buttons: ['Leave', 'Stay'],
+        buttons: [t('leave'), t('stay')],
         defaultId: 1,
         cancelId: 1,
-        title: 'Leave page?',
-        message: 'You have unsaved changes.',
-        detail: 'Leaving or reloading the page discards them.',
+        title: t('leaveTitle'),
+        message: t('leaveMessage'),
+        detail: t('leaveDetail'),
       };
       const response = mainWindow && !mainWindow.isDestroyed()
         ? dialog.showMessageBoxSync(mainWindow, options)
@@ -274,7 +278,7 @@ export class ViewHost {
     const view = this.getOrCreateTabView(tabId);
     if (view.__cloudcliLoadingUrl) return;
     this.attach(view);
-    const html = buildPlaceholderHtml(target.name || this.appName, 'Avvio di CodeCLI...', logs);
+    const html = buildPlaceholderHtml(target.name || this.appName, t('starting', { app: this.appName }), logs);
     if (view.__cloudcliStartupHtml === html) return;
     await view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     view.__cloudcliStartupHtml = html;
@@ -292,7 +296,7 @@ export class ViewHost {
   async showContentTarget(tabId, target) {
     const loadUrl = target.loadUrl || target.url;
     if (!isHttpUrl(loadUrl)) {
-      throw new Error(`Refusing to load unsupported app URL: ${loadUrl}`);
+      throw new Error(t('unsupportedUrl', { url: loadUrl }));
     }
     const view = this.getOrCreateTabView(tabId);
     this.attach(view);

@@ -3,6 +3,15 @@
  * Defines display behavior for all tool types 
  */
 
+import { i18n } from '@/modules/i18n';
+
+/** Read when a row is drawn, never at import time, so it follows the chosen language. */
+const text = (key: string, options?: Record<string, unknown>): string => i18n.t(`chat:toolConfigs.${key}`, options);
+
+/** A task's status as the agent reports it, in words when it is one of the known ones. */
+const taskStatusText = (status: string): string =>
+  i18n.t(`chat:toolRows.taskStatus.${status}`, { defaultValue: status });
+
 export type ToolDisplayConfig = {
   input: {
     type: 'one-line' | 'collapsible' | 'plan' | 'hidden';
@@ -46,10 +55,10 @@ const DESCRIPTIVE_INPUT_KEYS = [
 /** Builds a one-line summary of an unmapped tool's input. */
 function summarizeToolInput(input: unknown): string {
   if (typeof input === 'string') {
-    return input.length > 80 ? `${input.slice(0, 80)}…` : input || 'Parameters';
+    return input.length > 80 ? `${input.slice(0, 80)}…` : input || text('parameters');
   }
   if (!input || typeof input !== 'object') {
-    return 'Parameters';
+    return text('parameters');
   }
 
   const record = input as Record<string, unknown>;
@@ -62,7 +71,7 @@ function summarizeToolInput(input: unknown): string {
   }
 
   const keys = Object.keys(record);
-  return keys.length > 0 ? keys.slice(0, 3).join(', ') : 'Parameters';
+  return keys.length > 0 ? keys.slice(0, 3).join(', ') : text('parameters');
 }
 
 function sortJsonKeys(_key: string, value: unknown): unknown {
@@ -128,16 +137,16 @@ function readWrappedMcpText(value: unknown): string | undefined {
  * announce itself as `TodoWrite`. Naming the surface instead of the tool keeps
  * the two providers reading as one product.
  */
-const UNIFIED_TOOL_LABELS: Record<string, string> = {
-  TodoWrite: 'Checklist',
-  TodoRead: 'Checklist',
-  AskUserQuestion: 'Question',
+const UNIFIED_TOOL_LABEL_KEYS: Record<string, string> = {
+  TodoWrite: 'checklist',
+  TodoRead: 'checklist',
+  AskUserQuestion: 'question',
 };
 
 export function formatToolDisplayName(toolName: string): string {
-  const unifiedLabel = UNIFIED_TOOL_LABELS[toolName];
-  if (unifiedLabel) {
-    return unifiedLabel;
+  const unifiedLabelKey = UNIFIED_TOOL_LABEL_KEYS[toolName];
+  if (unifiedLabelKey) {
+    return text(unifiedLabelKey);
   }
 
   const mcpMatch = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(toolName);
@@ -194,13 +203,13 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   WebSearch: {
     input: {
       type: 'one-line',
-      label: 'Search',
+      get label() { return text('search'); },
       getValue: (input) => input.query || '',
       action: 'none',
     },
     result: {
       type: 'collapsible',
-      title: 'Search results',
+      title: () => text('searchResults'),
       defaultOpen: false,
       contentType: 'text',
       getContentProps: (result) => ({ content: String(result?.content || ''), format: 'plain' })
@@ -210,13 +219,13 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   WebFetch: {
     input: {
       type: 'one-line',
-      label: 'Fetch',
+      get label() { return text('fetch'); },
       getValue: (input) => input.url || '',
       action: 'none',
     },
     result: {
       type: 'collapsible',
-      title: 'Fetched page',
+      title: () => text('fetchedPage'),
       defaultOpen: false,
       contentType: 'text',
       getContentProps: (result) => ({ content: String(result?.content || ''), format: 'plain' })
@@ -243,7 +252,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     input: {
       type: 'collapsible',
       title: (input) => {
-        const filename = input.file_path?.split('/').pop() || input.file_path || 'file';
+        const filename = input.file_path?.split('/').pop() || input.file_path || text('file');
         return `${filename}`;
       },
       defaultOpen: false,
@@ -253,7 +262,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         oldContent: input.old_string,
         newContent: input.new_string,
         filePath: input.file_path,
-        badge: 'Edit',
+        badge: text('edit'),
         badgeColor: 'gray'
       })
     },
@@ -266,7 +275,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     input: {
       type: 'collapsible',
       title: (input) => {
-        const filename = input.file_path?.split('/').pop() || input.file_path || 'file';
+        const filename = input.file_path?.split('/').pop() || input.file_path || text('file');
         return `${filename}`;
       },
       defaultOpen: false,
@@ -276,7 +285,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         oldContent: '',
         newContent: input.content,
         filePath: input.file_path,
-        badge: 'New',
+        badge: text('new'),
         badgeColor: 'green'
       })
     },
@@ -289,7 +298,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     input: {
       type: 'collapsible',
       title: (input) => {
-        const filename = input.file_path?.split('/').pop() || input.file_path || 'file';
+        const filename = input.file_path?.split('/').pop() || input.file_path || text('file');
         return `${filename}`;
       },
       defaultOpen: false,
@@ -299,7 +308,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         oldContent: input.old_string,
         newContent: input.new_string,
         filePath: input.file_path,
-        badge: 'Patch',
+        badge: text('patch'),
         badgeColor: 'gray'
       })
     },
@@ -317,7 +326,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       type: 'one-line',
       label: 'Grep',
       getValue: (input) => input.pattern,
-      getSecondary: (input) => input.path ? `in ${input.path}` : undefined,
+      getSecondary: (input) => input.path ? text('inPath', { path: input.path }) : undefined,
       action: 'jump-to-results',
     },
     result: {
@@ -326,7 +335,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       title: (result) => {
         const toolData = result.toolUseResult || {};
         const count = toolData.numFiles || toolData.filenames?.length || 0;
-        return `Found ${count} ${count === 1 ? 'file' : 'files'}`;
+        return text('foundFiles', { count });
       },
       contentType: 'file-list',
       getContentProps: (result) => {
@@ -343,7 +352,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       type: 'one-line',
       label: 'Glob',
       getValue: (input) => input.pattern,
-      getSecondary: (input) => input.path ? `in ${input.path}` : undefined,
+      getSecondary: (input) => input.path ? text('inPath', { path: input.path }) : undefined,
       action: 'jump-to-results',
     },
     result: {
@@ -352,7 +361,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       title: (result) => {
         const toolData = result.toolUseResult || {};
         const count = toolData.numFiles || toolData.filenames?.length || 0;
-        return `Found ${count} ${count === 1 ? 'file' : 'files'}`;
+        return text('foundFiles', { count });
       },
       contentType: 'file-list',
       getContentProps: (result) => {
@@ -379,7 +388,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
       title: (input) => {
         const todos = Array.isArray(input?.todos) ? input.todos : [];
         if (todos.length === 0) {
-          return 'Updating checklist';
+          return text('updatingChecklist');
         }
 
         const done = todos.filter((todo: any) => todo?.status === 'completed').length;
@@ -388,8 +397,8 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
           return `${String(active.activeForm || active.content)} — ${done}/${todos.length}`;
         }
         return done === todos.length
-          ? `Done — ${done}/${todos.length}`
-          : `${done}/${todos.length} done`;
+          ? text('checklistDone', { done, total: todos.length })
+          : text('checklistProgress', { done, total: todos.length });
       },
       defaultOpen: true,
       contentType: 'todo-list',
@@ -408,7 +417,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     input: {
       type: 'one-line',
       label: 'TodoRead',
-      getValue: () => 'reading list',
+      getValue: () => text('readingList'),
       action: 'none',
     },
     result: {
@@ -437,9 +446,9 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   TaskCreate: {
     input: {
       type: 'one-line',
-      label: 'Task',
-      getValue: (input) => input.subject || 'Creating task',
-      getSecondary: (input) => input.status || undefined,
+      get label() { return text('task'); },
+      getValue: (input) => input.subject || text('creatingTask'),
+      getSecondary: (input) => input.status ? taskStatusText(input.status) : undefined,
       action: 'none',
     },
     result: {
@@ -450,13 +459,13 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   TaskUpdate: {
     input: {
       type: 'one-line',
-      label: 'Task',
+      get label() { return text('task'); },
       getValue: (input) => {
         const parts = [];
         if (input.taskId) parts.push(`#${input.taskId}`);
-        if (input.status) parts.push(input.status);
+        if (input.status) parts.push(taskStatusText(input.status));
         if (input.subject) parts.push(`"${input.subject}"`);
-        return parts.join(' → ') || 'updating';
+        return parts.join(' → ') || text('updatingTask');
       },
       action: 'none',
     },
@@ -468,14 +477,14 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   TaskList: {
     input: {
       type: 'one-line',
-      label: 'Tasks',
-      getValue: () => 'listing tasks',
+      get label() { return text('tasks'); },
+      getValue: () => text('listingTasks'),
       action: 'none',
     },
     result: {
       type: 'collapsible',
       defaultOpen: true,
-      title: 'Task list',
+      title: () => text('taskList'),
       contentType: 'task',
       getContentProps: (result) => ({
         content: String(result?.content || '')
@@ -486,14 +495,14 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   TaskGet: {
     input: {
       type: 'one-line',
-      label: 'Task',
-      getValue: (input) => input.taskId ? `#${input.taskId}` : 'fetching',
+      get label() { return text('task'); },
+      getValue: (input) => input.taskId ? `#${input.taskId}` : text('fetchingTask'),
       action: 'none',
     },
     result: {
       type: 'collapsible',
       defaultOpen: true,
-      title: 'Task details',
+      title: () => text('taskDetails'),
       contentType: 'task',
       getContentProps: (result) => ({
         content: String(result?.content || '')
@@ -511,7 +520,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   Agent: {
     input: {
       type: 'collapsible',
-      title: (input) => input.description || input.subagent_type || 'Subagent',
+      title: (input) => input.description || input.subagent_type || text('subagent'),
       defaultOpen: false,
       contentType: 'markdown',
       getContentProps: (input) => ({ content: input.prompt || '' })
@@ -525,9 +534,9 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     input: {
       type: 'collapsible',
       title: (input) => {
-        const subagentType = input.subagent_type || 'Agent';
-        const description = input.description || 'Running task';
-        return `Subagent / ${subagentType}: ${description}`;
+        const subagentType = input.subagent_type || text('agent');
+        const description = input.description || text('runningTask');
+        return text('subagentTitle', { type: subagentType, description });
       },
       defaultOpen: false,
       contentType: 'markdown',
@@ -548,15 +557,15 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         const parts = [];
 
         if (input.model) {
-          parts.push(`**Model:** ${input.model}`);
+          parts.push(`**${text('model')}** ${input.model}`);
         }
 
         if (input.prompt) {
-          parts.push(`**Prompt:**\n${input.prompt}`);
+          parts.push(`**${text('prompt')}**\n${input.prompt}`);
         }
 
         if (input.resume) {
-          parts.push(`**Resuming from:** ${input.resume}`);
+          parts.push(`**${text('resumingFrom')}** ${input.resume}`);
         }
 
         return {
@@ -566,7 +575,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     },
     result: {
       type: 'collapsible',
-      title: 'Subagent result',
+      title: () => text('subagentResult'),
       defaultOpen: false,
       contentType: 'markdown',
       getContentProps: (result) => {
@@ -591,12 +600,12 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
               .filter((item: any) => item.type === 'text')
               .map((item: any) => item.text)
               .join('\n\n');
-            return { content: textContent || 'No response text' };
+            return { content: textContent || text('noResponseText') };
           }
           return { content: String(content) };
         }
         // Fallback to string representation
-        return { content: String(result || 'No response') };
+        return { content: String(result || text('noResponse')) };
       }
     }
   },
@@ -618,15 +627,15 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
         const questions = Array.isArray(input?.questions) ? input.questions : [];
         const answers = input?.answers || {};
         if (questions.length === 1) {
-          const header = questions[0]?.header || 'Question';
+          const header = questions[0]?.header || text('question');
           const answer = answers[questions[0]?.question];
           return answer ? `${header} — ${answer}` : header;
         }
 
         const answered = questions.filter((question: any) => answers[question?.question]).length;
         return answered > 0
-          ? `${questions.length} questions — ${answered} answered`
-          : `${questions.length} questions`;
+          ? text('questionsAnswered', { count: questions.length, answered })
+          : text('questions', { count: questions.length });
       },
       defaultOpen: true,
       contentType: 'question-answer',
@@ -648,7 +657,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   exit_plan_mode: {
     input: {
       type: 'plan',
-      title: 'Implementation plan',
+      title: () => text('implementationPlan'),
       defaultOpen: true,
       contentType: 'markdown',
       getContentProps: (input) => ({
@@ -664,7 +673,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   ExitPlanMode: {
     input: {
       type: 'plan',
-      title: 'Implementation plan',
+      title: () => text('implementationPlan'),
       defaultOpen: true,
       contentType: 'markdown',
       getContentProps: (input) => ({
@@ -682,7 +691,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
   exec: {
     input: {
       type: 'collapsible',
-      title: 'Sandbox script',
+      title: () => text('sandboxScript'),
       defaultOpen: false,
       contentType: 'text',
       getContentProps: (input) => ({
@@ -692,7 +701,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     },
     result: {
       type: 'collapsible',
-      title: 'Output',
+      title: () => text('output'),
       contentType: 'text',
       getContentProps: (result) => ({ content: String(result?.content || ''), format: 'plain' })
     }
@@ -718,7 +727,7 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
     },
     result: {
       type: 'collapsible',
-      title: 'Output',
+      title: () => text('output'),
       contentType: 'text',
       getContentProps: (result, context) => {
         let content = result?.content || '';

@@ -5,6 +5,7 @@
  */
 
 import type { ChatMessage, SideQuestion } from '@/shared/types';
+import { translateServerText } from '@/shared/utils';
 
 export type MergeSideQuestionsOptions = {
   /**
@@ -30,7 +31,7 @@ function readableTime(value: unknown): number | null {
 
 function buildAnswerContent(item: SideQuestion, failedText: string): string {
   if (item.status !== 'error') return item.answer;
-  const message = item.error ?? failedText;
+  const message = translateServerText(item.error ?? failedText);
   const prefix = item.answer ? `${item.answer}\n\n` : '';
   return `${prefix}_${message}_`;
 }

@@ -205,14 +205,14 @@ function CommandPalette({
 
             {showActions && (
               <CommandGroup heading={t('commandPalette.groupSettings')}>
-                {SETTINGS_MAIN_TABS.map(({ id, label, keywords, icon: Icon }) => (
+                {SETTINGS_MAIN_TABS.map(({ id, labelKey, keywords, icon: Icon }) => (
                   <CommandItem
                     key={id}
-                    value={`Settings ${label} ${keywords}`}
+                    value={`Settings ${t(labelKey)} ${keywords}`}
                     onSelect={() => run(() => onOpenSettings(id))}
                   >
                     <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="flex-1">{t('commandPalette.settingsItem', { label })}</span>
+                    <span className="flex-1">{t('commandPalette.settingsItem', { label: t(labelKey) })}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

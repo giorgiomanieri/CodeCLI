@@ -15,7 +15,7 @@ import type { SideQuestion } from '@/shared/types';
  * memory only, so a restart loses them). Matched to tell the person the
  * thread cannot be continued instead of showing a bare failure.
  */
-export const THREAD_UNAVAILABLE_ERROR = 'Il filo non è più disponibile';
+export const THREAD_UNAVAILABLE_ERROR = 'This thread is no longer available';
 
 export type SideQuestionThread = {
   threadId: string;

@@ -2,16 +2,17 @@
   "title": "Paramètres",
   "tabs": {
     "account": "Compte",
-    "permissions": "Permissions",
+    "permissions": "Autorisations",
     "mcpServers": "Serveurs MCP",
+    "skills": "Skills",
     "appearance": "Apparence"
   },
   "account": {
     "title": "Compte",
     "language": "Langue",
-    "languageLabel": "Langue d'affichage",
-    "languageDescription": "Choisissez votre langue préférée pour l'interface",
-    "username": "Nom d'utilisateur",
+    "languageLabel": "Langue d’affichage",
+    "languageDescription": "Choisissez votre langue préférée pour l’interface",
+    "username": "Nom d’utilisateur",
     "email": "E-mail",
     "profile": "Profil",
     "changePassword": "Changer le mot de passe"
@@ -38,7 +39,7 @@
     "title": "Apparence",
     "theme": "Thème",
     "codeEditor": "Éditeur de code",
-    "editorTheme": "Thème de l'éditeur",
+    "editorTheme": "Thème de l’éditeur",
     "wordWrap": "Retour à la ligne",
     "showMinimap": "Afficher la minimap",
     "lineNumbers": "Numéros de ligne",
@@ -48,6 +49,21 @@
     "saveChanges": "Enregistrer les modifications",
     "resetToDefaults": "Rétablir les valeurs par défaut",
     "cancelChanges": "Annuler les modifications"
+  },
+  "voiceSettings": {
+    "title": "Voix",
+    "description": "Saisie par reconnaissance vocale et lecture à voix haute, via un service audio compatible OpenAI.",
+    "enable": "Activer la voix",
+    "enableDescription": "Affiche le bouton du micro et celui de lecture à voix haute sur les messages.",
+    "backendTitle": "Service",
+    "backendDescription": "Indiquez OpenAI, Groq ou un serveur local (LocalAI, Speaches, Kokoro-FastAPI). Laissez vide pour utiliser le service par défaut du serveur.",
+    "baseUrl": "URL de base",
+    "apiKey": "Clé d’API",
+    "sttModel": "Modèle de reconnaissance vocale",
+    "ttsModel": "Modèle de synthèse vocale",
+    "voice": "Voix",
+    "format": "Format audio",
+    "note": "Une URL de base personnalisée est appelée directement par votre navigateur et doit autoriser les requêtes CORS. Laissez-la vide pour utiliser le service configuré sur le serveur."
   },
   "quickSettings": {
     "title": "Paramètres rapides",
@@ -59,13 +75,15 @@
     "darkMode": "Mode sombre",
     "showRawParameters": "Afficher les paramètres bruts",
     "showThinking": "Afficher la réflexion",
+    "chatImagePreviews": "Aperçus d’images et de médias",
     "sendByCtrlEnter": "Envoyer avec Ctrl+Entrée",
-    "sendByCtrlEnterDescription": "Lorsqu'activé, appuyer sur Ctrl+Entrée envoie le message au lieu de simplement Entrée. Utile pour les utilisateurs IME pour éviter les envois accidentels.",
+    "voiceEnabled": "Voix (micro + lecture à voix haute)",
+    "sendByCtrlEnterDescription": "Lorsque cette option est activée, Ctrl+Entrée envoie le message au lieu de simplement Entrée. Utile aux utilisateurs d’IME pour éviter les envois accidentels.",
     "dragHandle": {
       "dragging": "Glissement en cours",
       "closePanel": "Fermer le panneau de paramètres",
       "openPanel": "Ouvrir le panneau de paramètres",
-      "draggingStatus": "Glissement...",
+      "draggingStatus": "Glissement…",
       "toggleAndMove": "Cliquer pour basculer, glisser pour déplacer"
     },
     "tabs": {
@@ -73,7 +91,7 @@
       "commands": "Commandes"
     },
     "pin": "Épingler le panneau",
-    "unpin": "Détacher le panneau",
+    "unpin": "Désépingler le panneau",
     "close": "Fermer le panneau",
     "commands": {
       "searchPlaceholder": "Rechercher des commandes…",
@@ -92,6 +110,18 @@
   },
   "terminalShortcuts": {
     "title": "Raccourcis terminal",
+    "confirm": "Confirmer",
+    "interrupt": "Interrompre",
+    "stopCommand": "Arrêter la commande",
+    "changeMode": "Changer de mode",
+    "details": "Détails",
+    "background": "Exécuter en arrière-plan",
+    "tasks": "Tâches",
+    "complete": "Compléter",
+    "clearScreen": "Effacer l’écran",
+    "cancel": "Annuler / quitter",
+    "arrowLeft": "Flèche gauche",
+    "arrowRight": "Flèche droite",
     "sectionKeys": "Touches",
     "sectionNavigation": "Navigation",
     "escape": "Échap",
@@ -103,7 +133,8 @@
     "handle": {
       "closePanel": "Fermer le panneau de raccourcis",
       "openPanel": "Ouvrir le panneau de raccourcis"
-    }
+    },
+    "paste": "Coller"
   },
   "mainTabs": {
     "label": "Paramètres",
@@ -111,7 +142,9 @@
     "appearance": "Apparence",
     "git": "Git",
     "apiTokens": "API & Tokens",
+    "voice": "Voix",
     "tasks": "Tâches",
+    "browser": "Navigateur",
     "notifications": "Notifications",
     "plugins": "Plugins",
     "about": "À propos"
@@ -120,40 +153,64 @@
     "title": "Notifications",
     "description": "Contrôlez les événements de notification que vous recevez.",
     "webPush": {
-      "title": "Notifications push web",
-      "enable": "Activer les notifications push",
-      "disable": "Désactiver les notifications push",
-      "enabled": "Les notifications push sont activées",
-      "loading": "Mise à jour...",
+      "title": "Notifier ce navigateur",
+      "enable": "Activer les notifications",
+      "disable": "Désactiver les notifications",
+      "enabled": "Les notifications sont activées pour ce navigateur",
+      "loading": "Mise à jour…",
       "unsupported": "Les notifications push ne sont pas prises en charge dans ce navigateur.",
       "denied": "Les notifications push sont bloquées. Veuillez les autoriser dans les paramètres de votre navigateur."
     },
+    "desktop": {
+      "title": "Notifier cette application de bureau",
+      "enable": "Activer les notifications",
+      "disable": "Désactiver les notifications",
+      "enabled": "Les notifications sont activées pour cette application de bureau",
+      "unsupported": "Les notifications de bureau ne sont pas prises en charge sur ce système."
+    },
     "sound": {
       "title": "Son",
-      "description": "Jouer un court son lorsqu'une exécution de chat se termine.",
+      "description": "Jouer un court son lorsqu’une exécution de chat se termine ou qu’un outil nécessite votre approbation.",
       "enabled": "Activé",
-      "test": "Tester le son"
+      "test": "Tester le son",
+      "speech": "Énoncer le nom du projet et de la session",
+      "speechHint": "Après le son, votre navigateur indique de quelle session il s’agit, pour savoir où regarder quand plusieurs sessions tournent.",
+      "speechSample": "mon-projet, Corriger le bug de connexion"
+    },
+    "terminalHooks": {
+      "title": "Alertes d’autorisation du terminal",
+      "hint": "Permet au chat à côté du terminal d’afficher les demandes d’autorisation et les alertes de Claude Code, et d’y répondre. Ajoute deux hooks à ~/.claude/settings.json."
+    },
+    "idleSessionClose": {
+      "title": "Fermer les sessions inactives après",
+      "hint": "Un terminal que personne n’a ouvert, sur aucun appareil, se termine après ce délai sans sortie, uniquement lorsque son agent, ses sous-agents et ses tâches en arrière-plan sont inactifs. Avec « Jamais », il reste actif jusqu’à ce que vous y mettiez fin.",
+      "never": "Jamais",
+      "after2h": "Après 2 heures"
+    },
+    "newSessionsInTerminal": {
+      "title": "Démarrer les nouvelles sessions dans le terminal",
+      "hint": "Une nouvelle session Claude Code, même démarrée en écrivant dans le chat, s’exécute comme claude dans le terminal à côté du chat, de sorte que vos paramètres de Claude Code s’appliquent. Le chat la reflète. Application de bureau uniquement."
     },
     "events": {
-      "title": "Types d'événements",
+      "title": "Types d’événements",
       "actionRequired": "Action requise",
       "stop": "Exécution arrêtée",
-      "error": "Exécution échouée"
+      "error": "Échec de l’exécution"
     },
     "webhook": {
       "title": "Webhook",
-      "description": "Envoie les événements d'exécution vers votre propre point de terminaison HTTP (par exemple n8n, Home Assistant ou un relais de chat), même lorsqu'aucun navigateur n'est ouvert.",
+      "description": "Envoie les événements d’exécution vers votre propre point de terminaison HTTP (par exemple n8n, Home Assistant ou un relais de chat), même lorsqu’aucun navigateur n’est ouvert.",
       "urlLabel": "URL de destination",
       "urlPlaceholder": "https://example.com/hooks/codecli",
       "allowHttp": "Autoriser le HTTP non chiffré (uniquement pour cette machine ou votre réseau local)",
       "enabled": "Activé",
       "save": "Enregistrer",
-      "saving": "Enregistrement...",
+      "saving": "Enregistrement…",
       "saved": "Enregistré",
       "remove": "Supprimer",
-      "confirmRemove": "Supprimer ce webhook ? Son URL et son secret de signature seront effacés.",
-      "payloadNote": "Chaque événement contient uniquement son type, le fournisseur, l'ID de session et le résultat. Les prompts, messages et sorties ne sont jamais envoyés.",
-      "eventsNote": "Les webhooks suivent les choix « Exécution arrêtée » et « Exécution échouée » dans Types d'événements.",
+      "confirmRemove": "Supprimer ce webhook ? Son URL et son secret de signature seront effacés.",
+      "payloadNote": "Chaque événement contient uniquement son type, le fournisseur, l’ID de session et le résultat. Les prompts, messages et sorties ne sont jamais envoyés.",
+      "eventsNote": "Les webhooks suivent les choix « Exécution arrêtée » et « Échec de l’exécution » sous Types d’événements.",
       "secret": {
         "title": "Secret de signature",
         "description": "Permet à votre récepteur de vérifier chaque requête (signature Standard Webhooks).",
@@ -165,23 +222,23 @@
         "showOnce": "Copiez ce secret maintenant. Il ne sera plus affiché.",
         "copy": "Copier le secret",
         "copied": "Copié",
-        "dismiss": "Je l'ai sauvegardé"
+        "dismiss": "Je l’ai enregistré"
       },
       "test": {
         "send": "Envoyer un événement de test",
-        "sending": "Envoi..."
+        "sending": "Envoi…"
       },
       "status": {
-        "never": "Aucune livraison pour l'instant.",
-        "ok": "Dernière livraison réussie ({{type}}, {{time}}) : HTTP {{status}}",
-        "failed": "Dernière livraison échouée ({{type}}, {{time}}, tentatives : {{attempts}}) : {{reason}}"
+        "never": "Aucune livraison pour l’instant.",
+        "ok": "Dernière livraison réussie ({{type}}, {{time}}) : HTTP {{status}}",
+        "failed": "Échec de la dernière livraison ({{type}}, {{time}}, tentatives : {{attempts}}) : {{reason}}"
       },
       "reasons": {
-        "invalidUrl": "L'URL enregistrée n'est pas valide.",
-        "insecureUrl": "Le HTTP non chiffré n'est pas autorisé pour cette URL.",
-        "blockedAddress": "L'adresse de destination n'est pas autorisée.",
+        "invalidUrl": "L’URL enregistrée n’est pas valide.",
+        "insecureUrl": "Le HTTP non chiffré n’est pas autorisé pour cette URL.",
+        "blockedAddress": "L’adresse de destination n’est pas autorisée.",
         "timeout": "Aucune réponse dans les 5 secondes.",
-        "redirect": "Le récepteur a répondu par une redirection (HTTP {{status}}), qui n'est pas suivie.",
+        "redirect": "Le récepteur a répondu par une redirection (HTTP {{status}}), qui n’est pas suivie.",
         "httpStatus": "Le récepteur a répondu HTTP {{status}}.",
         "network": "Impossible de se connecter au récepteur.",
         "tls": "Le certificat TLS du récepteur a été refusé.",
@@ -189,9 +246,9 @@
       },
       "errors": {
         "invalidUrl": "Saisissez une URL http:// ou https:// valide.",
-        "insecureUrl": "Les URL http:// nécessitent « Autoriser le HTTP non chiffré ».",
+        "insecureUrl": "Les URL http:// nécessitent « Autoriser le HTTP non chiffré ».",
         "blockedAddress": "Cette adresse ne peut pas être une destination de webhook (lien local, métadonnées cloud, multicast ou réservée).",
-        "notConfigured": "Enregistrez d'abord une URL de webhook.",
+        "notConfigured": "Enregistrez d’abord une URL de webhook.",
         "requestFailed": "La requête a échoué. Veuillez réessayer."
       }
     }
@@ -203,16 +260,84 @@
     },
     "theme": {
       "label": "Thème",
-      "description": "Choisissez une apparence claire ou sombre, ou suivez celle de votre système d'exploitation",
+      "description": "Choisissez une apparence claire ou sombre, ou suivez celle de votre système d’exploitation",
       "light": "Clair",
       "dark": "Sombre",
-      "system": "Suivre l'apparence du système"
+      "system": "Suivre l’apparence du système"
     },
     "projectSorting": {
       "label": "Tri des projets",
-      "description": "Ordre d'affichage des projets dans la barre latérale",
+      "description": "Ordre d’affichage des projets dans la barre latérale",
       "alphabetical": "Alphabétique",
       "recentActivity": "Activité récente"
+    },
+    "keepProjectsExpanded": {
+      "section": "Barre latérale",
+      "label": "Garder les projets dépliés",
+      "description": "Ouvrir plusieurs projets ensemble et les retrouver dépliés après rechargement."
+    },
+    "palette": {
+      "title": "Palette",
+      "description": "Les couleurs des arrière-plans, des cartes et du texte.",
+      "options": {
+        "avorio": "Ivoire",
+        "grafite": "Graphite",
+        "salvia": "Sauge",
+        "notte": "Nuit"
+      }
+    },
+    "accent": {
+      "title": "Couleur d’accentuation",
+      "description": "Utilisée pour les boutons, les liens et les éléments mis en évidence.",
+      "default": "Par défaut",
+      "custom": "Couleur personnalisée",
+      "colors": {
+        "blue": "Bleu",
+        "violet": "Violet",
+        "pink": "Rose",
+        "orange": "Orange",
+        "green": "Vert",
+        "teal": "Turquoise"
+      }
+    },
+    "fonts": {
+      "title": "Polices",
+      "ui": {
+        "label": "Interface",
+        "family": "Police de l’interface",
+        "size": "Taille de l’interface",
+        "preview": "Les menus, les boutons et les paramètres ressemblent à ceci."
+      },
+      "chat": {
+        "label": "Chat",
+        "family": "Police du chat",
+        "size": "Taille du chat",
+        "preview": "Les messages de la conversation ressemblent à ceci."
+      },
+      "terminal": {
+        "label": "Terminal",
+        "family": "Police du terminal",
+        "size": "Taille du terminal",
+        "preview": "$ npm run build  # texte du terminal"
+      },
+      "system": "Système"
+    },
+    "device": {
+      "title": "Sur cet appareil",
+      "textSize": {
+        "label": "Taille du texte",
+        "description": "Ajuste le texte sur cet appareil uniquement, par exemple ce téléphone ou ce PC."
+      },
+      "chatWidth": {
+        "label": "Largeur du texte du chat",
+        "description": "La colonne des messages et de la zone de texte, sur cet appareil uniquement. « Adaptative » suit la largeur de la fenêtre ; sur téléphone, c’est toujours le cas.",
+        "options": {
+          "narrow": "Étroite",
+          "normal": "Normale",
+          "wide": "Large",
+          "adaptive": "Adaptative"
+        }
+      }
     },
     "codeEditor": {
       "title": "Éditeur de code",
@@ -236,11 +361,6 @@
         "label": "Taille de police",
         "description": "Taille de police de l'éditeur en pixels"
       }
-    },
-    "keepProjectsExpanded": {
-      "section": "Barre latérale",
-      "label": "Garder les projets dépliés",
-      "description": "Ouvrir plusieurs projets ensemble et les retrouver dépliés après rechargement."
     }
   },
   "mcpForm": {
@@ -256,9 +376,9 @@
       "label": "Portée",
       "userGlobal": "Utilisateur (global)",
       "projectLocal": "Projet (local)",
-      "userDescription": "Portée utilisateur : Disponible dans tous les projets sur votre machine",
-      "projectDescription": "Portée locale : Disponible uniquement dans le projet sélectionné",
-      "cannotChange": "La portée ne peut pas être modifiée lors de la modification d'un serveur existant"
+      "userDescription": "Portée utilisateur : Disponible dans tous les projets sur votre machine",
+      "projectDescription": "Portée locale : Disponible uniquement dans le projet sélectionné",
+      "cannotChange": "La portée ne peut pas être modifiée lors de la modification d’un serveur existant"
     },
     "fields": {
       "serverName": "Nom du serveur",
@@ -267,35 +387,55 @@
       "arguments": "Arguments (un par ligne)",
       "jsonConfig": "Configuration JSON",
       "url": "URL",
-      "envVars": "Variables d'environnement (CLÉ=valeur, une par ligne)",
+      "envVars": "Variables d’environnement (CLÉ=valeur, une par ligne)",
       "headers": "En-têtes (CLÉ=valeur, un par ligne)",
-      "selectProject": "Sélectionner un projet..."
+      "selectProject": "Sélectionner un projet…"
     },
     "placeholders": {
       "serverName": "mon-serveur"
     },
     "validation": {
-      "missingType": "Champ requis manquant : type",
+      "missingType": "Champ requis manquant : type",
       "stdioRequiresCommand": "Le type stdio nécessite un champ command",
       "httpRequiresUrl": "Le type {{type}} nécessite un champ url",
       "invalidJson": "Format JSON invalide",
-      "jsonHelp": "Collez la configuration de votre serveur MCP en format JSON. Exemples :",
-      "jsonExampleStdio": "• stdio : {\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"@upstash/context7-mcp\"]}",
-      "jsonExampleHttp": "• http/sse : {\"type\":\"http\",\"url\":\"https://api.exemple.com/mcp\"}"
+      "jsonHelp": "Collez la configuration de votre serveur MCP au format JSON. Exemples :",
+      "jsonExampleStdio": "• stdio : {\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"@upstash/context7-mcp\"]}",
+      "jsonExampleHttp": "• http/sse : {\"type\":\"http\",\"url\":\"https://api.example.com/mcp\"}",
+      "transportUnsupported": "{{provider}} ne prend pas en charge les serveurs MCP {{transport}}",
+      "notAnObject": "La configuration JSON doit être un objet"
     },
     "configDetails": "Détails de configuration (depuis {{configFile}})",
-    "projectPath": "Chemin : {{path}}",
+    "projectPath": "Chemin : {{path}}",
     "actions": {
       "cancel": "Annuler",
-      "saving": "Enregistrement...",
+      "saving": "Enregistrement…",
       "addServer": "Ajouter le serveur",
       "updateServer": "Mettre à jour le serveur"
-    }
+    },
+    "scopes": {
+      "userGlobal": "Utilisateur (global)",
+      "userAllProviders": "Utilisateur (tous les fournisseurs)",
+      "local": "Claude local",
+      "project": "Projet",
+      "projectAllProviders": "Projet (tous les fournisseurs)",
+      "userGlobalDesc": "Disponible dans tous les projets de votre machine",
+      "userAllProvidersDesc": "Écrit dans la configuration utilisateur de chaque fournisseur et reste disponible dans tous les projets de cette machine",
+      "localDesc": "Stocké dans les paramètres utilisateur de Claude pour le projet sélectionné",
+      "projectDesc": "Stocké dans l’espace de travail du projet sélectionné",
+      "projectAllProvidersDesc": "Écrit dans l’espace de travail du projet sélectionné pour chaque fournisseur"
+    },
+    "unsupportedTransport": "Ajouter un serveur MCP ne prend en charge que stdio et http pour tous les fournisseurs, pas {{transport}}.",
+    "addToProvider": "{{action}} dans {{provider}}",
+    "workingDirectory": "Répertoire de travail",
+    "envVarNames": "Noms des variables d’environnement",
+    "bearerTokenEnvVar": "Variable d’environnement du token Bearer",
+    "submitError": "Erreur : {{message}}"
   },
   "saveStatus": {
-    "success": "Paramètres enregistrés avec succès !",
-    "error": "Échec de l'enregistrement des paramètres",
-    "saving": "Enregistrement..."
+    "success": "Paramètres enregistrés avec succès !",
+    "error": "Échec de l’enregistrement des paramètres",
+    "saving": "Enregistrement…"
   },
   "footerActions": {
     "save": "Enregistrer les paramètres",
@@ -314,7 +454,7 @@
     },
     "actions": {
       "save": "Enregistrer la configuration",
-      "saving": "Enregistrement..."
+      "saving": "Enregistrement…"
     },
     "status": {
       "success": "Enregistré avec succès"
@@ -322,94 +462,94 @@
   },
   "apiKeys": {
     "title": "Clés API",
-    "description": "Générez des clés API pour accéder à l'API externe depuis d'autres applications.",
+    "description": "Générez des clés API pour accéder à l’API externe depuis d’autres applications.",
     "newKey": {
-      "alertTitle": "⚠️ Sauvegardez votre clé API",
-      "alertMessage": "C'est la seule fois que vous verrez cette clé. Stockez-la en lieu sûr.",
-      "iveSavedIt": "Je l'ai sauvegardée"
+      "alertTitle": "⚠️ Enregistrez votre clé API",
+      "alertMessage": "C’est la seule fois que vous verrez cette clé. Stockez-la en lieu sûr.",
+      "iveSavedIt": "Je l’ai enregistrée"
     },
     "form": {
-      "placeholder": "Nom de la clé API (ex. : Serveur de production)",
+      "placeholder": "Nom de la clé API (ex. : Serveur de production)",
       "createButton": "Créer",
       "cancelButton": "Annuler"
     },
     "newButton": "Nouvelle clé API",
-    "empty": "Aucune clé API créée pour l'instant.",
+    "empty": "Aucune clé API créée pour l’instant.",
     "list": {
-      "created": "Créée :",
-      "lastUsed": "Dernière utilisation :"
+      "created": "Créée :",
+      "lastUsed": "Dernière utilisation :"
     },
-    "confirmDelete": "Êtes-vous sûr de vouloir supprimer cette clé API ?",
+    "confirmDelete": "Êtes-vous sûr de vouloir supprimer cette clé API ?",
     "status": {
       "active": "Active",
       "inactive": "Inactive"
     },
     "github": {
       "title": "Tokens GitHub",
-      "description": "Ajoutez des tokens d'accès personnel GitHub pour cloner des dépôts privés via l'API externe.",
-      "descriptionAlt": "Ajoutez des tokens d'accès personnel GitHub pour cloner des dépôts privés. Vous pouvez aussi passer des tokens directement dans les requêtes API sans les stocker.",
+      "description": "Ajoutez des tokens d’accès personnel GitHub pour cloner des dépôts privés via l’API externe.",
+      "descriptionAlt": "Ajoutez des tokens d’accès personnel GitHub pour cloner des dépôts privés. Vous pouvez aussi passer des tokens directement dans les requêtes API sans les stocker.",
       "addButton": "Ajouter un token",
       "form": {
-        "namePlaceholder": "Nom du token (ex. : Dépôts personnels)",
-        "tokenPlaceholder": "Token d'accès personnel GitHub (ghp_...)",
-        "descriptionPlaceholder": "Description (optionnel)",
+        "namePlaceholder": "Nom du token (ex. : Dépôts personnels)",
+        "tokenPlaceholder": "Token d’accès personnel GitHub (ghp_…)",
+        "descriptionPlaceholder": "Description (facultative)",
         "addButton": "Ajouter le token",
         "cancelButton": "Annuler",
-        "howToCreate": "Comment créer un token d'accès personnel GitHub →"
+        "howToCreate": "Comment créer un token d’accès personnel GitHub →"
       },
-      "empty": "Aucun token GitHub ajouté pour l'instant.",
-      "added": "Ajouté :",
-      "confirmDelete": "Êtes-vous sûr de vouloir supprimer ce token GitHub ?"
+      "empty": "Aucun token GitHub ajouté pour l’instant.",
+      "added": "Ajouté :",
+      "confirmDelete": "Êtes-vous sûr de vouloir supprimer ce token GitHub ?"
     },
     "apiDocsLink": "Documentation API",
     "documentation": {
-      "title": "Documentation de l'API externe",
-      "description": "Apprenez à utiliser l'API externe pour déclencher des sessions Claude/Cursor depuis vos applications.",
+      "title": "Documentation de l’API externe",
+      "description": "Apprenez à utiliser l’API externe pour déclencher des sessions Claude/Cursor depuis vos applications.",
       "viewLink": "Voir la documentation API →"
     },
-    "loading": "Chargement...",
+    "loading": "Chargement…",
     "version": {
-      "updateAvailable": "Mise à jour disponible : v{{version}}"
+      "updateAvailable": "Mise à jour disponible : v{{version}}"
     }
   },
   "tasks": {
-    "checking": "Vérification de l'installation TaskMaster...",
+    "checking": "Vérification de l’installation TaskMaster…",
     "notInstalled": {
-      "title": "CLI TaskMaster AI non installé",
-      "description": "Le CLI TaskMaster est requis pour utiliser les fonctionnalités de gestion des tâches. Installez-le pour commencer :",
+      "title": "CLI TaskMaster AI non installée",
+      "description": "La CLI TaskMaster est requise pour utiliser les fonctions de gestion des tâches. Installez-la pour commencer :",
       "installCommand": "npm install -g task-master-ai",
       "viewOnGitHub": "Voir sur GitHub",
-      "afterInstallation": "Après l'installation :",
+      "afterInstallation": "Après l’installation :",
       "steps": {
         "restart": "Redémarrez cette application",
         "autoAvailable": "Les fonctionnalités TaskMaster deviendront automatiquement disponibles",
-        "initCommand": "Utilisez task-master init dans votre répertoire de projet"
+        "initCommand": "Utilisez task-master init dans le dossier de votre projet"
       }
     },
     "settings": {
-      "enableLabel": "Activer l'intégration TaskMaster",
+      "enableLabel": "Activer l’intégration TaskMaster",
       "enableDescription": "Afficher les tâches TaskMaster, les bannières et les indicateurs dans la barre latérale"
     }
   },
   "agents": {
     "authStatus": {
-      "checking": "Vérification...",
+      "checking": "Vérification…",
       "connected": "Connecté",
       "notConnected": "Non connecté",
       "disconnected": "Déconnecté",
-      "checkingAuth": "Vérification du statut d'authentification...",
+      "checkingAuth": "Vérification du statut d’authentification…",
       "loggedInAs": "Connecté en tant que {{email}}",
       "authenticatedUser": "utilisateur authentifié"
     },
     "account": {
       "claude": {
-        "description": "Assistant IA Claude d'Anthropic"
+        "description": "Assistant IA Claude d’Anthropic"
       },
       "cursor": {
         "description": "Éditeur de code IA Cursor"
       },
       "codex": {
-        "description": "Assistant IA Codex d'OpenAI"
+        "description": "Assistant IA Codex d’OpenAI"
       },
       "opencode": {
         "description": "Assistant CLI OpenCode"
@@ -419,13 +559,13 @@
     "cli": {
       "title": "Version de la CLI",
       "checking": "Vérification de la version…",
-      "installed": "Installée : v{{version}}",
+      "installed": "Installée : v{{version}}",
       "installedUnknown": "Installée (version inconnue)",
       "versionUnavailable": "Impossible de lire la version",
-      "updateAvailable": "Mise à jour disponible : v{{version}}",
+      "updateAvailable": "Mise à jour disponible : v{{version}}",
       "upToDate": "À jour",
       "bundled": "Fournie avec CodeCLI et mise à jour en même temps que lui.",
-      "platform": "Gérée par la plateforme d'hébergement.",
+      "platform": "Gérée par la plateforme d’hébergement.",
       "updateTo": "Mettre à jour vers v{{version}}",
       "runUpdater": "Lancer la mise à jour",
       "updating": "Mise à jour…",
@@ -435,51 +575,64 @@
       "result": {
         "updated": "Mise à jour vers v{{version}} effectuée.",
         "alreadyUpToDate": "Déjà à jour (v{{version}}).",
-        "unchanged": "Le programme de mise à jour s'est terminé, mais la version est toujours v{{version}}. Sa sortie ci-dessous en donne la raison.",
-        "unchangedUnknown": "Le programme de mise à jour s'est terminé. Sa sortie figure ci-dessous.",
-        "permissionDenied": "L'utilisateur du serveur n'a pas le droit d'écrire là où cette CLI est installée. Exécutez {{command}} sur le serveur en tant que propriétaire de cette installation (par exemple avec sudo).",
-        "timedOut": "La mise à jour ne s'est pas terminée à temps et a été arrêtée. Exécutez {{command}} sur le serveur pour la terminer.",
+        "unchanged": "Le programme de mise à jour s’est terminé, mais la version est toujours v{{version}}. Sa sortie ci-dessous en donne la raison.",
+        "unchangedUnknown": "Le programme de mise à jour s’est terminé. Sa sortie figure ci-dessous.",
+        "permissionDenied": "L’utilisateur du serveur n’a pas le droit d’écrire là où cette CLI est installée. Exécutez {{command}} sur le serveur en tant que propriétaire de cette installation (par exemple avec sudo).",
+        "timedOut": "La mise à jour ne s’est pas terminée à temps et a été arrêtée. Exécutez {{command}} sur le serveur pour la terminer.",
         "failed": "La mise à jour a échoué (code de sortie {{exitCode}}). Sa sortie figure ci-dessous.",
         "failedQuietly": "Le programme de mise à jour a signalé un échec. Sa sortie figure ci-dessous.",
-        "notStarted": "Le programme de mise à jour n'a pas pu être lancé.",
-        "busy": "Cet agent travaille dans une session. Attendez qu'il ait terminé ou arrêtez-le, puis lancez la mise à jour.",
-        "requestFailed": "La mise à jour n'a pas été lancée : {{error}}",
-        "unconfirmed": "Aucune réponse du serveur ({{error}}). La mise à jour a peut-être quand même eu lieu ; la version ci-dessus est la dernière signalée par le serveur."
+        "notStarted": "Le programme de mise à jour n’a pas pu être lancé.",
+        "busy": "Cet agent travaille dans une session. Attendez qu’il ait terminé ou arrêtez-le, puis lancez la mise à jour.",
+        "requestFailed": "La mise à jour n’a pas été lancée : {{error}}",
+        "unconfirmed": "Aucune réponse du serveur ({{error}}). La mise à jour a peut-être quand même eu lieu ; la version ci-dessus est la dernière signalée par le serveur."
+      }
+    },
+    "subscriptionOverride": {
+      "title": "Votre connexion par abonnement n’est pas utilisée",
+      "description": "{{variable}} est définie dans {{source}} : Claude Code facture donc chaque requête à cette clé, au tarif de l’API à l’usage, au lieu d’utiliser votre connexion par abonnement.",
+      "descriptionWithEmail": "{{variable}} est définie dans {{source}} : Claude Code facture donc chaque requête à cette clé, au tarif de l’API à l’usage, au lieu d’utiliser votre connexion par abonnement ({{email}}).",
+      "source": {
+        "process_env": "l’environnement du serveur",
+        "settings_file": "~/.claude/settings.json"
+      },
+      "fix": {
+        "process_env": "Pour utiliser l’abonnement, supprimez {{variable}} là où le serveur est lancé (.env, profil du shell, unité de service) et redémarrez le serveur.",
+        "settings_file": "Pour utiliser l’abonnement, supprimez {{variable}} du bloc « env » de ~/.claude/settings.json."
       }
     },
     "login": {
       "title": "Connexion",
-      "reAuthenticate": "Se ré-authentifier",
+      "reAuthenticate": "Se réauthentifier",
       "description": "Connectez-vous à votre compte {{agent}} pour activer les fonctionnalités IA",
       "reAuthDescription": "Connectez-vous avec un autre compte ou actualisez les identifiants",
       "button": "Se connecter",
       "reLoginButton": "Se reconnecter"
     },
-    "error": "Erreur : {{error}}"
+    "error": "Erreur : {{error}}"
   },
   "permissions": {
-    "title": "Paramètres de permission",
+    "title": "Paramètres d’autorisation",
     "skipPermissions": {
-      "label": "Ignorer les invites de permission (à utiliser avec précaution)",
+      "label": "Ignorer les demandes d’autorisation (à utiliser avec précaution)",
       "claudeDescription": "Équivalent au flag --dangerously-skip-permissions",
-      "cursorDescription": "Équivalent au flag -f dans le CLI Cursor"
+      "cursorDescription": "Équivalent à l’option -f de la CLI Cursor"
     },
     "allowedTools": {
       "title": "Outils autorisés",
-      "description": "Outils automatiquement autorisés sans demande de permission",
-      "placeholder": "ex. : \"Bash(git log:*)\" ou \"Write\"",
-      "quickAdd": "Ajout rapide d'outils courants :",
+      "description": "Outils autorisés automatiquement, sans demande d’autorisation",
+      "placeholder": "ex. : \"Bash(git log:*)\" ou \"Write\"",
+      "quickAdd": "Ajout rapide d’outils courants :",
       "empty": "Aucun outil autorisé configuré"
     },
     "blockedTools": {
       "title": "Outils bloqués",
-      "description": "Outils automatiquement bloqués sans demande de permission",
-      "placeholder": "ex. : \"Bash(rm:*)\"",
+      "description": "Outils bloqués automatiquement, sans demande d’autorisation",
+      "placeholder": "ex. : \"Bash(rm:*)\"",
       "empty": "Aucun outil bloqué configuré"
     },
     "settingsFiles": {
       "title": "Règles des fichiers de paramètres Claude",
-      "description": "La CLI Claude applique aussi ces règles, en plus des listes ci-dessus. Une règle de refus l'emporte où qu'elle soit définie, mais une règle « Demander » ne demande pas de confirmation pour un outil déjà présent dans « Outils autorisés ». Ces règles sont en lecture seule ici ; modifiez-les dans les fichiers.",
+      "description": "La CLI Claude applique aussi ces règles, en plus des listes ci-dessus. Une règle de refus l’emporte où qu’elle soit définie, mais une règle « Demander » ne demande pas de confirmation pour un outil déjà présent dans « Outils autorisés ». Ces règles sont en lecture seule ici ; modifiez-les dans les fichiers.",
       "sources": {
         "user": "Vos paramètres",
         "managed": "Paramètres gérés (administrateur)"
@@ -489,63 +642,63 @@
         "ask": "Demander",
         "deny": "Refuser"
       },
-      "missing": "Fichier introuvable, il n'ajoute donc aucune règle.",
-      "invalid": "Ce fichier n'a pas pu être lu. Vérifiez qu'il s'agit d'un JSON valide.",
-      "empty": "Aucune règle de permission dans ce fichier.",
+      "missing": "Fichier introuvable, il n’ajoute donc aucune règle.",
+      "invalid": "Ce fichier n’a pas pu être lu. Vérifiez qu’il s’agit d’un JSON valide.",
+      "empty": "Aucune règle d’autorisation dans ce fichier.",
       "loading": "Chargement des règles…",
       "loadFailed": "Impossible de charger les règles des fichiers de paramètres Claude.",
-      "projectNote": "Les fichiers .claude/settings.json et .claude/settings.local.json d'un projet s'appliquent aussi aux discussions de ce projet. La CLI Claude ignore les règles d'autorisation de .claude/settings.json tant que le dossier n'est pas approuvé : lancez une fois Claude Code en mode interactif dans ce dossier et acceptez la boîte de dialogue de confiance."
+      "projectNote": "Les fichiers .claude/settings.json et .claude/settings.local.json d’un projet s’appliquent aussi aux chats de ce projet. La CLI Claude ignore les règles d’autorisation de .claude/settings.json tant que le dossier n’est pas approuvé : lancez Claude Code une fois en mode interactif dans ce dossier et acceptez la boîte de dialogue de confiance."
     },
     "allowedCommands": {
       "title": "Commandes shell autorisées",
       "description": "Commandes shell automatiquement autorisées sans demande",
-      "placeholder": "ex. : \"Shell(ls)\" ou \"Shell(git status)\"",
-      "quickAdd": "Ajout rapide de commandes courantes :",
+      "placeholder": "ex. : \"Shell(ls)\" ou \"Shell(git status)\"",
+      "quickAdd": "Ajout rapide de commandes courantes :",
       "empty": "Aucune commande autorisée configurée"
     },
     "blockedCommands": {
       "title": "Commandes shell bloquées",
       "description": "Commandes shell automatiquement bloquées",
-      "placeholder": "ex. : \"Shell(rm -rf)\" ou \"Shell(sudo)\"",
+      "placeholder": "ex. : \"Shell(rm -rf)\" ou \"Shell(sudo)\"",
       "empty": "Aucune commande bloquée configurée"
     },
     "toolExamples": {
-      "title": "Exemples de motifs d'outils :",
+      "title": "Exemples de motifs d’outils :",
       "bashGitLog": "- Autoriser toutes les commandes git log",
       "bashGitDiff": "- Autoriser toutes les commandes git diff",
-      "write": "- Autoriser toutes les utilisations de l'outil Write",
+      "write": "- Autoriser toutes les utilisations de l’outil Write",
       "bashRm": "- Bloquer toutes les commandes rm (dangereux)"
     },
     "shellExamples": {
-      "title": "Exemples de commandes shell :",
+      "title": "Exemples de commandes shell :",
       "ls": "- Autoriser la commande ls",
       "gitStatus": "- Autoriser git status",
       "npmInstall": "- Autoriser npm install",
       "rmRf": "- Bloquer la suppression récursive"
     },
     "codex": {
-      "permissionMode": "Mode de permission",
-      "description": "Contrôle comment Codex gère les modifications de fichiers et l'exécution des commandes",
+      "permissionMode": "Mode d’autorisation",
+      "description": "Contrôle comment Codex gère les modifications de fichiers et l’exécution des commandes",
       "modes": {
         "default": {
           "title": "Par défaut",
-          "description": "Exécute les commandes dans le bac à sable de l’espace de travail. Codex décide quand une approbation est nécessaire ; les demandes ne peuvent pas être approuvées dans cette intégration non interactive."
+          "description": "Exécute les commandes dans le bac à sable de l’espace de travail. Codex décide quand une approbation est nécessaire ; les demandes ne peuvent pas être approuvées dans cette intégration non interactive."
         },
         "acceptEdits": {
           "title": "Accepter les modifications",
-          "description": "Toutes les commandes s'exécutent automatiquement dans l'espace de travail. Mode entièrement automatique avec exécution sandboxée."
+          "description": "Toutes les commandes s’exécutent automatiquement dans l’espace de travail. Mode entièrement automatique avec exécution sandboxée."
         },
         "bypassPermissions": {
-          "title": "Contourner les permissions",
-          "description": "Accès système complet sans restrictions. Toutes les commandes s'exécutent automatiquement avec accès disque et réseau complet. À utiliser avec précaution."
+          "title": "Contourner les autorisations",
+          "description": "Accès complet au système, sans restriction. Toutes les commandes s’exécutent automatiquement avec un accès complet au disque et au réseau. À utiliser avec précaution."
         }
       },
       "technicalDetails": "Détails techniques",
       "technicalInfo": {
-        "default": "sandboxMode=workspace-write, approvalPolicy=on-request. Exécute les commandes dans le bac à sable de l’espace de travail. Codex décide quand une approbation est nécessaire ; les demandes ne peuvent pas être approuvées dans cette intégration non interactive.",
-        "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never. Toutes les commandes s'exécutent automatiquement dans le répertoire du projet.",
+        "default": "sandboxMode=workspace-write, approvalPolicy=on-request. Exécute les commandes dans le bac à sable de l’espace de travail. Codex décide quand une approbation est nécessaire ; les demandes ne peuvent pas être approuvées dans cette intégration non interactive.",
+        "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never. Toutes les commandes s’exécutent automatiquement dans le dossier du projet.",
         "bypassPermissions": "sandboxMode=danger-full-access, approvalPolicy=never. Accès système complet, à utiliser uniquement dans des environnements de confiance.",
-        "overrideNote": "Vous pouvez remplacer ce mode par session via le bouton de mode dans l'interface de chat."
+        "overrideNote": "Vous pouvez remplacer ce mode par session via le bouton de mode dans l’interface de chat."
       }
     },
     "actions": {
@@ -575,12 +728,16 @@
     },
     "tools": {
       "title": "Outils",
-      "count": "({{count}}) :",
+      "count": "({{count}}) :",
       "more": "+{{count}} de plus"
     },
     "actions": {
       "edit": "Modifier le serveur",
       "delete": "Supprimer le serveur"
+    },
+    "managed": {
+      "badge": "Géré",
+      "hint": "Géré par CodeCLI."
     },
     "help": {
       "title": "À propos de Codex MCP",
@@ -589,22 +746,22 @@
   },
   "pluginSettings": {
     "title": "Plugins",
-    "description": "Étendez l'interface avec des plugins personnalisés. Installez depuis git ou déposez un dossier dans ~/.claude-code-ui/plugins/",
+    "description": "Étendez l’interface avec des plugins personnalisés. Installez depuis git ou déposez un dossier dans ~/.claude-code-ui/plugins/",
     "installPlaceholder": "https://github.com/utilisateur/mon-plugin",
     "installButton": "Installer",
     "installing": "Installation…",
-    "securityWarning": "N'installez que des plugins dont vous avez examiné le code source ou provenant d'auteurs de confiance.",
+    "securityWarning": "N’installez que des plugins dont vous avez examiné le code source ou provenant d’auteurs de confiance.",
     "scanningPlugins": "Analyse des plugins…",
     "noPluginsInstalled": "Aucun plugin installé",
     "pullLatest": "Récupérer la dernière version depuis git",
     "noGitRemote": "Pas de remote git — mise à jour indisponible",
     "uninstallPlugin": "Désinstaller le plugin",
     "confirmUninstall": "Cliquez à nouveau pour confirmer",
-    "confirmUninstallMessage": "Supprimer {{name}} ? Cette action est irréversible.",
+    "confirmUninstallMessage": "Supprimer {{name}} ? Cette action est irréversible.",
     "cancel": "Annuler",
     "remove": "Supprimer",
     "updateFailed": "Échec de la mise à jour",
-    "installFailed": "Échec de l'installation",
+    "installFailed": "Échec de l’installation",
     "uninstallFailed": "Échec de la désinstallation",
     "toggleFailed": "Échec du basculement",
     "starterPluginLabel": "Plugin de démarrage",
@@ -612,9 +769,9 @@
     "docs": "Docs",
     "sections": {
       "officialTitle": "Plugins officiels",
-      "officialDescription": "Maintenus par l'équipe CloudCLI et prêts à être installés directement.",
+      "officialDescription": "Maintenus par l’équipe CloudCLI et prêts à être installés directement.",
       "unofficialTitle": "Autres plugins",
-      "unofficialDescription": "Plugins non officiels et intégrations d'autres utilisateurs. Examinez le code source avant d'installer."
+      "unofficialDescription": "Plugins non officiels et intégrations d’autres utilisateurs. Examinez le code source avant d’installer."
     },
     "starterPlugin": {
       "name": "Statistiques du projet",
@@ -625,13 +782,13 @@
     "terminalPlugin": {
       "name": "Terminal",
       "badge": "officiel",
-      "description": "Terminal intégré avec accès shell complet directement dans l'interface.",
+      "description": "Terminal intégré avec accès shell complet directement dans l’interface.",
       "install": "Installer"
     },
     "scheduledPromptPlugin": {
-      "name": "Invites planifiées",
+      "name": "Prompts planifiés",
       "badge": "non officiel",
-      "description": "Planifiez des invites d'espace de travail, consultez l'historique des exécutions et gérez les tâches locales récurrentes.",
+      "description": "Planifiez des prompts d’espace de travail, consultez l’historique des exécutions et gérez les tâches locales récurrentes.",
       "install": "Installer"
     },
     "prismCloudCLI": {
@@ -649,19 +806,43 @@
     "tokenCostCalculatorPlugin": {
       "name": "Calculateur de coût en tokens",
       "badge": "non officiel",
-      "description": "Calculez les coûts API à partir des prix des modèles et de l'utilisation des tokens, avec prise en charge des tarifs préréglés.",
+      "description": "Calculez les coûts API à partir des prix des modèles et de l’utilisation des tokens, avec prise en charge des tarifs préréglés.",
       "install": "Installer"
     },
     "taskQueuePlugin": {
       "name": "File de tâches",
       "badge": "non officiel",
-      "description": "Tableau de bord de file de tâches pour visualiser, filtrer et lancer des tâches d'agent.",
+      "description": "Tableau de bord de file de tâches pour visualiser, filtrer et lancer des tâches d’agent.",
       "install": "Installer"
     },
     "githubIssuesBoardPlugin": {
       "name": "Tableau des issues GitHub",
       "badge": "non officiel",
-      "description": "Tableau Kanban pour les issues GitHub avec synchronisation bidirectionnelle TaskMaster et installation automatique de la compétence CLI /github-task",
+      "description": "Tableau Kanban pour les issues GitHub avec synchronisation bidirectionnelle TaskMaster et installation automatique du skill CLI /github-task",
+      "install": "Installer"
+    },
+    "claudeUsagePlugin": {
+      "name": "Claude Usage",
+      "badge": "non officiel",
+      "description": "Suivez en direct les limites de votre forfait Claude Code et explorez l’historique des tokens et des coûts sur 30 jours.",
+      "install": "Installer"
+    },
+    "codexUsagePlugin": {
+      "name": "Codex Usage",
+      "badge": "non officiel",
+      "description": "Suivez en direct les limites de votre forfait Codex, le délai de réinitialisation et l’activité en tokens du compte sur 30 jours.",
+      "install": "Installer"
+    },
+    "glmUsagePlugin": {
+      "name": "GLM Usage",
+      "badge": "non officiel",
+      "description": "Suivez en direct les quotas du forfait de codage GLM/Zhipu et l’historique des tokens sur 30 jours.",
+      "install": "Installer"
+    },
+    "agentMonitorPlugin": {
+      "name": "Agent Monitor",
+      "badge": "non officiel",
+      "description": "Affichez les sous-agents et les shells en arrière-plan qui continuent de tourner après la fin d’un chat, et arrêtez-les.",
       "install": "Installer"
     },
     "morePlugins": "Plus",
@@ -669,6 +850,190 @@
     "disable": "Désactiver",
     "installAriaLabel": "URL du dépôt git du plugin",
     "tab": "onglet",
-    "runningStatus": "en cours"
+    "runningStatus": "en cours",
+    "fetchFailed": "Impossible de récupérer les plugins",
+    "fetchFailedStatus": "Impossible de récupérer les plugins ({{status}})",
+    "toggleFailedStatus": "Échec du changement d’état ({{status}})"
+  },
+  "skillsPage": {
+    "description": "Gérez les skills de {{provider}} à partir de fichiers locaux, de dossiers complets et d’emplacements liés aux projets.",
+    "searchPlaceholder": "Rechercher des skills…",
+    "searchAriaLabel": "Rechercher des skills",
+    "clearSearch": "Effacer la recherche de skills",
+    "addSkill": "Ajouter un skill",
+    "refresh": "Actualiser",
+    "scanningProjectSkills": "Analyse des skills du projet…",
+    "addDialogTitle": "Ajouter un skill {{provider}}",
+    "addDialogDescription": "Téléversez un fichier SKILL.md ou un dossier de skill complet.",
+    "closeDialog": "Fermer la fenêtre d’ajout de skill",
+    "savedSuccessfully": "Skills enregistrés.",
+    "footerHint": "Les dossiers téléversés conservent le nom du dossier sélectionné ; les fichiers isolés utilisent le `name` de `SKILL.md`.",
+    "installWithCount_one": "Installer {{count}} skill",
+    "installWithCount_other": "Installer {{count}} skills",
+    "installPlain": "Installer le skill",
+    "loading": "Chargement des skills {{provider}}…",
+    "emptyTitle": "Aucun skill détecté pour l’instant",
+    "emptyDescription": "Ajoutez un skill global ci-dessus ou créez des dossiers de skills propres à un projet dans votre espace de travail.",
+    "noMatchTitle": "Aucun skill correspondant",
+    "noMatchDescription": "Essayez une autre commande, un autre nom, portée, projet ou chemin source.",
+    "count_one": "{{count}} skill",
+    "count_other": "{{count}} skills",
+    "noDescription": "Aucune description dans l’en-tête du skill.",
+    "pluginBadge": "Plugin : {{name}}",
+    "projectBadge": "Projet : {{name}}",
+    "source": "Source",
+    "upload": {
+      "dropTitle": "Déposez un dossier de skill ou SKILL.md",
+      "dropHint": "Les dossiers peuvent contenir des scripts, des références et des ressources.",
+      "chooseFiles": "Choisir des fichiers",
+      "chooseFolder": "Choisir un dossier",
+      "readyToInstall": "Prêt à installer",
+      "filesCount_one": "{{count}} fichier",
+      "filesCount_other": "{{count}} fichiers",
+      "markdownFile": "Fichier Markdown",
+      "removeFile": "Retirer {{name}}",
+      "hideInstallLocation": "Masquer l’emplacement d’installation",
+      "whereToInstall": "Où sera-t-il installé ?"
+    },
+    "errors": {
+      "tooManyFiles": "Un dossier de skill peut contenir jusqu’à {{max}} fichiers.",
+      "tooLarge": "Les dossiers de skills sélectionnés doivent faire moins de 30 Mo au total.",
+      "noSkillMd": "Le dossier sélectionné ne contient pas de fichier SKILL.md.",
+      "couldNotReadSkillMd": "Impossible de lire SKILL.md dans {{folder}}.",
+      "readFailed": "Impossible de lire le dossier du skill",
+      "dropMarkdown": "Déposez un ou plusieurs fichiers Markdown, ou un dossier contenant SKILL.md.",
+      "addFirst": "Ajoutez d’abord un ou plusieurs fichiers Markdown.",
+      "importFailed": "Impossible d’importer les skills",
+      "loadFailed": "Impossible de charger les skills",
+      "loadFailedProvider": "Impossible de charger les skills {{provider}}",
+      "saveFailed": "Impossible d’enregistrer les skills",
+      "readFileFailed": "Impossible de lire {{name}}"
+    },
+    "scopes": {
+      "user": "Utilisateur",
+      "plugin": "Plugin",
+      "repo": "Dépôt",
+      "project": "Projet",
+      "admin": "Admin",
+      "system": "Système"
+    }
+  },
+  "browserUse": {
+    "title": "Navigateur",
+    "subtitle": "Surveillez les sessions de navigateur ouvertes par les agents IA.",
+    "openSettings": "Ouvrir les paramètres du navigateur",
+    "refreshSessions": "Actualiser les sessions de navigateur",
+    "runtimeDisabled": "Désactivé",
+    "runtimeReady": "Prêt",
+    "runtimeInstalling": "Installation",
+    "runtimeSetupRequired": "Configuration requise",
+    "loadFailed": "Impossible de charger le navigateur",
+    "actionFailed": "L’action du navigateur a échoué",
+    "inputPlaceholder": "Saisissez du texte, puis appuyez sur Entrée pour l’envoyer à la page",
+    "inputSend": "Envoyer",
+    "inputEnter": "Entrée",
+    "inputTab": "Tab",
+    "inputBackspace": "Retour arrière",
+    "inputHint": "Cliquez sur la capture d’écran pour cliquer dans la page, ou donnez-lui le focus et utilisez les flèches (Maj pour des pas plus grands), puis Entrée ou Espace.",
+    "surfaceAriaLabel": "Capture d’écran du navigateur. Utilisez les flèches pour déplacer le pointeur, Entrée ou Espace pour cliquer.",
+    "requestFailed": "Échec de la requête ({{status}})",
+    "never": "Jamais",
+    "unknown": "Inconnu",
+    "justNow": "À l’instant",
+    "secondsAgo": "il y a {{n}} s",
+    "minutesAgo": "il y a {{n}} min",
+    "hoursAgo": "il y a {{n}} h",
+    "daysAgo": "il y a {{n}} j",
+    "noPageLoaded": "Aucune page chargée",
+    "waitingAction": "En attente",
+    "emptyTitleEnabled": "Aucune session de navigateur pour l’instant",
+    "emptyTitleDisabled": "Le navigateur est désactivé",
+    "emptyDescEnabled": "Les sessions de navigateur des agents apparaissent ici lorsqu’une tâche IA utilise le navigateur.",
+    "emptyDescDisabled": "Activez le navigateur dans les paramètres pour que les agents puissent ouvrir des sessions de navigateur surveillées.",
+    "runtimeSetupTitle": "Configuration de l’environnement d’exécution requise",
+    "installing": "Installation…",
+    "installRuntime": "Installer l’environnement d’exécution",
+    "promptLabel": "Prompt",
+    "prompt1": "Utilise le navigateur pour inspecter le parcours de paiement et signale tout état d’interface défaillant.",
+    "prompt2": "Ouvre <url> dans le navigateur, interagis avec la page et résume ce qui a changé après chaque étape.",
+    "screenshotAlt": "Capture d’écran de la session de navigateur",
+    "waitingScreenshot": "En attente d’une capture d’écran",
+    "waitingScreenshotHint": "Le prochain instantané du navigateur de l’agent s’affichera ici.",
+    "activeCount": "{{n}} active(s)",
+    "totalCount": "{{n}} au total",
+    "updated": "Mis à jour {{time}}",
+    "statusEmpty": "vide",
+    "fullScreen": "Plein écran",
+    "stopSession": "Arrêter la session",
+    "deleteSession": "Supprimer la session",
+    "sessions": "Sessions",
+    "noSessions": "Aucune session de navigateur d’agent.",
+    "selected": "Sélectionnée",
+    "statusLabel": "Statut",
+    "none": "Aucune",
+    "lastAction": "Dernière action",
+    "profileLabel": "Profil",
+    "temporaryProfile": "Temporaire",
+    "stop": "Arrêter",
+    "delete": "Supprimer",
+    "sessionFallback": "Session de navigateur",
+    "close": "Fermer",
+    "statusReadySession": "prête",
+    "statusStoppedSession": "arrêtée",
+    "statusUnavailableSession": "indisponible",
+    "installFailed": "Impossible d’installer l’environnement d’exécution du navigateur"
+  },
+  "browserUseSettings": {
+    "sectionTitle": "Navigateur",
+    "sectionDescription": "Autorisez les agents à créer des sessions de navigateur Playwright encadrées, que vous pouvez surveiller depuis l’onglet Navigateur.",
+    "enableLabel": "Activer le navigateur",
+    "enableDescription": "Enregistre le navigateur pour les agents pris en charge. Les agents peuvent créer des sessions de navigateur ; vous pouvez les observer, les arrêter et les supprimer.",
+    "enableAriaLabel": "Activer le navigateur",
+    "playwrightLabel": "Playwright",
+    "chromiumLabel": "Chromium",
+    "statusPrefix": "Statut",
+    "checking": "vérification…",
+    "installed": "installé",
+    "missing": "absent",
+    "ready": "prêt",
+    "setupRequired": "configuration requise",
+    "disabled": "désactivé",
+    "runtimeRequiredTitle": "Environnement d’exécution du navigateur requis",
+    "runtimeRequiredFallback": "Installez l’environnement d’exécution du navigateur pour que les agents puissent créer des sessions de navigateur.",
+    "installing": "Installation…",
+    "installRuntime": "Installer l’environnement d’exécution",
+    "loadSettingsFailed": "Impossible de charger les paramètres du navigateur",
+    "loadStatusFailed": "Impossible de charger le statut du navigateur",
+    "saveFailed": "Impossible d’enregistrer les paramètres du navigateur",
+    "installFailed": "Impossible d’installer l’environnement d’exécution du navigateur"
+  },
+  "mcpServersAdd": {
+    "menuLabel": "Ajouter un serveur MCP",
+    "globalButtonLabel": "Ajouter un serveur MCP global",
+    "providerButtonLabel": "Ajouter un serveur MCP {{provider}}",
+    "globalAddDescription": "« Ajouter un serveur MCP global » écrit un même serveur stdio ou HTTP dans Claude, Cursor, Codex et OpenCode.",
+    "providerAddDescription": "« {{button}} » ne modifie que {{provider}}.",
+    "globalModalDescription": "Ajoute ce serveur MCP à tous les fournisseurs : Claude, Cursor, Codex et OpenCode. Seuls les transports stdio et HTTP sont pris en charge, car la même configuration doit fonctionner avec tous les fournisseurs.",
+    "refreshingScopes": "Actualisation des portées de projet…",
+    "loadingServers": "Chargement des serveurs MCP…",
+    "configCwd": "Répertoire",
+    "configEnvVars": "Variables d’env."
+  },
+  "mcpServersAddErrors": {
+    "loadFailedProvider": "Impossible de charger les serveurs MCP {{provider}}",
+    "deleteFailed": "Impossible de supprimer le serveur MCP",
+    "saveFailed": "Impossible d’enregistrer le serveur MCP",
+    "saveGlobalFailed": "Impossible d’enregistrer le serveur MCP pour tous les fournisseurs",
+    "selectProjectRequired": "Sélectionnez un projet pour les serveurs MCP de portée projet",
+    "globalScopeUnsupported": "Ajouter un serveur MCP ne prend en charge que la portée utilisateur ou projet pour tous les fournisseurs.",
+    "globalAddFailed": "Impossible d’ajouter le serveur MCP à tous les fournisseurs. {{details}}",
+    "deleteConfirm": "Voulez-vous vraiment supprimer ce serveur MCP ?",
+    "unknownError": "Erreur inconnue"
+  },
+  "about": {
+    "tagline": "Interface open source pour Claude Code, conçue pour son Code Mode expérimental",
+    "licensed": "Sous licence AGPL-3.0",
+    "updates": "Mises à jour : git pull, puis npm ci && npm run build dans le dossier du projet",
+    "basedOn": "Basé sur CloudCLI (siteboon/claudecodeui)"
   }
 }

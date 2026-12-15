@@ -88,7 +88,7 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
   const { src, failed } = useChatImageSrc(image, projectId);
   const [expanded, setExpanded] = useState(false);
   const isExporting = useIsExportingTranscript();
-  const alt = image.name || 'Attached image';
+  const alt = image.name || t('chat:attachment.unnamedImage');
 
   if (failed) {
     return (

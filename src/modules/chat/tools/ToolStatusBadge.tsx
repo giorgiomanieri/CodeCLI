@@ -1,24 +1,14 @@
+import { useTranslation } from 'react-i18next';
+
 import { cn } from '@/shared/utils';
 import type { ToolStatus } from '@/shared/types';
 
 
-const STATUS_CONFIG: Record<ToolStatus, { label: string; className: string }> = {
-  running: {
-    label: 'Running',
-    className: 'bg-primary/10 text-primary',
-  },
-  completed: {
-    label: 'Completed',
-    className: 'bg-muted text-muted-foreground',
-  },
-  error: {
-    label: 'Error',
-    className: 'bg-destructive/10 text-destructive',
-  },
-  denied: {
-    label: 'Denied',
-    className: 'bg-muted text-foreground/70 ring-1 ring-inset ring-border',
-  },
+const STATUS_CLASSES: Record<ToolStatus, string> = {
+  running: 'bg-primary/10 text-primary',
+  completed: 'bg-muted text-muted-foreground',
+  error: 'bg-destructive/10 text-destructive',
+  denied: 'bg-muted text-foreground/70 ring-1 ring-inset ring-border',
 };
 
 type ToolStatusBadgeProps = {
@@ -31,16 +21,16 @@ type ToolStatusBadgeProps = {
  * tool call's pending, running, error or denied state.
  */
 export function ToolStatusBadge({ status, className }: ToolStatusBadgeProps) {
-  const config = STATUS_CONFIG[status];
+  const { t } = useTranslation('chat');
   return (
     <span
       className={cn(
         'inline-flex items-center rounded px-1.5 py-px text-[10px] font-medium',
-        config.className,
+        STATUS_CLASSES[status],
         className,
       )}
     >
-      {config.label}
+      {t(`toolRows.status.${status}`)}
     </span>
   );
 }

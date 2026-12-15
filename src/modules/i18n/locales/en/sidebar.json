@@ -62,7 +62,13 @@
     "expandSubagents": "Expand subagents of {{session}}",
     "collapseSubagents": "Collapse subagents of {{session}}",
     "noSubagents": "No subagents",
-    "loadingSubagents": "Loading subagents..."
+    "loadingSubagents": "Loading subagents...",
+    "loadMore": "Load more sessions",
+    "subagents": "Subagents ({{count}})",
+    "expandBranch": "Show what is under {{session}}",
+    "collapseBranch": "Hide what is under {{session}}",
+    "messageCount_one": "{{count}} message",
+    "messageCount_other": "{{count}} messages"
   },
   "tooltips": {
     "viewEnvironments": "View Environments",
@@ -100,7 +106,6 @@
     "save": "Save",
     "delete": "Delete",
     "rename": "Rename",
-    "joinCommunity": "Join Community",
     "reportIssue": "Report Issue",
     "starOnGithub": "Star on GitHub"
   },
@@ -122,7 +127,13 @@
     "oneHourAgo": "1 hour ago",
     "hoursAgo": "{{count}} hours ago",
     "oneDayAgo": "1 day ago",
-    "daysAgo": "{{count}} days ago"
+    "daysAgo": "{{count}} days ago",
+    "compact": {
+      "underMinute": "<1m",
+      "minutes": "{{value}}m",
+      "hours": "{{value}}hr",
+      "days": "{{value}}d"
+    }
   },
   "messages": {
     "deleteConfirm": "Are you sure you want to delete this?",
@@ -163,7 +174,7 @@
     "modeMore": "More",
     "conversationsPlaceholder": "Search in conversations...",
     "searching": "Searching...",
-    "sessionTitles": "Session",
+    "sessionTitles": "Session titles",
     "conversationContents": "Conversation contents",
     "noResults": "No results found",
     "tryDifferentQuery": "Try a different search query",
@@ -174,7 +185,9 @@
     "runningTooltip": "Running sessions",
     "archiveOnlyTooltip": "Archive only",
     "archivedPlaceholder": "Search archived sessions...",
-    "runningPlaceholder": "Search running sessions..."
+    "runningPlaceholder": "Search running sessions...",
+    "placeholder": "Search projects and sessions",
+    "inMessages": "Search in messages too"
   },
   "recent": {
     "title": "Recent conversations",
@@ -182,7 +195,8 @@
     "emptyDescription": "Your most recently updated conversations will appear here.",
     "loadFailed": "Could not load recent conversations",
     "loadMore": "Load older conversations",
-    "loadingMore": "Loading more..."
+    "loadingMore": "Loading more...",
+    "loading": "Loading recent conversations"
   },
   "deleteConfirmation": {
     "deleteProject": "Remove Project",
@@ -228,7 +242,8 @@
     "restoreProject": "Restore workspace",
     "restoreAction": "Restore",
     "restore": "Restore session",
-    "deletePermanently": "Delete permanently"
+    "deletePermanently": "Delete permanently",
+    "visibleOfTotal": "{{visible}} of {{total}}"
   },
   "contextMenu": {
     "open": "Open",
@@ -249,5 +264,46 @@
     "copyAgentId": "Copy agent id",
     "goToParent": "Go to parent session",
     "subagentLabel": "Subagent actions"
+  },
+  "sessionOptions": {
+    "title": "Session options",
+    "titleFor": "Session options for {{session}}",
+    "providerSession": "{{provider}} session",
+    "name": "Session name",
+    "rename": "Rename session",
+    "fork": "Fork session",
+    "forkHint": "Continue from a copy, leaving this one untouched.",
+    "archive": "Archive session",
+    "delete": "Delete session",
+    "clickToRetry": "Click to try again.",
+    "tapToRetry": "Tap to try again.",
+    "copyId": {
+      "idle": "Copy {{provider}} session ID",
+      "loading": "Loading {{provider}} session ID…",
+      "copied": "{{provider}} session ID copied",
+      "failed": "Couldn't copy {{provider}} session ID",
+      "unavailable": "{{provider}} session ID unavailable"
+    }
+  },
+  "header": {
+    "title": "Sessions",
+    "projects": "Projects",
+    "more": "More",
+    "close": "Close",
+    "newProject": "New project",
+    "refresh": "Refresh list",
+    "sortByName": "Sort by name",
+    "sortByDate": "Sort by date",
+    "backToSessions": "Back to sessions",
+    "favorite": "Favorite project"
+  },
+  "filters": {
+    "label": "Sessions to show",
+    "all": "All",
+    "pinned": "Pinned",
+    "running": "Running",
+    "pinnedSession": "Pinned",
+    "nonePinned": "No pinned sessions. Pin one from its “…” menu.",
+    "noneRunning": "No sessions running."
   }
 }

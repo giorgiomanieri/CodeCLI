@@ -655,7 +655,7 @@ test('aCodeCliServerStartedOutsideTheAppMakesTheDataImportFailWithoutStoppingIt'
   const { dir, state, controller } = await makeHarness(t, { healthy: { 4555: HEALTHY } });
   await fs.writeFile(path.join(dir, 'local-server.json'), JSON.stringify({ pid: 77, port: 4555, url: 'http://127.0.0.1:4555' }));
 
-  await assert.rejects(controller.stopServerForDataImport(), /chiudilo/);
+  await assert.rejects(controller.stopServerForDataImport(), /close it/);
   assert.deepEqual(state.killed, []);
 });
 

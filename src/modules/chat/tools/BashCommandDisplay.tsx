@@ -131,7 +131,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
         {status && status !== 'running' && <ToolStatusBadge status={status} className="flex-shrink-0" />}
         {!open && hasOutput && !isRunning && (
           <span className="flex-shrink-0 text-[10px] tabular-nums text-muted-foreground/70 transition-opacity group-hover/cmd:opacity-0">
-            {outputLineCount} {outputLineCount === 1 ? 'line' : 'lines'}
+            {t('chat:toolRows.lines', { count: outputLineCount })}
           </span>
         )}
         <ToolDuration durationMs={durationMs} />

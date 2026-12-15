@@ -2,6 +2,7 @@ import type { IDisposable, Terminal } from '@xterm/xterm';
 
 import { copyTextToClipboard } from '@/shared/utils';
 import type { MobileTerminalSelectionManager } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 
 type TerminalCoords = {
   col: number;
@@ -205,8 +206,8 @@ class ShellMobileSelectionCore implements MobileTerminalSelectionManager {
     menu.style.userSelect = 'none';
 
     const items: ContextMenuItem[] = [
-      { label: 'Copy', action: () => this.copySelection() },
-      { label: 'Select All', action: () => this.selectAllText() },
+      { label: i18n.t('common:buttons.copy'), action: () => this.copySelection() },
+      { label: i18n.t('common:common.selectAll'), action: () => this.selectAllText() },
     ];
 
     for (const item of items) {

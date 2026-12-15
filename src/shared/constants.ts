@@ -34,6 +34,9 @@ export const CLOUDCLI_WORDMARK_FONT_FAMILY =
  * updated without restarting the server. Empty outside a Vite build (for example
  * under the `tsx` test runner), where no build-time value is injected.
  */
+/** CodeCLI's own repository: its source code and its issues. */
+export const REPOSITORY_URL = 'https://github.com/giorgiomanieri/CodeCLI';
+
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
 // ---------------------------
@@ -43,7 +46,7 @@ export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 /** Shape of one entry in `SETTINGS_MAIN_TABS`; only that constant needs it. */
 type SettingsMainTabMeta = {
   id: SettingsMainTab;
-  label: string;
+  labelKey: string;
   keywords: string;
   icon: ComponentType<{ className?: string }>;
 };
@@ -53,13 +56,13 @@ type SettingsMainTabMeta = {
  * the command palette turns each entry into an "open settings" command, so both stay in sync.
  */
 export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
-  { id: 'agents', label: 'Agents', keywords: 'agents subagents claude code', icon: Bot },
-  { id: 'appearance', label: 'Appearance', keywords: 'appearance theme dark light language', icon: Palette },
-  { id: 'api', label: 'API Tokens', keywords: 'api tokens auth keys', icon: KeyRound },
-  { id: 'browser', label: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay },
-  { id: 'notifications', label: 'Notifications', keywords: 'notifications alerts push', icon: Bell },
-  { id: 'plugins', label: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug },
-  { id: 'about', label: 'About', keywords: 'about version info', icon: Info },
+  { id: 'agents', labelKey: 'settings:mainTabs.agents', keywords: 'agents subagents claude code', icon: Bot },
+  { id: 'appearance', labelKey: 'settings:mainTabs.appearance', keywords: 'appearance theme dark light language', icon: Palette },
+  { id: 'api', labelKey: 'settings:mainTabs.apiTokens', keywords: 'api tokens auth keys', icon: KeyRound },
+  { id: 'browser', labelKey: 'settings:mainTabs.browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay },
+  { id: 'notifications', labelKey: 'settings:mainTabs.notifications', keywords: 'notifications alerts push', icon: Bell },
+  { id: 'plugins', labelKey: 'settings:mainTabs.plugins', keywords: 'plugins extensions integrations', icon: Plug },
+  { id: 'about', labelKey: 'settings:mainTabs.about', keywords: 'about version info', icon: Info },
 ];
 
 // ---------------------------

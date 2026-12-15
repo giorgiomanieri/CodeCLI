@@ -15,7 +15,7 @@ import { EraserIcon, PaperclipIcon, MessageCircleQuestion, MessageSquareIcon, XI
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,SubagentSummary,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -29,6 +29,8 @@ import {
 import CommandMenu from '@/modules/chat/composer/CommandMenu';
 import { CodeModeToggle } from '@/modules/claude-mods';
 import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
+import TaskProgressBar from '@/modules/chat/composer/TaskProgressBar';
+import type { TaskProgress } from '@/modules/chat/utils/taskProgress';
 import type { RunningOperation } from '@/modules/chat/utils/runningOperation';
 import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
@@ -122,8 +124,10 @@ type ChatComposerProps = {
   turn?: number;
   /** The tool the agent runs right now, named in the status line; null while it thinks or writes. */
   runningOperation?: RunningOperation | null;
-  /** Moves the running command to the background; absent where no terminal runs the session. */
-  onSendToBackground?: () => void;
+  /** The agent's list of activities, for the bar above the input; null without one. */
+  taskProgress?: TaskProgress | null;
+  /** The subagents of this session at work now, for the button above the input. */
+  runningSubagents?: SubagentSummary[];
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
   attachmentRejections: AttachmentRejection[];
   onDismissAttachmentRejections: () => void;
@@ -213,7 +217,8 @@ export default function ChatComposer({
   onRemoveAttachment,
   onReplaceAttachment,
   runningOperation = null,
-  onSendToBackground,
+  taskProgress = null,
+  runningSubagents,
   codeModeSessionId,
   sessionId,
   turn,
@@ -313,7 +318,7 @@ export default function ChatComposer({
 
   // Hide the thinking/status bar while any permission request is pending
   const hasPendingPermissions = pendingPermissionRequests.length > 0;
-  const hasActivityIndicator = Boolean(activity && !hasPendingPermissions);
+  const hasActivityIndicator = Boolean((activity || runningSubagents?.length) && !hasPendingPermissions);
 
   const hasQueuedDraft = Boolean(queuedDraft);
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0);
@@ -338,10 +343,14 @@ export default function ChatComposer({
         // content box, so the tabs line up with the input's edges at every pane width.
         <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4">
           <div className="chat-content-width mx-auto">
-            <ActivityIndicator activity={activity} operation={runningOperation} onSendToBackground={onSendToBackground} onAbort={onAbortSession} isInputFocused={isInputFocused} />
+            <ActivityIndicator activity={activity} operation={runningOperation} onAbort={onAbortSession} runningSubagents={runningSubagents} sessionId={sessionId} isInputFocused={isInputFocused} />
           </div>
         </div>
       )}
+
+      <div className="chat-content-width mx-auto">
+        <TaskProgressBar key={sessionId} progress={taskProgress} isProcessing={isLoading} />
+      </div>
 
       {pendingPermissionRequests.length > 0 && (
         <div className="mx-auto mb-3 chat-content-width">
@@ -470,7 +479,7 @@ export default function ChatComposer({
                     d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
                   />
                 </svg>
-                <p className="text-sm font-medium">Drop files here</p>
+                <p className="text-sm font-medium">{t('input.dropFiles')}</p>
               </div>
             </div>
           )}

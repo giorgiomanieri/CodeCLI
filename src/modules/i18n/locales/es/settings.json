@@ -47,7 +47,7 @@
   },
   "actions": {
     "saveChanges": "Guardar cambios",
-    "resetToDefaults": "Restablecer valores por defecto",
+    "resetToDefaults": "Restablecer valores predeterminados",
     "cancelChanges": "Cancelar cambios"
   },
   "voiceSettings": {
@@ -56,7 +56,7 @@
     "enable": "Activar voz",
     "enableDescription": "Muestra el botón del micrófono y el botón de lectura en voz alta en los mensajes.",
     "backendTitle": "Backend",
-    "backendDescription": "Apunta a OpenAI, Groq o un servidor local (LocalAI, Speaches, Kokoro-FastAPI). Déjalo en blanco para usar el valor por defecto del servidor.",
+    "backendDescription": "Apunta a OpenAI, Groq o un servidor local (LocalAI, Speaches, Kokoro-FastAPI). Déjalo en blanco para usar el valor predeterminado del servidor.",
     "baseUrl": "URL base",
     "apiKey": "Clave API",
     "sttModel": "Modelo de voz a texto",
@@ -75,6 +75,7 @@
     "darkMode": "Modo oscuro",
     "showRawParameters": "Mostrar parámetros sin procesar",
     "showThinking": "Mostrar razonamiento",
+    "chatImagePreviews": "Vistas previas de imágenes y multimedia",
     "sendByCtrlEnter": "Enviar con Ctrl+Enter",
     "voiceEnabled": "Voz (micro + lectura en voz alta)",
     "sendByCtrlEnterDescription": "Si está activado, Ctrl+Enter envía el mensaje en lugar de solo Enter. Útil para usuarios de IME y evitar envíos accidentales.",
@@ -109,9 +110,20 @@
   },
   "terminalShortcuts": {
     "title": "Atajos de terminal",
+    "confirm": "Confirmar",
+    "interrupt": "Interrumpir",
+    "stopCommand": "Detener comando",
+    "changeMode": "Cambiar modo",
+    "details": "Detalles",
+    "background": "Ejecutar en segundo plano",
+    "tasks": "Tareas",
+    "complete": "Completar",
+    "clearScreen": "Limpiar pantalla",
+    "cancel": "Cancelar / salir",
+    "arrowLeft": "Flecha izquierda",
+    "arrowRight": "Flecha derecha",
     "sectionKeys": "Teclas",
     "sectionNavigation": "Navegación",
-    "paste": "Pegar",
     "escape": "Escape",
     "tab": "Tab",
     "shiftTab": "Shift+Tab",
@@ -121,7 +133,8 @@
     "handle": {
       "closePanel": "Cerrar panel de atajos",
       "openPanel": "Abrir panel de atajos"
-    }
+    },
+    "paste": "Pegar"
   },
   "mainTabs": {
     "label": "Ajustes",
@@ -159,7 +172,24 @@
       "title": "Sonido",
       "description": "Reproduce un tono corto cuando una ejecución del chat termina o necesita aprobación de una herramienta.",
       "enabled": "Activado",
-      "test": "Probar sonido"
+      "test": "Probar sonido",
+      "speech": "Decir el nombre del proyecto y de la sesión",
+      "speechHint": "Después del sonido, el navegador dice de qué sesión se trata, para que sepas dónde mirar cuando hay muchas sesiones en marcha.",
+      "speechSample": "mi-proyecto, Corregir error de inicio de sesión"
+    },
+    "terminalHooks": {
+      "title": "Alertas de permisos del terminal",
+      "hint": "Permite que el chat junto al terminal muestre los avisos y las solicitudes de permiso de Claude Code, y que respondas a ellos. Añade dos hooks a ~/.claude/settings.json."
+    },
+    "idleSessionClose": {
+      "title": "Cerrar sesiones inactivas tras",
+      "hint": "Un terminal que nadie tiene abierto, en ningún dispositivo, se cierra tras este tiempo sin salida, solo mientras su agente, sus subagentes y las tareas en segundo plano están inactivos. Con «Nunca» sigue en marcha hasta que lo cierres.",
+      "never": "Nunca",
+      "after2h": "Tras 2 horas"
+    },
+    "newSessionsInTerminal": {
+      "title": "Iniciar las sesiones nuevas en el terminal",
+      "hint": "Una sesión nueva de Claude Code, incluso si la inicias escribiendo en el chat, se ejecuta como claude en el terminal junto al chat, de modo que se aplican tus ajustes de Claude Code. El chat la refleja. Solo en el escritorio."
     },
     "events": {
       "title": "Tipos de evento",
@@ -219,7 +249,7 @@
         "insecureUrl": "Las URL http:// necesitan \"Permitir HTTP sin cifrar\".",
         "blockedAddress": "Esta dirección no puede ser un destino de webhook (enlace local, metadatos de la nube, multidifusión o reservada).",
         "notConfigured": "Primero guarda una URL de webhook.",
-        "requestFailed": "La solicitud falló. Inténtalo de nuevo."
+        "requestFailed": "La solicitud ha fallado. Inténtalo de nuevo."
       }
     }
   },
@@ -240,6 +270,74 @@
       "description": "Cómo se ordenan los proyectos en la barra lateral",
       "alphabetical": "Alfabético",
       "recentActivity": "Actividad reciente"
+    },
+    "keepProjectsExpanded": {
+      "section": "Barra lateral",
+      "label": "Mantener los proyectos expandidos",
+      "description": "Abre varios proyectos a la vez y los recuerda tras recargar."
+    },
+    "palette": {
+      "title": "Paleta",
+      "description": "Los colores de los fondos, las tarjetas y el texto.",
+      "options": {
+        "avorio": "Marfil",
+        "grafite": "Grafito",
+        "salvia": "Salvia",
+        "notte": "Noche"
+      }
+    },
+    "accent": {
+      "title": "Color de énfasis",
+      "description": "Se usa en botones, enlaces y elementos destacados.",
+      "default": "Predeterminado",
+      "custom": "Color personalizado",
+      "colors": {
+        "blue": "Azul",
+        "violet": "Violeta",
+        "pink": "Rosa",
+        "orange": "Naranja",
+        "green": "Verde",
+        "teal": "Turquesa"
+      }
+    },
+    "fonts": {
+      "title": "Fuentes",
+      "ui": {
+        "label": "Interfaz",
+        "family": "Fuente de la interfaz",
+        "size": "Tamaño de la interfaz",
+        "preview": "Los menús, los botones y los ajustes se ven así."
+      },
+      "chat": {
+        "label": "Chat",
+        "family": "Fuente del chat",
+        "size": "Tamaño del chat",
+        "preview": "Los mensajes de la conversación se ven así."
+      },
+      "terminal": {
+        "label": "Terminal",
+        "family": "Fuente del terminal",
+        "size": "Tamaño del terminal",
+        "preview": "$ npm run build  # texto del terminal"
+      },
+      "system": "Sistema"
+    },
+    "device": {
+      "title": "En este dispositivo",
+      "textSize": {
+        "label": "Tamaño del texto",
+        "description": "Escala el texto solo en este dispositivo, como este móvil o este PC."
+      },
+      "chatWidth": {
+        "label": "Ancho del texto del chat",
+        "description": "La columna de los mensajes y de la barra de texto, solo en este dispositivo. «Adaptable» sigue el ancho de la ventana; en un móvil siempre es así.",
+        "options": {
+          "narrow": "Estrecho",
+          "normal": "Normal",
+          "wide": "Ancho",
+          "adaptive": "Adaptable"
+        }
+      }
     },
     "codeEditor": {
       "title": "Editor de código",
@@ -278,7 +376,7 @@
       "label": "Ámbito",
       "userGlobal": "Usuario (global)",
       "projectLocal": "Proyecto (local)",
-      "userDescription": "Ámbito de usuario: disponible en todos los proyectos de tu máquina",
+      "userDescription": "Ámbito de usuario: disponible en todos los proyectos de tu equipo",
       "projectDescription": "Ámbito local: solo disponible en el proyecto seleccionado",
       "cannotChange": "El ámbito no se puede cambiar al editar un servidor existente"
     },
@@ -303,7 +401,9 @@
       "invalidJson": "Formato JSON no válido",
       "jsonHelp": "Pega la configuración de tu servidor MCP en formato JSON. Formatos de ejemplo:",
       "jsonExampleStdio": "• stdio: {\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"@upstash/context7-mcp\"]}",
-      "jsonExampleHttp": "• http/sse: {\"type\":\"http\",\"url\":\"https://api.example.com/mcp\"}"
+      "jsonExampleHttp": "• http/sse: {\"type\":\"http\",\"url\":\"https://api.example.com/mcp\"}",
+      "transportUnsupported": "{{provider}} no admite servidores MCP {{transport}}",
+      "notAnObject": "La configuración JSON debe ser un objeto"
     },
     "configDetails": "Detalles de configuración (de {{configFile}})",
     "projectPath": "Ruta: {{path}}",
@@ -329,7 +429,8 @@
     "addToProvider": "{{action}} a {{provider}}",
     "workingDirectory": "Directorio de trabajo",
     "envVarNames": "Nombres de variables de entorno",
-    "bearerTokenEnvVar": "Variable de entorno del token Bearer"
+    "bearerTokenEnvVar": "Variable de entorno del token Bearer",
+    "submitError": "Error: {{message}}"
   },
   "saveStatus": {
     "success": "¡Ajustes guardados correctamente!",
@@ -463,7 +564,7 @@
       "versionUnavailable": "No se pudo leer la versión",
       "updateAvailable": "Actualización disponible: v{{version}}",
       "upToDate": "Actualizada",
-      "bundled": "Se incluye con CodeCLI y se actualiza junto con él.",
+      "bundled": "Se actualiza junto con el programa con el que viene.",
       "platform": "La gestiona la plataforma de alojamiento.",
       "updateTo": "Actualizar a v{{version}}",
       "runUpdater": "Ejecutar actualizador",
@@ -580,7 +681,7 @@
       "description": "Controla cómo Codex gestiona las modificaciones de archivos y la ejecución de comandos",
       "modes": {
         "default": {
-          "title": "Por defecto",
+          "title": "Predeterminado",
           "description": "Ejecuta comandos en el entorno aislado del espacio de trabajo. Codex decide cuándo se necesita aprobación; las solicitudes no pueden aprobarse en esta integración no interactiva."
         },
         "acceptEdits": {
@@ -681,7 +782,7 @@
     "terminalPlugin": {
       "name": "Terminal",
       "badge": "oficial",
-      "description": "Terminal integrada con acceso completo a la shell directamente en la interfaz.",
+      "description": "Terminal integrado con acceso completo a la shell directamente en la interfaz.",
       "install": "Instalar"
     },
     "scheduledPromptPlugin": {
@@ -749,7 +850,10 @@
     "disable": "Desactivar",
     "installAriaLabel": "URL del repositorio git del plugin",
     "tab": "pestaña",
-    "runningStatus": "en ejecución"
+    "runningStatus": "en ejecución",
+    "fetchFailed": "No se pudieron obtener los plugins",
+    "fetchFailedStatus": "No se pudieron obtener los plugins ({{status}})",
+    "toggleFailedStatus": "No se pudo cambiar el estado ({{status}})"
   },
   "skillsPage": {
     "description": "Gestiona las skills de {{provider}} desde archivos locales, carpetas completas y ubicaciones según el proyecto.",
@@ -766,7 +870,6 @@
     "footerHint": "Las carpetas conservan el nombre elegido; los archivos sueltos usan el `name` de `SKILL.md`.",
     "installWithCount_one": "Instalar {{count}} skill",
     "installWithCount_other": "Instalar {{count}} skills",
-    "installWithCount_many": "Instalar {{count}} skills",
     "installPlain": "Instalar skill",
     "loading": "Cargando skills de {{provider}}…",
     "emptyTitle": "Aún no hay skills",
@@ -775,7 +878,6 @@
     "noMatchDescription": "Prueba con otro comando, nombre, ámbito, proyecto o ruta de origen.",
     "count_one": "{{count}} skill",
     "count_other": "{{count}} skills",
-    "count_many": "{{count}} skills",
     "noDescription": "La skill no incluye descripción en su encabezado.",
     "pluginBadge": "Plugin: {{name}}",
     "projectBadge": "Proyecto: {{name}}",
@@ -788,11 +890,11 @@
       "readyToInstall": "Listo para instalar",
       "filesCount_one": "{{count}} archivo",
       "filesCount_other": "{{count}} archivos",
-      "filesCount_many": "{{count}} archivos",
       "markdownFile": "Archivo Markdown",
       "removeFile": "Quitar {{name}}",
       "hideInstallLocation": "Ocultar la ubicación de instalación",
-      "whereToInstall": "¿Dónde se instalará?"
+      "whereToInstall": "¿Dónde se instalará?",
+      "filesCount_many": "{{count}} archivos"
     },
     "errors": {
       "tooManyFiles": "Una carpeta de skill puede contener hasta {{max}} archivos.",
@@ -802,7 +904,11 @@
       "readFailed": "No se pudo leer la carpeta de la skill",
       "dropMarkdown": "Suelta uno o más archivos markdown o una carpeta que contenga SKILL.md.",
       "addFirst": "Añade primero uno o más archivos markdown.",
-      "importFailed": "No se pudieron importar las skills"
+      "importFailed": "No se pudieron importar las skills",
+      "loadFailed": "No se pudieron cargar los skills",
+      "loadFailedProvider": "No se pudieron cargar los skills de {{provider}}",
+      "saveFailed": "No se pudieron guardar los skills",
+      "readFileFailed": "No se pudo leer {{name}}"
     },
     "scopes": {
       "user": "Usuario",
@@ -811,7 +917,9 @@
       "project": "Proyecto",
       "admin": "Administrador",
       "system": "Sistema"
-    }
+    },
+    "installWithCount_many": "Instalar {{count}} skills",
+    "count_many": "{{count}} skills"
   },
   "browserUse": {
     "title": "Navegador",
@@ -824,6 +932,13 @@
     "runtimeSetupRequired": "Configuración necesaria",
     "loadFailed": "No se pudo cargar el navegador",
     "actionFailed": "La acción del navegador falló",
+    "inputPlaceholder": "Escribe texto y pulsa Enter para enviarlo a la página",
+    "inputSend": "Enviar",
+    "inputEnter": "Enter",
+    "inputTab": "Tab",
+    "inputBackspace": "Backspace",
+    "inputHint": "Haz clic en la captura para hacer clic en la página, o enfócala y usa las teclas de flecha (Shift para pasos más grandes) y luego Enter o Space.",
+    "surfaceAriaLabel": "Captura del navegador. Usa las teclas de flecha para mover el puntero y Enter o Space para hacer clic.",
     "requestFailed": "La solicitud falló ({{status}})",
     "never": "Nunca",
     "unknown": "Desconocido",
@@ -919,7 +1034,9 @@
     "unknownError": "Error desconocido"
   },
   "about": {
-    "tagline": "Interfaz de código abierto para asistentes de programación con IA",
-    "licensed": "Con licencia AGPL-3.0"
+    "tagline": "Interfaz de código abierto para Claude Code, pensada para su Code Mode experimental",
+    "licensed": "Con licencia AGPL-3.0",
+    "updates": "Actualizaciones: git pull, y después npm ci && npm run build en la carpeta del proyecto",
+    "basedOn": "Basado en CloudCLI (siteboon/claudecodeui)"
   }
 }

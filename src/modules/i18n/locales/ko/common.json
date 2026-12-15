@@ -148,7 +148,6 @@
     "dropToUploadTo": "“{{folder}}”에 업로드할 파일을 여기에 놓으세요",
     "dropToUpload": "업로드할 파일을 여기에 놓으세요",
     "delete": {
-      "title": "{{type}} 삭제",
       "folderWarning": "이 폴더와 그 안의 모든 내용이 영구 삭제됩니다.",
       "fileWarning": "이 파일은 영구 삭제됩니다.",
       "confirm": "삭제"
@@ -156,7 +155,6 @@
     "uploadingFiles": "파일 업로드 중",
     "uploadComplete": "업로드 완료",
     "uploadFailed": "업로드 실패",
-    "uploadedCount": "총 {{total}}개 중 {{uploaded}}개 업로드 완료 · {{label}}",
     "validation": {
       "emptyName": "파일 이름을 입력하세요.",
       "invalidChars": "파일 이름에 사용할 수 없는 문자가 포함되어 있습니다.",

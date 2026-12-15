@@ -10,7 +10,10 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set(),
 }));
 
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
+const shown = vi.hoisted(() => ({ details: '' }));
+vi.mock('@/modules/sidebar/SessionOptions', () => ({
+  default: ({ details }: { details: string }) => { shown.details = details; return null; },
+}));
 
 const { default: SidebarSessionItem } = await import('@/modules/sidebar/SidebarSessionItem');
 
@@ -44,14 +47,13 @@ const renderRow = (session: Record<string, unknown>) => render(
   }),
 );
 
-test('a delegated sub-session row names its model, with the full id in the tooltip', () => {
-  const { container } = renderRow({ launchedBySessionId: 'parent', model: 'claude-sonnet-5-5' });
-  const chip = container.querySelector('[data-session-model]');
-  assert.equal(chip?.textContent, 'Sonnet 5.5');
-  assert.equal(chip?.getAttribute('title'), 'claude-sonnet-5-5');
+test('the model of a session is told by its menu, not by every row', () => {
+  const { container } = renderRow({ launchedBySessionId: 'parent', model: 'claude-sonnet-5-5', messageCount: 3 });
+  assert.equal(shown.details, 'sessionOptions.providerSession · claude-sonnet-5-5 · sessions.messageCount');
+  assert.ok(!container.textContent?.includes('sonnet'));
 });
 
-test('a session whose model is not known shows no badge', () => {
-  assert.equal(renderRow({}).container.querySelector('[data-session-model]'), null);
-  assert.equal(renderRow({ launchedBySessionId: 'parent', model: null }).container.querySelector('[data-session-model]'), null);
+test('a session whose model is not known names only its provider', () => {
+  renderRow({ model: null });
+  assert.equal(shown.details, 'sessionOptions.providerSession');
 });

@@ -60,7 +60,7 @@ test('a copy without git never installs the npm package (CloudCLI): it says how 
 
   assert.deepEqual(calls, []);
   assert.equal(result.success, false);
-  assert.equal(result.error, 'Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto');
+  assert.equal(result.error, 'To update CodeCLI: git pull, then npm ci && npm run build in the project folder');
 });
 
 test('platform installations use the platform workflow regardless of install mode', async () => {
@@ -95,7 +95,7 @@ test('failed update commands retain stdout and stderr for the existing API contr
 
   assert.deepEqual(await service.updateSystem(), {
     success: false,
-    error: 'Aggiornamento non riuscito (git pull --ff-only && npm ci && npm run build, uscito con codice 1): vedi i dettagli. Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto',
+    error: 'Update failed (git pull --ff-only && npm ci && npm run build, exit code 1): see the details. To update CodeCLI: git pull, then npm ci && npm run build in the project folder',
     output: 'installing',
     errorOutput: 'npm failed',
   });

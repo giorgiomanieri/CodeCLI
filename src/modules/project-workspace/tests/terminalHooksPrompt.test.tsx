@@ -209,8 +209,8 @@ test('no prompt when the hooks are installed or for a non-Claude session', async
 test('the Italian prompt texts', async () => {
   await i18n.changeLanguage('it');
   render(workspace({ activeTab: 'chat', sendMessage: vi.fn() }));
-  await screen.findByText('Abilita gli avvisi dei permessi del terminale');
-  screen.getByRole('button', { name: 'Abilita' });
+  await screen.findByText('Attiva gli avvisi dei permessi del terminale');
+  screen.getByRole('button', { name: 'Attiva' });
   screen.getByRole('button', { name: 'Non ora' });
 });
 

@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 
 import { api, readApiErrorMessage } from '@/shared/api';
 
-async function readEnabled(request: Promise<Response>): Promise<{ enabled: boolean } | { error: string | null }> {
+async function readEnabled(request: Promise<Response>): Promise<{ enabled: boolean; isWaiting: boolean } | { error: string | null }> {
   try {
     const response = await request;
-    const body = await response.json().catch(() => null) as { data?: { enabled?: boolean } } | null;
+    const body = await response.json().catch(() => null) as { data?: { enabled?: boolean; isWaiting?: boolean } } | null;
     const enabled = body?.data?.enabled;
-    return response.ok && typeof enabled === 'boolean' ? { enabled } : { error: readApiErrorMessage(body) ?? null };
+    return response.ok && typeof enabled === 'boolean' ? { enabled, isWaiting: body?.data?.isWaiting === true } : { error: readApiErrorMessage(body) ?? null };
   } catch {
     return { error: null };
   }
@@ -29,6 +29,12 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
   const [anchor, setAnchor] = useState({ right: 8, bottom: 8 });
   // True while a change is being saved.
   const [isSaving, setIsSaving] = useState(false);
+  // True once this session was turned off here: until its terminal restarts that can still be taken back.
+  const [isTurnedOff, setIsTurnedOff] = useState(false);
+  // True when the session was at work as it was turned off: the change comes once Claude is done.
+  const [isWaiting, setIsWaiting] = useState(false);
+  // True for a while after clicking a switch that cannot be turned on.
+  const [isRefused, setIsRefused] = useState(false);
   // True for a while after a change: the running session keeps the mode it was started in.
   const [isChanged, setIsChanged] = useState(false);
 
@@ -46,6 +52,12 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
     return () => clearTimeout(timer);
   }, [isChanged, enabled]);
 
+  useEffect(() => {
+    if (!isRefused) return;
+    const timer = setTimeout(() => setIsRefused(false), 8000);
+    return () => clearTimeout(timer);
+  }, [isRefused]);
+
   if (enabled === null) return null;
 
   const change = async (next: boolean) => {
@@ -56,6 +68,8 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
     if ('enabled' in result) {
       setEnabled(result.enabled);
       setIsChanged(true);
+      setIsTurnedOff(!result.enabled);
+      setIsWaiting(result.isWaiting);
     } else setError(result.error ?? t('codeMode.saveError'));
     setIsSaving(false);
   };
@@ -63,12 +77,18 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
   const ask = () => {
     setError(null);
     setIsChanged(false);
+    // Claude Code gives a session its tools for good: one that does not use Code Mode never starts to,
+    // not even when it is resumed (measured with 2.1.347). Only turning it off is possible.
+    if (sessionId && !enabled && !isTurnedOff) {
+      setIsRefused(!isRefused);
+      return;
+    }
     setAsked(asked === null ? !enabled : null);
   };
   const confirmation = asked !== null && (
     <div role="alertdialog" aria-label={t('codeMode.title')}>
       <p className="mb-1 text-base font-semibold text-foreground">{t('codeMode.title')}</p>
-      <p className="leading-relaxed text-foreground">{t(asked ? 'codeMode.confirmOn' : 'codeMode.confirmOff')}</p>
+      <p className="leading-relaxed text-foreground">{t(asked ? 'codeMode.confirmOn' : sessionId ? 'codeMode.sessionConfirmOff' : 'codeMode.confirmOff')}</p>
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={() => setAsked(null)} className="min-h-10 rounded-lg border border-border px-4 text-foreground hover:bg-muted">
           {t('codeMode.cancel')}
@@ -110,7 +130,7 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
             <span className={`h-3 w-3 rounded-full bg-white transition-transform ${enabled ? 'translate-x-3' : ''}`} />
           </span>
         </button>
-        {(confirmation || error || isChanged) && createPortal(
+        {(confirmation || error || isChanged || isRefused) && createPortal(
           // Outside the composer, which cuts off whatever sticks out of it.
           <>
             {confirmation && <div className="fixed inset-0 z-[90]" aria-hidden onClick={() => setAsked(null)} />}
@@ -120,7 +140,7 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
             >
               {confirmation || (
                 <p role={error ? 'alert' : 'status'} className={error ? 'text-red-500' : 'text-muted-foreground'}>
-                  {error ?? t(enabled ? 'codeMode.changedOn' : 'codeMode.changedOff')}
+                  {error ?? t(isRefused ? 'codeMode.sessionCannotTurnOn' : enabled ? 'codeMode.changedOn' : isWaiting ? 'codeMode.changedOffWhenDone' : 'codeMode.changedOff')}
                 </p>
               )}
             </div>

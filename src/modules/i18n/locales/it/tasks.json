@@ -107,7 +107,7 @@
     "cancelled": "❌ Annullate",
     "noTasksYet": "Nessuna attività",
     "tasksWillAppear": "Le attività appariranno qui",
-    "moveTasksHere": "Sposta le attività qui quando iniziate",
+    "moveTasksHere": "Sposta le attività qui quando le avvii",
     "completedTasksHere": "Le attività completate appariranno qui",
     "statusTasksHere": "Le attività con questo stato appariranno qui"
   },
@@ -128,15 +128,115 @@
     "done": "Completata",
     "blocked": "Bloccata",
     "deferred": "Rimandata",
-    "cancelled": "Annullata"
+    "cancelled": "Annullata",
+    "review": "In revisione"
   },
   "priorities": {
     "high": "Alta",
     "medium": "Media",
-    "low": "Bassa"
+    "low": "Bassa",
+    "highTitle": "Priorità alta",
+    "mediumTitle": "Priorità media",
+    "lowTitle": "Priorità bassa"
   },
   "noMatchingTasks": {
     "title": "Nessuna attività corrisponde ai filtri",
     "description": "Prova a modificare la ricerca o i criteri di filtro."
+  },
+  "banner": {
+    "initialize": "Inizializza",
+    "hideDetails": "Nascondi dettagli",
+    "whatIsTaskmaster": "Che cos'è TaskMaster?",
+    "detailAiPowered": "- Gestione delle attività con AI, con dipendenze e sotto-attività.",
+    "detailPrdDriven": "- Generazione di attività a partire dal PRD per avviare i progetti più in fretta.",
+    "detailKanbanList": "- Viste Kanban ed elenco per il lavoro di ogni giorno.",
+    "startTask": "Avvia attività",
+    "viewTaskDetails": "Vedi dettagli attività",
+    "viewAllTasks": "Vedi tutte le attività",
+    "allComplete": "Tutte le attività completate",
+    "noPending": "Nessuna attività in attesa"
+  },
+  "prdEditor": {
+    "loading": "Caricamento del PRD...",
+    "emptyContentAlert": "Aggiungi del contenuto al PRD prima di generare le attività.",
+    "loadFailed": "Impossibile caricare il file: {{status}} {{statusText}}",
+    "loadError": "Impossibile caricare il contenuto del file: {{message}}",
+    "unknownError": "Errore sconosciuto",
+    "generateModal": {
+      "title": "Genera attività dal PRD",
+      "askDirectly": "Chiedi direttamente a Claude Code",
+      "instructions": "Salva questo PRD, poi chiedi a Claude Code in chat di analizzare il file e creare le attività iniziali.",
+      "examplePromptLabel": "Prompt di esempio",
+      "examplePrompt": "Ho un PRD in .taskmaster/docs/{{fileName}}. Analizzalo e crea le attività iniziali."
+    },
+    "overwrite": {
+      "title": "Il file esiste già",
+      "message": "Esiste già un PRD chiamato \"{{fileName}}\". Vuoi sovrascriverlo?",
+      "saving": "Salvataggio...",
+      "overwrite": "Sovrascrivi"
+    },
+    "footer": {
+      "lines": "Righe:",
+      "characters": "Caratteri:",
+      "words": "Parole:",
+      "format": "Formato: Markdown",
+      "shortcuts": "Premi Ctrl+S per salvare ed Esc per chiudere"
+    },
+    "header": {
+      "filenamePlaceholder": "Inserisci il nome del file PRD",
+      "focusFilename": "Seleziona il campo del nome file",
+      "new": "Nuovo",
+      "subtitle": "Documento dei requisiti di prodotto",
+      "switchToEdit": "Passa alla modalità modifica",
+      "previewMarkdown": "Anteprima markdown",
+      "disableWrap": "Disattiva a capo automatico",
+      "enableWrap": "Attiva a capo automatico",
+      "wrap": "A CAPO",
+      "toggleTheme": "Cambia tema",
+      "download": "Scarica PRD",
+      "generateTasksTitle": "Genera attività dal contenuto del PRD",
+      "generateTasks": "Genera attività",
+      "saved": "Salvato!",
+      "saving": "Salvataggio...",
+      "save": "Salva PRD",
+      "exitFullscreen": "Esci da schermo intero",
+      "fullscreen": "Schermo intero"
+    }
+  },
+  "taskLabel": "Attività {{id}}",
+  "modals": {
+    "docsLink": "Vedi la documentazione di TaskMaster",
+    "gotIt": "Ho capito"
+  },
+  "createModal": {
+    "title": "Crea un'attività generata dall'IA",
+    "tipTitle": "Consiglio: chiedi direttamente a Claude Code",
+    "tipBody": "Chiedi un'attività in chat con contesto e requisiti. TaskMaster può generare attività pronte da implementare.",
+    "exampleLabel": "Esempio:",
+    "examplePrompt": "Aggiungi un'attività per il caricamento delle immagini del profilo e includi una ricerca sulle best practice."
+  },
+  "detail": {
+    "copyId": "Copia ID attività",
+    "cancelEdit": "Annulla modifica",
+    "editTask": "Modifica attività",
+    "status": "Stato",
+    "priority": "Priorità",
+    "notSet": "Non impostata",
+    "dependencies": "Dipendenze",
+    "noDependencies": "Nessuna dipendenza",
+    "description": "Descrizione",
+    "noDescription": "Nessuna descrizione fornita",
+    "implementationDetails": "Dettagli di implementazione",
+    "testStrategy": "Strategia di test",
+    "updateFailed": "Impossibile aggiornare l'attività",
+    "statusUpdateFailed": "Impossibile aggiornare lo stato dell'attività"
+  },
+  "card": {
+    "taskId": "ID attività: {{id}}",
+    "dependsOn": "Dipende da: {{ids}}",
+    "status": "Stato: {{status}}",
+    "progress": "Avanzamento:",
+    "subtasksCompleted": "{{completed}} sottoattività su {{total}} completate",
+    "noPriority": "Nessuna priorità impostata"
   }
 }

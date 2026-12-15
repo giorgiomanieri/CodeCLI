@@ -14,7 +14,7 @@
     "modified": "Modificado",
     "added": "Añadido",
     "deleted": "Eliminado",
-    "renamed": "Renombrado",
+    "renamed": "Nombre cambiado",
     "untracked": "Sin seguimiento"
   },
   "confirm": {
@@ -49,10 +49,8 @@
   "header": {
     "confirmPull_one": "¿Hacer pull de {{count}} commit desde {{remote}}?",
     "confirmPull_other": "¿Hacer pull de {{count}} commits desde {{remote}}?",
-    "confirmPull_many": "¿Hacer pull de {{count}} commits desde {{remote}}?",
     "confirmPush_one": "¿Hacer push de {{count}} commit a {{remote}}?",
     "confirmPush_other": "¿Hacer push de {{count}} commits a {{remote}}?",
-    "confirmPush_many": "¿Hacer push de {{count}} commits a {{remote}}?",
     "confirmPublish": "¿Publicar la rama \"{{branch}}\" en {{remote}}?",
     "confirmRevert": "¿Revertir el último commit local? Esto quita el commit, pero deja sus cambios en el área de preparación.",
     "aheadTitle": "{{n}} por delante",
@@ -76,7 +74,9 @@
     "pushCount": "Push {{n}}",
     "revertTitle": "Revertir el último commit local",
     "refreshTitle": "Actualizar el estado de git",
-    "dismissError": "Cerrar el error"
+    "dismissError": "Cerrar el error",
+    "confirmPull_many": "¿Hacer pull de {{count}} commits desde {{remote}}?",
+    "confirmPush_many": "¿Hacer push de {{count}} commits a {{remote}}?"
   },
   "branches": {
     "current": "actual",
@@ -123,31 +123,31 @@
     "noBranches": "No hay ramas disponibles",
     "summary_one": "{{count}} archivo cambiado respecto a <ref>{{base}}</ref>",
     "summary_other": "{{count}} archivos cambiados respecto a <ref>{{base}}</ref>",
-    "summary_many": "{{count}} archivos cambiados respecto a <ref>{{base}}</ref>",
     "mergeBase": "base de fusión {{sha}}",
     "mergeBaseTitle": "Base de fusión de {{base}} y HEAD: {{sha}}",
     "refresh": "Actualizar comparación",
     "noChanges": "Sin diferencias respecto a {{base}}",
     "noCommonHistory": "\"{{base}}\" no comparte historial con la rama actual, así que no hay nada que comparar.",
     "loadError": "No se pudo comparar con \"{{base}}\"",
-    "renamedFrom": "renombrado desde {{path}}",
-    "renameOnly": "Renombrado sin cambios de contenido",
-    "fileLoadError": "No se pudo cargar este diff."
+    "renamedFrom": "nombre cambiado desde {{path}}",
+    "renameOnly": "Nombre cambiado sin cambios de contenido",
+    "fileLoadError": "No se pudo cargar este diff.",
+    "summary_many": "{{count}} archivos cambiados respecto a <ref>{{base}}</ref>"
   },
   "composer": {
     "confirmCommit_one": "¿Hacer commit de {{count}} archivo con el mensaje: \"{{message}}\"?",
     "confirmCommit_other": "¿Hacer commit de {{count}} archivos con el mensaje: \"{{message}}\"?",
-    "confirmCommit_many": "¿Hacer commit de {{count}} archivos con el mensaje: \"{{message}}\"?",
     "commitFiles_one": "Commit de {{count}} archivo",
     "commitFiles_other": "Commit de {{count}} archivos",
-    "commitFiles_many": "Commit de {{count}} archivos",
     "title": "Commit de cambios",
     "placeholder": "Mensaje (Ctrl+Enter para hacer commit)",
     "filesSelected_one": "{{count}} archivo seleccionado",
     "filesSelected_other": "{{count}} archivos seleccionados",
-    "filesSelected_many": "{{count}} archivos seleccionados",
     "committing": "Haciendo commit...",
-    "commit": "Commit"
+    "commit": "Commit",
+    "confirmCommit_many": "¿Hacer commit de {{count}} archivos con el mensaje: \"{{message}}\"?",
+    "commitFiles_many": "Commit de {{count}} archivos",
+    "filesSelected_many": "{{count}} archivos seleccionados"
   },
   "item": {
     "collapseDiff": "Contraer diff",
@@ -197,24 +197,24 @@
     "defaultMerge": "Merge branch '{{branch}}'",
     "commitsCount_one": "{{count}} commit",
     "commitsCount_other": "{{count}} commits",
-    "commitsCount_many": "{{count}} commits",
     "title": "Fusionar worktree",
     "squashLabel": "Combinar commits (squash)",
     "squashDesc_one": "Combina {{count}} commit en un solo commit en {{branch}}",
     "squashDesc_other": "Combina los {{count}} commits en un solo commit en {{branch}}",
-    "squashDesc_many": "Combina los {{count}} commits en un solo commit en {{branch}}",
     "messageLabel": "Mensaje del commit",
     "cleanupLabel": "Limpiar después de fusionar",
     "cleanupDesc": "Quita el worktree y elimina su rama al fusionar",
     "merging": "Fusionando...",
     "squashAndMerge": "Fusionar con squash",
-    "merge": "Fusionar"
+    "merge": "Fusionar",
+    "commitsCount_many": "{{count}} commits",
+    "squashDesc_many": "Combina los {{count}} commits en un solo commit en {{branch}}"
   },
   "newWorktree": {
     "title": "Nuevo worktree",
-    "description": "Extrae una rama en su propia carpeta y trabaja en ella en paralelo.",
+    "description": "Abre una rama en su propia carpeta y trabaja en ella en paralelo.",
     "branchLabel": "Rama",
-    "existingBranchNote": "Rama existente: se extraerá tal cual.",
+    "existingBranchNote": "Rama existente: se abrirá tal cual.",
     "createFromLabel": "Crear desde",
     "willBeCreatedIn": "Se creará en",
     "openAfterCreate": "Cambiar al worktree después de crearlo",
@@ -226,12 +226,12 @@
     "detachedHead": "HEAD separado",
     "uncommittedWarning_one": "Este worktree tiene {{count}} cambio sin commit que se perderá.",
     "uncommittedWarning_other": "Este worktree tiene {{count}} cambios sin commit que se perderán.",
-    "uncommittedWarning_many": "Este worktree tiene {{count}} cambios sin commit que se perderán.",
     "alsoDeleteBranch": "Eliminar también la rama",
     "discardChanges": "Descartar cambios sin commit",
     "removing": "Quitando...",
     "remove": "Quitar",
-    "description": "¿Quitar el worktree de {{branch}}? Se elimina su carpeta y se archiva el proyecto vinculado. Las sesiones de chat se pueden recuperar."
+    "description": "¿Quitar el worktree de {{branch}}? Se elimina su carpeta y se archiva el proyecto vinculado. Las sesiones de chat se pueden recuperar.",
+    "uncommittedWarning_many": "Este worktree tiene {{count}} cambios sin commit que se perderán."
   },
   "worktrees": {
     "detachedAt": "separado @ {{sha}}",
@@ -241,7 +241,6 @@
     "locked": "bloqueado",
     "changeCount_one": "● {{count}} cambio",
     "changeCount_other": "● {{count}} cambios",
-    "changeCount_many": "● {{count}} cambios",
     "switchTo": "Cambiar a {{name}}",
     "open": "Abrir",
     "nothingToMerge": "Nada que fusionar: no hay commits por delante de la rama base",
@@ -250,12 +249,17 @@
     "noWorktrees": "No hay worktrees",
     "count_one": "{{count}} worktree",
     "count_other": "{{count}} worktrees",
-    "count_many": "{{count}} worktrees",
     "refreshTitle": "Actualizar worktrees",
     "newWorktree": "Nuevo worktree",
     "dismiss": "Cerrar",
     "explainerTitle": "Trabaja en ramas en paralelo",
-    "explainerDescription": "Un worktree extrae una rama en su propia carpeta, así puedes tener sesiones de chat separadas en paralelo y fusionar los resultados cuando estén listos.",
-    "createFirst": "Crea tu primer worktree"
+    "explainerDescription": "Un worktree abre una rama en su propia carpeta, así puedes tener sesiones de chat separadas en paralelo y fusionar los resultados cuando estén listos.",
+    "createFirst": "Crea tu primer worktree",
+    "changeCount_many": "● {{count}} cambios",
+    "count_many": "{{count}} worktrees"
+  },
+  "diff": {
+    "noDiff": "No hay diff disponible",
+    "largePreview": "Vista previa de un diff grande: la visualización está limitada para que la pestaña siga respondiendo."
   }
 }

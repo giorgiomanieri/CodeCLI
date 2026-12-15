@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { transcribeVoice } from '@/shared/api';
+import { i18n } from '@/modules/i18n';
+import { readApiErrorMessage, transcribeVoice } from '@/shared/api';
 import type { VoiceInputState } from '@/shared/types';
 
 // Mobile-safe recording: iOS Safari 18.4+ supports webm/opus; older iOS needs mp4.
@@ -90,22 +91,22 @@ export function useVoiceInput(
         const blob = new Blob(chunksRef.current, { type });
         if (blob.size < 800) {
           setState('idle');
-          onError?.('Recording too short');
+          onError?.(i18n.t('chat:voice.tooShort'));
           return;
         }
         setState('transcribing');
         try {
           const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
           const res = await transcribeVoice(blob, `recording.${ext}`);
-          if (!res.ok) throw new Error(`transcribe ${res.status}`);
+          if (!res.ok) throw new Error(readApiErrorMessage(await res.json().catch(() => null)) ?? `transcribe ${res.status}`);
           const data = await res.json();
           if (cancelledRef.current) return;
           const text = String(data?.text || '').trim();
           if (text) onTranscript(text, shouldSend);
-          else onError?.('No speech detected');
+          else onError?.(i18n.t('chat:voice.noSpeech'));
         } catch (e) {
           if (!cancelledRef.current) {
-            onError?.(`Transcription failed: ${e instanceof Error ? e.message : String(e)}`);
+            onError?.(i18n.t('chat:voice.transcriptionFailed', { message: e instanceof Error ? e.message : String(e) }));
           }
         } finally {
           if (!cancelledRef.current) setState('idle');
@@ -119,9 +120,9 @@ export function useVoiceInput(
       stopTracks();
       if (cancelledRef.current) return;
       const err = e as { name?: string; message?: string };
-      let msg = `Mic error: ${err?.message || e}`;
-      if (err?.name === 'NotAllowedError') msg = 'Microphone access denied.';
-      else if (err?.name === 'NotFoundError') msg = 'No microphone found.';
+      let msg = i18n.t('chat:voice.micError', { message: err?.message || String(e) });
+      if (err?.name === 'NotAllowedError') msg = i18n.t('chat:voice.micDenied');
+      else if (err?.name === 'NotFoundError') msg = i18n.t('chat:voice.noMicrophone');
       onError?.(msg);
       setState('idle');
     } finally {

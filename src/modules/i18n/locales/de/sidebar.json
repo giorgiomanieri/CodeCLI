@@ -1,4 +1,10 @@
 {
+  "pinned": {
+    "title": "Angeheftete Sitzungen",
+    "pin": "Sitzung anheften",
+    "unpin": "Sitzung lösen",
+    "error": "Angeheftete Sitzungen konnten nicht geladen oder gespeichert werden. Bitte versuche es erneut."
+  },
   "projects": {
     "title": "Projekte",
     "newProject": "Neues Projekt",
@@ -7,6 +13,12 @@
     "noProjects": "Keine Projekte gefunden",
     "loadingProjects": "Projekte werden geladen...",
     "searchPlaceholder": "Projekte durchsuchen...",
+    "lastModified": "Zuletzt geändert: {{date}}",
+    "sort": {
+      "label": "Sortieren nach",
+      "date": "Zuletzt geändert",
+      "name": "Name"
+    },
     "projectNamePlaceholder": "Projektname",
     "starred": "Favoriten",
     "all": "Alle",
@@ -16,14 +28,17 @@
     "fetchingProjects": "Deine Claude-Projekte und -Sitzungen werden abgerufen",
     "projects": "Projekte",
     "noMatchingProjects": "Keine passenden Projekte",
-    "tryDifferentSearch": "Versuch, den Suchbegriff anzupassen",
-    "runClaudeCli": "Führ Claude CLI in einem Projektverzeichnis aus, um zu beginnen"
+    "tryDifferentSearch": "Versuche, den Suchbegriff anzupassen",
+    "runClaudeCli": "Führe Claude CLI in einem Projektverzeichnis aus, um zu beginnen"
   },
   "app": {
     "title": "CodeCLI",
-    "subtitle": "KI-Programmierassistent-Oberfläche"
+    "subtitle": "Oberfläche für den KI-Coding-Assistenten"
   },
   "sessions": {
+    "newNestedSession": "Neue untergeordnete Sitzung",
+    "newNestedSessionHint": "Eine eigenständige Sitzung unter dieser, im selben Projekt.",
+    "nestedSessionName": "Untergeordnete Sitzung",
     "title": "Sitzungen",
     "newSession": "Neue Sitzung",
     "deleteSession": "Sitzung löschen",
@@ -40,7 +55,20 @@
     "deleteSelected_one": "{{count}} Sitzung löschen",
     "deleteSelected_other": "{{count}} Sitzungen löschen",
     "expandForks": "Abzweigungen von {{session}} aufklappen",
-    "collapseForks": "Abzweigungen von {{session}} zuklappen"
+    "collapseForks": "Abzweigungen von {{session}} zuklappen",
+    "launchedSessions_one": "{{count}} gestartete Sitzung",
+    "launchedSessions_other": "{{count}} gestartete Sitzungen",
+    "launchedLabel": "gestartet",
+    "expandSubagents": "Subagents von {{session}} aufklappen",
+    "collapseSubagents": "Subagents von {{session}} zuklappen",
+    "noSubagents": "Keine Subagents",
+    "loadingSubagents": "Subagents werden geladen…",
+    "loadMore": "Weitere Sitzungen laden",
+    "subagents": "Subagenten ({{count}})",
+    "expandBranch": "Einträge unter {{session}} anzeigen",
+    "collapseBranch": "Einträge unter {{session}} ausblenden",
+    "messageCount_one": "{{count}} Nachricht",
+    "messageCount_other": "{{count}} Nachrichten"
   },
   "tooltips": {
     "viewEnvironments": "Umgebungen anzeigen",
@@ -58,7 +86,9 @@
     "cancel": "Abbrechen",
     "clearSearch": "Suche leeren",
     "openCommandPalette": "Befehlspalette öffnen",
-    "attentionRequiredIndicator": "Sitzung erfordert Aufmerksamkeit"
+    "attentionRequiredIndicator": "Sitzung erfordert Aufmerksamkeit",
+    "backgroundWorkIndicator": "Hintergrundarbeit läuft",
+    "processingSessionIndicator": "Sitzung wird verarbeitet"
   },
   "navigation": {
     "chat": "Chat",
@@ -76,7 +106,6 @@
     "save": "Speichern",
     "delete": "Löschen",
     "rename": "Umbenennen",
-    "joinCommunity": "Community beitreten",
     "reportIssue": "Problem melden",
     "starOnGithub": "Stern auf GitHub"
   },
@@ -98,7 +127,13 @@
     "oneHourAgo": "vor 1 Std.",
     "hoursAgo": "vor {{count}} Std.",
     "oneDayAgo": "vor 1 Tag",
-    "daysAgo": "vor {{count}} Tagen"
+    "daysAgo": "vor {{count}} Tagen",
+    "compact": {
+      "underMinute": "<1 Min.",
+      "minutes": "{{value}} Min.",
+      "hours": "{{value}} Std.",
+      "days": "{{value}} T."
+    }
   },
   "messages": {
     "deleteConfirm": "Möchtest du das wirklich löschen?",
@@ -110,6 +145,8 @@
     "enterProjectPath": "Bitte gib einen Projektpfad ein",
     "deleteSessionFailed": "Sitzung konnte nicht gelöscht werden. Bitte erneut versuchen.",
     "deleteSessionError": "Fehler beim Löschen der Sitzung. Bitte erneut versuchen.",
+    "archiveSessionFailed": "Die Sitzung konnte nicht archiviert werden. Bitte versuche es erneut.",
+    "archiveSessionError": "Fehler beim Archivieren der Sitzung. Bitte versuche es erneut.",
     "renameSessionFailed": "Sitzung konnte nicht umbenannt werden. Bitte erneut versuchen.",
     "renameSessionError": "Fehler beim Umbenennen der Sitzung. Bitte erneut versuchen.",
     "deleteProjectFailed": "Projekt konnte nicht entfernt werden. Bitte erneut versuchen.",
@@ -122,7 +159,8 @@
     "restoreProjectError": "Fehler beim Wiederherstellen des Projekts. Bitte erneut versuchen.",
     "restoreSessionFailed": "Sitzung konnte nicht wiederhergestellt werden. Bitte erneut versuchen.",
     "restoreSessionError": "Fehler beim Wiederherstellen der Sitzung. Bitte erneut versuchen.",
-    "forkSessionError": "Diese Sitzung konnte nicht verzweigt werden. Bitte erneut versuchen.",
+    "nestedSessionError": "Die untergeordnete Sitzung konnte nicht erstellt werden. Bitte versuche es erneut.",
+    "forkSessionError": "Diese Sitzung konnte nicht abgezweigt werden. Bitte erneut versuchen.",
     "deleteSessionsPartialFailure_one": "{{count}} Sitzung von {{total}} konnte nicht gelöscht werden. Bitte erneut versuchen.",
     "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen."
   },
@@ -135,15 +173,30 @@
     "modeConversations": "Unterhaltungen",
     "modeMore": "Mehr",
     "conversationsPlaceholder": "In Unterhaltungen suchen...",
-    "searching": "Sucht...",
+    "searching": "Suche läuft...",
     "sessionTitles": "Sitzungstitel",
     "conversationContents": "Unterhaltungsinhalte",
     "noResults": "Keine Ergebnisse gefunden",
-    "tryDifferentQuery": "Versuch eine andere Suchanfrage",
+    "tryDifferentQuery": "Versuche eine andere Suchanfrage",
     "matches_one": "{{count}} Treffer",
     "matches_other": "{{count}} Treffer",
     "projectsScanned_one": "{{count}} Projekt durchsucht",
-    "projectsScanned_other": "{{count}} Projekte durchsucht"
+    "projectsScanned_other": "{{count}} Projekte durchsucht",
+    "runningTooltip": "Laufende Sitzungen",
+    "archiveOnlyTooltip": "Nur Archiv",
+    "archivedPlaceholder": "Archivierte Sitzungen suchen…",
+    "runningPlaceholder": "Laufende Sitzungen suchen…",
+    "placeholder": "Projekte und Sitzungen suchen",
+    "inMessages": "Auch in Nachrichten suchen"
+  },
+  "recent": {
+    "title": "Letzte Unterhaltungen",
+    "emptyTitle": "Noch keine Unterhaltungen",
+    "emptyDescription": "Deine zuletzt aktualisierten Unterhaltungen erscheinen hier.",
+    "loadFailed": "Letzte Unterhaltungen konnten nicht geladen werden",
+    "loadMore": "Ältere Unterhaltungen laden",
+    "loadingMore": "Weitere werden geladen…",
+    "loading": "Letzte Unterhaltungen werden geladen"
   },
   "deleteConfirmation": {
     "deleteProject": "Projekt entfernen",
@@ -154,6 +207,8 @@
     "removeFromSidebar": "Nur aus der Seitenleiste entfernen",
     "archiveProject": "Projekt archivieren",
     "deleteSessionPermanently": "Endgültig löschen",
+    "confirmDeleteSession": "Endgültig löschen",
+    "deleteSessionNotice": "Die Sitzung und ihr Verlauf werden entfernt. Das lässt sich nicht rückgängig machen.",
     "deleteAllData": "Alle Daten dauerhaft löschen",
     "allConversationsDeleted": "Das Projekt wird aus der Seitenleiste entfernt. Deine Dateien, Erinnerungen und Sitzungsdaten bleiben erhalten.",
     "cannotUndo": "Du kannst das Projekt später erneut hinzufügen.",
@@ -166,5 +221,89 @@
     "archiveSessions_other": "{{count}} Sitzungen archivieren",
     "archiveSessionsNotice_one": "Beim Archivieren verschwindet die Sitzung aus der aktiven Liste, ihr Verlauf bleibt erhalten.",
     "archiveSessionsNotice_other": "Beim Archivieren verschwinden die Sitzungen aus der aktiven Liste, ihr Verlauf bleibt erhalten."
+  },
+  "running": {
+    "emptyTitle": "Keine Sitzungen aktiv",
+    "noMatchingSessions": "Keine laufende Sitzung passt zu dieser Suche.",
+    "emptyDescription": "Aktive Arbeit erscheint hier, solange ein Anbieter etwas verarbeitet.",
+    "title": "Läuft gerade"
+  },
+  "archived": {
+    "loadingTitle": "Archiv wird geladen…",
+    "loadingDescription": "Ausgeblendete Arbeitsbereiche und Sitzungen werden abgerufen, die du später wiederherstellen kannst.",
+    "noMatchingSessions": "Keine passenden archivierten Einträge",
+    "emptyTitle": "Keine archivierten Einträge",
+    "tryDifferentSearch": "Versuche einen anderen Suchbegriff.",
+    "emptyDescription": "Archivierte Arbeitsbereiche und Sitzungen erscheinen hier, wenn du sie aus der aktiven Liste ausblendest.",
+    "title": "Archiv",
+    "restoreHint": "Stelle Einträge wieder her, wann immer du sie brauchst",
+    "collapseProject": "{{project}} zuklappen",
+    "expandProject": "{{project}} aufklappen",
+    "restoreProject": "Arbeitsbereich wiederherstellen",
+    "restoreAction": "Wiederherstellen",
+    "restore": "Sitzung wiederherstellen",
+    "deletePermanently": "Endgültig löschen",
+    "visibleOfTotal": "{{visible}} von {{total}}"
+  },
+  "contextMenu": {
+    "open": "Öffnen",
+    "rename": "Umbenennen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "openTerminal": "Terminal öffnen",
+    "delete": "Löschen",
+    "sessionLabel": "Sitzungsaktionen",
+    "newSession": "Neue Sitzung",
+    "collapse": "Zuklappen",
+    "expand": "Aufklappen",
+    "favorite": "Zu Favoriten hinzufügen",
+    "unfavorite": "Aus Favoriten entfernen",
+    "copyPath": "Pfad kopieren",
+    "removeFromList": "Aus Liste entfernen",
+    "projectLabel": "Projektaktionen",
+    "copyAgentId": "Agent-ID kopieren",
+    "goToParent": "Zur übergeordneten Sitzung",
+    "subagentLabel": "Subagent-Aktionen"
+  },
+  "sessionOptions": {
+    "title": "Sitzungsoptionen",
+    "titleFor": "Sitzungsoptionen für {{session}}",
+    "providerSession": "{{provider}}-Sitzung",
+    "name": "Sitzungsname",
+    "rename": "Sitzung umbenennen",
+    "fork": "Sitzung abzweigen",
+    "forkHint": "Mit einer Kopie weitermachen, ohne diese Sitzung zu verändern.",
+    "archive": "Sitzung archivieren",
+    "delete": "Sitzung löschen",
+    "clickToRetry": "Zum Wiederholen anklicken.",
+    "tapToRetry": "Zum Wiederholen tippen.",
+    "copyId": {
+      "idle": "ID der {{provider}}-Sitzung kopieren",
+      "loading": "ID der {{provider}}-Sitzung wird geladen…",
+      "copied": "ID der {{provider}}-Sitzung kopiert",
+      "failed": "ID der {{provider}}-Sitzung konnte nicht kopiert werden",
+      "unavailable": "ID der {{provider}}-Sitzung nicht verfügbar"
+    }
+  },
+  "header": {
+    "title": "Sitzungen",
+    "projects": "Projekte",
+    "more": "Mehr",
+    "close": "Schließen",
+    "newProject": "Neues Projekt",
+    "refresh": "Liste aktualisieren",
+    "sortByName": "Nach Name sortieren",
+    "sortByDate": "Nach Datum sortieren",
+    "backToSessions": "Zurück zu den Sitzungen",
+    "favorite": "Favorisiertes Projekt"
+  },
+  "filters": {
+    "label": "Anzuzeigende Sitzungen",
+    "all": "Alle",
+    "pinned": "Angeheftet",
+    "running": "Aktiv",
+    "pinnedSession": "Angeheftet",
+    "nonePinned": "Keine angehefteten Sitzungen. Hefte eine über ihr Menü „…“ an.",
+    "noneRunning": "Keine aktiven Sitzungen."
   }
 }

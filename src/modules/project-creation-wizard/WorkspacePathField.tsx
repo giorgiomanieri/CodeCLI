@@ -110,7 +110,7 @@ export default function WorkspacePathField({
             type="text"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder={navigator.userAgent.includes('Windows') ? 'C:\\Progetti\\sito' : '/path/to/project/workspace'}
+            placeholder={t(navigator.userAgent.includes('Windows') ? 'projectWizard.step2.pathPlaceholderWindows' : 'projectWizard.step2.pathPlaceholder')}
             className="w-full"
             disabled={disabled}
           />

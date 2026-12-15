@@ -1,6 +1,6 @@
 import webPush from 'web-push';
 
-import { notificationPreferencesDb, pushSubscriptionsDb, sessionsDb } from '@/modules/database/index.js';
+import { notificationPreferencesDb, pushSubscriptionsDb, sessionsDb, userPreferencesDb } from '@/modules/database/index.js';
 import { sendDesktopNotification as sendDesktopNotificationToClients } from '@/modules/notifications/services/desktop-notification-clients.service.js';
 import { webhookNotificationsService } from '@/modules/notifications/services/webhook-notifications.service.js';
 
@@ -13,8 +13,75 @@ const KIND_TO_PREF_KEY = {
 const PROVIDER_LABELS = {
   claude: 'Claude',
   cursor: 'Cursor',
-  codex: 'Codex',
-  system: 'System'
+  codex: 'Codex'
+};
+
+// Notifications reach a phone or the desktop without the interface, so their
+// texts are translated here, in the languages the interface is complete in.
+const NOTIFICATION_TEXTS = {
+  en: {
+    toolApproval: 'Action Required: Tool "{{tool}}" needs approval',
+    anyApproval: 'Action Required: A tool needs your approval',
+    stopped: 'Run Stopped: The run has stopped',
+    background: 'Background work finished',
+    failed: 'Run Failed: {{error}}',
+    failedUnknown: 'Run Failed: The run encountered an error',
+    generic: 'You have a new notification',
+    pushEnabled: 'Push notifications are now enabled!',
+    system: 'System',
+  },
+  fr: {
+    toolApproval: 'Action requise : l\'outil "{{tool}}" attend votre accord',
+    anyApproval: 'Action requise : un outil attend votre accord',
+    completed: 'terminé',
+    aborted: 'interrompu',
+    stopped: 'Exécution arrêtée',
+    background: 'Travail en arrière-plan terminé',
+    failed: 'Échec de l\'exécution : {{error}}',
+    failedUnknown: 'Échec de l\'exécution : une erreur est survenue',
+    generic: 'Vous avez une nouvelle notification',
+    pushEnabled: 'Les notifications push sont activées !',
+    system: 'Système',
+  },
+  es: {
+    toolApproval: 'Acción necesaria: la herramienta "{{tool}}" espera tu aprobación',
+    anyApproval: 'Acción necesaria: una herramienta espera tu aprobación',
+    completed: 'terminado',
+    aborted: 'interrumpido',
+    stopped: 'La ejecución se ha detenido',
+    background: 'Trabajo en segundo plano terminado',
+    failed: 'La ejecución ha fallado: {{error}}',
+    failedUnknown: 'La ejecución ha fallado por un error',
+    generic: 'Tienes una notificación nueva',
+    pushEnabled: '¡Las notificaciones push están activadas!',
+    system: 'Sistema',
+  },
+  de: {
+    toolApproval: 'Aktion erforderlich: Das Tool "{{tool}}" wartet auf deine Freigabe',
+    anyApproval: 'Aktion erforderlich: Ein Tool wartet auf deine Freigabe',
+    completed: 'fertig',
+    aborted: 'abgebrochen',
+    stopped: 'Durchlauf beendet',
+    background: 'Hintergrundarbeit abgeschlossen',
+    failed: 'Durchlauf fehlgeschlagen: {{error}}',
+    failedUnknown: 'Durchlauf wegen eines Fehlers fehlgeschlagen',
+    generic: 'Du hast eine neue Benachrichtigung',
+    pushEnabled: 'Push-Benachrichtigungen sind jetzt aktiviert!',
+    system: 'System',
+  },
+  it: {
+    toolApproval: 'Serve una conferma: lo strumento "{{tool}}" attende la tua approvazione',
+    anyApproval: 'Serve una conferma: uno strumento attende la tua approvazione',
+    completed: 'completato',
+    aborted: 'interrotto',
+    stopped: 'L\'esecuzione si è fermata',
+    background: 'Lavoro in background completato',
+    failed: 'Esecuzione non riuscita: {{error}}',
+    failedUnknown: 'Esecuzione non riuscita per un errore',
+    generic: 'Hai una nuova notifica',
+    pushEnabled: 'Le notifiche push sono attive!',
+    system: 'Sistema',
+  }
 };
 
 const recentEventKeys = new Map();
@@ -149,21 +216,25 @@ function resolveSessionName(event) {
   return normalizeSessionName(sessionsDb.getSessionName(event.sessionId, event.provider));
 }
 
-function buildNotificationPayload(event) {
+function buildNotificationPayload(event, language = 'en') {
   const normalizedEvent = normalizeNotificationSession(event);
+  const meta = normalizedEvent.meta ?? {};
+  const texts = NOTIFICATION_TEXTS[language] ?? NOTIFICATION_TEXTS.en;
   const CODE_MAP = {
-    'permission.required': normalizedEvent.meta?.toolName
-      ? `Action Required: Tool "${normalizedEvent.meta.toolName}" needs approval`
-      : 'Action Required: A tool needs your approval',
-    'run.stopped': normalizedEvent.meta?.stopReason || 'Run Stopped: The run has stopped',
-    'run.background_completed': 'Background work finished',
-    'run.failed': normalizedEvent.meta?.error ? `Run Failed: ${normalizedEvent.meta.error}` : 'Run Failed: The run encountered an error',
-    'agent.notification': normalizedEvent.meta?.message ? String(normalizedEvent.meta.message) : 'You have a new notification',
-    'push.enabled': 'Push notifications are now enabled!'
+    'permission.required': meta.toolName
+      ? texts.toolApproval.replace('{{tool}}', () => meta.toolName)
+      : texts.anyApproval,
+    'run.stopped': texts[meta.stopReason] || meta.stopReason || texts.stopped,
+    'run.background_completed': texts.background,
+    'run.failed': meta.error ? texts.failed.replace('{{error}}', () => meta.error) : texts.failedUnknown,
+    'agent.notification': meta.message ? String(meta.message) : texts.generic,
+    'push.enabled': texts.pushEnabled
   };
-  const providerLabel = PROVIDER_LABELS[normalizedEvent.provider] || 'Assistant';
+  const providerLabel = normalizedEvent.provider === 'system'
+    ? texts.system
+    : PROVIDER_LABELS[normalizedEvent.provider] || 'Assistant';
   const sessionName = resolveSessionName(normalizedEvent);
-  const message = CODE_MAP[normalizedEvent.code] || 'You have a new notification';
+  const message = CODE_MAP[normalizedEvent.code] || texts.generic;
 
   return {
     title: sessionName || 'CodeCLI',
@@ -248,7 +319,7 @@ function notifyUserIfEnabled({ userId, event }) {
   }
   const duplicate = isDuplicate(normalizedEvent);
 
-  const payload = buildNotificationPayload(normalizedEvent);
+  const payload = buildNotificationPayload(normalizedEvent, userPreferencesDb.getPreferences(userId).userLanguage);
   for (const channel of notificationChannels) {
     if ((duplicate && !channel.bypassesDedupe) || !channel.isEnabled(preferences)) {
       continue;

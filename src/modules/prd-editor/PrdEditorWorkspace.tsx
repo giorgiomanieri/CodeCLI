@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
 import { ensurePrdExtension } from '@/modules/prd-editor/utils/fileName';
@@ -35,6 +36,7 @@ export default function PrdEditorWorkspace({
   onClose,
   loadError,
 }: PrdEditorWorkspaceProps) {
+  const { t } = useTranslation('tasks');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [previewMode, setPreviewMode] = useState<boolean>(false);
@@ -43,7 +45,7 @@ export default function PrdEditorWorkspace({
 
   const handleOpenGenerateTasks = () => {
     if (!content.trim()) {
-      alert('Please add content to the PRD before generating tasks.');
+      alert(t('prdEditor.emptyContentAlert'));
       return;
     }
 

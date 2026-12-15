@@ -28,7 +28,7 @@ export default function ApiKeysSection({
   onToggleApiKey,
   onDeleteApiKey,
 }: ApiKeysSectionProps) {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
 
   return (
     <div>
@@ -83,9 +83,9 @@ export default function ApiKeysSection({
                 <div className="font-medium">{key.key_name}</div>
                 <code className="text-xs text-muted-foreground">{key.api_key}</code>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {t('apiKeys.list.created')} {new Date(key.created_at).toLocaleDateString()}
+                  {t('apiKeys.list.created')} {new Date(key.created_at).toLocaleDateString(i18n.language)}
                   {key.last_used
-                    ? ` - ${t('apiKeys.list.lastUsed')} ${new Date(key.last_used).toLocaleDateString()}`
+                    ? ` - ${t('apiKeys.list.lastUsed')} ${new Date(key.last_used).toLocaleDateString(i18n.language)}`
                     : ''}
                 </div>
               </div>

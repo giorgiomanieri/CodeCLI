@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,DiffStats,Project,ToolGroupItem } from '@/shared/types';
 import { getToolConfig } from '@/modules/chat/tools';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import SendToBackgroundButton from '@/modules/chat/transcript/SendToBackgroundButton';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { DiffStatsBadge } from '@/modules/chat/tools/DiffStatsBadge';
 import { getToolCategory } from '@/modules/chat/tools/toolRowMeta';
@@ -105,9 +106,10 @@ function ToolGroupContainer({
 
   return (
     <div className="chat-message tool px-3 sm:px-0" data-message-timestamp={group.timestamp || undefined}>
+      <div className="flex items-center gap-1.5">
       <button
         type="button"
-        className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px] leading-5 transition-colors hover:bg-muted/60"
+        className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px] leading-5 transition-colors hover:bg-muted/60"
         onClick={() => setIsExpanded((current) => !current)}
         aria-expanded={isExpanded}
       >
@@ -125,6 +127,8 @@ function ToolGroupContainer({
           aria-hidden
         />
       </button>
+      {!showChildren && <SendToBackgroundButton messages={group.messages} />}
+      </div>
 
       {showChildren && (
         <div className="mt-1 space-y-1 border-l border-border/60 pl-3">

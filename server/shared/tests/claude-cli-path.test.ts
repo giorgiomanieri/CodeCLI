@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import {
+  claudeInstallFolders,
+  ensureClaudeOnPath,
   resolveClaudeCodeExecutablePath,
   type ResolveClaudeCodeExecutablePathDependencies,
 } from '@/shared/claude-cli-path.js';
@@ -115,4 +120,26 @@ test('resolveClaudeCodeExecutablePath leaves non-Windows platforms on the bare c
   const resolved = resolveClaudeCodeExecutablePath(undefined, { platform: 'linux' });
 
   assert.equal(resolved, 'claude');
+});
+
+test('a Claude Code installed outside PATH is added last, once, and one already there changes nothing', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'claude-path-'));
+  const installed = path.join(root, '.local', 'bin');
+  const other = path.join(root, 'tools');
+  mkdirSync(installed, { recursive: true });
+  mkdirSync(other);
+  try {
+    const env: NodeJS.ProcessEnv = { PATH: other };
+    const folders = claudeInstallFolders({}, root).filter((folder) => folder.startsWith(root));
+    assert.equal(ensureClaudeOnPath(env, folders), null, 'nothing installed');
+    assert.equal(env.PATH, other);
+
+    writeFileSync(path.join(installed, process.platform === 'win32' ? 'claude.exe' : 'claude'), '');
+    assert.equal(ensureClaudeOnPath(env, folders), installed);
+    assert.equal(env.PATH, [other, installed].join(path.delimiter));
+    assert.equal(ensureClaudeOnPath(env, folders), null, 'already on PATH');
+    assert.equal(env.PATH, [other, installed].join(path.delimiter));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

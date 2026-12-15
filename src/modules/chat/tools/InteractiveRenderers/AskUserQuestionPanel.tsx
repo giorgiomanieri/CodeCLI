@@ -362,7 +362,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                     className="w-full rounded-lg border-0 bg-background px-3 py-1.5 text-[13px] text-foreground outline-none ring-1 ring-border transition-shadow duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/60"
                   />
                   <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
-                    Enter
+                    {t('chat:questionCard.enterKey')}
                   </kbd>
                 </div>
               </div>
@@ -415,7 +415,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 {t('chat:questionCard.submit')}
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
+                <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>
               </button>
             ) : (
               <button
@@ -424,7 +424,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90"
               >
                 {t('chat:questionCard.next')}
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
+                <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>
               </button>
             )}
           </div>

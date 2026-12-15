@@ -161,5 +161,5 @@ test('the notice texts exist in Italian and English', async () => {
   }
   await i18n.changeLanguage('it');
   assert.match(i18n.t('terminalNotice.tuiDialog', { ns: 'chat' }), /Il terminale chiede una scelta/);
-  assert.match(i18n.t('terminalNotice.deliveryUnknown', { ns: 'chat' }), /Non so se il messaggio è arrivato: controlla il terminale/);
+  assert.match(i18n.t('terminalNotice.deliveryUnknown', { ns: 'chat' }), /Non è certo che il messaggio sia arrivato: controlla il terminale/);
 });

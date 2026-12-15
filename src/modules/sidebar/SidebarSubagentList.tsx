@@ -8,10 +8,8 @@ import ModelBadge from '@/shared/components/ModelBadge';
 import { useOpenParentSession, useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
 import { copyTextToClipboard } from '@/shared/utils';
 import type { SessionActivityState } from '@/shared/types';
-import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
+import { isSubagentAtWork, useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 
-/** A subagent counts as working when its transcript moved this recently and its session is not idle. */
-const ACTIVE_WINDOW_MS = 15_000;
 const TICK_MS = 5_000;
 
 type SidebarSubagentListProps = {
@@ -52,7 +50,7 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
       )}
       {subagents.map((subagent) => {
         const label = subagent.description || subagent.subagentType || subagent.agentId;
-        const isActive = parentIsWorking && now - Date.parse(subagent.lastActivityAt) <= ACTIVE_WINDOW_MS;
+        const isActive = isSubagentAtWork(subagent, parentIsWorking, now);
         return (
           <ContextMenu
             key={subagent.agentId}

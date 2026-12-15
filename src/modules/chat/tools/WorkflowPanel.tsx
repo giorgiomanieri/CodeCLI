@@ -287,7 +287,7 @@ type WorkflowAgentRowProps = {
  * timeline.
  */
 const WorkflowAgentRowView = memo(({ agent, timelineAddress, onFileOpen, createDiff, selectedProject }: WorkflowAgentRowProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Opened on demand: the timeline is a fetch and, for a long run, a few
   // hundred tool renderers.
   const [isOpen, setIsOpen] = useState(false);
@@ -332,7 +332,7 @@ const WorkflowAgentRowView = memo(({ agent, timelineAddress, onFileOpen, createD
               {agent.lastToolSummary && `: ${agent.lastToolSummary}`}
             </span>
           )}
-          {agent.tokens !== undefined && <span className="flex-shrink-0">{t('workflow.agentTokens', '{{tokens}} tokens', { tokens: formatTokenCount(agent.tokens) })}</span>}
+          {agent.tokens !== undefined && <span className="flex-shrink-0">{t('workflow.agentTokens', '{{tokens}} tokens', { tokens: formatTokenCount(agent.tokens, i18n?.language) })}</span>}
           {agent.toolCalls !== undefined && <span className="flex-shrink-0">{t('workflow.agentToolCalls', { count: agent.toolCalls, defaultValue_one: '{{count}} tool call', defaultValue_other: '{{count}} tool calls' })}</span>}
         </div>
       )}

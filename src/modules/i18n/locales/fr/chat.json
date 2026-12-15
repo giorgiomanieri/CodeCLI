@@ -1,4 +1,25 @@
 {
+  "imageZoom": {
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "fit": "Ajuster à l’écran",
+    "copy": "Copier l’image",
+    "copied": "Image copiée",
+    "copyFailed": "Échec de la copie : les navigateurs ne l’autorisent que sur localhost ou en https."
+  },
+  "mediaPlayer": {
+    "label": "Lecteurs audio et vidéo",
+    "unplayable": "Impossible de lire {{name}}",
+    "download": "Télécharger",
+    "loadRemote": "Charger {{name}} depuis {{host}}"
+  },
+  "imagePreviews": {
+    "label": "Aperçus d’images",
+    "unavailable": "Image indisponible",
+    "previous": "Image précédente",
+    "next": "Image suivante",
+    "counter": "{{current}} / {{total}}"
+  },
   "codeBlock": {
     "copy": "Copier",
     "copied": "Copié",
@@ -9,7 +30,9 @@
     "copied": "Message copié",
     "selectFormat": "Sélectionner le format de copie",
     "copyAsMarkdown": "Copier en markdown",
-    "copyAsText": "Copier en texte brut"
+    "copyAsText": "Copier en texte brut",
+    "markdownShort": "MD",
+    "textShort": "TXT"
   },
   "messageTypes": {
     "user": "U",
@@ -21,13 +44,13 @@
     "opencode": "OpenCode"
   },
   "tools": {
-    "settings": "Paramètres de l'outil",
-    "error": "Erreur de l'outil",
-    "result": "Résultat de l'outil",
-    "viewParams": "Voir les paramètres d'entrée",
+    "settings": "Paramètres de l’outil",
+    "error": "Erreur de l’outil",
+    "result": "Résultat de l’outil",
+    "viewParams": "Voir les paramètres d’entrée",
     "viewRawParams": "Voir les paramètres bruts",
     "viewDiff": "Voir les différences pour",
-    "creatingFile": "Création du fichier :",
+    "creatingFile": "Création d’un nouveau fichier :",
     "updatingTodo": "Mise à jour de la liste de tâches",
     "read": "Lire",
     "readFile": "Lire le fichier",
@@ -39,8 +62,8 @@
     "found": "{{count}} {{type}} trouvé(s)",
     "file": "fichier",
     "files": "fichiers",
-    "pattern": "motif :",
-    "in": "dans :"
+    "pattern": "motif :",
+    "in": "dans :"
   },
   "fileOperations": {
     "updated": "Fichier mis à jour avec succès",
@@ -72,27 +95,64 @@
     "diffUnavailable": "(diff des fichiers indisponible pour cette commande)",
     "partUnavailable": "(une partie du diff est indisponible)",
     "skipped": "(diff des fichiers ignoré pour cette commande git)",
-    "shared": "(une autre commande s'est exécutée dans ce dépôt en même temps ; une modification faite par l'une ou l'autre peut apparaître sous l'un ou l'autre résultat)"
+    "shared": "(une autre commande s’est exécutée dans ce dépôt en même temps ; une modification faite par l’une ou l’autre peut apparaître sous l’un ou l’autre résultat)"
+  },
+  "interactive": {
+    "title": "Invite interactive",
+    "waiting": "En attente de votre réponse dans la CLI",
+    "instruction": "Sélectionnez une option dans le terminal où Claude s’exécute.",
+    "selectedOption": "✓ Claude a sélectionné l’option {{number}}",
+    "instructionDetail": "Dans la CLI, vous sélectionneriez cette option de façon interactive avec les flèches ou en saisissant le numéro."
   },
   "thinking": {
-    "title": "Réflexion...",
-    "emoji": "💭 Réflexion..."
+    "label": "Réflexion",
+    "title": "Réflexion…",
+    "emoji": "💭 Réflexion…"
   },
   "json": {
     "response": "Réponse JSON"
   },
   "agentPrompts": {
     "needsInput": "{{agent}} a besoin de votre réponse",
-    "dismiss": "Refuser",
+    "dismiss": "Ignorer",
     "alwaysAllow": "Toujours autoriser",
-    "alwaysAllowCovers": "« Toujours autoriser » couvre"
+    "alwaysAllowCovers": "« Toujours autoriser » couvre",
+    "permissionRequired": "Autorisation requise",
+    "tool": "Outil :",
+    "allowRule": "Règle d’autorisation :",
+    "allowOnce": "Autoriser une fois",
+    "allowRemember": "Autoriser et mémoriser",
+    "allowSaved": "Autoriser (enregistré)"
+  },
+  "mcpElicitation": {
+    "asks": "{{server}} demande votre avis",
+    "submit": "Envoyer",
+    "decline": "Refuser",
+    "openLink": "Ouvrir le lien",
+    "unsafeUrl": "Seuls les liens http et https peuvent être ouverts d’ici.",
+    "optional": "facultatif",
+    "choose": "Choisir…",
+    "required": "Obligatoire",
+    "notANumber": "Saisissez un nombre",
+    "notAnInteger": "Saisissez un nombre entier",
+    "tooSmall": "Au moins {{value}}",
+    "tooLarge": "Au plus {{value}}",
+    "tooShort": "Au moins {{count}} caractères",
+    "tooLong": "Au plus {{count}} caractères",
+    "tooFew": "Choisissez-en au moins {{count}}",
+    "tooMany": "Choisissez-en au plus {{count}}",
+    "notAnEmail": "Saisissez une adresse e-mail",
+    "notAUri": "Saisissez une adresse complète, par exemple https://example.com",
+    "notADate": "Saisissez une date",
+    "notADateTime": "Saisissez une date et une heure",
+    "notTheFormat": "{{format}} non valide"
   },
   "permissions": {
     "grant": "Autoriser {{tool}}",
-    "added": "Permission ajoutée",
+    "added": "Autorisation ajoutée",
     "addTo": "Ajoute {{entry}} aux outils autorisés.",
-    "retry": "Permission enregistrée. Relancez la requête pour utiliser l'outil.",
-    "error": "Impossible de mettre à jour les permissions. Veuillez réessayer.",
+    "retry": "Autorisation enregistrée. Relancez la requête pour utiliser l’outil.",
+    "error": "Impossible de mettre à jour les autorisations. Veuillez réessayer.",
     "openSettings": "Ouvrir les paramètres"
   },
   "todo": {
@@ -100,52 +160,221 @@
     "current": "Liste de tâches actuelle"
   },
   "plan": {
-    "viewPlan": "📋 Voir le plan d'implémentation",
-    "title": "Plan d'implémentation"
+    "viewPlan": "📋 Voir le plan d’implémentation",
+    "title": "Plan d’implémentation",
+    "toggle": "Afficher/masquer le plan",
+    "generating": "Génération du plan…",
+    "revise": "Réviser",
+    "build": "Exécuter"
   },
   "usageLimit": {
-    "resetAt": "Limite d'utilisation Claude atteinte. Votre limite sera réinitialisée à **{{time}} {{timezone}}** - {{date}}"
+    "resetAt": "Limite d’utilisation Claude atteinte. Votre limite sera réinitialisée à **{{time}} {{timezone}}** - {{date}}"
   },
   "codex": {
-    "permissionMode": "Mode de permission",
+    "permissionMode": "Mode d’autorisation",
     "modes": {
       "default": "Mode par défaut",
       "auto": "Mode automatique",
       "acceptEdits": "Accepter les modifications",
-      "bypassPermissions": "Contourner les permissions",
-      "plan": "Mode planification"
+      "bypassPermissions": "Contourner les autorisations",
+      "plan": "Mode plan"
     },
     "descriptions": {
-      "default": "Seules les commandes de confiance (ls, cat, grep, git status, etc.) s'exécutent automatiquement. Les autres commandes sont ignorées. Peut écrire dans l'espace de travail.",
-      "auto": "Un classifieur de modèle décide pour chaque appel d'outil d'approuver ou refuser. Mode mains libres, mais plus sûr que le contournement — des refus peuvent toujours se produire.",
-      "acceptEdits": "Toutes les commandes s'exécutent automatiquement dans l'espace de travail. Mode entièrement automatique avec exécution sandboxée.",
-      "bypassPermissions": "Accès système complet sans restrictions. Toutes les commandes s'exécutent automatiquement avec accès disque et réseau complet. À utiliser avec précaution.",
-      "plan": "Mode planification - aucune commande n'est exécutée"
+      "default": "Seules les commandes de confiance (ls, cat, grep, git status, etc.) s’exécutent automatiquement. Les autres commandes sont ignorées. Peut écrire dans l’espace de travail.",
+      "auto": "Un classifieur de modèle décide, pour chaque appel d’outil, d’approuver ou de refuser. Sans intervention de votre part, mais plus sûr que le contournement : des refus peuvent toujours se produire.",
+      "acceptEdits": "Toutes les commandes s’exécutent automatiquement dans l’espace de travail. Mode entièrement automatique avec exécution sandboxée.",
+      "bypassPermissions": "Accès complet au système, sans restriction. Toutes les commandes s’exécutent automatiquement avec un accès complet au disque et au réseau. À utiliser avec précaution.",
+      "plan": "Mode plan : aucune commande n’est exécutée"
     },
     "technicalDetails": "Détails techniques"
   },
+  "voice": {
+    "input": "Saisie vocale",
+    "stopRecording": "Arrêter l’enregistrement",
+    "transcribing": "Transcription…",
+    "speak": "Lire à voix haute",
+    "stopSpeaking": "Arrêter",
+    "loading": "Chargement…",
+    "tooShort": "Enregistrement trop court",
+    "noSpeech": "Aucune parole détectée",
+    "transcriptionFailed": "Échec de la transcription : {{message}}",
+    "micError": "Erreur du micro : {{message}}",
+    "micDenied": "Accès au microphone refusé.",
+    "noMicrophone": "Aucun microphone trouvé.",
+    "readAloudFailed": "Échec de la lecture à voix haute",
+    "readAloudFailedStatus": "Échec de la lecture à voix haute ({{status}})",
+    "readAloudTimedOut": "Délai dépassé pour la lecture à voix haute."
+  },
+  "resumingSession": "Reprise de la session…",
+  "resumeFailed": "Impossible de reprendre la session. Votre message est toujours dans la zone de saisie.",
+  "openTerminal": "Ouvrir le terminal",
+  "bypassNotice": {
+    "text": "Le mode sans confirmation est activé : certaines questions peuvent ne s’afficher que dans le terminal",
+    "disable": "Désactiver",
+    "offFromNextStart": "Le mode sans confirmation est toujours activé dans ce terminal : il sera désactivé à son prochain démarrage"
+  },
+  "terminalDialog": {
+    "title": "Le terminal pose une question",
+    "continue": "Continuer",
+    "answerFailed": "La réponse n’est pas arrivée au terminal : réessayez, ou répondez directement dedans.",
+    "openTerminal": "Ouvrir le terminal",
+    "known": {
+      "letsGetStarted": "Commençons.",
+      "themeQuestion": "Choisissez le style de texte qui s’accorde le mieux à votre terminal. Pour le modifier plus tard, exécutez /theme.",
+      "themeAuto": "Auto (suit le terminal)",
+      "themeDark": "Mode sombre",
+      "themeLight": "Mode clair",
+      "themeDarkColorblind": "Mode sombre (adapté au daltonisme)",
+      "themeLightColorblind": "Mode clair (adapté au daltonisme)",
+      "themeDarkAnsi": "Mode sombre (couleurs ANSI uniquement)",
+      "themeLightAnsi": "Mode clair (couleurs ANSI uniquement)",
+      "accessingWorkspace": "Accès à l’espace de travail :",
+      "trustQuestion": "Vérification de sécurité rapide : ce projet est-il un projet que vous avez créé ou auquel vous faites confiance ? (Par exemple votre propre code, un projet open source connu ou le travail de votre équipe.) Sinon, prenez le temps de vérifier d’abord le contenu de ce dossier.",
+      "trustHomeScope": "Claude Code pourra lire, modifier et exécuter des fichiers ici. Il s’agit de votre dossier personnel : « Oui » ne vaut donc que pour cette session.",
+      "trustScope": "Claude Code pourra lire, modifier et exécuter des fichiers ici.",
+      "trustRisk": "Les fichiers ici peuvent exécuter du code et modifier des paramètres sans demander.",
+      "yesTrust": "Oui, je fais confiance à ce dossier",
+      "noExit": "Non, quitter",
+      "bypassTitle": "ATTENTION : Claude Code s’exécute en mode Bypass Permissions",
+      "bypassScope": "En mode Bypass Permissions, Claude Code ne demandera pas votre accord avant d’exécuter des commandes potentiellement dangereuses. Ne l’utilisez que dans un conteneur ou une VM isolés, avec un accès internet restreint, qui peuvent être facilement restaurés en cas de dommage.",
+      "bypassResponsibility": "En continuant, vous acceptez l’entière responsabilité des actions effectuées en mode Bypass Permissions.",
+      "yesAccept": "Oui, j’accepte",
+      "apiKeyFound": "Une clé d’API personnalisée a été détectée dans votre environnement. Voulez-vous l’utiliser ?",
+      "noRecommended": "Non (recommandé)",
+      "externalImports": "Autoriser les imports de fichiers CLAUDE.md externes ?",
+      "externalImportsRisk": "Le CLAUDE.md ou .claude/rules de ce projet importe des fichiers situés hors du répertoire de travail actuel. Ne l’autorisez jamais pour des dépôts tiers.",
+      "allowImports": "Oui, autoriser les imports externes",
+      "denyImports": "Non, désactiver les imports externes",
+      "mcpFound": "Nouveau serveur MCP trouvé dans ce projet : {{value}}",
+      "mcpRisk": "Les serveurs MCP peuvent exécuter du code ou accéder aux ressources du système. Tous les appels d’outils nécessitent une approbation.",
+      "mcpUse": "Utiliser ce serveur MCP",
+      "mcpUseAll": "Utiliser ce serveur et tous les futurs serveurs MCP de ce projet",
+      "mcpSkip": "Continuer sans utiliser ce serveur MCP",
+      "resumeCost": "Reprendre la session complète consomme beaucoup de vos limites d’utilisation. Reprendre à partir d’un résumé en consomme moins.",
+      "resumeSummary": "Reprendre à partir du résumé (recommandé)",
+      "resumeFull": "Reprendre la session complète telle quelle",
+      "proceed": "Voulez-vous continuer ?",
+      "allowConnection": "Voulez-vous autoriser cette connexion ?",
+      "yesDontAskAgain": "Oui, et ne plus demander pour {{value}}",
+      "yesAutoAccept": "Oui, et accepter automatiquement les modifications",
+      "yesManual": "Oui, et approuver manuellement les modifications",
+      "noTellClaude": "Non, et dire à Claude quoi faire autrement",
+      "noKeepPlanning": "Non, continuer à planifier",
+      "pressEnter": "Appuyez sur Entrée pour continuer",
+      "yes": "Oui",
+      "no": "Non"
+    }
+  },
+  "missingCli": {
+    "message": "{{name}} n’est pas installé sur l’ordinateur où CodeCLI s’exécute : installez-le, puis cliquez sur « Revérifier ».",
+    "guide": "Comment l’installer",
+    "retry": "Revérifier"
+  },
+  "terminalNotice": {
+    "tuiDialog": "Le terminal demande un choix : répondez ci-dessus ou dans le terminal. Votre message est toujours dans la zone de saisie.",
+    "deliveryUnknown": "Impossible de confirmer que le message est arrivé : vérifiez le terminal. Votre message est toujours dans la zone de saisie."
+  },
+  "subagentView": {
+    "title": "Sous-agent",
+    "backToSession": "Retour à la session",
+    "parentQuestion": "Une question attend dans la session principale",
+    "openParent": "Aller à la session principale"
+  },
   "input": {
-    "placeholder": "Tapez / pour les commandes, @ pour les fichiers, ou posez une question à {{provider}}...",
-    "placeholderDefault": "Tapez votre message...",
+    "placeholder": "Tapez / pour les commandes, @ pour les fichiers, ou posez une question à {{provider}}…",
+    "placeholderDefault": "Tapez votre message…",
     "disabled": "Saisie désactivée",
     "attachFiles": "Joindre des fichiers",
+    "attachmentRejected": {
+      "title_one": "Impossible de joindre {{count}} fichier",
+      "title_other": "Impossible de joindre {{count}} fichiers",
+      "tooLarge": "dépasse {{maxSize}} Mo",
+      "tooMany": "dépasse la limite de {{maxCount}} fichiers",
+      "dismiss": "Ignorer"
+    },
     "attachImages": "Joindre des images",
     "send": "Envoyer",
     "stop": "Arrêter",
     "hintText": {
       "ctrlEnter": "Ctrl+Entrée pour envoyer • Maj+Entrée pour nouvelle ligne • Tab pour changer de mode • / pour les commandes slash",
       "enter": "Entrée pour envoyer • Maj+Entrée pour nouvelle ligne • Tab pour changer de mode • / pour les commandes slash",
-      "appendQueued": "Entrée pour ajouter au message en file d'attente"
+      "queue": "Entrée pour mettre votre prochain message en file d’attente",
+      "appendQueued": "Entrée pour ajouter au message en file d’attente"
     },
-    "clickToChangeMode": "Cliquez pour changer le mode de permission (ou appuyez sur Tab dans la saisie)",
+    "clickToChangeMode": "Cliquez pour changer le mode d’autorisation (ou appuyez sur Tab dans la zone de saisie)",
     "showAllCommands": "Afficher toutes les commandes",
     "clearInput": "Effacer la saisie",
     "scrollToBottom": "Défiler vers le bas",
     "queue": {
-      "append": "Ajouter au message en file d'attente",
-      "notCombinable": "Impossible de mettre le message en file d'attente : une commande slash s'exécute à part et ne peut donc pas être combinée avec le message en file d'attente. Envoyez-la une fois le message en file d'attente envoyé."
+      "sendNext": "Mettre le prochain message en attente",
+      "append": "Ajouter au message en file d’attente",
+      "notCombinable": "Impossible de mettre le message en file d’attente : une commande slash s’exécute à part et ne peut donc pas être combinée avec le message en file d’attente. Envoyez-la une fois le message en file d’attente envoyé.",
+      "label": "En attente",
+      "willSend": "Sera envoyé à la fin de la tâche en cours",
+      "edit": "Modifier le message en attente",
+      "delete": "Supprimer le message en attente",
+      "failed": "Impossible de mettre le message en attente : {{reason}}",
+      "noReply": "Le serveur n’a renvoyé aucun message en attente"
     },
-    "routeSessionUnresolved": "Cette conversation est encore en cours de chargement. Patientez un instant ou rouvrez-la depuis la barre latérale, puis renvoyez."
+    "steer": {
+      "label": "Guidage",
+      "sending": "Envoi…",
+      "willRead": "{{provider}} le lira à son prochain appel d’outil",
+      "attachments_one": "{{count}} fichier joint",
+      "attachments_other": "{{count}} fichiers joints"
+    },
+    "routeSessionUnresolved": "Cette conversation est encore en cours de chargement. Patientez un instant ou rouvrez-la depuis la barre latérale, puis renvoyez.",
+    "terminalNotReady": "Le terminal n’est pas lancé. Démarrez la session dans l’onglet Terminal, puis renvoyez le message.",
+    "terminalNotDelivered": "Le message n’a pas été remis : le terminal n’a pas répondu. Il est toujours ici, renvoyez-le.",
+    "sessionStartFailed": "Impossible de démarrer une nouvelle session : {{reason}}",
+    "uploadFailed": "Impossible de téléverser les fichiers : {{reason}}",
+    "noSessionId": "aucun ID de session renvoyé.",
+    "unknownError": "Erreur inconnue",
+    "serverStatus": "le serveur a répondu {{status}}",
+    "terminalReadOnly": "L’envoi au terminal est désactivé : le chat ne fait que refléter le terminal. Activez-le pour envoyer d’ici.",
+    "terminalBusy": "Une réponse du chat est encore en cours dans cette session. Attendez qu’elle se termine, puis envoyez au terminal.",
+    "dropFiles": "Déposez les fichiers ici",
+    "removeAttachment": "Retirer {{name}}",
+    "unknownFile": "Fichier inconnu"
+  },
+  "usageDialog": {
+    "context": "Contexte actuellement utilisé",
+    "window": "Fenêtre de contexte",
+    "session": "Session entière",
+    "input": "Nouvelle entrée",
+    "output": "Sortie",
+    "cacheRead": "Lus dans le cache",
+    "cacheWrite": "Écrits dans le cache",
+    "note": "Le contexte est ce que Claude garde en tête pour sa dernière requête. Le total de la session additionne toutes les requêtes, et chacune relit le contexte depuis le cache : il est donc bien plus élevé."
+  },
+  "composer": {
+    "contextLabel": "contexte",
+    "contextTokens": "Contexte utilisé : {{count}} tokens.",
+    "sessionTokens": "Session entière : {{input}} en nouvelle entrée, {{output}} en sortie, {{cacheRead}} lus dans le cache, {{cacheWrite}} écrits dans le cache.",
+    "turn": "Tour {{number}}",
+    "turnHint": "Messages que vous avez envoyés dans cette session",
+    "reasoning": "Réflexion",
+    "model": "Modèle",
+    "effortDefault": "Par défaut",
+    "loadingModels": "Chargement des modèles…",
+    "modelMenu": "Sélectionner le modèle et le niveau de réflexion",
+    "permissionHeading": "Comment approuver les actions de {{provider}} ?",
+    "permissionCycleHint": "Appuyez sur Tab dans la zone de saisie pour changer de mode",
+    "permissionTriggerLabel": "{{mode}} : {{heading}}",
+    "editing": {
+      "title": "Remplacement d’un message précédent",
+      "filesNotReverted": "les fichiers déjà modifiés ne sont pas restaurés",
+      "cancel": "Annuler"
+    },
+    "commands": {
+      "help": "Afficher la documentation d’aide de Claude Code",
+      "models": "Afficher les modèles disponibles pour le fournisseur actuel",
+      "clear": "Vider le contexte de cette session en conservant son historique",
+      "cost": "Afficher l’utilisation des tokens",
+      "memory": "Ouvrir le fichier de mémoire CLAUDE.md pour le modifier",
+      "config": "Ouvrir les paramètres et la configuration",
+      "status": "Afficher l’état du système et les informations de version"
+    }
   },
   "providerSelection": {
     "title": "Choisissez votre assistant IA",
@@ -165,16 +394,25 @@
       "default": "Sélectionnez un fournisseur ci-dessus pour commencer"
     },
     "pressToSearch": "Appuyez sur <kbd>{{shortcut}}</kbd> pour rechercher sessions, fichiers et commits",
-    "chooseModelDescriptionCustomOnly": "Seuls vos modèles sont affichés pour {{providers, list}}"
+    "chooseModel": "Choisir un modèle",
+    "chooseModelDescription": "Modèles intégrés et personnalisés dans une seule liste",
+    "chooseModelDescriptionCustomOnly": "Seuls vos modèles sont affichés pour {{providers, list}}",
+    "addModel": "Ajouter un modèle",
+    "searchModels": "Rechercher des modèles…",
+    "manageModels": "Gérer les modèles",
+    "noModelsFound": "Aucun modèle trouvé.",
+    "loadingModels": "Chargement des modèles…",
+    "clickToChange": "Cliquez pour changer de modèle",
+    "modelSelector": "Sélecteur de modèle"
   },
   "session": {
     "continue": {
       "title": "Continuer votre conversation",
-      "description": "Posez des questions sur votre code, demandez des modifications ou obtenez de l'aide pour vos tâches de développement"
+      "description": "Posez des questions sur votre code, demandez des modifications ou obtenez de l’aide pour vos tâches de développement"
     },
     "loading": {
-      "olderMessages": "Chargement des messages précédents...",
-      "sessionMessages": "Chargement des messages de la session..."
+      "olderMessages": "Chargement des messages précédents…",
+      "sessionMessages": "Chargement des messages de la session…"
     },
     "messages": {
       "showingOf": "Affichage de {{shown}} sur {{total}} messages",
@@ -182,42 +420,121 @@
       "showingLast": "Affichage des {{count}} derniers messages ({{total}} au total)",
       "loadEarlier": "Charger les messages précédents",
       "loadAll": "Charger tous les messages",
-      "loadingAll": "Chargement de tous les messages...",
+      "loadingAll": "Chargement de tous les messages…",
       "allLoaded": "Tous les messages chargés",
-      "perfWarning": "Tous les messages chargés — le défilement peut être plus lent. Cliquez sur « Défiler vers le bas » pour rétablir les performances."
+      "perfWarning": "Tous les messages chargés — le défilement peut être plus lent. Cliquez sur « Défiler vers le bas » pour rétablir les performances."
+    }
+  },
+  "sideQuestion": {
+    "openSideChat": "Ouvrir le chat annexe",
+    "closeSideChat": "Fermer le chat annexe",
+    "label": "Question annexe · ne fait pas partie de la session",
+    "pending": "Réponse en cours à part",
+    "failed": "La question annexe a échoué.",
+    "dismiss": "Ignorer",
+    "unsupported": "Ce fournisseur ne peut pas répondre aux questions annexes.",
+    "noSession": "Les questions annexes nécessitent un chat existant ; celui-ci n’a pas encore démarré.",
+    "panel": {
+      "title": "Questions annexes",
+      "hide": "Masquer les questions annexes",
+      "resize": "Redimensionner le panneau des questions annexes",
+      "closeThread": "Fermer le fil",
+      "newSend": "Demander",
+      "newLabel": "Nouvelle question annexe",
+      "newPlaceholder": "Posez une question à part…",
+      "empty": "Posez une question sur cette conversation : l’agent principal ne la voit pas et continue de travailler.",
+      "continueLabel": "Poursuivre cette question annexe",
+      "continuePlaceholder": "Poursuivez cette question annexe…",
+      "send": "Envoyer",
+      "unavailable": "Ce fil n’est plus disponible (le serveur a redémarré) : il ne peut pas être poursuivi."
+    }
+  },
+  "sendMenu": {
+    "trigger": "Options d’envoi",
+    "queue": {
+      "label": "File d’attente",
+      "descriptionResponding": "Envoyer à la fin de ce tour",
+      "descriptionBackground": "Envoyer à la fin du travail en arrière-plan"
+    },
+    "steer": {
+      "label": "Guider",
+      "description": "Envoyer dans ce tour ; lu au prochain appel d’outil"
+    },
+    "sideQuestion": {
+      "label": "Question annexe",
+      "description": "Demander à part maintenant ; la session ne la voit jamais"
+    },
+    "stop": {
+      "label": "Arrêter",
+      "description": "Interrompre la réponse en cours d’écriture"
+    },
+    "sendAnyway": {
+      "label": "Envoyer quand même",
+      "description": "Envoyer maintenant ; cela arrête le travail en arrière-plan"
     }
   },
   "shell": {
+    "agentsBusyConfirm": "Des agents sont à l’œuvre : fermer quand même ?",
     "selectProject": {
       "title": "Sélectionner un projet",
-      "description": "Choisissez un projet pour ouvrir un shell interactif dans ce répertoire"
+      "description": "Choisissez un projet pour ouvrir un terminal interactif dans ce dossier"
     },
     "status": {
       "newSession": "Nouvelle session",
-      "initializing": "Initialisation...",
-      "restarting": "Redémarrage...",
+      "initializing": "Initialisation…",
+      "restarting": "Redémarrage…",
       "themeRestartHint": "Redémarrez pour appliquer le nouveau thème à Claude Code"
     },
     "actions": {
       "disconnect": "Déconnecter",
-      "disconnectTitle": "Se déconnecter du shell",
+      "disconnectTitle": "Se déconnecter du terminal",
       "restart": "Redémarrer",
-      "restartTitle": "Redémarrer le shell",
-      "connect": "Continuer dans le shell",
-      "connectTitle": "Se connecter au shell",
+      "restartTitle": "Redémarrer le terminal",
+      "connect": "Continuer dans le terminal",
+      "connectTitle": "Se connecter au terminal",
       "bypass": "Bypass",
-      "bypassOnTitle": "Contournement des permissions activé — cliquez pour désactiver (redémarre la CLI)",
-      "bypassOffTitle": "Contournement des permissions désactivé — cliquez pour activer (redémarre la CLI)"
+      "bypassOnTitle": "Contournement des autorisations activé — cliquez pour désactiver (redémarre la CLI)",
+      "bypassOffTitle": "Contournement des autorisations désactivé — cliquez pour activer (redémarre la CLI)"
     },
-    "loading": "Chargement du terminal...",
-    "connecting": "Connexion au shell...",
+    "loading": "Chargement du terminal…",
+    "connecting": "Connexion au terminal…",
     "startSession": "Démarrer une nouvelle session Claude",
-    "resumeSession": "Reprendre la session : {{displayName}}...",
+    "resumeSession": "Reprendre la session : {{displayName}}…",
     "runCommand": "Exécuter {{command}} dans {{projectName}}",
-    "startCli": "Démarrage du CLI Claude dans {{projectName}}",
+    "startCli": "Démarrage de la CLI Claude dans {{projectName}}",
     "defaultCommand": "commande"
   },
+  "imageEditor": {
+    "title": "Modifier l’image",
+    "edit": "Modifier {{name}}",
+    "draw": "Dessiner",
+    "line": "Ligne",
+    "arrow": "Flèche",
+    "rectangle": "Rectangle",
+    "ellipse": "Ellipse",
+    "text": "Écrire",
+    "crop": "Rogner",
+    "applyCrop": "Appliquer le rognage",
+    "color": "Couleur {{color}}",
+    "thickness": "Épaisseur",
+    "undo": "Annuler la dernière modification",
+    "cancel": "Annuler",
+    "save": "Confirmer",
+    "textField": "Texte à écrire",
+    "error": "Impossible d’ouvrir ou d’enregistrer cette image.",
+    "hint": {
+      "draw": "Faites glisser sur l’image pour dessiner.",
+      "shape": "Faites glisser d’un point à un autre. Maintenez Maj pour obtenir des carrés, des cercles et des lignes droites.",
+      "text": "Cliquez à l’endroit où écrire, puis appuyez sur Entrée.",
+      "crop": "Faites glisser sur la partie à conserver, puis appliquez le rognage."
+    }
+  },
+  "terminalMods": {
+    "pane": "Volet des mods",
+    "bands": "État des mods"
+  },
   "claudeStatus": {
+    "sendToBackground": "Continuer en arrière-plan",
     "actions": {
       "thinking": "Réflexion",
       "processing": "Traitement",
@@ -236,6 +553,24 @@
       "label": "{{time}} écoulé",
       "startingNow": "Démarrage"
     },
+    "stop": "Arrêter",
+    "backgroundWork": "Travail en arrière-plan",
+    "backgroundTask": {
+      "workflow": "Workflow {{name}}",
+      "agent": "Agent {{description}}",
+      "command": "Commande {{description}}",
+      "count": "{{count}} tâches",
+      "prompt": {
+        "title": "Cette session a encore du travail en cours en arrière-plan",
+        "description": "Un nouveau message démarre un nouveau tour, ce qui arrête ce travail ; tout ce qu’il n’a pas encore signalé est perdu. Mettez le message en attente pour l’envoyer à la fin du travail.",
+        "cancel": "Annuler",
+        "queue": "Mettre en attente",
+        "sendAnyway": "Envoyer quand même",
+        "sideQuestion": "Question annexe"
+      },
+      "finished": "Tâche en arrière-plan terminée",
+      "update": "Mise à jour de la tâche en arrière-plan"
+    },
     "controls": {
       "stopGeneration": "Arrêter la génération",
       "pressEscToStop": "Appuyez sur Échap à tout moment pour arrêter"
@@ -253,7 +588,12 @@
   "message": {
     "editAndResend": "Modifier et renvoyer",
     "forkFromHere": "Dupliquer à partir d’ici",
-    "answeredBy": "Répondu par {{model}}"
+    "answeredBy": "Répondu par {{model}}",
+    "tokenUsage": {
+      "cache": "cache {{value}}",
+      "exact": "Entrée : {{input}} · Sortie : {{output}} · Lus dans le cache : {{cacheRead}} · Écrits dans le cache : {{cacheWrite}}",
+      "session": "Session"
+    }
   },
   "quote": {
     "reply": "Citer dans la réponse",
@@ -262,16 +602,6 @@
     "menuLabel": "Actions sur le texte sélectionné",
     "goToSource": "Aller au message cité",
     "untitledSource": "session précédente"
-  },
-  "composer": {
-    "permissionHeading": "Comment approuver les actions de {{provider}} ?",
-    "permissionCycleHint": "Appuyez sur Tab dans la zone de saisie pour changer de mode",
-    "permissionTriggerLabel": "{{mode}} : {{heading}}",
-    "editing": {
-      "title": "Remplacement d’un message précédent",
-      "filesNotReverted": "les fichiers déjà modifiés ne sont pas restaurés",
-      "cancel": "Annuler"
-    }
   },
   "export": {
     "trigger": "Exporter la conversation",
@@ -288,6 +618,18 @@
     "json": {
       "label": "JSON (.json)",
       "description": "Tous les messages, bruts, pour l’outillage."
+    },
+    "includeSideQuestions": "Inclure les questions annexes",
+    "file": {
+      "summary_one": "{{count}} message · exporté le {{date}}",
+      "summary_other": "{{count}} messages · exportés le {{date}}",
+      "you": "Vous",
+      "thinking": "{{provider}} — réflexion",
+      "result": "Résultat :",
+      "failed": "Échec :",
+      "images_one": "{{count}} image jointe",
+      "images_other": "{{count}} images jointes",
+      "attached": "Pièces jointes : {{names}}"
     }
   },
   "schedule": {
@@ -304,15 +646,332 @@
     "pending": "Programmé pour {{when}}",
     "failed": "Non envoyé — {{reason}}",
     "cancel": "Annuler le message programmé",
-    "dismiss": "Masquer l'avis d'échec"
+    "dismiss": "Masquer l’avis d’échec"
+  },
+  "questionCard": {
+    "selectAll": "Sélectionnez toutes les réponses applicables",
+    "other": "Autre…",
+    "back": "Retour",
+    "next": "Suivant",
+    "submit": "Envoyer",
+    "customAnswer": "(personnalisée)",
+    "skipped": "Ignorée",
+    "noAnswer": "Aucune réponse fournie",
+    "enterKey": "Entrée"
+  },
+  "misc": {
+    "copyToClipboard": "Copier dans le presse-papiers",
+    "copyCommand": "Copier la commande",
+    "runningTask": "Tâche en cours",
+    "userAskedRevise": "L’utilisateur a demandé de réviser le plan",
+    "typeAnswer": "Saisissez votre réponse…",
+    "skipOne": "Ignorer",
+    "skipAll": "Tout ignorer",
+    "exportChat": "Exporter le chat",
+    "closeImagePreview": "Fermer l’aperçu de l’image",
+    "availableCommands": "Commandes disponibles",
+    "filterCommands": "Filtrer les commandes…",
+    "closeModal": "Fermer la fenêtre du résultat de la commande",
+    "noDescription": "Aucune description disponible.",
+    "modelChangeFailed": "Impossible de changer de modèle pour le moment.",
+    "choiceSavedHint": "Votre choix est enregistré pour cette session et devient la valeur par défaut des nouveaux chats.",
+    "docsSearchSubtitle": "Recherchez les commandes intégrées, les syntaxes et les usages sans quitter le chat.",
+    "enterModelInfo": "Saisissez à la fois un nom de modèle et un ID de modèle.",
+    "modelSaveFailed": "Impossible d’enregistrer ce modèle.",
+    "modelDeleteFailed": "Impossible de supprimer ce modèle.",
+    "cancelEditing": "Annuler la modification",
+    "userDeniedTool": "L’utilisateur a refusé l’utilisation de l’outil",
+    "showTokenUsage": "Afficher l’utilisation des tokens",
+    "fallbackCommands": {
+      "models": "Parcourir les modèles disponibles pour le fournisseur actif.",
+      "cost": "Consulter l’utilisation des tokens de la session active.",
+      "status": "Consulter l’état de l’exécution, la version, le fournisseur et l’environnement.",
+      "memory": "Ouvrir le fichier de mémoire CLAUDE.md du projet.",
+      "config": "Ouvrir les paramètres et la configuration.",
+      "help": "Afficher la documentation et la syntaxe des commandes."
+    },
+    "modalMeta": {
+      "helpEyebrow": "Centre de commandes",
+      "helpTitle": "Aide et raccourcis",
+      "helpSubtitle": "Recherchez les commandes intégrées, les syntaxes et les usages sans quitter le chat.",
+      "modelsEyebrow": "Choix du modèle",
+      "modelsTitle": "Choisir un modèle",
+      "modelsSubtitle": "Choisissez le modèle que ce fournisseur doit utiliser.",
+      "costEyebrow": "Télémétrie de la session",
+      "costTitle": "Utilisation des tokens",
+      "costSubtitle": "Quelle part du contexte est utilisée maintenant, et ce que la session a consommé.",
+      "statusEyebrow": "Santé de l’exécution",
+      "statusTitle": "État du système",
+      "statusSubtitle": "Version, fournisseur, exécution et environnement au même endroit.",
+      "commandResult": "Résultat de la commande"
+    },
+    "choiceSavedSession": "Votre choix est enregistré pour cette session et devient la valeur par défaut des nouveaux chats.",
+    "choiceSavedDefault": "Votre choix devient le modèle par défaut des nouveaux chats.",
+    "tokensUsed_one": "{{count}} token utilisé",
+    "tokensUsed_other": "{{count}} tokens utilisés",
+    "compacted": "Compacté",
+    "contextCleared": "Contexte vidé",
+    "clearContext": "Vider le contexte",
+    "clearContextConfirm": "Vider le contexte de cette session ? La conversation reste ici, mais le prochain message repartira de zéro.",
+    "clearContextEmpty": "Le contexte est déjà vide.",
+    "clearContextFailed": "Impossible de vider le contexte : {{message}}",
+    "clearContextUnsupported": "Le vidage du contexte n’est pas disponible pour ce fournisseur.",
+    "compactionSummary": "résumé complet",
+    "expandImage": "Agrandir {{name}}",
+    "tokensLabel_one": "token",
+    "tokensLabel_other": "tokens",
+    "escClosesModal": "Échap ferme la fenêtre.",
+    "close": "Fermer",
+    "requestFailed": "Échec de la requête",
+    "agentReport": "Rapport de l’agent",
+    "openReport": "afficher le rapport"
   },
   "modelLibrary": {
-    "effortLevels": "Niveaux de raisonnement",
-    "effortLevelsHint": "Sélectionnez les niveaux d'effort de raisonnement acceptés par ce modèle. Sans sélection, aucun niveau ne pourra être choisi pour ce modèle dans le compositeur.",
-    "effortSummary": "Raisonnement : {{levels}}",
+    "effortLevels": "Niveaux de réflexion",
+    "effortLevelsHint": "Sélectionnez les niveaux de réflexion acceptés par ce modèle. Sans sélection, aucun niveau ne pourra être choisi pour ce modèle dans la zone de saisie.",
+    "effortSummary": "Réflexion : {{levels}}",
     "customModelsOnly": "Utiliser uniquement mes modèles",
-    "customModelsOnlyHint": "Masque les modèles intégrés de {{provider}} dans tous les sélecteurs de modèle et fait de votre premier modèle le modèle par défaut. Les modèles intégrés restent affichés tant que vous n'avez ajouté aucun modèle.",
-    "builtInModelsHidden": "Masqués dans les sélecteurs de modèle tant que « Utiliser uniquement mes modèles » est activé.",
-    "customModelsOnlyFailed": "Impossible de modifier ce paramètre."
+    "customModelsOnlyHint": "Masque les modèles intégrés de {{provider}} dans tous les sélecteurs de modèle et fait de votre premier modèle le modèle par défaut. Les modèles intégrés restent affichés tant que vous n’avez ajouté aucun modèle.",
+    "builtInModelsHidden": "Masqués dans les sélecteurs de modèle tant que « Utiliser uniquement mes modèles » est activé.",
+    "customModelsOnlyFailed": "Impossible de modifier ce paramètre.",
+    "bedrockSource": "Amazon Bedrock, {{region}}",
+    "bedrockListedAt": "Listés {{time}}",
+    "bedrockNotListed": "Pas encore listés",
+    "bedrockRefresh": "Actualiser",
+    "bedrockRefreshFailed": "Impossible d’actualiser la liste des modèles.",
+    "bedrockModelsHint": "Listés depuis Amazon Bedrock, en lecture seule",
+    "custom": "Personnalisé",
+    "hiddenInGroup_one": "{{count}} masqué — cliquez pour afficher",
+    "hiddenInGroup_other": "{{count}} masqués — cliquez pour afficher",
+    "title": "Bibliothèque de modèles",
+    "subtitle": "Ajoutez les ID de modèle pris en charge par votre fournisseur. Les modèles intégrés restent verrouillés.",
+    "back": "Retour aux modèles",
+    "addTitle": "Ajouter un modèle personnalisé",
+    "editTitle": "Modifier le modèle personnalisé",
+    "idSentAsWritten": "L’ID est envoyé à {{provider}} tel qu’il est écrit.",
+    "nameLabel": "Nom du modèle",
+    "idLabel": "ID du modèle",
+    "example": "p. ex. {{value}}",
+    "idHint": "Utilisez l’identifiant exact accepté par la CLI du fournisseur. Les ID ne peuvent pas contenir d’espaces.",
+    "idHasSpaces": "Les ID de modèle ne peuvent pas contenir d’espaces.",
+    "saving": "Enregistrement…",
+    "saveChanges": "Enregistrer les modifications",
+    "updated": "{{model}} a été mis à jour.",
+    "added": "{{model}} a été ajouté.",
+    "deleted": "{{model}} a été supprimé.",
+    "yourModels": "Vos modèles",
+    "yourModelsHint": "Modifiables et stockés dans auth.db",
+    "emptyTitle": "Aucun modèle personnalisé pour l’instant",
+    "emptyHint": "Ajoutez-en un avec le formulaire : il apparaîtra dans tous les sélecteurs de modèle.",
+    "editModel": "Modifier {{model}}",
+    "deleteModel": "Supprimer {{model}}",
+    "deleteConfirm": "Supprimer ce modèle de tous les sélecteurs ?",
+    "builtInModels": "Modèles intégrés",
+    "builtInModelsHint": "Maintenus par CodeCLI, en lecture seule",
+    "sessionModelFailed": "Impossible de changer le modèle actif de cette session.",
+    "sessionEffortFailed": "Impossible de changer le niveau de réflexion de cette session.",
+    "notEditable": "Ce modèle ne peut pas être modifié.",
+    "notDeletable": "Ce modèle ne peut pas être supprimé."
+  },
+  "cacheTimer": {
+    "valid": "Cache encore valide pendant {{time}}",
+    "expired": "Cache expiré"
+  },
+  "agentActivity": {
+    "thinking": "Réflexion",
+    "writing": "Rédaction",
+    "tool": "Utilisation de {{tool}}",
+    "toolUnknown": "Utilisation d’un outil",
+    "waiting": "En attente de votre réponse"
+  },
+  "terminalHooks": {
+    "attention": {
+      "waitingForInput": "Le terminal attend une saisie",
+      "questionExpired": "Question expirée : répondez dans le terminal",
+      "questionClosed": "La question a été fermée sans réponse depuis le chat"
+    },
+    "showTerminal": "Ouvrir le terminal",
+    "dismiss": "Ignorer",
+    "permissionTitle": "Claude souhaite utiliser {{tool}}",
+    "allow": "Autoriser",
+    "alwaysAllow": "Toujours autoriser",
+    "deny": "Refuser",
+    "answerInTerminal": "Répondre dans le terminal",
+    "viewInput": "Voir l’entrée de l’outil"
+  },
+  "planApproval": {
+    "title": "Le plan de Claude est prêt",
+    "approve": "Approuver",
+    "keepPlanning": "Continuer à planifier",
+    "feedbackLabel": "Ce qu’il faut changer dans le plan",
+    "feedbackPlaceholder": "Ce qu’il faut changer dans le plan (facultatif)"
+  },
+  "commandMenu": {
+    "empty": "Aucune commande disponible",
+    "groups": {
+      "frequent": "Les plus utilisées",
+      "builtin": "Commandes intégrées",
+      "skill": "Skills",
+      "project": "Commandes du projet",
+      "user": "Commandes utilisateur",
+      "other": "Autres commandes"
+    },
+    "types": {
+      "builtin": "intégrée",
+      "skill": "skill"
+    }
+  },
+  "commandResult": {
+    "unknown": "Inconnu",
+    "help": {
+      "noMatch": "Aucune commande ne correspond à ce filtre.",
+      "syntax": "Syntaxe",
+      "allArgs": "<code>$ARGUMENTS</code> transmet tous les arguments.",
+      "positionalArgs": "<code>$1</code>, <code>$2</code> transmettent les arguments par position.",
+      "fileContents": "<code>@file</code> inclut le contenu d’un fichier.",
+      "tipTitle": "Astuce",
+      "tip": "Saisissez <code>/</code> dans la zone de saisie pour ouvrir la palette de commandes, puis utilisez les flèches et Entrée pour exécuter une commande."
+    },
+    "models": {
+      "active": "Modèle actif · {{provider}}",
+      "next": "{{model}} ensuite",
+      "searchPlaceholder": "Rechercher des modèles {{provider}}…",
+      "select": "Sélectionner le modèle {{model}}",
+      "current": "Sélection actuelle",
+      "session": "Modèle de la session",
+      "noMatch": "Aucun modèle ne correspond à cette recherche.",
+      "sessionChanged": "Cette session utilise maintenant {{model}}.",
+      "defaultChanged": "Le modèle {{provider}} par défaut est maintenant {{model}}."
+    },
+    "status": {
+      "package": "Paquet",
+      "version": "Version",
+      "uptime": "Disponibilité",
+      "provider": "Fournisseur",
+      "platform": "Plateforme",
+      "memory": "Mémoire",
+      "online": "Exécution en ligne",
+      "processResponding": "Le processus n° {{pid}} répond.",
+      "responding": "Le processus répond.",
+      "healthy": "En bonne santé"
+    }
+  },
+  "toolRows": {
+    "lines_one": "{{count}} ligne",
+    "lines_other": "{{count}} lignes",
+    "rawParams": "paramètres bruts",
+    "tasksCompleted": "{{completed}}/{{total}} terminées",
+    "taskStatus": {
+      "pending": "en attente",
+      "in_progress": "en cours",
+      "completed": "terminée",
+      "deleted": "supprimée"
+    },
+    "todoList_one": "Liste de tâches ({{count}} élément)",
+    "todoList_other": "Liste de tâches ({{count}} éléments)",
+    "diffStats": "{{added}} lignes ajoutées, {{removed}} supprimées",
+    "status": {
+      "running": "En cours",
+      "completed": "Terminé",
+      "error": "Erreur",
+      "denied": "Refusé"
+    },
+    "details": "Détails",
+    "success": "Succès"
+  },
+  "subagentPanel": {
+    "agent": "Agent",
+    "running": "en cours",
+    "failed": "échec",
+    "noResult": "sans résultat",
+    "noResultHint": "L’exécution s’est terminée avant que cet agent ne renvoie son résultat",
+    "done": "terminé",
+    "tools_one": "{{count}} outil",
+    "tools_other": "{{count}} outils",
+    "task": "Tâche",
+    "result": "Résultat",
+    "showMore_one": "Afficher {{count}} étape de plus",
+    "showMore_other": "Afficher {{count}} étapes de plus",
+    "earlierNotIncluded_one": "{{count}} étape antérieure n’est pas incluse",
+    "earlierNotIncluded_other": "{{count}} étapes antérieures ne sont pas incluses"
+  },
+  "toolConfigs": {
+    "parameters": "Paramètres",
+    "checklist": "Liste de contrôle",
+    "question": "Question",
+    "search": "Recherche",
+    "fetch": "Récupération",
+    "task": "Tâche",
+    "tasks": "Tâches",
+    "searchResults": "Résultats de recherche",
+    "fetchedPage": "Page récupérée",
+    "taskList": "Liste des tâches",
+    "taskDetails": "Détails de la tâche",
+    "subagentResult": "Résultat du sous-agent",
+    "implementationPlan": "Plan d’implémentation",
+    "sandboxScript": "Script en bac à sable",
+    "output": "Sortie",
+    "file": "fichier",
+    "edit": "Modification",
+    "new": "Nouveau",
+    "patch": "Correctif",
+    "inPath": "dans {{path}}",
+    "foundFiles_one": "{{count}} fichier trouvé",
+    "foundFiles_other": "{{count}} fichiers trouvés",
+    "updatingChecklist": "Mise à jour de la liste de contrôle",
+    "checklistDone": "Terminé — {{done}}/{{total}}",
+    "checklistProgress": "{{done}}/{{total}} terminées",
+    "readingList": "lecture de la liste",
+    "creatingTask": "Création de la tâche",
+    "updatingTask": "mise à jour",
+    "listingTasks": "liste des tâches",
+    "fetchingTask": "récupération",
+    "subagent": "Sous-agent",
+    "agent": "Agent",
+    "runningTask": "Tâche en cours",
+    "subagentTitle": "Sous-agent / {{type}} : {{description}}",
+    "model": "Modèle :",
+    "prompt": "Prompt :",
+    "resumingFrom": "Reprise depuis :",
+    "noResponseText": "Aucun texte de réponse",
+    "noResponse": "Aucune réponse",
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
+    "questionsAnswered_one": "{{count}} question — {{answered}} répondue(s)",
+    "questionsAnswered_other": "{{count}} questions — {{answered}} répondue(s)"
+  },
+  "customCommand": {
+    "confirmBash": "Cette commande contient des commandes Bash qui seront exécutées. Voulez-vous continuer ?",
+    "cancelled": "Exécution de la commande annulée",
+    "failed": "Impossible d’exécuter la commande ({{status}})",
+    "error": "Erreur lors de l’exécution de la commande : {{message}}"
+  },
+  "upload": {
+    "withReference": "{{message}} Référence : {{reference}}",
+    "connectionFailed": "La connexion pour le téléversement a échoué. Vérifiez votre connexion et réessayez.",
+    "httpFailed": "Échec du téléversement (HTTP {{status}}).",
+    "invalidResponse": "La réponse du téléversement a été interrompue ou n’est pas valide. Veuillez joindre à nouveau les fichiers.",
+    "incomplete": "Le téléversement a renvoyé un résultat incomplet. Veuillez joindre à nouveau les fichiers."
+  },
+  "attachment": {
+    "unnamedFile": "Fichier joint",
+    "unnamedImage": "Image jointe",
+    "file": "Pièce jointe",
+    "download": "Télécharger {{name}}"
+  },
+  "memoryCitations": {
+    "used_one": "{{count}} mémoire utilisée",
+    "used_other": "{{count}} mémoires utilisées"
+  },
+  "runningSubagents": {
+    "count_one": "{{count}} sous-agent au travail",
+    "count_other": "{{count}} sous-agents au travail"
+  },
+  "taskProgress": {
+    "label": "Avancement des activités",
+    "count": "{{done}} sur {{total}}",
+    "allDone": "Toutes les activités sont terminées",
+    "showList": "Afficher la liste",
+    "hideList": "Masquer la liste"
   }
 }

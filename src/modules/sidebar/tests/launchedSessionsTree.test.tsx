@@ -42,7 +42,7 @@ const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>>
   currentTime: new Date('2026-12-14T00:00:00Z'), sessionRenameId: null, sessionRenameDraft: '',
   onRenameDraftChange: noop, onStartEditingSession: noop, onCancelEditingSession: noop,
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
-  onForkSession: noop, onLoadMoreSessions: noop, onNewSession: noop, selectedSessionIds: null,
+  onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop, t, ...overrides,
 });
@@ -53,35 +53,37 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-test('launched sessions sit in a closed group under their launcher', () => {
+const branchArrow = () => screen.getByRole('button', { name: /sotto Regia$/ });
+
+test('launched sessions wait behind the arrow of their launcher', () => {
   const { container } = render(<SidebarProjectSessions {...props()} />);
 
   assert.deepEqual(rowIds(container), ['regia', 'other']);
-  const group = screen.getByRole('button', { name: /2 sessioni avviate/ });
-  assert.equal(group.getAttribute('aria-expanded'), 'false');
-  assert.equal(group.closest('[data-launched-group]')?.getAttribute('data-launched-group'), 'regia');
+  assert.equal(branchArrow().getAttribute('aria-expanded'), 'false');
 });
 
-test('opening the group shows the launched sessions indented, labeled and newest first', () => {
+test('opening the launcher shows the launched sessions right under it, indented and newest first', () => {
   const { container } = render(<SidebarProjectSessions {...props()} />);
 
-  fireEvent.click(screen.getByRole('button', { name: /2 sessioni avviate/ }));
+  fireEvent.click(branchArrow());
 
   assert.deepEqual(rowIds(container), ['regia', 'vista', 'clima', 'other']);
-  const regiaDepth = Number(container.querySelector('[data-session-id="regia"]')?.getAttribute('data-fork-depth'));
   for (const id of ['vista', 'clima']) {
     const row = container.querySelector(`[data-session-id="${id}"]`)!;
-    assert.ok(Number(row.getAttribute('data-fork-depth')) > regiaDepth);
+    assert.equal(row.getAttribute('data-fork-depth'), '1');
     assert.equal(row.getAttribute('data-launched-by'), 'regia');
-    assert.ok(row.textContent?.includes('avviata'));
   }
-  assert.equal(container.querySelector('[data-session-id="other"]')?.textContent?.includes('avviata'), false);
-  assert.equal(screen.getByRole('button', { name: /2 sessioni avviate/ }).getAttribute('aria-expanded'), 'true');
+  assert.equal(branchArrow().getAttribute('aria-expanded'), 'true');
 });
 
-test('the group stays open for the browser session once opened', () => {
+test('a filter that chose the rows shows them all', () => {
+  const { container } = render(<SidebarProjectSessions {...props({ isFiltered: true })} />);
+  assert.deepEqual(rowIds(container), ['regia', 'vista', 'clima', 'other']);
+});
+
+test('the branch stays open for the browser session once opened', () => {
   const first = render(<SidebarProjectSessions {...props()} />);
-  fireEvent.click(screen.getByRole('button', { name: /2 sessioni avviate/ }));
+  fireEvent.click(branchArrow());
   first.unmount();
 
   const { container } = render(<SidebarProjectSessions {...props()} />);

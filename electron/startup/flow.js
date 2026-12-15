@@ -2,6 +2,8 @@
  * Avvio lineare dell'app desktop: server -> interfaccia, oppure pagina di errore.
  * Nessuna dipendenza da electron: tutto è iniettato, così si testa con dei finti.
  */
+import { t } from '../i18n.js';
+
 const ERROR_LOG_LINES = 20;
 
 /** Chiudere la finestra la nasconde (l'app resta nel tray); si chiude davvero solo uscendo. */
@@ -81,7 +83,7 @@ export async function runStartup({ localServer, showUrl, showError, createSuperv
       if (state.status === 'ok' && state.url) {
         void Promise.resolve(showUrl(state.url, { reload: true })).catch(logAsyncError);
       } else if (state.status === 'failed') {
-        void Promise.resolve(fail('Il server non risponde e non è stato possibile riavviarlo.')).catch(logAsyncError);
+        void Promise.resolve(fail(t('serverUnrecoverable'))).catch(logAsyncError);
       }
     },
   });

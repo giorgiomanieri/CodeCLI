@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import type { PendingPermissionRequest, PermissionMode,
   ProjectSession,
   LLMProvider,
@@ -11,6 +11,7 @@ import type { PendingPermissionRequest, PermissionMode,
   ProviderModelsDefinition,
   SessionEstablishedContext } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
+import { i18n } from '@/modules/i18n';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/selectedProvider';
 
 const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly string[]>> = {
@@ -935,7 +936,7 @@ export function useChatProviderState({
 
     const body = (await response.json()) as SessionSelectionApiResponse;
     if (!response.ok || !body.success) {
-      throw new Error('Unable to change the active model for this session.');
+      throw new Error(i18n.t('chat:modelLibrary.sessionModelFailed'));
     }
 
     const storedModel = body.data?.model?.trim() || model;
@@ -995,7 +996,7 @@ export function useChatProviderState({
       ));
       const body = (await response.json()) as SessionSelectionApiResponse;
       if (!response.ok || !body.success) {
-        throw new Error('Unable to change the reasoning effort for this session.');
+        throw new Error(i18n.t('chat:modelLibrary.sessionEffortFailed'));
       }
 
       const storedEffort = body.data?.effort?.trim() || effort;
@@ -1130,7 +1131,7 @@ export function useChatProviderState({
   ): Promise<Required<Pick<NonNullable<ProviderModelMutationApiResponse['data']>, 'model' | 'models'>>> => {
     const body = (await response.json()) as ProviderModelMutationApiResponse;
     if (!response.ok || !body.success || !body.data?.model || !body.data.models) {
-      throw new Error(body.error?.message || 'Unable to save this model.');
+      throw new Error(readApiErrorMessage(body) || i18n.t('chat:misc.modelSaveFailed'));
     }
 
     return {
@@ -1154,7 +1155,7 @@ export function useChatProviderState({
     input: CustomProviderModelInput,
   ) => {
     if (!existing.recordId) {
-      throw new Error('This model cannot be edited.');
+      throw new Error(i18n.t('chat:modelLibrary.notEditable'));
     }
 
     const response = await api.providers.updateModel(targetProvider, existing.recordId, input);
@@ -1189,7 +1190,7 @@ export function useChatProviderState({
     existing: ProviderModelOption,
   ) => {
     if (!existing.recordId) {
-      throw new Error('This model cannot be deleted.');
+      throw new Error(i18n.t('chat:modelLibrary.notDeletable'));
     }
 
     const response = await api.providers.deleteModel(targetProvider, existing.recordId);
@@ -1226,7 +1227,7 @@ export function useChatProviderState({
     const response = await api.providers.setCustomModelsOnly(targetProvider, enabled);
     const body = (await response.json()) as ProviderModelMutationApiResponse;
     if (!response.ok || !body.success || !body.data?.models) {
-      throw new Error(body.error?.message || 'Unable to change this setting.');
+      throw new Error(readApiErrorMessage(body) || i18n.t('chat:modelLibrary.customModelsOnlyFailed'));
     }
 
     applyProviderCatalog(targetProvider, body.data.models);
@@ -1241,7 +1242,7 @@ export function useChatProviderState({
     const response = await api.providers.refreshModels(targetProvider);
     const body = (await response.json()) as ProviderModelMutationApiResponse;
     if (!response.ok || !body.success || !body.data?.models) {
-      throw new Error(body.error?.message || 'Unable to refresh the model list.');
+      throw new Error(readApiErrorMessage(body) || i18n.t('chat:modelLibrary.bedrockRefreshFailed'));
     }
 
     applyProviderCatalog(targetProvider, body.data.models);

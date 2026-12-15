@@ -18,7 +18,7 @@ import type { FileTreeNode } from '@/shared/types';
 // and still pin the translation keys every locale provides.
 vi.mock('react-i18next', () => {
   const t = (key: string, defaultValue: string) => `[${key}] ${defaultValue}`;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), initReactI18next: { type: '3rdParty', init: () => {} } };
 });
 
 const FILE: FileTreeNode = { name: 'a.txt', type: 'file', path: '/repo/src/a.txt' };

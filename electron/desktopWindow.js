@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
+import { t } from './i18n.js';
 import { decideReveal } from './startup/flow.js';
 import { buildAppHideMenuItem, buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
@@ -114,7 +115,7 @@ export class DesktopWindowManager {
 
   openActiveViewDevTools() {
     if (this.viewHost.openActiveViewDevTools()) return;
-    void this.actions.showError('Nessuna vista attiva', new Error('La vista dell\'interfaccia non è ancora caricata.'));
+    void this.actions.showError(t('noActiveView'), new Error(t('viewNotLoaded')));
   }
 
   copyWebContentsDiagnostics() {
@@ -164,14 +165,14 @@ export class DesktopWindowManager {
       {
         label: this.appName,
         submenu: [
-          { label: `Informazioni su ${this.appName}`, role: 'about' },
+          { label: t('about', { app: this.appName }), role: 'about' },
           {
-            label: 'Copia diagnostica',
+            label: t('copyDiagnostics'),
             click: () => void this.actions.copyDiagnostics(),
           },
           { type: 'separator' },
           {
-            label: process.platform === 'darwin' ? `Nascondi ${this.appName}` : 'Nascondi',
+            label: t('hide', { app: this.appName }),
             role: 'hide',
             visible: process.platform === 'darwin',
           },
@@ -179,45 +180,45 @@ export class DesktopWindowManager {
         ],
       },
       {
-        label: 'Modifica',
+        label: t('edit'),
         submenu: [
-          { role: 'undo' },
-          { role: 'redo' },
+          { label: t('undo'), role: 'undo' },
+          { label: t('redo'), role: 'redo' },
           { type: 'separator' },
-          { role: 'cut' },
-          { role: 'copy' },
-          { role: 'paste' },
-          { role: 'selectAll' },
+          { label: t('cut'), role: 'cut' },
+          { label: t('copy'), role: 'copy' },
+          { label: t('paste'), role: 'paste' },
+          { label: t('selectAll'), role: 'selectAll' },
         ],
       },
       {
-        label: 'Vista',
+        label: t('view'),
         submenu: [
-          { role: 'reload' },
-          { role: 'forceReload' },
-          { role: 'toggleDevTools' },
+          { label: t('reload'), role: 'reload' },
+          { label: t('forceReload'), role: 'forceReload' },
+          { label: t('devTools'), role: 'toggleDevTools' },
           {
-            label: 'Apri strumenti sviluppatore della vista',
+            label: t('viewDevTools'),
             click: () => this.openActiveViewDevTools(),
           },
           {
-            label: 'Copia diagnostica WebContents',
+            label: t('copyWebContents'),
             click: () => this.copyWebContentsDiagnostics(),
           },
           { type: 'separator' },
-          { role: 'resetZoom' },
-          { role: 'zoomIn' },
-          { role: 'zoomOut' },
+          { label: t('resetZoom'), role: 'resetZoom' },
+          { label: t('zoomIn'), role: 'zoomIn' },
+          { label: t('zoomOut'), role: 'zoomOut' },
           { type: 'separator' },
-          { role: 'togglefullscreen' },
+          { label: t('fullScreen'), role: 'togglefullscreen' },
         ],
       },
       {
-        label: 'Finestra',
+        label: t('window'),
         submenu: [
-          { role: 'minimize' },
-          { role: 'zoom' },
-          ...(process.platform === 'darwin' ? [{ type: 'separator' }, { role: 'front' }] : []),
+          { label: t('minimize'), role: 'minimize' },
+          { label: t('zoomWindow'), role: 'zoom' },
+          ...(process.platform === 'darwin' ? [{ type: 'separator' }, { label: t('bringToFront'), role: 'front' }] : []),
         ],
       },
     ];
@@ -233,8 +234,8 @@ export class DesktopWindowManager {
     this.hasExplainedTray = true;
     this.tray.displayBalloon({
       iconType: 'info',
-      title: `${this.appName} è ancora attivo`,
-      content: 'Il server resta acceso. Per chiudere del tutto: tasto destro su questa icona, poi Esci.',
+      title: t('stillRunningTitle', { app: this.appName }),
+      content: t('stillRunningText'),
     });
   }
 
@@ -254,13 +255,13 @@ export class DesktopWindowManager {
     const logsWindow = new BrowserWindow({
       width: 820,
       height: 560,
-      title: `Log - ${this.appName}`,
+      title: `${t('logs')} - ${this.appName}`,
       icon: this.getWindowIconPath(),
       autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     const escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const html = `<!doctype html><meta charset="utf-8"><title>Log</title><body style="margin:0;background:#111;color:#ddd"><pre style="margin:0;padding:12px;font:12px/1.4 Consolas,monospace;white-space:pre-wrap">${escaped}</pre></body>`;
+    const html = `<!doctype html><meta charset="utf-8"><title>${t('logs')}</title><body style="margin:0;background:#111;color:#ddd"><pre style="margin:0;padding:12px;font:12px/1.4 Consolas,monospace;white-space:pre-wrap">${escaped}</pre></body>`;
     void logsWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     logsWindow.on('closed', () => {
       if (this.logsWindow === logsWindow) this.logsWindow = null;
@@ -323,7 +324,7 @@ export class DesktopWindowManager {
     });
 
     this.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      void this.openExternalUrl(url).catch((error) => this.actions.showError('Impossibile aprire il collegamento', error));
+      void this.openExternalUrl(url).catch((error) => this.actions.showError(t('linkFailed'), error));
       return { action: 'deny' };
     });
 

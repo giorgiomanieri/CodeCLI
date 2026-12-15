@@ -60,8 +60,22 @@ export function saveCodeModeChoice(enabled: boolean, sessionId: string | null = 
 /** The `env` settings that start Claude with Code Mode on or off. Used here and by the claude-mods module for its comparisons. */
 export const codeModeEnv = (enabled: boolean): Record<string, string> => ({ [CODE_MODE_ENV]: enabled ? '1' : '0' });
 
-/** The `env` settings a launch needs for the choice, or null while there is none. Used by the shell service (through the server) and the Claude runtime. */
+/**
+ * The `env` settings a launch needs for the choice, or null while there is none. Used by the shell service (through the server) and the Claude runtime.
+ * A session's first launch fixes its mode: the general choice is for new sessions, and one resumed
+ * after that changed would otherwise lose Code Mode for good. Only its own switch turns it off.
+ */
 export function codeModeSettingsEnv(sessionId: string | null = null, homeDirectory: string = os.homedir()): Record<string, string> | null {
+  // Tests launch made-up sessions: under Node's test runner the person's own file is left alone.
+  const isRealFileInTest = Boolean(process.env.NODE_TEST_CONTEXT) && homeDirectory === os.homedir();
+  if (sessionId && !isRealFileInTest && typeof readSessionChoices(readJson(choicePath(homeDirectory)))[sessionId] !== 'boolean') {
+    try {
+      saveCodeModeChoice(isCodeModeEnabled(sessionId, homeDirectory), sessionId, homeDirectory);
+    } catch (error) {
+      // A launch never fails for this: the session then follows the general choice.
+      console.error('[code-mode] could not remember the mode of the session:', error instanceof Error ? error.message : error);
+    }
+  }
   const choice = readCodeModeChoice(sessionId, homeDirectory);
   return choice === null ? null : codeModeEnv(choice);
 }

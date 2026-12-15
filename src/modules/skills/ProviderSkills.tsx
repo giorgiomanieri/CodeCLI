@@ -24,6 +24,7 @@ import {
   DialogTitle,
   Input,
 } from '@/shared/ui';
+import { i18n } from '@/modules/i18n';
 import { useProviderSkills } from '@/modules/skills/hooks/useProviderSkills';
 import type { ProviderSkill, ProviderSkillCreateEntryPayload, SkillsProject, SkillsProvider, SkillsScope } from '@/shared/types';
 
@@ -123,7 +124,7 @@ const readFileAsBase64 = (file: File): Promise<string> => new Promise((resolve, 
     const separatorIndex = result.indexOf(',');
     resolve(separatorIndex >= 0 ? result.slice(separatorIndex + 1) : result);
   };
-  reader.onerror = () => reject(reader.error ?? new Error(`Failed to read ${file.name}`));
+  reader.onerror = () => reject(reader.error ?? new Error(i18n.t('settings:skillsPage.errors.readFileFailed', { name: file.name })));
   reader.readAsDataURL(file);
 });
 

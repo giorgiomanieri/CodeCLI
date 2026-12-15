@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   Activity,
   BadgeCheck,
@@ -27,7 +28,7 @@ import type {
 } from '@/shared/types';
 import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
 import { useSessionTokenTotal } from '@/modules/chat/utils/tokenUsage';
-import { formatTokenCount } from '@/shared/utils';
+import { formatTokenCount, translateServerText } from '@/shared/utils';
 
 type CommandResultModalProps = {
   payload: CommandModalPayload | null;
@@ -74,12 +75,19 @@ const FALLBACK_COMMANDS: CommandEntry[] = [
   { name: '/help', descriptionKey: 'chat:misc.fallbackCommands.help' },
 ];
 
-const getProviderLabel = (provider: string | undefined, fallback = 'Unknown') => {
+const getProviderLabel = (provider: string | undefined, fallback: string) => {
   if (!provider) {
     return fallback;
   }
 
   return PROVIDER_LABELS[provider] || provider;
+};
+
+/** The server describes the built-in commands in English, so those go through the chat locale. */
+const describeCommand = (command: CommandEntry, t: TFunction): string => {
+  if (command.descriptionKey) return t(command.descriptionKey);
+  if (!command.description || command.namespace !== 'builtin') return command.description || '';
+  return t(`chat:composer.commands.${command.name.replace(/^\//, '')}`, { defaultValue: command.description });
 };
 
 function MetricCard({
@@ -153,9 +161,7 @@ function HelpContent({ data }: { data: HelpCommandData }) {
     }
 
     return commands.filter((command) => {
-      const haystack = `${command.name} ${command.description || ''} ${
-        command.descriptionKey ? t(command.descriptionKey) : ''
-      } ${command.namespace || ''}`.toLowerCase();
+      const haystack = `${command.name} ${describeCommand(command, t)} ${command.namespace || ''}`.toLowerCase();
       return haystack.includes(normalized);
     });
   }, [commands, query, t]);
@@ -178,12 +184,11 @@ function HelpContent({ data }: { data: HelpCommandData }) {
                     {command.name}
                   </code>
                   <Badge variant="secondary" className="shrink-0 text-[10px] capitalize">
-                    {command.namespace || 'builtin'}
+                    {!command.namespace || command.namespace === 'builtin' ? t('chat:commandMenu.types.builtin') : command.namespace}
                   </Badge>
                 </div>
                 <p className="mt-3 text-sm leading-5 text-muted-foreground">
-                  {command.description
-                    || (command.descriptionKey ? t(command.descriptionKey) : t('chat:misc.noDescription'))}
+                  {describeCommand(command, t) || t('chat:misc.noDescription')}
                 </p>
               </div>
             ))}
@@ -191,7 +196,7 @@ function HelpContent({ data }: { data: HelpCommandData }) {
 
           {filteredCommands.length === 0 && (
             <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
-              No commands match that filter.
+              {t('chat:commandResult.help.noMatch')}
             </div>
           )}
         </div>
@@ -201,23 +206,23 @@ function HelpContent({ data }: { data: HelpCommandData }) {
         <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
             <TerminalSquare className="h-4 w-4 text-primary" />
-            Syntax
+            {t('chat:commandResult.help.syntax')}
           </div>
           <div className="space-y-2 text-sm text-muted-foreground">
             <p><code className="text-foreground">/command arg1 arg2</code></p>
-            <p><code className="text-foreground">$ARGUMENTS</code> passes all args.</p>
-            <p><code className="text-foreground">$1</code>, <code className="text-foreground">$2</code> pass positional args.</p>
-            <p><code className="text-foreground">@file</code> includes file contents.</p>
+            <p><Trans ns="chat" i18nKey="commandResult.help.allArgs" components={{ code: <code className="text-foreground" /> }} /></p>
+            <p><Trans ns="chat" i18nKey="commandResult.help.positionalArgs" components={{ code: <code className="text-foreground" /> }} /></p>
+            <p><Trans ns="chat" i18nKey="commandResult.help.fileContents" components={{ code: <code className="text-foreground" /> }} /></p>
           </div>
         </div>
 
         <div className="rounded-2xl border border-primary/25 bg-primary/10 p-4">
           <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
-            Quick tip
+            {t('chat:commandResult.help.tipTitle')}
           </div>
           <p className="text-sm leading-5 text-muted-foreground">
-            Type <code className="text-foreground">/</code> in the composer to open the command palette, then use arrows and Enter to run a command.
+            <Trans ns="chat" i18nKey="commandResult.help.tip" components={{ code: <code className="text-foreground" /> }} />
           </p>
         </div>
       </aside>
@@ -251,8 +256,8 @@ function ModelsContent({
   const currentProvider = (data?.current?.provider || 'claude') as LLMProvider;
   const currentModel = activeProvider === currentProvider
     ? activeProviderModel
-    : pendingSessionModel ?? data?.current?.model ?? 'Unknown';
-  const providerLabel = data?.current?.providerLabel || getProviderLabel(currentProvider);
+    : pendingSessionModel ?? data?.current?.model ?? t('chat:commandResult.unknown');
+  const providerLabel = data?.current?.providerLabel || getProviderLabel(currentProvider, t('chat:commandResult.unknown'));
   const liveDefinition = providerModelCatalog[currentProvider];
   const availableOptions = useMemo<ProviderModelOption[]>(() => {
     if (liveDefinition?.OPTIONS && liveDefinition.OPTIONS.length > 0) {
@@ -273,7 +278,7 @@ function ModelsContent({
     }
 
     return availableOptions.filter((option) => {
-      const haystack = `${option.value} ${option.label || ''} ${option.description || ''}`.toLowerCase();
+      const haystack = `${option.value} ${translateServerText(option.label || '')} ${translateServerText(option.description || '')}`.toLowerCase();
       return haystack.includes(normalized);
     });
   }, [availableOptions, query]);
@@ -288,12 +293,12 @@ function ModelsContent({
       const result = await onSelectProviderModel(currentProvider, model);
       if (result.scope === 'session') {
         setPendingSessionModel(result.model);
-        setSelectionNotice(`This session now uses ${result.model}.`);
+        setSelectionNotice(t('chat:commandResult.models.sessionChanged', { model: result.model }));
         return;
       }
 
       setPendingSessionModel(null);
-      setSelectionNotice(`Default ${providerLabel} model set to ${result.model}.`);
+      setSelectionNotice(t('chat:commandResult.models.defaultChanged', { provider: providerLabel, model: result.model }));
     } catch (error) {
       const message = error instanceof Error ? error.message : t('chat:misc.modelChangeFailed');
       setSelectionNotice(message);
@@ -318,13 +323,13 @@ function ModelsContent({
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 px-3.5 py-2.5">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Active model · {providerLabel}
+            {t('chat:commandResult.models.active', { provider: providerLabel })}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="break-all font-mono text-sm font-semibold text-foreground">{currentModel}</span>
             {pendingSessionModel && pendingSessionModel !== currentModel && (
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-500 dark:text-emerald-400">
-                → {pendingSessionModel} next
+                → {t('chat:commandResult.models.next', { model: pendingSessionModel })}
               </span>
             )}
           </p>
@@ -337,12 +342,12 @@ function ModelsContent({
           className="h-9 shrink-0 rounded-xl bg-background px-3 text-xs"
         >
           <Plus className="h-3.5 w-3.5" />
-          Manage models
+          {t('chat:providerSelection.manageModels')}
         </Button>
       </div>
 
       {showSearch && (
-        <SearchField value={query} onChange={setQuery} placeholder={`Search ${providerLabel} models...`} />
+        <SearchField value={query} onChange={setQuery} placeholder={t('chat:commandResult.models.searchPlaceholder', { provider: providerLabel })} />
       )}
 
       {filteredOptions.length > 0 ? (
@@ -358,7 +363,7 @@ function ModelsContent({
                   type="button"
                   onClick={() => handleSelectModel(option.value)}
                   disabled={Boolean(changingModel)}
-                  aria-label={`Select model ${option.value}`}
+                  aria-label={t('chat:commandResult.models.select', { model: option.value })}
                   className={`settings-content-enter group flex min-h-16 flex-col rounded-2xl border p-3 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 ${
                     isCurrent
                       ? 'border-primary/45 bg-primary/10'
@@ -369,9 +374,9 @@ function ModelsContent({
                   style={{ animationDelay: `${Math.min(index * 14, 180)}ms` }}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="break-words text-sm font-semibold text-foreground">{option.label || option.value}</span>
+                    <span className="break-words text-sm font-semibold text-foreground">{translateServerText(option.label || option.value)}</span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {option.isCustom && <Badge className="rounded-full px-2 py-0 text-[9px]">Custom</Badge>}
+                      {option.isCustom && <Badge className="rounded-full px-2 py-0 text-[9px]">{t('chat:modelLibrary.custom')}</Badge>}
                       {isCurrent ? (
                         <BadgeCheck className="h-4 w-4 shrink-0 text-primary" />
                       ) : isChanging ? (
@@ -383,14 +388,14 @@ function ModelsContent({
                     <span className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{option.value}</span>
                   )}
                   {option.description && (
-                    <span className="mt-1 text-xs leading-5 text-muted-foreground">{option.description}</span>
+                    <span className="mt-1 text-xs leading-5 text-muted-foreground">{translateServerText(option.description)}</span>
                   )}
                   {isCurrent && (
-                    <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">Current selection</span>
+                    <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{t('chat:commandResult.models.current')}</span>
                   )}
                   {isPendingSelection && !isCurrent && (
                     <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-500 dark:text-emerald-400">
-                      Session model
+                      {t('chat:commandResult.models.session')}
                     </span>
                   )}
                 </button>
@@ -400,7 +405,7 @@ function ModelsContent({
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-background/60 px-4 py-10 text-center text-sm text-muted-foreground">
-          No models match that search.
+          {t('chat:commandResult.models.noMatch')}
         </div>
       )}
 
@@ -428,8 +433,9 @@ function CostContent({ data, contextUsage, sessionId }: {
   // The composer's own figure, which goes on moving while the dialog is open.
   const used = Number(contextUsage?.used ?? data.tokenUsage?.used ?? 0);
   const total = Number(contextUsage?.total ?? data.tokenUsage?.total ?? 0);
-  const model = data.model || 'Unknown';
-  const provider = getProviderLabel(data.provider, data.provider || 'Unknown');
+  const unknown = t('commandResult.unknown');
+  const model = data.model || unknown;
+  const provider = getProviderLabel(data.provider, unknown);
   const groups = [
     {
       title: null,
@@ -486,11 +492,11 @@ function CostContent({ data, contextUsage, sessionId }: {
       <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Provider</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t('commandResult.status.provider')}</p>
             <p className="mt-1 text-sm font-semibold text-foreground">{provider}</p>
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Model</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t('composer.model')}</p>
             <p className="mt-1 break-all font-mono text-sm text-foreground">{model}</p>
           </div>
         </div>
@@ -500,16 +506,18 @@ function CostContent({ data, contextUsage, sessionId }: {
 }
 
 function StatusContent({ data }: { data: StatusCommandData }) {
+  const { t } = useTranslation('chat');
+  const unknown = t('commandResult.unknown');
   const memoryRssMb = data.memoryUsage?.rssMb;
   const rows = [
-    { label: 'Package', value: data.packageName || 'claude-code-ui', icon: Package },
-    { label: 'Version', value: data.version || 'Unknown', icon: BadgeCheck, tone: 'success' as const },
-    { label: 'Uptime', value: data.uptime || 'Unknown', icon: Timer },
-    { label: 'Provider', value: getProviderLabel(data.provider, data.provider || 'Unknown'), icon: Server, tone: 'primary' as const },
-    { label: 'Model', value: data.model || 'Unknown', icon: Cpu },
-    { label: 'Node.js', value: data.nodeVersion || 'Unknown', icon: TerminalSquare },
-    { label: 'Platform', value: data.platform || 'Unknown', icon: Activity },
-    { label: 'Memory', value: typeof memoryRssMb === 'number' ? `${memoryRssMb} MB RSS` : 'Unknown', icon: Gauge },
+    { label: t('commandResult.status.package'), value: data.packageName || 'claude-code-ui', icon: Package },
+    { label: t('commandResult.status.version'), value: data.version || unknown, icon: BadgeCheck, tone: 'success' as const },
+    { label: t('commandResult.status.uptime'), value: data.uptime || unknown, icon: Timer },
+    { label: t('commandResult.status.provider'), value: getProviderLabel(data.provider, unknown), icon: Server, tone: 'primary' as const },
+    { label: t('composer.model'), value: data.model || unknown, icon: Cpu },
+    { label: 'Node.js', value: data.nodeVersion || unknown, icon: TerminalSquare },
+    { label: t('commandResult.status.platform'), value: data.platform || unknown, icon: Activity },
+    { label: t('commandResult.status.memory'), value: typeof memoryRssMb === 'number' ? `${memoryRssMb} MB RSS` : unknown, icon: Gauge },
   ];
 
   return (
@@ -521,11 +529,11 @@ function StatusContent({ data }: { data: StatusCommandData }) {
             <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-foreground">Runtime online</p>
-            <p className="text-xs text-muted-foreground">Process {data.pid ? `#${data.pid}` : 'status'} is responding.</p>
+            <p className="text-sm font-semibold text-foreground">{t('commandResult.status.online')}</p>
+            <p className="text-xs text-muted-foreground">{data.pid ? t('commandResult.status.processResponding', { pid: data.pid }) : t('commandResult.status.responding')}</p>
           </div>
         </div>
-        <Badge className="rounded-full bg-emerald-500 text-white hover:bg-emerald-500">Healthy</Badge>
+        <Badge className="rounded-full bg-emerald-500 text-white hover:bg-emerald-500">{t('commandResult.status.healthy')}</Badge>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
 
+import { i18n } from '@/modules/i18n';
 import { api } from '@/shared/api';
 import type { FileTreeNode,Project } from '@/shared/types';
 import { copyTextToClipboard, downloadBlob } from '@/shared/utils';
@@ -259,7 +260,7 @@ export function useFileTreeOperations({
     const response = await api.readFileBlob(selectedProject.projectId, item.path);
 
     if (!response.ok) {
-      throw new Error('Failed to download file');
+      throw new Error(i18n.t('common:fileTree.downloadFailed'));
     }
 
     const blob = await response.blob();
@@ -279,7 +280,7 @@ export function useFileTreeOperations({
       if (node.type === 'file') {
         const response = await api.readFileBlob(selectedProject.projectId, node.path);
         if (!response.ok) {
-          throw new Error(`Failed to download "${node.name}" for ZIP export`);
+          throw new Error(i18n.t('common:fileTree.zipFailed', { name: node.name }));
         }
 
         // Store raw bytes in the archive so binary files stay intact.

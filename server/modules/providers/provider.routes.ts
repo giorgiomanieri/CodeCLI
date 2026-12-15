@@ -155,6 +155,7 @@ const parseMcpScope = (value: unknown): McpScope | undefined => {
 
   throw new AppError(`Unsupported MCP scope "${normalized}".`, {
     code: 'INVALID_MCP_SCOPE',
+    params: { scope: normalized },
     statusCode: 400,
   });
 };
@@ -174,6 +175,7 @@ const parseMcpTransport = (value: unknown): McpTransport => {
 
   throw new AppError(`Unsupported MCP transport "${normalized}".`, {
     code: 'INVALID_MCP_TRANSPORT',
+    params: { transport: normalized },
     statusCode: 400,
   });
 };
@@ -280,6 +282,7 @@ const parseProviderSkillCreatePayload = (payload: unknown): ProviderSkillCreateI
     if (!content.trim()) {
       throw new AppError(`Skill entry ${index + 1} must include markdown content.`, {
         code: 'PROVIDER_SKILL_CONTENT_REQUIRED',
+        params: { index: index + 1 },
         statusCode: 400,
       });
     }
@@ -347,6 +350,7 @@ const parseProvider = (value: unknown): LLMProvider => {
 
   throw new AppError(`Unsupported provider "${normalized}".`, {
     code: 'UNSUPPORTED_PROVIDER',
+    params: { provider: normalized },
     statusCode: 400,
   });
 };
@@ -385,14 +389,15 @@ const parseSessionRenameSummary = (payload: unknown): string => {
   const summary = typeof body.summary === 'string' ? body.summary.trim() : '';
   if (!summary) {
     throw new AppError('Summary is required.', {
-      code: 'INVALID_SESSION_SUMMARY',
+      code: 'SESSION_NAME_REQUIRED',
       statusCode: 400,
     });
   }
 
   if (summary.length > 500) {
     throw new AppError('Summary must not exceed 500 characters.', {
-      code: 'INVALID_SESSION_SUMMARY',
+      code: 'SESSION_NAME_TOO_LONG',
+      params: { max: 500 },
       statusCode: 400,
     });
   }
@@ -492,6 +497,7 @@ const parseSessionEffortPayload = (payload: unknown): string => {
   if (effort.length > 32) {
     throw new AppError('effort must be 32 characters or fewer.', {
       code: 'INVALID_EFFORT',
+      params: { max: 32 },
       statusCode: 400,
     });
   }
@@ -617,12 +623,14 @@ const parseCustomProviderModelPayload = (payload: unknown): CustomProviderModelI
   if (model.length > 80) {
     throw new AppError('model must be 80 characters or fewer.', {
       code: 'MODEL_NAME_TOO_LONG',
+      params: { max: 80 },
       statusCode: 400,
     });
   }
   if (id.length > 200 || /\s/.test(id)) {
     throw new AppError('id must be 200 characters or fewer and cannot contain whitespace.', {
       code: 'INVALID_MODEL_ID',
+      params: { max: 200 },
       statusCode: 400,
     });
   }
@@ -803,6 +811,7 @@ router.post(
     if (!providerCapabilitiesService.getProviderCapabilities(provider).permissionModes.includes(permissionMode)) {
       throw new AppError(`${provider} does not support permission mode "${permissionMode}".`, {
         code: 'INVALID_PERMISSION_MODE',
+        params: { provider, mode: permissionMode },
         statusCode: 400,
       });
     }
@@ -810,7 +819,8 @@ router.post(
     // A row that refused the mode belongs to a provider without it (the URL can name another one).
     if (!stored && providerModelsService.hasSession(sessionId)) {
       throw new AppError(`This session's provider does not support permission mode "${permissionMode}".`, {
-        code: 'INVALID_PERMISSION_MODE',
+        code: 'SESSION_PERMISSION_MODE_UNSUPPORTED',
+        params: { mode: permissionMode },
         statusCode: 400,
       });
     }

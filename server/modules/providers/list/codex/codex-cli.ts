@@ -260,11 +260,22 @@ function desktopCodexFolders(): string[] {
   if (process.platform !== 'win32') {
     return [];
   }
+  // The app copies its CLI to a folder of the user, one per version: preferred, as the package's own can refuse to start from outside.
+  const copies = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'OpenAI', 'Codex', 'bin');
+  let copied: string[] = [];
+  try {
+    copied = fs.readdirSync(copies)
+      .map((name) => path.join(copies, name))
+      .filter((folder) => isFile(path.join(folder, 'codex.exe')))
+      .sort((a, b) => fs.statSync(path.join(b, 'codex.exe')).mtimeMs - fs.statSync(path.join(a, 'codex.exe')).mtimeMs);
+  } catch {
+    // No such copy.
+  }
   const packages = queryRegistry([WINDOWS_PACKAGES_KEY, '/f', 'OpenAI.Codex_', '/k']).match(/OpenAI\.Codex_[^\\\s]+/g) ?? [];
-  return packages.flatMap((name) => {
+  return [...copied, ...packages.flatMap((name) => {
     const root = /PackageRootFolder\s+REG_SZ\s+(.+?)\s*$/m.exec(queryRegistry([`${WINDOWS_PACKAGES_KEY}\\${name}`, '/v', 'PackageRootFolder']))?.[1];
     return root ? [path.join(root, 'app', 'resources')] : [];
-  });
+  })];
 }
 
 /** The CLI the Codex desktop app carries, null when the app is missing. */

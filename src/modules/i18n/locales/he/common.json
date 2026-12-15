@@ -149,7 +149,6 @@
     "uploadToFolder": "העלאת קבצים אל \"{{folder}}\"",
     "uploadComplete": "ההעלאה הושלמה",
     "uploadFailed": "ההעלאה נכשלה",
-    "uploadedCount": "הועלו {{uploaded}} מתוך {{total}} קבצים",
     "context": {
       "rename": "שינוי שם",
       "delete": "מחיקה",
@@ -163,7 +162,6 @@
       "loading": "טוען…"
     },
     "delete": {
-      "title": "מחיקת פריט",
       "folderWarning": "התיקייה וכל התוכן שלה יימחקו לצמיתות.",
       "fileWarning": "הקובץ יימחק לצמיתות.",
       "confirm": "מחיקה"

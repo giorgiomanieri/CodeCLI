@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { CodeEditorFile } from '@/shared/types';
 
@@ -38,6 +39,7 @@ export default function CodeEditorBinaryFile({
   message,
   labels,
 }: CodeEditorBinaryFileProps) {
+  const { t } = useTranslation('codeEditor');
   // CodeEditor keys this view by file, so a download still in flight when
   // another file opens settles on an unmounted view, never on the new file.
   const [isDownloading, setIsDownloading] = useState(false);
@@ -158,7 +160,7 @@ export default function CodeEditorBinaryFile({
               type="button"
               onClick={onToggleFullscreen}
               className="flex items-center justify-center rounded-md p-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
-              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              title={isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')}
             >
               {isFullscreen ? (
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -1,16 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
-import type { SidebarProjectListProps } from '@/shared/types';
+import type { Project, SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
 import SidebarProjectItem from '@/modules/sidebar/SidebarProjectItem';
 import SidebarProjectsState from '@/modules/sidebar/SidebarProjectsState';
-
+import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 /** Rendered by SidebarContent to list the filtered projects, delegating each row to SidebarProjectItem. */
 export default function SidebarProjectList({
-  includeOffPagePins = true,
+  isFiltered = false,
+  isPinnedOnly = false,
+  emptyMessage,
   projects,
-  filteredProjects,
+  filteredProjects: searchedProjects,
   selectedProject,
   selectedSession,
   isLoading,
@@ -19,10 +21,7 @@ export default function SidebarProjectList({
   activeRename,
   initialSessionsLoaded,
   currentTime,
-
   deletingProjects,
-  tasksEnabled,
-  mcpServerStatus,
   getProjectSessions,
   onLoadMoreSessions,
   loadingMoreProjects,
@@ -53,6 +52,35 @@ export default function SidebarProjectList({
   onDeleteSelectedSessions,
   t,
 }: SidebarProjectListProps) {
+  const pins = useSessionPins();
+  const pinnedSessions = pins?.sessions;
+  // The pins are known here and not where the search runs: they come from the provider around the sidebar.
+  // A pin beyond the loaded pages is listed too, unless a search is choosing the rows.
+  const filteredProjects = useMemo(() => {
+    if (!isPinnedOnly) return searchedProjects;
+    return searchedProjects.flatMap((project): Project[] => {
+      const projectPins = (pinnedSessions ?? []).filter((pin) => pin.projectId === project.projectId);
+      const pinnedIds = new Set(projectPins.map((pin) => pin.sessionId));
+      const sessions = (project.sessions ?? []).filter((session) => pinnedIds.has(session.id));
+      // Whole unless the search already reduced it to the matching titles.
+      const isWhole = projects.find((candidate) => candidate.projectId === project.projectId)?.sessions === project.sessions;
+      const listed = isWhole
+        ? [
+          ...sessions,
+          ...projectPins.filter((pin) => !sessions.some((session) => session.id === pin.sessionId)).map((pin) => ({
+            id: pin.sessionId,
+            summary: pin.sessionTitle,
+            provider: pin.provider,
+            createdAt: pin.createdAt ?? undefined,
+            lastActivity: pin.lastActivity ?? undefined,
+          })),
+        ]
+        : sessions;
+      return listed.length > 0
+        ? [{ ...project, sessions: listed, sessionMeta: { ...project.sessionMeta, total: listed.length, hasMore: false } }]
+        : [];
+    });
+  }, [isPinnedOnly, pinnedSessions, projects, searchedProjects]);
   const pageTitle = getPageTitle(selectedProject, selectedSession);
   const state = (
     <SidebarProjectsState
@@ -60,6 +88,7 @@ export default function SidebarProjectList({
       loadingProgress={loadingProgress}
       projectsCount={projects.length}
       filteredProjectsCount={filteredProjects.length}
+      emptyMessage={emptyMessage}
       t={t}
     />
   );
@@ -71,7 +100,7 @@ export default function SidebarProjectList({
   const showProjects = !isLoading && projects.length > 0 && filteredProjects.length > 0;
 
   return (
-      <div className="pb-safe-area-inset-bottom md:space-y-1">
+      <div className="pb-safe-area-inset-bottom">
         {!showProjects
           ? state
           : filteredProjects.map((project) => {
@@ -105,15 +134,13 @@ export default function SidebarProjectList({
                 isStarred={isProjectStarred(project.projectId)}
                 isEditing={renamingProject !== null}
                 renameDraft={renamingProject?.draft ?? ''}
-                includeOffPagePins={includeOffPagePins}
+                isFiltered={isFiltered}
                 sessions={getProjectSessions(project)}
                 initialSessionsLoaded={initialSessionsLoaded.has(project.projectId)}
                 isLoadingMoreSessions={loadingMoreProjects.has(project.projectId)}
                 currentTime={currentTime}
                 sessionRenameId={renamingSession?.id ?? null}
                 sessionRenameDraft={renamingSession?.draft ?? ''}
-                tasksEnabled={tasksEnabled}
-                mcpServerStatus={mcpServerStatus}
                 onRenameDraftChange={onRenameDraftChange}
                 onToggleProject={onToggleProject}
                 onProjectSelect={onProjectSelect}

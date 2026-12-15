@@ -57,7 +57,7 @@ const t = ((key: string, options?: string | Record<string, unknown>) => {
 
 const noop = () => {};
 const project: Project = { projectId: 'project', displayName: 'Progetto', fullPath: '/workspace/progetto' };
-const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', lastActivity: '2026-12-10T10:00:00Z' };
+const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', subagentCount: 1, lastActivity: '2026-12-10T10:00:00Z' };
 
 const sessionProps = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>> = {}): ComponentProps<typeof SidebarProjectSessions> => ({
   project, isExpanded: true, sessions: [regia], selectedSession: null, initialSessionsLoaded: true,
@@ -66,7 +66,7 @@ const sessionProps = (overrides: Partial<ComponentProps<typeof SidebarProjectSes
   currentTime: new Date('2026-12-14T00:00:00Z'), sessionRenameId: null, sessionRenameDraft: '',
   onRenameDraftChange: noop, onStartEditingSession: noop, onCancelEditingSession: noop,
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
-  onForkSession: noop, onLoadMoreSessions: noop, onNewSession: noop, selectedSessionIds: null,
+  onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop, t, ...overrides,
 });
@@ -80,7 +80,11 @@ const renderSessions = (overrides: Partial<ComponentProps<typeof SidebarProjectS
 
 const sessionRow = () => screen.getByText('Regia');
 const menuItems = () => screen.queryAllByRole('menuitem').map((item) => item.textContent);
-const starButton = () => screen.getByRole('button', { name: /^Pin session: Regia$/ });
+const choose = async (name: string) => {
+  fireEvent.contextMenu(sessionRow());
+  await waitFor(() => assert.equal((screen.getByRole('menuitem', { name }) as HTMLButtonElement).disabled, false));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+};
 
 beforeEach(() => {
   mocks.pinned.mockReset().mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
@@ -104,21 +108,17 @@ test('a right click on a session opens a menu with Rinomina and Fissa, and the b
   assert.ok(items.includes('Elimina'));
 });
 
-test('Fissa does what the star button does', async () => {
+test('Fissa pins the session and leaves a star on its row, Rimuovi takes it away', async () => {
+  const pinned = [{ sessionId: 'regia', provider: 'claude', projectId: 'project', projectDisplayName: 'Progetto', sessionTitle: 'Regia', createdAt: null, lastActivity: null }];
+  mocks.setPinned.mockResolvedValueOnce({ ok: true, json: async () => ({ data: { sessions: pinned } }) });
   renderSessions();
-  await waitFor(() => assert.equal((starButton() as HTMLButtonElement).disabled, false));
-  fireEvent.click(starButton());
-  await waitFor(() => assert.equal(mocks.setPinned.mock.calls.length, 1));
-  const viaButton = mocks.setPinned.mock.calls[0];
-  mocks.setPinned.mockClear();
-
-  // The row is rendered again, still unpinned, because the mocked server keeps no pins.
-  await waitFor(() => assert.equal((starButton() as HTMLButtonElement).disabled, false));
-  fireEvent.contextMenu(sessionRow());
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Fissa' }));
-  await waitFor(() => assert.equal(mocks.setPinned.mock.calls.length, 1));
-  assert.deepEqual(mocks.setPinned.mock.calls[0], viaButton);
-  assert.equal(screen.queryByRole('menu'), null, 'choosing an entry closes the menu');
+  assert.equal(Boolean(document.querySelector('[data-session-pinned]')), false);
+  await choose('Fissa');
+  await waitFor(() => assert.ok(document.querySelector('[data-session-pinned]')));
+  assert.equal(Boolean(screen.queryByRole('menu')), false, 'choosing an entry closes the menu');
+  await choose(itSidebar.contextMenu.unpin);
+  await waitFor(() => assert.equal(Boolean(document.querySelector('[data-session-pinned]')), false));
+  assert.deepEqual(mocks.setPinned.mock.calls.map(([id, isPinned]) => [id, isPinned]), [['regia', true], ['regia', false]]);
 });
 
 test('Rinomina and Elimina call the row actions', async () => {
@@ -200,17 +200,17 @@ test('a right click on a subagent offers Vai alla sessione madre, which opens th
       </ParentSessionNavigationProvider>
     </SubagentNavigationProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /subagenti di Regia/ }));
+  fireEvent.click(screen.getByRole('button', { name: /sotto Regia$/ }));
   const row = await screen.findByText('Esploratore');
 
   fireEvent.contextMenu(row);
   await screen.findByRole('menu', { name: 'Azioni del subagente' });
-  assert.deepEqual(menuItems(), ['Apri', 'Copia id agente', 'Vai alla sessione madre']);
+  assert.deepEqual(menuItems(), ['Apri', 'Copia ID agente', 'Vai alla sessione madre']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Vai alla sessione madre' }));
   assert.deepEqual(openParent.mock.calls, [['regia']]);
 
   fireEvent.contextMenu(row);
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Copia id agente' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Copia ID agente' }));
   assert.deepEqual(mocks.copy.mock.calls, [['a1']]);
   assert.equal(openSubagent.mock.calls.length, 0);
 });
@@ -220,10 +220,12 @@ test('a right click on a project offers its actions through the existing handler
   const onProjectSelect = vi.fn();
   const onDeleteProject = vi.fn();
   const onStartEditingProject = vi.fn();
+  const onSetSessionSelection = vi.fn();
   const { container } = render(
     <SessionPinsProvider projects={[project]}>
       <SidebarProjectItem
-        {...sessionProps({ onNewSession, onProjectSelect })}
+        {...sessionProps({ onProjectSelect, onSetSessionSelection })}
+        onNewSession={onNewSession}
         project={project}
         selectedProject={null}
         isExpanded={false}
@@ -231,9 +233,7 @@ test('a right click on a project offers its actions through the existing handler
         isStarred={false}
         isEditing={false}
         renameDraft=""
-        sessions={[]}
-        tasksEnabled={false}
-        mcpServerStatus={{}}
+        sessions={[regia]}
         onToggleProject={noop}
         onToggleStarProject={noop}
         onStartEditingProject={onStartEditingProject}
@@ -250,9 +250,13 @@ test('a right click on a project offers its actions through the existing handler
 
   fireEvent.contextMenu(screen.getByText('Progetto'));
   await screen.findByRole('menu', { name: 'Azioni del progetto' });
-  assert.deepEqual(menuItems(), ['Nuova sessione', 'Apri', 'Aggiungi ai preferiti', 'Copia percorso', 'Rinomina', 'Rimuovi dalla lista']);
+  assert.deepEqual(menuItems(), ['Nuova sessione', 'Apri', 'Aggiungi ai preferiti', 'Seleziona', 'Copia percorso', 'Rinomina', 'Rimuovi dalla lista']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Nuova sessione' }));
   assert.deepEqual(onNewSession.mock.calls, [[project]]);
+
+  fireEvent.contextMenu(screen.getByText('Progetto'));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Seleziona' }));
+  assert.deepEqual(onSetSessionSelection.mock.calls, [[{ projectId: 'project', sessionIds: new Set() }]]);
 
   fireEvent.contextMenu(screen.getByText('Progetto'));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Copia percorso' }));

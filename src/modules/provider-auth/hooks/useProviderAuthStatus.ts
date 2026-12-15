@@ -7,6 +7,7 @@ import type {
   ProviderAuthStatusMap,
   ProviderAuthSubscriptionOverride,
 } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 
 const CLI_PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode'];
 
@@ -31,11 +32,8 @@ type ProviderAuthStatusApiResponse = {
   data: ProviderAuthStatusPayload;
 };
 
-const FALLBACK_STATUS_ERROR = 'Failed to check authentication status';
-const FALLBACK_UNKNOWN_ERROR = 'Unknown error';
-
 const toErrorMessage = (error: unknown): string => (
-  error instanceof Error ? error.message : FALLBACK_UNKNOWN_ERROR
+  error instanceof Error ? error.message : i18n.t('common:versionUpdate.unknownError')
 );
 
 const toProviderAuthStatus = (
@@ -97,7 +95,7 @@ export function useProviderAuthStatus(
           email: null,
           method: null,
           loading: false,
-          error: FALLBACK_STATUS_ERROR,
+          error: i18n.t('auth:errors.authStatusCheckFailed'),
         };
         setProviderStatus(provider, status);
         return status;

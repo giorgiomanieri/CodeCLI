@@ -45,6 +45,8 @@ function ProjectSidebarRegion({
     setSidebarOpen(false);
   }, [setSidebarOpen]);
 
+  const closeSidebar = useCallback(() => setSidebarOpen(false), [setSidebarOpen]);
+
   // Sidebar resizing (desktop only). Pointer capture keeps the drag alive when
   // the cursor leaves the 4px handle, and the width is only written to storage
   // once the pointer is released.
@@ -121,7 +123,7 @@ function ProjectSidebarRegion({
         className="relative h-full flex-shrink-0 border-r border-border/50"
         style={isSidebarResizable ? { width: sidebarWidth } : undefined}
       >
-        <Sidebar {...sidebarSharedProps} />
+        <Sidebar {...sidebarSharedProps} onClose={closeSidebar} />
         {isSidebarResizable && (
           <div
             role="separator"
@@ -163,7 +165,7 @@ function ProjectSidebarRegion({
         onClick={(event) => event.stopPropagation()}
         onTouchStart={(event) => event.stopPropagation()}
       >
-        <Sidebar {...sidebarSharedProps} />
+        <Sidebar {...sidebarSharedProps} onClose={closeSidebar} />
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ export default function GithubCredentialsSection({
   onToggleGithubCredential,
   onDeleteGithubCredential,
 }: GithubCredentialsSectionProps) {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
 
   return (
     <div>
@@ -119,7 +119,7 @@ export default function GithubCredentialsSection({
                   <div className="text-xs text-muted-foreground">{credential.description}</div>
                 )}
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {t('apiKeys.github.added')} {new Date(credential.created_at).toLocaleDateString()}
+                  {t('apiKeys.github.added')} {new Date(credential.created_at).toLocaleDateString(i18n.language)}
                 </div>
               </div>
               <div className="flex items-center gap-2">

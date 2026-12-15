@@ -544,7 +544,7 @@ test('a question of an unknown thread is refused with a clear error and asks not
     const frames = sideQuestionFrames(asker, 'sq-9');
     assert.equal(frames.length, 1);
     assert.equal(frames[0].phase, 'error');
-    assert.equal(frames[0].error, 'Il filo non è più disponibile');
+    assert.equal(frames[0].error, 'This thread is no longer available');
     assert.equal(frames[0].threadId, 'sq-gone');
     assert.equal(sideQuestionsService.getById('sq-9'), null, 'nothing is stored');
     assert.equal(sideQuestionFrames(watcher).length, 0, 'the refusal reaches the asker only');

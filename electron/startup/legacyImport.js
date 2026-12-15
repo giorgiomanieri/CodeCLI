@@ -3,11 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { t } from '../i18n.js';
+
 const BACKUP_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'backup-sqlite.mjs');
 const BACKUP_TIMEOUT_MS = 120000;
-
-/** Mostrato una volta, a importazione riuscita: le preferenze del browser restano all'indirizzo vecchio. */
-export const IMPORT_DONE_MESSAGE = 'Importati login e impostazioni. Le preferenze del browser (tema, caratteri) vanno reimpostate perché l\'indirizzo è cambiato (porta 3011).';
 
 /** Il nome con cui l'app si registrava in "Avvia con Windows" prima di chiamarsi CodeCLI. */
 export const LEGACY_LOGIN_ITEM_NAME = 'ai.cloudcli.desktop';
@@ -107,7 +106,7 @@ export async function offerLegacyImport({ dataDir, legacyDir, ask, backupDatabas
 
   await stopServer();
   // Fermato il server, qualcuno può essersi registrato mentre la domanda era aperta.
-  if (await hasUsers()) throw new Error(`${database} ha già degli utenti: non viene sostituito`);
+  if (await hasUsers()) throw new Error(t('importHasUsers', { database }));
 
   const staging = `${dataDir}.import-${process.pid}-${Date.now()}`;
   try {

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { AGENTS_BUSY_MESSAGE, confirmIfAgentsBusy, fetchBusyAgentCount } from '../agentsBusy.js';
+import { confirmIfAgentsBusy, fetchBusyAgentCount } from '../agentsBusy.js';
 
 test('quitting with agents at work asks, and the answer decides', async () => {
   const asked = [];
+  const question = 'Agents are still working: close anyway?';
   const ask = (answer) => async (message, count) => { asked.push([message, count]); return answer; };
   assert.equal(await confirmIfAgentsBusy({ endsServer: true, countBusy: async () => 2, ask: ask(true) }), true);
   assert.equal(await confirmIfAgentsBusy({ endsServer: true, countBusy: async () => 1, ask: ask(false) }), false);
-  assert.deepEqual(asked, [[AGENTS_BUSY_MESSAGE, 2], [AGENTS_BUSY_MESSAGE, 1]]);
-  assert.equal(AGENTS_BUSY_MESSAGE, 'Ci sono agenti al lavoro: chiudere comunque?');
+  assert.deepEqual(asked, [[question, 2], [question, 1]]);
 });
 
 test('nothing at work, or a server that stays on, quits without asking', async () => {

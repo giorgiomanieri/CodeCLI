@@ -9,7 +9,7 @@ import test, { type TestContext } from 'node:test';
 
 import { WebSocket } from 'ws';
 
-import { claudeTranscriptExists, handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
+import { claudeTranscriptExists, endSessionTerminalWhenIdle, handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
 import { TRUST_DIALOG_RAW } from '@/modules/websocket/tests/tui-output.fixture.js';
 
 const FRESH_SESSION_ID = '33333333-3333-4333-8333-333333333333';
@@ -53,6 +53,28 @@ function createFakePty() {
     },
   };
 }
+
+test('a session turned to other settings ends its terminal at once when idle, else as soon as it is done', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pty = createFakePty();
+  const socket = createFakeSocket();
+  const sessionId = `end-when-idle-${Date.now()}`;
+  handleShellConnection(socket as never, { resolveProviderSessionId: () => null, spawnPty: () => pty as never });
+  socket.emit('message', JSON.stringify({
+    type: 'init', projectPath: process.cwd(), sessionId, hasSession: false,
+    provider: 'plain-shell', isPlainShell: true, initialCommand: 'test-command',
+  }));
+
+  let busy = true;
+  assert.deepEqual(endSessionTerminalWhenIdle('another-session', () => false), { isWaiting: false });
+  assert.deepEqual(endSessionTerminalWhenIdle(sessionId, () => busy), { isWaiting: true });
+  t.mock.timers.tick(2_000);
+  assert.equal(pty.killed, false);
+  busy = false;
+  t.mock.timers.tick(2_000);
+  assert.equal(pty.killed, true);
+  pty.emitExit();
+});
 
 test('a stale socket close cannot detach the socket that replaced it', () => {
   const pty = createFakePty();

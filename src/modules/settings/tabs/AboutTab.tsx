@@ -1,4 +1,4 @@
-import { ExternalLink, MessageSquare } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { APP_VERSION, CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
@@ -15,9 +15,7 @@ export default function AboutTab() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary/90 shadow-sm">
-          <MessageSquare className="h-5 w-5 text-primary-foreground" />
-        </div>
+        <img src="/logo.svg" alt="" className="h-10 w-10 flex-shrink-0" />
         <div>
           <div className="flex items-center gap-2">
             <span

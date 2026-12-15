@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { cn } from '@/shared/utils';
+import { cn, translateServerText } from '@/shared/utils';
 import { Badge, Button, Input } from '@/shared/ui';
 import { api, readApiJson, ApiRequestError } from '@/shared/api';
 import type { SettingsMainTab } from '@/shared/types';
@@ -383,7 +383,7 @@ export default function BrowserUsePanel({ isVisible, onShowSettings }: BrowserUs
         {needsBrowserBinaries && (
           <div className="mt-4 rounded-md border border-border bg-muted/30 p-3">
             <div className="text-sm font-medium text-foreground">{t('browserUse.runtimeSetupTitle')}</div>
-            <p className="mt-1 text-sm text-muted-foreground">{status?.message}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{translateServerText(status?.message ?? '')}</p>
             <Button
               type="button"
               size="sm"
@@ -459,7 +459,7 @@ export default function BrowserUsePanel({ isVisible, onShowSettings }: BrowserUs
       ) : (
         <div className="px-6 text-center">
           <MonitorPlay className="mx-auto h-9 w-9 text-neutral-500" />
-          <div className="mt-3 text-sm font-medium text-neutral-100">{selectedSession?.message || t('browserUse.waitingScreenshot')}</div>
+          <div className="mt-3 text-sm font-medium text-neutral-100">{translateServerText(selectedSession?.message ?? '') || t('browserUse.waitingScreenshot')}</div>
           <p className="mt-1 text-xs text-neutral-400">{t('browserUse.waitingScreenshotHint')}</p>
         </div>
       )}

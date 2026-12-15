@@ -92,6 +92,21 @@ export const languages: Language[] = [
   },
 ];
 
+/** The languages every text is translated into: the others fall back to English here and there. */
+export const COMPLETE_LANGUAGES = ['en', 'fr', 'es', 'de', 'it'];
+
+/** Languages the selector offers: the complete ones, plus the one in use when it is another. */
+export const getSelectableLanguages = (current: string): Language[] => {
+  return languages.filter(lang => COMPLETE_LANGUAGES.includes(lang.value) || lang.value === current);
+};
+
+/** The first of the browser's languages the app is fully translated into; English when none is. */
+export const detectLanguage = (browserLanguages: readonly string[]): string => {
+  return browserLanguages
+    .map(value => value.toLowerCase().split('-')[0])
+    .find(value => COMPLETE_LANGUAGES.includes(value)) ?? 'en';
+};
+
 /** Get language object by value, or undefined when it is not supported. */
 export const getLanguage = (value: string): Language | undefined => {
   return languages.find(lang => lang.value === value);

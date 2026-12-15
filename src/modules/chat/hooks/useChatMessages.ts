@@ -4,6 +4,8 @@
  */
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
+import { translateServerText } from '@/shared/utils';
+import { i18n } from '@/modules/i18n';
 import { formatUsageLimitText } from '@/modules/chat/utils/chatFormatting';
 import { parseToolPayload } from '@/modules/chat/utils/messageTransforms';
 
@@ -91,8 +93,30 @@ function parseTaskNotification(content: string): ParsedTaskNotification | null {
 
   return {
     status: statusMatch?.[1]?.trim() || 'completed',
-    summary: summaryMatch?.[1]?.trim() || 'Background task finished',
+    summary: summaryMatch?.[1]?.trim() || i18n.t('chat:claudeStatus.backgroundTask.finished'),
     result,
+  };
+}
+
+/**
+ * Parses the final report a subagent hands back to the session that launched it.
+ *
+ * It reaches the transcript as a user prompt wrapped in `<agent-message>`, with
+ * a preamble written for the model; only what the agent wrote is kept. Returns
+ * null for anything that does not start as such a message, so a prompt that
+ * merely quotes one stays the user's.
+ */
+function parseAgentReport(content: string): ParsedTaskNotification | null {
+  const match = /^\s*(?:Another Claude session sent a message[^\n]*\n)?\s*<agent-message from="[^"]*"[^>]*>\n?([\s\S]*?)(?:<\/agent-message>|$)/.exec(content);
+  if (!match) return null;
+  const body = match[1];
+  const marker = 'The report follows:\n';
+  const start = body.indexOf(marker);
+  return {
+    status: 'completed',
+    summary: i18n.t('chat:misc.agentReport'),
+    // The CLI indents every line of a report by two spaces.
+    result: (start === -1 ? body : body.slice(start + marker.length).replace(/^ {2}/gm, '')).trim(),
   };
 }
 
@@ -431,7 +455,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
 
         if (msg.role === 'user') {
           // Parse task notifications
-          const taskNotif = parseTaskNotification(content);
+          const taskNotif = parseTaskNotification(content) ?? parseAgentReport(content);
           if (taskNotif) {
             converted.push({
               type: 'assistant',
@@ -439,18 +463,10 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
               timestamp: msg.timestamp,
               isTaskNotification: true,
               taskNotificationStatus: taskNotif.status,
+              // Behind the row's chevron: a report can be pages long.
+              taskNotificationResult: taskNotif.result ? formatUsageLimitText(taskNotif.result) : undefined,
               ...sharedMetadata,
             });
-            // Render the agent's result as a normal assistant message so its
-            // markdown displays correctly instead of leaking raw XML.
-            if (taskNotif.result) {
-              converted.push({
-                type: 'assistant',
-                content: formatUsageLimitText(taskNotif.result),
-                timestamp: msg.timestamp,
-                ...sharedMetadata,
-              });
-            }
           } else {
             converted.push({
               type: 'user',
@@ -544,7 +560,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       case 'error':
         converted.push({
           type: 'error',
-          content: msg.content || 'Unknown error',
+          content: translateServerText(msg.content || '') || i18n.t('chat:input.unknownError'),
           timestamp: msg.timestamp,
           ...sharedMetadata,
         });
@@ -553,7 +569,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       case 'task_notification':
         converted.push({
           type: 'assistant',
-          content: msg.summary || 'Background task update',
+          content: translateServerText(msg.summary || '') || i18n.t('chat:claudeStatus.backgroundTask.update'),
           timestamp: msg.timestamp,
           isTaskNotification: true,
           taskNotificationStatus: msg.status || 'completed',

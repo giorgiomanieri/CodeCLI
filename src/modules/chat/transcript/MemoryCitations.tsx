@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BookMarked, ChevronRight } from 'lucide-react';
 
 import type { MemoryCitation } from '@/shared/types';
@@ -16,6 +17,7 @@ import { cn } from '@/shared/utils';
  * provider reported citations.
  */
 export const MemoryCitations = memo(({ citations }: { citations: MemoryCitation[] }) => {
+  const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
 
   if (citations.length === 0) {
@@ -32,7 +34,7 @@ export const MemoryCitations = memo(({ citations }: { citations: MemoryCitation[
       >
         <BookMarked className="h-3 w-3 flex-shrink-0" />
         <span>
-          Used {citations.length} {citations.length === 1 ? 'memory' : 'memories'}
+          {t('memoryCitations.used', { count: citations.length })}
         </span>
         <ChevronRight className={cn('h-3 w-3 flex-shrink-0 transition-transform duration-150', isOpen && 'rotate-90')} />
       </button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { i18n } from '@/modules/i18n';
 import { fetchGithubTokenCredentials } from '@/modules/project-creation-wizard/utils/workspaceApi';
 import type { GithubTokenCredential } from '@/shared/types';
 
@@ -44,7 +45,7 @@ export const useGithubTokens = ({
         }
       } catch (error) {
         if (!isDisposed) {
-          setLoadError(error instanceof Error ? error.message : 'Failed to load GitHub tokens');
+          setLoadError(error instanceof Error ? error.message : i18n.t('common:projectWizard.errors.loadTokensFailed'));
         }
       } finally {
         if (!isDisposed) {

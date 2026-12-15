@@ -8,6 +8,8 @@ type SidebarProjectsStateProps = {
   loadingProgress: LoadingProgress | null;
   projectsCount: number;
   filteredProjectsCount: number;
+  /** Why a filter lists nothing; absent, nothing matched the search. */
+  emptyMessage?: string;
   t: TFunction;
 };
 
@@ -17,6 +19,7 @@ export default function SidebarProjectsState({
   loadingProgress,
   projectsCount,
   filteredProjectsCount,
+  emptyMessage,
   t,
 }: SidebarProjectsStateProps) {
   if (isLoading) {
@@ -63,6 +66,10 @@ export default function SidebarProjectsState({
         <p className="text-sm text-muted-foreground">{t('projects.runClaudeCli')}</p>
       </div>
     );
+  }
+
+  if (filteredProjectsCount === 0 && emptyMessage) {
+    return <p className="px-4 py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>;
   }
 
   if (filteredProjectsCount === 0) {

@@ -245,5 +245,9 @@
     "explainerTitle": "여러 브랜치에서 동시에 작업",
     "explainerDescription": "워크트리는 브랜치를 별도 폴더에 체크아웃합니다. 채팅 세션을 나눠 동시에 작업하고 완료되면 결과를 병합할 수 있습니다.",
     "createFirst": "첫 워크트리 만들기"
+  },
+  "diff": {
+    "noDiff": "사용 가능한 diff가 없습니다",
+    "largePreview": "큰 diff 미리보기: 탭의 반응성을 유지하기 위해 렌더링이 제한됩니다."
   }
 }

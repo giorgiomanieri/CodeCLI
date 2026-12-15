@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { i18n } from '@/modules/i18n';
 import type { PrdEditorFile } from '@/shared/types';
 import { createDefaultPrdName, sanitizeFileName, stripPrdExtension } from '@/modules/prd-editor/utils/fileName';
 
@@ -152,7 +153,7 @@ export function usePrdDocument({
         // readFile uses the DB projectId to resolve the project's path server-side.
         const response = await api.readFile(file.projectId, file.path);
         if (!response.ok) {
-          throw new Error(`Failed to load file: ${response.status} ${response.statusText}`);
+          throw new Error(i18n.t('tasks:prdEditor.loadFailed', { status: response.status, statusText: response.statusText }));
         }
 
         const data = (await response.json()) as { content?: string };
@@ -163,13 +164,13 @@ export function usePrdDocument({
         setContent(data.content || PRD_TEMPLATE);
         setLoadError(null);
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
+        const message = error instanceof Error ? error.message : i18n.t('tasks:prdEditor.unknownError');
         if (!isMounted) {
           return;
         }
 
         setContent(initialContent || PRD_TEMPLATE);
-        setLoadError(`Unable to load file content: ${message}`);
+        setLoadError(i18n.t('tasks:prdEditor.loadError', { message }));
       } finally {
         if (isMounted) {
           setLoading(false);

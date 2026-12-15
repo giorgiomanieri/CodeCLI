@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { Badge, Button, Input, LLMProviderLogo } from '@/shared/ui';
+import { translateServerText } from '@/shared/utils';
 import type {
   CustomProviderModelInput,
   LLMProvider,
@@ -50,7 +51,7 @@ export default function ModelLibraryPanel({
   actions,
   onDone,
 }: ModelLibraryPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedProvider, setSelectedProvider] = useState(initialProvider);
   const [editing, setEditing] = useState<ProviderModelOption | null>(null);
   const [model, setModel] = useState('');
@@ -207,7 +208,7 @@ export default function ModelLibraryPanel({
       return;
     }
     if (/\s/.test(normalizedId)) {
-      setError('Model IDs cannot contain spaces.');
+      setError(t('chat:modelLibrary.idHasSpaces'));
       return;
     }
 
@@ -222,14 +223,14 @@ export default function ModelLibraryPanel({
           id: normalizedId,
           ...(effort === undefined ? {} : { effort }),
         });
-        setNotice(`${normalizedModel} was updated.`);
+        setNotice(t('chat:modelLibrary.updated', { model: normalizedModel }));
       } else {
         await actions.create(selectedProvider, {
           model: normalizedModel,
           id: normalizedId,
           ...(effort === undefined ? {} : { effort }),
         });
-        setNotice(`${normalizedModel} was added.`);
+        setNotice(t('chat:modelLibrary.added', { model: normalizedModel }));
       }
       resetForm();
     } catch (caughtError) {
@@ -253,7 +254,7 @@ export default function ModelLibraryPanel({
         resetForm();
       }
       setConfirmDeleteRecordId(null);
-      setNotice(`${option.label} was deleted.`);
+      setNotice(t('chat:modelLibrary.deleted', { model: option.label }));
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : t('chat:misc.modelDeleteFailed'));
     } finally {
@@ -270,9 +271,9 @@ export default function ModelLibraryPanel({
               <Plus className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-base font-semibold tracking-tight text-foreground">Model library</p>
+              <p className="text-base font-semibold tracking-tight text-foreground">{t('chat:modelLibrary.title')}</p>
               <p className="text-xs leading-5 text-muted-foreground">
-                Add model IDs supported by your provider. Built-in models stay locked.
+                {t('chat:modelLibrary.subtitle')}
               </p>
             </div>
           </div>
@@ -280,7 +281,7 @@ export default function ModelLibraryPanel({
         {onDone && (
           <Button type="button" variant="outline" size="sm" onClick={onDone} className="shrink-0 rounded-xl">
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to models
+            {t('chat:modelLibrary.back')}
           </Button>
         )}
       </div>
@@ -315,10 +316,10 @@ export default function ModelLibraryPanel({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-foreground">
-                {editing ? 'Edit custom model' : 'Add a custom model'}
+                {t(editing ? 'chat:modelLibrary.editTitle' : 'chat:modelLibrary.addTitle')}
               </p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                The ID is sent to {selectedProviderLabel} exactly as written.
+                {t('chat:modelLibrary.idSentAsWritten', { provider: selectedProviderLabel })}
               </p>
             </div>
             {editing && (
@@ -336,33 +337,33 @@ export default function ModelLibraryPanel({
           </div>
 
           <label className="mt-4 block text-xs font-semibold text-foreground" htmlFor="custom-model-name">
-            Model name
+            {t('chat:modelLibrary.nameLabel')}
           </label>
           <Input
             id="custom-model-name"
             value={model}
             onChange={(event) => setModel(event.target.value)}
             maxLength={80}
-            placeholder="e.g. GPT-5.5 Pro"
+            placeholder={t('chat:modelLibrary.example', { value: 'GPT-5.5 Pro' })}
             autoComplete="off"
             className="mt-1.5 h-10 rounded-xl bg-background"
           />
 
           <label className="mt-4 block text-xs font-semibold text-foreground" htmlFor="custom-model-id">
-            Model ID
+            {t('chat:modelLibrary.idLabel')}
           </label>
           <Input
             id="custom-model-id"
             value={modelId}
             onChange={(event) => setModelId(event.target.value)}
             maxLength={200}
-            placeholder="e.g. gpt-5.5-pro"
+            placeholder={t('chat:modelLibrary.example', { value: 'gpt-5.5-pro' })}
             autoComplete="off"
             spellCheck={false}
             className="mt-1.5 h-10 rounded-xl bg-background font-mono"
           />
           <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
-            Use the exact identifier accepted by the provider CLI. IDs cannot contain spaces.
+            {t('chat:modelLibrary.idHint')}
           </p>
 
           {providerEffortLevels.length > 0 && (
@@ -410,7 +411,7 @@ export default function ModelLibraryPanel({
 
           <Button type="submit" disabled={saving} className="mt-4 w-full rounded-xl">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add model'}
+            {saving ? t('chat:modelLibrary.saving') : editing ? t('chat:modelLibrary.saveChanges') : t('chat:providerSelection.addModel')}
           </Button>
         </form>
 
@@ -418,8 +419,8 @@ export default function ModelLibraryPanel({
           <section>
             <div className="mb-2 flex items-center justify-between gap-3 px-1">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">Your models</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Editable and stored in auth.db</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">{t('chat:modelLibrary.yourModels')}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">{t('chat:modelLibrary.yourModelsHint')}</p>
               </div>
               <Badge variant="secondary" className="rounded-full text-[10px]">{customModels.length}</Badge>
             </div>
@@ -449,8 +450,8 @@ export default function ModelLibraryPanel({
 
             {customModels.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-background/60 px-4 py-7 text-center">
-                <p className="text-sm font-medium text-foreground">No custom models yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">Add one with the form and it will appear in every model picker.</p>
+                <p className="text-sm font-medium text-foreground">{t('chat:modelLibrary.emptyTitle')}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t('chat:modelLibrary.emptyHint')}</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -463,7 +464,7 @@ export default function ModelLibraryPanel({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="truncate text-sm font-semibold text-foreground">{option.label}</p>
-                            <Badge className="rounded-full px-2 py-0 text-[9px]">Custom</Badge>
+                            <Badge className="rounded-full px-2 py-0 text-[9px]">{t('chat:modelLibrary.custom')}</Badge>
                           </div>
                           <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{option.value}</p>
                           {option.effort && option.effort.values.length > 0 && (
@@ -482,7 +483,7 @@ export default function ModelLibraryPanel({
                               size="icon"
                               onClick={() => startEditing(option)}
                               className="h-8 w-8 rounded-lg"
-                              aria-label={`Edit ${option.label}`}
+                              aria-label={t('chat:modelLibrary.editModel', { model: option.label })}
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
@@ -492,7 +493,7 @@ export default function ModelLibraryPanel({
                               size="icon"
                               onClick={() => setConfirmDeleteRecordId(option.recordId ?? null)}
                               className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Delete ${option.label}`}
+                              aria-label={t('chat:modelLibrary.deleteModel', { model: option.label })}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -501,14 +502,14 @@ export default function ModelLibraryPanel({
                       </div>
                       {confirming && (
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-                          <p className="text-xs text-muted-foreground">Delete this model from all pickers?</p>
+                          <p className="text-xs text-muted-foreground">{t('chat:modelLibrary.deleteConfirm')}</p>
                           <div className="flex items-center gap-2">
                             <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDeleteRecordId(null)} className="h-8 rounded-lg">
-                              Cancel
+                              {t('buttons.cancel')}
                             </Button>
                             <Button type="button" variant="destructive" size="sm" disabled={deleting} onClick={() => void handleDelete(option)} className="h-8 rounded-lg">
                               {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                              Delete
+                              {t('buttons.delete')}
                             </Button>
                           </div>
                         </div>
@@ -523,11 +524,11 @@ export default function ModelLibraryPanel({
           <section>
             <div className="mb-2 flex items-center justify-between gap-3 px-1">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">Built-in models</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">{t('chat:modelLibrary.builtInModels')}</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {bedrockSource?.refreshedAt
                     ? t('chat:modelLibrary.bedrockModelsHint')
-                    : 'Maintained by CodeCLI and read-only'}
+                    : t('chat:modelLibrary.builtInModelsHint')}
                 </p>
               </div>
               {!builtInModelsHidden && (
@@ -544,7 +545,7 @@ export default function ModelLibraryPanel({
                     <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
                       {bedrockSource.refreshedAt
                         ? t('chat:modelLibrary.bedrockListedAt', {
-                          time: new Date(bedrockSource.refreshedAt).toLocaleString(),
+                          time: new Date(bedrockSource.refreshedAt).toLocaleString(i18n.language),
                         })
                         : t('chat:modelLibrary.bedrockNotListed')}
                     </p>
@@ -565,7 +566,7 @@ export default function ModelLibraryPanel({
                 </div>
                 {(bedrockRefreshError ?? bedrockSource.error) && (
                   <p role="alert" className="mt-2 break-words text-[11px] leading-4 text-destructive">
-                    {bedrockRefreshError ?? bedrockSource.error}
+                    {bedrockRefreshError ?? translateServerText(bedrockSource.error ?? '')}
                   </p>
                 )}
               </div>
@@ -581,7 +582,7 @@ export default function ModelLibraryPanel({
                   <div key={option.recordId ?? option.value} className="flex items-center gap-3 border-b border-border/60 px-3 py-2.5 last:border-b-0">
                     <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-foreground">{option.label}</p>
+                      <p className="truncate text-xs font-medium text-foreground">{translateServerText(option.label)}</p>
                       <p className="truncate font-mono text-[10px] text-muted-foreground">{option.value}</p>
                     </div>
                   </div>

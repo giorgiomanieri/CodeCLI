@@ -752,6 +752,40 @@ function scheduleDetachedPtyCleanup(
   }, delayMs);
 }
 
+/** The sessions whose terminal ends as soon as their agent is idle, by app session id. */
+const pendingTerminalEnds = new Map<string, NodeJS.Timeout>();
+
+/**
+ * Ends the terminals of one session, so its next message resumes it with the
+ * settings chosen meanwhile. At work, it waits until the agent and its
+ * subagents are done; `cancelSessionTerminalEnd` takes that back.
+ * Returns whether it still has to wait. Used by the claude-mods module through the server.
+ */
+export function endSessionTerminalWhenIdle(
+  appSessionId: string,
+  isSessionBusy: (appSessionId: string) => boolean,
+  checkMs: number = 2_000,
+): { isWaiting: boolean } {
+  cancelSessionTerminalEnd(appSessionId);
+  const terminals = [...ptySessionsMap.values()].filter((session) => session.sessionId === appSessionId);
+  if (terminals.length === 0) return { isWaiting: false };
+  if (isSessionBusy(appSessionId)) {
+    const timer = setTimeout(() => endSessionTerminalWhenIdle(appSessionId, isSessionBusy, checkMs), checkMs);
+    timer.unref();
+    pendingTerminalEnds.set(appSessionId, timer);
+    return { isWaiting: true };
+  }
+  // Their exit handler tells the clients and forgets them.
+  terminals.forEach((session) => session.pty.kill());
+  return { isWaiting: false };
+}
+
+/** Leaves a terminal that was still waiting to be ended as it is. */
+export function cancelSessionTerminalEnd(appSessionId: string): void {
+  clearTimeout(pendingTerminalEnds.get(appSessionId));
+  pendingTerminalEnds.delete(appSessionId);
+}
+
 /** The app session ids of the terminals that run right now, for the "agents at work" checks. */
 export function listLivePtySessionIds(): string[] {
   return [...ptySessionsMap.values()].map((session) => session.sessionId).filter((id): id is string => Boolean(id));

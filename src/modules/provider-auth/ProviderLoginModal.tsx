@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
 import { StandaloneShell } from '@/modules/standalone-shell';
+import { MCP_PROVIDER_NAMES } from '@/shared/constants';
 import { IS_PLATFORM } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 
@@ -62,14 +63,6 @@ const getProviderCommand = ({
   return 'claude --dangerously-skip-permissions /login';
 };
 
-const getProviderTitle = (provider: LLMProvider) => {
-  if (provider === 'claude') return 'Claude CLI Login';
-  if (provider === 'cursor') return 'Cursor CLI Login';
-  if (provider === 'codex') return 'Codex CLI Login';
-  if (provider === 'opencode') return 'OpenCode CLI Login';
-  return 'Claude CLI Login';
-};
-
 /** Used by the onboarding and settings modules to run a provider's CLI login command in an embedded shell. */
 export default function ProviderLoginModal({
   isOpen,
@@ -85,7 +78,7 @@ export default function ProviderLoginModal({
   }
 
   const command = getProviderCommand({ provider, customCommand, isAuthenticated });
-  const title = getProviderTitle(provider);
+  const title = t('auth:login.cliTitle', { provider: MCP_PROVIDER_NAMES[provider] });
 
   const handleComplete = (exitCode: number) => {
     onComplete?.(exitCode);

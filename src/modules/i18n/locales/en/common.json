@@ -25,11 +25,14 @@
     "on": "Code Mode on",
     "off": "Code Mode off",
     "changedOn": "Code Mode is on for this session from its next start: restart its terminal to use it now.",
-    "changedOff": "Code Mode is off for this session from its next start: restart its terminal to drop it now.",
+    "changedOff": "Code Mode is off for this session from your next message.",
     "title": "Claude's Code Mode",
     "description": "Experimental: Claude works by writing small scripts. It applies to sessions started from now on; one already open has its own button under the text bar.",
-    "sessionDescription": "Code Mode for this session alone. Applies from its next start.",
-    "saveError": "The choice could not be saved."
+    "sessionDescription": "Code Mode for this session only. Turning it off applies from the next message.",
+    "saveError": "The choice could not be saved.",
+    "sessionConfirmOff": "Turn Code Mode off for this session? It applies from your next message and cannot be turned on again here: the session stays on the ordinary tools.",
+    "sessionCannotTurnOn": "Claude Code cannot turn Code Mode on in a session that started without it, not even after a restart. Start a new session to use it.",
+    "changedOffWhenDone": "Claude is working: Code Mode turns off for this session as soon as it is done, from the message after that."
   },
   "codeModeComparison": {
     "title": "Compare with and without Code Mode",
@@ -70,7 +73,17 @@
     "without": "Without Code Mode",
     "with": "With Code Mode",
     "difference": "Difference",
-    "rows": { "total": "Total tokens", "input": "Input", "output": "Output", "cacheRead": "Read from cache", "cacheWrite": "Written to cache", "cost": "Cost at API list price", "duration": "Duration", "steps": "Steps", "models": "Models" },
+    "rows": {
+      "total": "Total tokens",
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Read from cache",
+      "cacheWrite": "Written to cache",
+      "cost": "Cost at API list price",
+      "duration": "Duration",
+      "steps": "Steps",
+      "models": "Models"
+    },
     "sideFailed": "{{side}}: Claude did not complete the task. {{message}}",
     "denied_one": "{{count}} action blocked by permissions",
     "denied_other": "{{count}} actions blocked by permissions",
@@ -128,7 +141,8 @@
     "notFound": "Not found",
     "invalidInput": "Invalid input",
     "requiredField": "This field is required",
-    "unknownError": "An unknown error occurred"
+    "unknownError": "An unknown error occurred",
+    "requestFailed": "Request failed ({{status}})"
   },
   "navigation": {
     "settings": "Settings",
@@ -156,7 +170,8 @@
     "deselectAll": "Deselect All",
     "cancel": "Cancel",
     "done": "Done",
-    "failed": "Failed"
+    "failed": "Failed",
+    "toggleDarkMode": "Toggle dark mode"
   },
   "time": {
     "justNow": "Just now",
@@ -230,15 +245,15 @@
     "dropToUploadTo": "Drop files to upload to \"{{folder}}\"",
     "dropToUpload": "Drop files to upload",
     "delete": {
-      "title": "Delete {{type}}",
       "folderWarning": "This folder and all its contents will be permanently deleted.",
       "fileWarning": "This file will be permanently deleted.",
-      "confirm": "Delete"
+      "confirm": "Delete",
+      "folderTitle": "Delete folder",
+      "fileTitle": "Delete file"
     },
     "uploadingFiles": "Uploading files",
     "uploadComplete": "Upload complete",
     "uploadFailed": "Upload failed",
-    "uploadedCount": "Uploaded {{uploaded}} of {{total}} {{label}}",
     "validation": {
       "emptyName": "Filename cannot be empty",
       "invalidChars": "Filename contains invalid characters",
@@ -255,7 +270,28 @@
       "copyFailed": "Failed to copy path",
       "folderDownloaded": "Folder downloaded as ZIP"
     },
-    "uploadFiles": "Upload files (max {{size}} each)"
+    "uploadFiles": "Upload files (max {{size}} each)",
+    "fileCount_one": "{{count}} file",
+    "fileCount_other": "{{count}} files",
+    "upload": {
+      "partial_one": "Uploaded {{uploaded}} of {{count}} file",
+      "partial_other": "Uploaded {{uploaded}} of {{count}} files",
+      "done_one": "{{count}} file uploaded",
+      "done_other": "{{count}} files uploaded",
+      "tooMany": "You can upload up to {{count}} files at once.",
+      "tooLarge": "{{name}} is larger than {{size}}.",
+      "failedStatus": "Upload failed (status {{status}})",
+      "connection": "Upload failed. Check your connection and try again.",
+      "canceled": "Upload canceled.",
+      "noProject": "Select a project before uploading files.",
+      "unreadable": "Could not read the dropped files"
+    },
+    "downloadFailed": "Could not download the file",
+    "zipFailed": "Could not add “{{name}}” to the ZIP",
+    "imageViewer": {
+      "loading": "Loading image...",
+      "loadError": "Unable to load image"
+    }
   },
   "projectWizard": {
     "title": "Create New Project",
@@ -298,7 +334,9 @@
       "publicRepoInfo": "Public repositories don't require authentication. You can skip providing a token if cloning a public repo.",
       "noTokensHelp": "No stored tokens available. You can add tokens in Settings → API Keys for easier reuse.",
       "optionalTokenPublic": "GitHub Token (Optional for Public Repos)",
-      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (leave empty for public repos)"
+      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (leave empty for public repos)",
+      "pathPlaceholder": "/path/to/project/workspace",
+      "pathPlaceholderWindows": "C:\\Projects\\site"
     },
     "step3": {
       "reviewConfig": "Review Your Configuration",
@@ -312,7 +350,7 @@
       "noAuthentication": "No authentication",
       "sshKey": "SSH Key",
       "existingInfo": "The workspace will be added to your project list and will be available for Claude/Cursor sessions.",
-      "newWithClone": "The repository will be cloned from this folder.",
+      "newWithClone": "The repository will be cloned into this folder.",
       "newEmpty": "The workspace will be added to your project list and will be available for Claude/Cursor sessions.",
       "cloningRepository": "Cloning repository..."
     },
@@ -328,7 +366,14 @@
       "selectType": "Please select whether you have an existing workspace or want to create a new one",
       "providePath": "Please provide a workspace path",
       "failedToCreate": "Failed to create workspace",
-      "failedToCreateFolder": "Failed to create folder"
+      "failedToCreateFolder": "Failed to create folder",
+      "loadTokensFailed": "Failed to load GitHub tokens",
+      "pathExists": "Project path already exists: {{path}}",
+      "browseFailed": "Failed to browse filesystem",
+      "createProjectFailed": "Failed to create project",
+      "startCloneFailed": "Failed to start clone",
+      "cloneFailed": "Failed to clone repository",
+      "cloneConnectionLost": "Connection lost during clone"
     }
   },
   "notifications": {
@@ -470,7 +515,9 @@
     "unknownProvider": "Unknown",
     "browseFolders": "Browse folders",
     "closeLoginModal": "Close login modal",
-    "pluginLoadFailed": "Plugin failed to load: {{error}}"
+    "pluginLoadFailed": "Plugin failed to load: {{error}}",
+    "pluginFetchFailed": "Failed to fetch plugin (HTTP {{status}})",
+    "shellError": "Shell error"
   },
   "workflow": {
     "title": "Workflow",

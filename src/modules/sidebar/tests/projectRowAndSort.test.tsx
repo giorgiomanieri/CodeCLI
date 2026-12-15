@@ -4,8 +4,8 @@ import { afterEach, expect, test } from 'vitest';
 
 import { readUserPreference, resetUserPreferences } from '@/shared/userSettings';
 import type { Project } from '@/shared/types';
-import ProjectSortSelect from '@/modules/sidebar/ProjectSortSelect';
-import { getProjectLastActivity, sortProjects } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import SidebarHeader from '@/modules/sidebar/SidebarHeader';
+import { filterProjects, getProjectLastActivity, sortProjects } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 
 const t = ((key: string) => key) as unknown as TFunction;
 const project = (displayName: string, ...activity: string[]) => ({
@@ -15,13 +15,29 @@ const project = (displayName: string, ...activity: string[]) => ({
 
 afterEach(() => { cleanup(); resetUserPreferences(); });
 
-test('the order chosen above the list is saved', () => {
-  render(<ProjectSortSelect t={t} />);
-  const select = screen.getByRole('combobox') as HTMLSelectElement;
-  expect(select.value).toBe('name');
-  fireEvent.change(select, { target: { value: 'date' } });
-  expect(select.value).toBe('date');
+test('the order is chosen in the menu above the list, which offers the other one', () => {
+  const noop = () => {};
+  render(<SidebarHeader
+    isPWA={false} isMobile={false} runningSessionsCount={0} searchFilter="" onSearchFilterChange={noop} onClearSearchFilter={noop}
+    searchInMessages={false} onSearchInMessagesChange={noop} searchMode="projects" onSearchModeChange={noop} onRefresh={noop}
+    isRefreshing={false} onNewSession={noop} onCreateProject={noop} onCollapseSidebar={noop} onShowSettings={noop} t={t}
+  />);
+  fireEvent.click(screen.getByRole('button', { name: 'header.more' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'header.sortByDate' }));
   expect(readUserPreference('projectSortOrder', 'name')).toBe('date');
+  fireEvent.click(screen.getByRole('button', { name: 'header.more' }));
+  expect(screen.getByRole('menuitem', { name: 'header.sortByName' })).toBeTruthy();
+});
+
+test('a search keeps whole the projects it names and only the matching sessions of the others', () => {
+  const named = project('Atlas', '2026-01-01T10:00:00Z');
+  const other = { ...project('Boreale'), sessions: [{ id: 'b1', summary: 'Login su Atlas' }, { id: 'b2', summary: 'Prezzi' }] } as unknown as Project;
+  const none = project('Casa');
+  const further = { sessionId: 'b9', provider: 'claude', projectId: 'Boreale', projectDisplayName: 'Boreale', sessionTitle: 'Atlas vecchio', lastActivity: null };
+  const found = filterProjects([named, other, none], 'atlas', [further, { ...further, sessionId: 'b1' }]);
+  expect(found[0]).toBe(named);
+  expect(found.map((item) => item.displayName)).toEqual(['Atlas', 'Boreale']);
+  expect(found[1].sessions?.map((session) => session.id)).toEqual(['b1', 'b9']);
 });
 
 test('a project is dated by its latest session, and one without sessions has no date and comes last', () => {

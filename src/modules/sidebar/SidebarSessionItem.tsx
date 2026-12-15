@@ -1,22 +1,20 @@
 import { memo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Archive, Check, CheckSquare, ChevronRight, Edit2, ExternalLink, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, Square, Terminal, Trash2, X } from 'lucide-react';
+import { Archive, Check, CheckSquare, CornerDownRight, Edit2, ExternalLink, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, Square, Star, Terminal, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
-import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
+import { Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
-import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
-import ModelBadge from '@/shared/components/ModelBadge';
 import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatDateTime } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
-import SessionPinButton from '@/modules/sidebar/SessionPinButton';
+import { createNestedSession } from '@/modules/sidebar/utils/createNestedSession';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 type SidebarSessionItemProps = {
@@ -45,14 +43,8 @@ type SidebarSessionItemProps = {
   isSelecting: boolean;
   /** Ticked for the pending bulk delete. Resolved by the list, which never ticks a running row. */
   isChecked: boolean;
-  /** Started by another session with `start_session`; shows a small "launched" label. */
-  isLaunched?: boolean;
-  /** What the session's agent is doing; absent when idle. Shown as the animated icon on the row. */
+  /** What the session's agent is doing; absent when idle. Named by the status dot's tooltip. */
   activity?: SessionActivityState;
-  /** The subagent list under this row is open. */
-  subagentsOpen?: boolean;
-  /** Opens or closes the subagent list; the toggle shows only for sessions that can have subagents. */
-  onToggleSubagents?: (sessionId: string) => void;
   /** Takes the owning projectId so this memoized row binds itself without the list making a closure per row. */
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
   t: TFunction;
@@ -80,10 +72,7 @@ function SidebarSessionItem({
   onForkSession,
   isSelecting,
   isChecked,
-  isLaunched = false,
   activity,
-  subagentsOpen = false,
-  onToggleSubagents,
   onToggleSessionSelected,
   t,
 }: SidebarSessionItemProps) {
@@ -97,58 +86,44 @@ function SidebarSessionItem({
   const startDateLabel = startDate && (
     <time data-session-start="" className="truncate text-[11px] text-muted-foreground" dateTime={startedAt}>{startDate}</time>
   );
+  const isPinned = pins?.pinnedIds.has(session.id) ?? false;
   // The line under the name, only when there is something to say: an empty one left a gap between rows.
-  const details = (startDateLabel || sessionView.messageCount > 0 || isLaunched) ? (
+  const details = (startDateLabel || isPinned) ? (
     <div className="flex items-center gap-1 leading-4">
       {startDateLabel}
-      {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-[11px] leading-4">{sessionView.messageCount}</Badge>}
-      {isLaunched && (
-        <span data-launched-label="" className="text-[11px] text-muted-foreground">
-          {t('sessions.launchedLabel', { defaultValue: 'launched' })}
-        </span>
-      )}
+      {isPinned && <Star data-session-pinned="" className="h-3 w-3 flex-shrink-0 fill-current text-amber-500" role="img" aria-label={t('filters.pinnedSession')} />}
     </div>
   ) : null;
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
   const setUiPreference = useOptionalSetUiPreference();
   const showAttentionIndicator = needsAttention && !isSelected;
-  // Background work takes the recent-activity dot's place: the session is
-  // still doing something, which says more than that it was touched lately.
-  const showBackgroundIndicator = !showAttentionIndicator && hasBackgroundWork;
-  const showRecentIndicator = !showAttentionIndicator && !showBackgroundIndicator && !isProcessing && sessionView.isActive;
-  const indicatorLabel = showAttentionIndicator
-    ? t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' })
-    : showBackgroundIndicator
-      ? t('tooltips.backgroundWorkIndicator', { defaultValue: 'Background work running' })
-      : t('tooltips.activeSessionIndicator');
+  // One dot says the session's state: it waits for an answer, works, or only its background work runs.
+  const doing = activity?.activity === 'tool' && !activity.toolName ? 'toolUnknown' : activity?.activity;
+  const activityLabel = activity && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: activity.toolName }) : '';
+  const isWorking = isProcessing || activityLabel !== '';
+  const status = doing === 'waiting'
+    ? { label: activityLabel, color: 'bg-amber-500' }
+    : showAttentionIndicator
+    ? { label: t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' }), color: 'bg-amber-500' }
+    : isWorking
+      ? { label: activityLabel || t('tooltips.processingSessionIndicator', 'Processing session'), color: 'bg-emerald-600 dark:bg-emerald-400' }
+      : hasBackgroundWork
+        ? { label: t('tooltips.backgroundWorkIndicator', { defaultValue: 'Background work running' }), color: 'bg-purple-500 dark:bg-purple-400' }
+        : null;
+  const statusDot = status && (
+    <span className="flex h-5 flex-shrink-0 items-center self-start">
+      <Tooltip content={status.label} position="top">
+        <span role="status" aria-label={status.label} className={cn('block h-2 w-2 rounded-full', status.color)} />
+      </Tooltip>
+    </span>
+  );
   const providerLabel = PROVIDER_LABELS[session.__provider];
-  // Only Claude sessions keep subagent transcripts. Whether a session has any is
-  // known once its list is loaded, so the toggle is offered up front.
-  const sessionTitle = session.summary || session.name || t('projects.newSession');
-  const subagentToggle = onToggleSubagents && session.__provider === 'claude' ? (
-    <button
-      type="button"
-      data-subagent-toggle=""
-      aria-expanded={subagentsOpen}
-      aria-label={subagentsOpen
-        ? t('sessions.collapseSubagents', { session: sessionTitle, defaultValue: 'Collapse subagents of {{session}}' })
-        : t('sessions.expandSubagents', { session: sessionTitle, defaultValue: 'Expand subagents of {{session}}' })}
-      className="-my-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onToggleSubagents(session.id);
-      }}
-    >
-      <ChevronRight className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', subagentsOpen && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
-    </button>
-  ) : null;
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
   // its outside-click dismissal. The mobile rename sits inside the bottom sheet,
   // which owns its own.
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
-    useProviderSessionIdCopy(session.id, providerLabel);
+    useProviderSessionIdCopy(session.id, providerLabel, t);
 
   // The mobile sheet follows the same capability and running-session rules as
   // the desktop SessionOptions menu. The capability request is shared by rows.
@@ -215,7 +190,6 @@ function SidebarSessionItem({
     setMobileOptionsOpen(false);
   };
 
-  const isPinned = pins?.pinnedIds.has(session.id) ?? false;
   const canOpenTerminal = session.__provider === 'claude' && setUiPreference !== null;
   const contextMenuItems: ContextMenuItem[] = [
     {
@@ -270,6 +244,39 @@ function SidebarSessionItem({
     }] : []),
   ];
 
+  // Model and number of messages are read now and then: the menu tells them, not every row.
+  const sessionDetails = [
+    t('sessionOptions.providerSession', { provider: providerLabel }),
+    session.model,
+    sessionView.messageCount > 0 ? t('sessions.messageCount', { count: sessionView.messageCount }) : null,
+  ].filter(Boolean).join(' · ');
+
+  const rowContent = (
+    <>
+      {selectionIcon}
+      {/* As tall as the name's line and beside it, not between the name and the date. */}
+      <span className={cn('flex h-5 w-5 flex-shrink-0 items-center justify-center', details && 'self-start')}>
+        <LLMProviderLogo provider={session.__provider} className="h-[15px] w-[15px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div
+          className="truncate text-sm font-normal text-foreground"
+          title={sessionView.sessionName}
+          onDoubleClick={isCompact ? undefined : (event) => {
+            if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onStartEditingSession(project.projectId, session.id, sessionView.sessionName);
+          }}
+        >
+          {sessionView.sessionName}
+        </div>
+        {details}
+      </div>
+      {statusDot}
+    </>
+  );
+
   return (
     <ContextMenu
       menuLabel={t('contextMenu.sessionLabel', { defaultValue: 'Session actions' })}
@@ -278,25 +285,6 @@ function SidebarSessionItem({
       disabled={isSelecting}
     >
     <div className="group relative">
-      {(showAttentionIndicator || showBackgroundIndicator || showRecentIndicator) && (
-        <div className="absolute left-0 top-4 -translate-x-1 -translate-y-1/2 transform">
-          <Tooltip content={indicatorLabel} position="right">
-            <div
-              role="status"
-              aria-label={indicatorLabel}
-              className={cn(
-                'h-2 w-2 animate-pulse rounded-full',
-                showAttentionIndicator
-                  ? 'bg-amber-500'
-                  : showBackgroundIndicator
-                    ? 'bg-purple-500 dark:bg-purple-400'
-                    : 'bg-green-500',
-              )}
-            />
-          </Tooltip>
-        </div>
-      )}
-
       {isCompact && (
       <div>
         <div
@@ -305,60 +293,21 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           tabIndex={isSelecting ? 0 : undefined}
           className={cn(
-            'relative rounded-md px-2 py-1 transition-colors duration-150 active:bg-accent/60',
-            isSelected && 'bg-accent text-accent-foreground',
-            !isSelected && isProcessing && 'bg-muted/40',
+            'relative rounded-md px-1 py-1 transition-colors duration-150 active:bg-accent/60',
+            isSelected && 'bg-primary/[0.13]',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
           )}
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
         >
-          <div className="flex items-center gap-2">
-            {selectionIcon}
-            <div
-              className={cn(
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
-                details && 'self-start',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
-                  title={sessionView.sessionName}
-                >
-                  {sessionView.sessionName}
-                </div>
-                <ModelBadge model={session.model} data-session-model="" />
-{activity && activity.activity !== 'idle' && (
-                  <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} size="md" showSeconds={false} />
-                  </span>
-                )}
-                {isProcessing ? (
-                  <span className="ml-auto flex-shrink-0">
-                    <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground">
-                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={2.25} />
-                      </span>
-                    </Tooltip>
-                  </span>
-                ) : null}
-              </div>
-              {details}
-            </div>
-            {subagentToggle}
+          <div className="flex min-h-9 items-center gap-1.5">
+            {rowContent}
 
             {!isSelecting && (
               <>
-              <SessionPinButton sessionId={session.id} sessionName={sessionView.sessionName} t={t} />
               <button
                 type="button"
-                aria-label={`Session options for ${sessionView.sessionName}`}
+                aria-label={t('sessionOptions.titleFor', { session: sessionView.sessionName })}
                 aria-haspopup="dialog"
                 aria-expanded={isMobileOptionsOpen}
                 className="ml-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted active:scale-95"
@@ -380,7 +329,7 @@ function SidebarSessionItem({
             animationClassName="animate-bottom-sheet-content-show motion-reduce:animate-none"
             className="bottom-0 left-0 top-auto max-w-none translate-x-0 translate-y-0 rounded-b-none rounded-t-2xl border-x-0 border-b-0 px-4 pb-safe-area-inset-bottom pt-3"
           >
-            <DialogTitle>Session options</DialogTitle>
+            <DialogTitle>{t('sessionOptions.title')}</DialogTitle>
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
 
             <div className="mb-4 flex items-center gap-3 px-1">
@@ -392,7 +341,7 @@ function SidebarSessionItem({
                   {sessionView.sessionName}
                 </p>
                 <p id="mobile-session-options-description" className="text-xs text-muted-foreground">
-                  {providerLabel} session
+                  {sessionDetails}
                 </p>
               </div>
             </div>
@@ -400,7 +349,7 @@ function SidebarSessionItem({
             {isEditing ? (
               <div className="mb-3 space-y-2">
                 <label htmlFor={`mobile-session-rename-${session.id}`} className="block px-1 text-xs font-medium text-muted-foreground">
-                  Session name
+                  {t('sessionOptions.name')}
                 </label>
                 <input
                   id={`mobile-session-rename-${session.id}`}
@@ -426,7 +375,7 @@ function SidebarSessionItem({
                     className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-transform active:scale-95"
                   >
                     <Check className="h-5 w-5 flex-shrink-0" />
-                    Save
+                    {t('actions.save')}
                   </button>
                   <button
                     type="button"
@@ -434,7 +383,7 @@ function SidebarSessionItem({
                     className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/35 px-4 py-3 text-sm font-medium text-foreground transition-colors active:bg-muted"
                   >
                     <X className="h-5 w-5 flex-shrink-0" />
-                    Cancel
+                    {t('actions.cancel')}
                   </button>
                 </div>
               </div>
@@ -446,8 +395,37 @@ function SidebarSessionItem({
                   className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3 text-left text-foreground transition-colors active:bg-muted"
                 >
                   <Edit2 className="h-5 w-5 flex-shrink-0" />
-                  <span className="text-sm font-medium">Rename session</span>
+                  <span className="text-sm font-medium">{t('sessionOptions.rename')}</span>
                 </button>
+
+                {pins && (
+                  <button
+                    type="button"
+                    disabled={!pins.ready || pins.pendingSessionId !== null}
+                    onClick={() => {
+                      setMobileOptionsOpen(false);
+                      void pins.setPinned(session.id, !isPinned);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3 text-left text-foreground transition-colors active:bg-muted disabled:opacity-50"
+                  >
+                    {isPinned ? <PinOff className="h-5 w-5 flex-shrink-0" /> : <Pin className="h-5 w-5 flex-shrink-0" />}
+                    <span className="text-sm font-medium">{isPinned ? t('contextMenu.unpin') : t('contextMenu.pin')}</span>
+                  </button>
+                )}
+
+                {session.__provider === 'claude' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOptionsOpen(false);
+                      void createNestedSession(session.id, t);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3 text-left text-foreground transition-colors active:bg-muted"
+                  >
+                    <CornerDownRight className="h-5 w-5 flex-shrink-0" />
+                    <span className="text-sm font-medium">{t('sessions.newNestedSession')}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -470,7 +448,7 @@ function SidebarSessionItem({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{copyLabel}</span>
                     {copyState === 'error' && (
-                      <span className="mt-0.5 block text-xs">Tap to try again.</span>
+                      <span className="mt-0.5 block text-xs">{t('sessionOptions.tapToRetry')}</span>
                     )}
                   </span>
                 </button>
@@ -486,9 +464,9 @@ function SidebarSessionItem({
                   >
                     <GitBranch className="h-5 w-5 flex-shrink-0" />
                     <span>
-                      <span className="block text-sm font-medium">Fork session</span>
+                      <span className="block text-sm font-medium">{t('sessionOptions.fork')}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Continue from a copy, leaving this one untouched.
+                        {t('sessionOptions.forkHint')}
                       </span>
                     </span>
                   </button>
@@ -505,7 +483,7 @@ function SidebarSessionItem({
                       className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3 text-left text-foreground transition-colors active:bg-muted"
                     >
                       <Archive className="h-5 w-5 flex-shrink-0" />
-                      <span className="text-sm font-medium">Archive session</span>
+                      <span className="text-sm font-medium">{t('sessionOptions.archive')}</span>
                     </button>
 
                     <button
@@ -517,7 +495,7 @@ function SidebarSessionItem({
                       className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-red-600 transition-colors active:bg-red-500/10 dark:text-red-400"
                     >
                       <Trash2 className="h-5 w-5 flex-shrink-0" />
-                      <span className="text-sm font-medium">Delete session</span>
+                      <span className="text-sm font-medium">{t('sessionOptions.delete')}</span>
                     </button>
                   </>
                 )}
@@ -530,7 +508,7 @@ function SidebarSessionItem({
                 onClick={() => setMobileOptionsOpen(false)}
                 className="mb-3 mt-2 min-h-11 w-full rounded-xl text-sm font-medium text-muted-foreground transition-colors active:bg-muted"
               >
-                Cancel
+                {t('actions.cancel')}
               </button>
             )}
           </DialogContent>
@@ -546,14 +524,9 @@ function SidebarSessionItem({
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
-            buttonVariants({ variant: 'ghost' }),
-            'h-auto min-h-8 w-full justify-start rounded-md px-2 py-1 text-left font-normal transition-colors duration-150 touch:min-h-11',
-            isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
-            isSelected
-              ? 'bg-accent text-accent-foreground hover:bg-accent'
-              : isProcessing
-                ? 'bg-muted/40 hover:bg-muted/60'
-                : 'hover:bg-accent/50',
+            'flex min-h-[30px] w-full items-center rounded-md px-1 py-1 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11',
+            isSelecting ? 'pr-2' : 'pr-9',
+            isSelected ? 'bg-primary/[0.13]' : 'hover:bg-accent/60',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
@@ -574,65 +547,18 @@ function SidebarSessionItem({
           }}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
         >
-          <div className="flex w-full min-w-0 items-center gap-2">
-            {selectionIcon}
-            <div
-              className={cn(
-                // As tall as the name's line and beside it, not between the name and the date.
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
-                details && 'self-start',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
-                  title={sessionView.sessionName}
-                  onDoubleClick={(event) => {
-                    if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    onStartEditingSession(project.projectId, session.id, sessionView.sessionName);
-                  }}
-                >
-                  {sessionView.sessionName}
-                </div>
-                <ModelBadge model={session.model} data-session-model="" />
-{activity && activity.activity !== 'idle' && (
-                  <span data-session-activity="" className="flex-shrink-0">
-                    <AgentActivityIcon activity={activity.activity} toolName={activity.toolName} size="md" showSeconds={false} />
-                  </span>
-                )}
-                {isProcessing ? (
-                  <span
-                    className={cn(
-                      'ml-auto flex-shrink-0 transition-opacity duration-200',
-                      isEditing ? 'opacity-0' : !isSelecting && 'group-hover:opacity-0',
-                    )}
-                  >
-                    <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground">
-                        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={2.25} />
-                      </span>
-                    </Tooltip>
-                  </span>
-                ) : null}
-              </div>
-              {details}
-            </div>
-            {subagentToggle}
+          <div className="flex w-full min-w-0 items-center gap-1.5">
+            {rowContent}
           </div>
         </a>
 
         {!isSelecting && (
           <SessionOptions
-            className="absolute right-2 top-1/2 -translate-y-1/2 transform transition-all duration-200"
+            className="absolute right-1 top-0.5"
             sessionId={session.id}
             sessionName={sessionView.sessionName}
             provider={session.__provider}
+            details={sessionDetails}
             projectId={project.projectId}
             isProcessing={isProcessing}
             isEditing={isEditing}

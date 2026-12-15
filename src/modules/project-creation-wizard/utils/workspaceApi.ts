@@ -1,5 +1,7 @@
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
+import { translateServerError, translateServerText } from '@/shared/utils';
 import type { FolderSuggestion, GithubTokenCredential, TokenMode } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 
 type CredentialsResponse = {
   credentials?: GithubTokenCredential[];
@@ -62,23 +64,28 @@ const parseJson = async <T>(response: Response): Promise<T> => {
 };
 
 const resolveCreateProjectErrorMessage = (responseData: CreateProjectResponse): string | null => {
+  const translated = translateServerError(responseData.error);
+  if (translated) {
+    return translated;
+  }
+
   if (typeof responseData.details === 'string' && responseData.details.trim().length > 0) {
-    return responseData.details;
+    return translateServerText(responseData.details);
   }
 
   if (typeof responseData.error === 'string' && responseData.error.trim().length > 0) {
-    return responseData.error;
+    return translateServerText(responseData.error);
   }
 
   if (responseData.error && typeof responseData.error === 'object') {
     const errorObject = responseData.error as { message?: unknown; details?: unknown };
 
     if (typeof errorObject.details === 'string' && errorObject.details.trim().length > 0) {
-      return errorObject.details;
+      return translateServerText(errorObject.details);
     }
 
     if (typeof errorObject.message === 'string' && errorObject.message.trim().length > 0) {
-      return errorObject.message;
+      return translateServerText(errorObject.message);
     }
 
     if (
@@ -86,7 +93,9 @@ const resolveCreateProjectErrorMessage = (responseData: CreateProjectResponse): 
       && typeof errorObject.details === 'object'
       && typeof (errorObject.details as { projectPath?: unknown }).projectPath === 'string'
     ) {
-      return `Project path already exists: ${(errorObject.details as { projectPath: string }).projectPath}`;
+      return i18n.t('common:projectWizard.errors.pathExists', {
+        path: (errorObject.details as { projectPath: string }).projectPath,
+      });
     }
   }
 
@@ -102,7 +111,7 @@ export const fetchGithubTokenCredentials = async () => {
   const data = await parseJson<CredentialsResponse>(response);
 
   if (!response.ok) {
-    throw new Error(data.error || 'Failed to load GitHub tokens');
+    throw new Error(readApiErrorMessage(data) || i18n.t('common:projectWizard.errors.loadTokensFailed'));
   }
 
   return (data.credentials || []).filter((credential) => credential.is_active);
@@ -113,7 +122,7 @@ export const browseFilesystemFolders = async (pathToBrowse: string) => {
   const data = await parseJson<BrowseFilesystemResponse>(response);
 
   if (!response.ok) {
-    throw new Error(data.error || 'Failed to browse filesystem');
+    throw new Error(readApiErrorMessage(data) || i18n.t('common:projectWizard.errors.browseFailed'));
   }
 
   return {
@@ -127,7 +136,7 @@ export const createFolderInFilesystem = async (folderPath: string) => {
   const data = await parseJson<CreateFolderResponse>(response);
 
   if (!response.ok) {
-    throw new Error(data.error || 'Failed to create folder');
+    throw new Error(readApiErrorMessage(data) || i18n.t('common:projectWizard.errors.failedToCreateFolder'));
   }
 
   return data.path || folderPath;
@@ -138,7 +147,7 @@ export const createProjectRequest = async (payload: CreateProjectPayload) => {
   const data = await parseJson<CreateProjectResponse>(response);
 
   if (!response.ok) {
-    throw new Error(resolveCreateProjectErrorMessage(data) || 'Failed to create project');
+    throw new Error(resolveCreateProjectErrorMessage(data) || i18n.t('common:projectWizard.errors.createProjectFailed'));
   }
 
   return data.project;
@@ -167,8 +176,7 @@ const startClone = async ({
   const data = await parseJson<StartCloneResponse>(response);
 
   if (!response.ok || !data.cloneId) {
-    const errorMessage = typeof data.error === 'string' ? data.error : data.error?.message;
-    throw new Error(errorMessage || 'Failed to start clone');
+    throw new Error(readApiErrorMessage(data) || i18n.t('common:projectWizard.errors.startCloneFailed'));
   }
 
   return data.cloneId;
@@ -196,7 +204,7 @@ const streamCloneProgress = (
         const payload = JSON.parse(event.data) as CloneProgressEvent;
 
         if (payload.type === 'progress' && payload.message) {
-          handlers.onProgress(payload.message);
+          handlers.onProgress(translateServerText(payload.message));
           return;
         }
 
@@ -206,7 +214,7 @@ const streamCloneProgress = (
         }
 
         if (payload.type === 'error') {
-          settle(() => reject(new Error(payload.message || 'Failed to clone repository')));
+          settle(() => reject(new Error(readApiErrorMessage(payload) || i18n.t('common:projectWizard.errors.cloneFailed'))));
         }
       } catch (error) {
         console.error('Error parsing clone progress event:', error);
@@ -214,7 +222,7 @@ const streamCloneProgress = (
     };
 
     eventSource.onerror = () => {
-      settle(() => reject(new Error('Connection lost during clone')));
+      settle(() => reject(new Error(i18n.t('common:projectWizard.errors.cloneConnectionLost'))));
     };
   });
 

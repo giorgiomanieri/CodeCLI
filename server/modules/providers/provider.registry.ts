@@ -27,6 +27,7 @@ export const providerRegistry = {
     if (!resolvedProvider) {
       throw new AppError(`Unsupported provider "${provider}".`, {
         code: 'UNSUPPORTED_PROVIDER',
+        params: { provider },
         statusCode: 400,
       });
     }

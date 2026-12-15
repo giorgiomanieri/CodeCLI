@@ -151,10 +151,10 @@ Environment Variables:
   CONTEXT_WINDOW      Fallback context window size (default: 160000)
 
 Documentation:
-  ${dependencies.packageMetadata.homepage || 'https://github.com/siteboon/claudecodeui'}
+  ${dependencies.packageMetadata.homepage || 'https://github.com/giorgiomanieri/CodeCLI'}
 
 Report Issues:
-  ${dependencies.packageMetadata.bugsUrl || 'https://github.com/siteboon/claudecodeui/issues'}
+  ${dependencies.packageMetadata.bugsUrl || 'https://github.com/giorgiomanieri/CodeCLI/issues'}
 `);
 }
 
@@ -166,7 +166,7 @@ Report Issues:
 export function createCliService(dependencies: CliServiceDependencies): CliApplication {
   // CodeCLI is not published on npm (the npm package is CloudCLI's): it is updated from git.
   const updatePackage = (): void => {
-    dependencies.output.log('Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto');
+    dependencies.output.log('To update CodeCLI: git pull, then npm ci && npm run build in the project folder');
   };
 
 

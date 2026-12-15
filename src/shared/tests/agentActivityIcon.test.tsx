@@ -38,10 +38,10 @@ const animatedClasses = (container: HTMLElement) =>
 
 test('each state has its Italian label as aria-label and title', () => {
   const cases: Array<[Parameters<typeof AgentActivityIcon>[0], string]> = [
-    [{ activity: 'thinking' }, 'Sta pensando'],
+    [{ activity: 'thinking' }, 'Sta ragionando'],
     [{ activity: 'writing' }, 'Sta scrivendo'],
     [{ activity: 'tool', toolName: 'Bash' }, 'Usa Bash'],
-    [{ activity: 'waiting' }, 'Aspetta una tua risposta'],
+    [{ activity: 'waiting' }, 'In attesa di una tua risposta'],
   ];
   for (const [props, label] of cases) {
     const { unmount } = render(<AgentActivityIcon {...props} />);
@@ -85,7 +85,7 @@ test('reducedMotionHasNoAnimationClass', () => {
 });
 
 test('showLabel writes the state beside the icon, for phones; without it the icon stands alone', () => {
-  const texts = { thinking: 'Sta pensando', writing: 'Sta scrivendo', waiting: 'Aspetta una tua risposta' } as const;
+  const texts = { thinking: 'Sta ragionando', writing: 'Sta scrivendo', waiting: 'In attesa di una tua risposta' } as const;
   for (const [activity, text] of Object.entries(texts)) {
     const { container, unmount } = render(<AgentActivityIcon activity={activity as keyof typeof texts} showLabel />);
     assert.equal(container.textContent, text, activity);

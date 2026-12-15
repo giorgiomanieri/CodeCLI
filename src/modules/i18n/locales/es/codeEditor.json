@@ -2,7 +2,7 @@
   "toolbar": {
     "changes": "cambios",
     "previousChange": "Cambio anterior",
-    "nextChange": "Cambio siguiente",
+    "nextChange": "Siguiente cambio",
     "hideDiff": "Ocultar resaltado de diferencias",
     "showDiff": "Mostrar resaltado de diferencias",
     "settings": "Ajustes del editor",
@@ -34,7 +34,10 @@
   },
   "binaryFile": {
     "title": "Archivo binario",
-    "message": "El archivo \"{{fileName}}\" no se puede mostrar en el editor de texto porque es un archivo binario."
+    "message": "El archivo \"{{fileName}}\" no se puede mostrar en el editor de texto porque es un archivo binario.",
+    "download": "Descargar archivo original",
+    "downloading": "Descargando…",
+    "downloadFailed": "No se pudo descargar el archivo. Inténtalo de nuevo."
   },
   "filePreview": {
     "loading": "Cargando vista previa...",
@@ -44,5 +47,18 @@
   "unsavedChanges": {
     "confirmClose": "Tienes cambios sin guardar. ¿Cerrar este archivo y descartarlos?",
     "indicator": "Cambios sin guardar"
+  },
+  "sidebar": {
+    "dragToResize": "Arrastra para cambiar el tamaño"
+  },
+  "markdown": {
+    "copied": "¡Copiado!"
+  },
+  "errors": {
+    "missingProject": "Falta el identificador del proyecto",
+    "saveFailed": "Error al guardar: {{status}}",
+    "saveFailedStatus": "Error al guardar: {{status}} {{statusText}}",
+    "downloadFailed": "No se pudo descargar el archivo ({{status}})",
+    "loadFile": "// Error al cargar el archivo: {{message}}\n// Archivo: {{fileName}}\n// Ruta: {{filePath}}"
   }
 }

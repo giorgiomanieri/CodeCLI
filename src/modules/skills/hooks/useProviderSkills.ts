@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import type { ProviderSkill, ProviderSkillCreateEntryPayload, SkillsProject, SkillsProvider, SkillsScope } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 
 type ProviderSkillCreatePayload = {
   entries: ProviderSkillCreateEntryPayload[];
@@ -59,16 +60,9 @@ const getApiErrorMessage = (payload: unknown, fallback: string): string => {
   }
 
   const record = payload as Record<string, unknown>;
-  const error = record.error;
-  if (error && typeof error === 'object') {
-    const message = (error as Record<string, unknown>).message;
-    if (typeof message === 'string' && message.trim()) {
-      return message;
-    }
-  }
-
-  if (typeof error === 'string' && error.trim()) {
-    return error;
+  const message = readApiErrorMessage(payload);
+  if (message) {
+    return message;
   }
 
   const details = record.details;
@@ -187,7 +181,7 @@ const fetchProviderSkills = async (
   const response = await api.providers.skills(provider, { workspacePath: project?.path });
   const data = await toResponseJson<ApiResponse<ProviderSkillsResponse>>(response);
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, `Failed to load ${provider} skills`));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:skillsPage.errors.loadFailedProvider', { provider })));
   }
 
   return (data.data.skills || []).map((skill) => normalizeSkill(provider, skill, project));
@@ -200,7 +194,7 @@ const saveProviderSkills = async (
   const response = await api.providers.saveSkills(provider, payload);
   const data = await toResponseJson<ApiResponse<ProviderSkillsResponse>>(response);
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, 'Failed to save skills'));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:skillsPage.errors.saveFailed')));
   }
 
   return (data.data.skills || []).map((skill) => normalizeSkill(provider, skill));
@@ -275,7 +269,7 @@ export function useProviderSkills({ selectedProvider, currentProjects }: UseProv
       nextSkills = mergeSkills(nextSkills, globalSkills);
       setSkills(nextSkills);
     } catch (error) {
-      firstError = error instanceof Error ? error.message : 'Failed to load skills';
+      firstError = error instanceof Error ? error.message : i18n.t('settings:skillsPage.errors.loadFailed');
     }
 
     if (activeLoadIdRef.current !== loadId) {
@@ -304,7 +298,7 @@ export function useProviderSkills({ selectedProvider, currentProjects }: UseProv
         nextSkills = mergeSkills(nextSkills, projectSkills);
         setSkills(nextSkills);
       } catch (error) {
-        firstError = firstError || (error instanceof Error ? error.message : 'Failed to load skills');
+        firstError = firstError || (error instanceof Error ? error.message : i18n.t('settings:skillsPage.errors.loadFailed'));
       }
     }));
 

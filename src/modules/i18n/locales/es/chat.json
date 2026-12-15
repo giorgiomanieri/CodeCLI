@@ -1,4 +1,25 @@
 {
+  "imageZoom": {
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fit": "Ajustar a la pantalla",
+    "copy": "Copiar imagen",
+    "copied": "Imagen copiada",
+    "copyFailed": "No se pudo copiar: los navegadores solo lo permiten en localhost o https."
+  },
+  "mediaPlayer": {
+    "label": "Reproductores de audio y vídeo",
+    "unplayable": "No se puede reproducir {{name}}",
+    "download": "Descargar",
+    "loadRemote": "Cargar {{name}} desde {{host}}"
+  },
+  "imagePreviews": {
+    "label": "Vistas previas de imágenes",
+    "unavailable": "Imagen no disponible",
+    "previous": "Imagen anterior",
+    "next": "Imagen siguiente",
+    "counter": "{{current}} / {{total}}"
+  },
   "codeBlock": {
     "copy": "Copiar",
     "copied": "Copiado",
@@ -52,10 +73,10 @@
     "newFile": "Archivo nuevo",
     "viewContent": "Ver contenido del archivo",
     "viewFullOutput": "Ver salida completa ({{count}} caracteres)",
+    "contentDisplayed": "El contenido del archivo se muestra en la vista de diff de arriba",
     "viewFullOutput_one": "Ver salida completa ({{count}} carácter)",
     "viewFullOutput_other": "Ver salida completa ({{count}} caracteres)",
-    "viewFullOutput_many": "Ver salida completa ({{count}} caracteres)",
-    "contentDisplayed": "El contenido del archivo se muestra en la vista de diff de arriba"
+    "viewFullOutput_many": "Ver salida completa ({{count}} caracteres)"
   },
   "bashEditDiff": {
     "created": "Creado",
@@ -64,35 +85,36 @@
     "emptyFile": "Archivo vacío",
     "moreLines_one": "… {{count}} línea más",
     "moreLines_other": "… {{count}} líneas más",
-    "moreLines_many": "… {{count}} líneas más",
     "moreFiles_one": "… {{count}} archivo más modificado",
     "moreFiles_other": "… {{count}} archivos más modificados",
-    "moreFiles_many": "… {{count}} archivos más modificados",
     "filesNotShown_one": "{{count}} archivo modificado (binario, solo de modo o demasiado grande para mostrar)",
     "filesNotShown_other": "{{count}} archivos modificados (binarios, solo de modo o demasiado grandes para mostrar)",
-    "filesNotShown_many": "{{count}} archivos modificados (binarios, solo de modo o demasiado grandes para mostrar)",
     "filesUnavailable_one": "{{count}} archivo modificado (diff no disponible)",
     "filesUnavailable_other": "{{count}} archivos modificados (diff no disponible)",
-    "filesUnavailable_many": "{{count}} archivos modificados (diff no disponible)",
     "filesChanged_one": "{{count}} archivo modificado",
     "filesChanged_other": "{{count}} archivos modificados",
-    "filesChanged_many": "{{count}} archivos modificados",
     "morePaths_one": "+{{count}} más",
     "morePaths_other": "+{{count}} más",
-    "morePaths_many": "+{{count}} más",
     "diffUnavailable": "(diff de archivos no disponible para este comando)",
     "partUnavailable": "(parte del diff no está disponible)",
     "skipped": "(diff de archivos omitido para este comando de git)",
-    "shared": "(otro comando se ejecutó en este repositorio al mismo tiempo; un cambio hecho por cualquiera de los dos puede aparecer en cualquiera de los resultados)"
+    "shared": "(otro comando se ejecutó en este repositorio al mismo tiempo; un cambio hecho por cualquiera de los dos puede aparecer en cualquiera de los resultados)",
+    "moreLines_many": "… {{count}} líneas más",
+    "moreFiles_many": "… {{count}} archivos más modificados",
+    "filesNotShown_many": "{{count}} archivos modificados (binarios, solo de modo o demasiado grandes para mostrar)",
+    "filesUnavailable_many": "{{count}} archivos modificados (diff no disponible)",
+    "filesChanged_many": "{{count}} archivos modificados",
+    "morePaths_many": "+{{count}} más"
   },
   "interactive": {
     "title": "Prompt interactivo",
     "waiting": "Esperando tu respuesta en la CLI",
-    "instruction": "Elige una opción en la terminal donde se está ejecutando Claude.",
+    "instruction": "Elige una opción en el terminal donde se está ejecutando Claude.",
     "selectedOption": "✓ Claude eligió la opción {{number}}",
     "instructionDetail": "En la CLI, elegirías esta opción de forma interactiva con las flechas o escribiendo el número."
   },
   "thinking": {
+    "label": "Razonamiento",
     "title": "Pensando...",
     "emoji": "💭 Pensando..."
   },
@@ -103,7 +125,36 @@
     "needsInput": "{{agent}} necesita tu respuesta",
     "dismiss": "Descartar",
     "alwaysAllow": "Permitir siempre",
-    "alwaysAllowCovers": "«Permitir siempre» cubre"
+    "alwaysAllowCovers": "«Permitir siempre» cubre",
+    "permissionRequired": "Se requiere permiso",
+    "tool": "Herramienta:",
+    "allowRule": "Regla de permiso:",
+    "allowOnce": "Permitir una vez",
+    "allowRemember": "Permitir y recordar",
+    "allowSaved": "Permitir (guardado)"
+  },
+  "mcpElicitation": {
+    "asks": "{{server}} solicita tu respuesta",
+    "submit": "Enviar",
+    "decline": "Rechazar",
+    "openLink": "Abrir enlace",
+    "unsafeUrl": "Desde aquí solo se pueden abrir enlaces http y https.",
+    "optional": "opcional",
+    "choose": "Elegir…",
+    "required": "Obligatorio",
+    "notANumber": "Enterduce un número",
+    "notAnInteger": "Enterduce un número entero",
+    "tooSmall": "Mínimo {{value}}",
+    "tooLarge": "Máximo {{value}}",
+    "tooShort": "Mínimo {{count}} caracteres",
+    "tooLong": "Máximo {{count}} caracteres",
+    "tooFew": "Elige al menos {{count}}",
+    "tooMany": "Elige como máximo {{count}}",
+    "notAnEmail": "Enterduce una dirección de correo electrónico",
+    "notAUri": "Enterduce una dirección completa, como https://example.com",
+    "notADate": "Enterduce una fecha",
+    "notADateTime": "Enterduce una fecha y una hora",
+    "notTheFormat": "{{format}} no válido"
   },
   "permissions": {
     "grant": "Conceder permiso para {{tool}}",
@@ -119,7 +170,11 @@
   },
   "plan": {
     "viewPlan": "📋 Ver plan de implementación",
-    "title": "Plan de implementación"
+    "title": "Plan de implementación",
+    "toggle": "Mostrar u ocultar el plan",
+    "generating": "Generando plan...",
+    "revise": "Revisar",
+    "build": "Implementar"
   },
   "usageLimit": {
     "resetAt": "Se alcanzó el límite de uso de Claude. Tu límite se restablecerá a las **{{time}} {{timezone}}** - {{date}}"
@@ -127,18 +182,18 @@
   "codex": {
     "permissionMode": "Modo de permisos",
     "modes": {
-      "default": "Modo por defecto",
+      "default": "Modo predeterminado",
       "auto": "Modo automático",
       "acceptEdits": "Aceptar ediciones",
       "bypassPermissions": "Omitir permisos",
-      "plan": "Modo de planificación"
+      "plan": "Modo plan"
     },
     "descriptions": {
       "default": "Solo los comandos de confianza (ls, cat, grep, git status, etc.) se ejecutan automáticamente. Los demás comandos se omiten. Puede escribir en el espacio de trabajo.",
       "auto": "Un clasificador del modelo decide en cada llamada si aprobar o denegar. Sin intervención, pero más seguro que Omitir — las denegaciones siguen ocurriendo.",
       "acceptEdits": "Todos los comandos se ejecutan automáticamente dentro del espacio de trabajo. Modo automático completo con ejecución en sandbox.",
       "bypassPermissions": "Acceso completo al sistema sin restricciones. Todos los comandos se ejecutan automáticamente con acceso total a disco y red. Úsalo con precaución.",
-      "plan": "Modo de planificación: no se ejecutan comandos"
+      "plan": "Modo plan: no se ejecutan comandos"
     },
     "technicalDetails": "Detalles técnicos"
   },
@@ -148,13 +203,104 @@
     "transcribing": "Transcribiendo…",
     "speak": "Leer en voz alta",
     "stopSpeaking": "Detener",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "tooShort": "Grabación demasiado corta",
+    "noSpeech": "No se detectó voz",
+    "transcriptionFailed": "Error de transcripción: {{message}}",
+    "micError": "Error del micrófono: {{message}}",
+    "micDenied": "Acceso al micrófono denegado.",
+    "noMicrophone": "No se encontró ningún micrófono.",
+    "readAloudFailed": "Error al leer en voz alta",
+    "readAloudFailedStatus": "Error al leer en voz alta ({{status}})",
+    "readAloudTimedOut": "Se agotó el tiempo de la lectura en voz alta."
+  },
+  "resumingSession": "Reanudando la sesión…",
+  "resumeFailed": "No se puede reanudar la sesión. Tu mensaje sigue en el campo de entrada.",
+  "openTerminal": "Abrir terminal",
+  "bypassNotice": {
+    "text": "El modo sin confirmaciones está activado: algunas preguntas pueden aparecer solo en el terminal",
+    "disable": "Desactivar",
+    "offFromNextStart": "El modo sin confirmaciones sigue activado en este terminal: se desactivará en su próximo inicio"
+  },
+  "terminalDialog": {
+    "title": "El terminal está preguntando",
+    "continue": "Continuar",
+    "answerFailed": "La respuesta no llegó al terminal: inténtalo de nuevo o responde allí.",
+    "openTerminal": "Abrir terminal",
+    "known": {
+      "letsGetStarted": "Vamos a empezar.",
+      "themeQuestion": "Elige el estilo de texto que mejor se vea en tu terminal. Para cambiarlo más adelante, ejecuta /theme.",
+      "themeAuto": "Automático (según el terminal)",
+      "themeDark": "Modo oscuro",
+      "themeLight": "Modo claro",
+      "themeDarkColorblind": "Modo oscuro (apto para daltónicos)",
+      "themeLightColorblind": "Modo claro (apto para daltónicos)",
+      "themeDarkAnsi": "Modo oscuro (solo colores ANSI)",
+      "themeLightAnsi": "Modo claro (solo colores ANSI)",
+      "accessingWorkspace": "Accediendo al espacio de trabajo:",
+      "trustQuestion": "Comprobación rápida de seguridad: ¿es este un proyecto que has creado tú o en el que confías? (Como tu propio código, un proyecto de código abierto conocido o trabajo de tu equipo.) Si no, tómate un momento para revisar primero lo que hay en esta carpeta.",
+      "trustHomeScope": "Claude Code podrá leer, editar y ejecutar archivos aquí. Esta es tu carpeta personal, así que «Sí» solo vale para esta sesión.",
+      "trustScope": "Claude Code podrá leer, editar y ejecutar archivos aquí.",
+      "trustRisk": "Los archivos de aquí pueden ejecutar código y cambiar ajustes sin preguntar.",
+      "yesTrust": "Sí, confío en esta carpeta",
+      "noExit": "No, salir",
+      "bypassTitle": "ADVERTENCIA: Claude Code se está ejecutando en modo Bypass Permissions",
+      "bypassScope": "En el modo Bypass Permissions, Claude Code no pedirá tu aprobación antes de ejecutar comandos potencialmente peligrosos. Úsalo solo en un contenedor aislado o una máquina virtual con acceso restringido a internet que se pueda restaurar fácilmente si sufre daños.",
+      "bypassResponsibility": "Al continuar, aceptas toda la responsabilidad de las acciones realizadas en el modo Bypass Permissions.",
+      "yesAccept": "Sí, acepto",
+      "apiKeyFound": "Se ha detectado una clave de API personalizada en tu entorno. ¿Quieres usarla?",
+      "noRecommended": "No (recomendado)",
+      "externalImports": "¿Permitir importaciones externas de archivos CLAUDE.md?",
+      "externalImportsRisk": "El CLAUDE.md o .claude/rules de este proyecto importa archivos fuera del directorio de trabajo actual. No lo permitas nunca en repositorios de terceros.",
+      "allowImports": "Sí, permitir importaciones externas",
+      "denyImports": "No, desactivar las importaciones externas",
+      "mcpFound": "Se ha encontrado un servidor MCP nuevo en este proyecto: {{value}}",
+      "mcpRisk": "Los servidores MCP pueden ejecutar código o acceder a recursos del sistema. Todas las llamadas a herramientas requieren aprobación.",
+      "mcpUse": "Usar este servidor MCP",
+      "mcpUseAll": "Usar este y todos los futuros servidores MCP de este proyecto",
+      "mcpSkip": "Continuar sin usar este servidor MCP",
+      "resumeCost": "Reanudar la sesión completa consume gran parte de tus límites de uso. Reanudar desde un resumen consume menos.",
+      "resumeSummary": "Reanudar desde el resumen (recomendado)",
+      "resumeFull": "Reanudar la sesión completa tal cual",
+      "proceed": "¿Quieres continuar?",
+      "allowConnection": "¿Quieres permitir esta conexión?",
+      "yesDontAskAgain": "Sí, y no volver a preguntar por {{value}}",
+      "yesAutoAccept": "Sí, y aceptar las ediciones automáticamente",
+      "yesManual": "Sí, y aprobar las ediciones manualmente",
+      "noTellClaude": "No, y decirle a Claude qué hacer de otra forma",
+      "noKeepPlanning": "No, seguir planificando",
+      "pressEnter": "Pulsa Enter para continuar",
+      "yes": "Sí",
+      "no": "No"
+    }
+  },
+  "missingCli": {
+    "message": "{{name}} no está instalado en el equipo donde se ejecuta CodeCLI: instálalo y pulsa Comprobar de nuevo.",
+    "guide": "Cómo instalarlo",
+    "retry": "Comprobar de nuevo"
+  },
+  "terminalNotice": {
+    "tuiDialog": "El terminal está pidiendo una elección: respóndela arriba o en el terminal. Tu mensaje sigue en el campo de entrada.",
+    "deliveryUnknown": "No se sabe si el mensaje llegó: comprueba el terminal. Tu mensaje sigue en el campo de entrada."
+  },
+  "subagentView": {
+    "title": "Subagente",
+    "backToSession": "Volver a la sesión",
+    "parentQuestion": "Hay una pregunta esperando en la sesión principal",
+    "openParent": "Ir a la sesión principal"
   },
   "input": {
     "placeholder": "Escribe / para comandos, @ para archivos, o pregúntale lo que quieras a {{provider}}...",
     "placeholderDefault": "Escribe tu mensaje...",
     "disabled": "Entrada deshabilitada",
     "attachFiles": "Adjuntar archivos",
+    "attachmentRejected": {
+      "title_one": "No se pudo adjuntar {{count}} archivo",
+      "title_other": "No se pudieron adjuntar {{count}} archivos",
+      "tooLarge": "supera los {{maxSize}} MB",
+      "tooMany": "supera el límite de {{maxCount}} archivos",
+      "dismiss": "Descartar"
+    },
     "attachImages": "Adjuntar imágenes",
     "send": "Enviar",
     "stop": "Detener",
@@ -175,16 +321,52 @@
       "label": "En cola",
       "willSend": "Se enviará cuando esto termine",
       "edit": "Editar mensaje en cola",
-      "delete": "Eliminar mensaje en cola"
+      "delete": "Eliminar mensaje en cola",
+      "failed": "No se pudo poner el mensaje en cola: {{reason}}",
+      "noReply": "El servidor no devolvió ningún mensaje en cola"
     },
-    "routeSessionUnresolved": "Esta conversación todavía se está cargando. Espera un momento o vuelve a abrirla desde la barra lateral y envía de nuevo."
+    "steer": {
+      "label": "Redirección",
+      "sending": "Enviando…",
+      "willRead": "{{provider}} lo lee en su próxima llamada a una herramienta",
+      "attachments_one": "{{count}} archivo adjunto",
+      "attachments_other": "{{count}} archivos adjuntos"
+    },
+    "routeSessionUnresolved": "Esta conversación todavía se está cargando. Espera un momento o vuelve a abrirla desde la barra lateral y envía de nuevo.",
+    "terminalNotReady": "El terminal no está en marcha. Inicia la sesión en la pestaña Shell y vuelve a enviar.",
+    "terminalNotDelivered": "El mensaje no se entregó: el terminal no respondió. Sigue aquí, envíalo de nuevo.",
+    "sessionStartFailed": "No se pudo iniciar una sesión nueva: {{reason}}",
+    "uploadFailed": "No se pudieron subir los archivos: {{reason}}",
+    "noSessionId": "no se devolvió ningún ID de sesión.",
+    "unknownError": "Error desconocido",
+    "serverStatus": "el servidor respondió {{status}}",
+    "terminalReadOnly": "«Enviar al terminal» está desactivado, así que el chat solo refleja el terminal. Actívalo para enviar desde aquí.",
+    "terminalBusy": "Todavía se está ejecutando una respuesta del chat en esta sesión. Espera a que termine y envía al terminal.",
+    "dropFiles": "Suelta los archivos aquí",
+    "removeAttachment": "Quitar {{name}}",
+    "unknownFile": "Archivo desconocido"
+  },
+  "usageDialog": {
+    "context": "Contexto en uso ahora",
+    "window": "Ventana de contexto",
+    "session": "Sesión completa",
+    "input": "Entrada nueva",
+    "output": "Salida",
+    "cacheRead": "Leído de la caché",
+    "cacheWrite": "Escrito en la caché",
+    "note": "El contexto es lo que Claude tiene presente en su última solicitud. El total de la sesión suma todas las solicitudes, y cada una vuelve a leer el contexto de la caché, por eso es mucho mayor."
   },
   "composer": {
+    "contextLabel": "contexto",
+    "contextTokens": "Contexto en uso: {{count}} tokens.",
+    "sessionTokens": "Sesión completa: {{input}} de entrada nueva, {{output}} de salida, {{cacheRead}} leídos de la caché, {{cacheWrite}} escritos en la caché.",
+    "turn": "Turno {{number}}",
+    "turnHint": "Mensajes que has enviado en esta sesión",
     "reasoning": "Razonamiento",
     "model": "Modelo",
-    "effortDefault": "Por defecto",
+    "effortDefault": "Predeterminado",
     "loadingModels": "Cargando modelos…",
-    "modelMenu": "Seleccionar modelo y esfuerzo de razonamiento",
+    "modelMenu": "Seleccionar modelo y nivel de razonamiento",
     "permissionHeading": "¿Cómo se deben aprobar las acciones de {{provider}}?",
     "permissionCycleHint": "Pulsa Tab en el campo de texto para cambiar de modo",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
@@ -192,6 +374,15 @@
       "title": "Reemplazando un mensaje anterior",
       "filesNotReverted": "los archivos ya modificados no se revierten",
       "cancel": "Cancelar"
+    },
+    "commands": {
+      "help": "Mostrar la documentación de ayuda de Claude Code",
+      "models": "Ver los modelos disponibles del proveedor actual",
+      "clear": "Borrar el contexto de esta sesión y conservar su historial",
+      "cost": "Mostrar la información de uso de tokens",
+      "memory": "Abrir el archivo de memoria CLAUDE.md para editarlo",
+      "config": "Abrir los ajustes y la configuración",
+      "status": "Mostrar el estado del sistema y la información de versión"
     }
   },
   "providerSelection": {
@@ -220,7 +411,8 @@
     "manageModels": "Gestionar modelos",
     "noModelsFound": "No se encontraron modelos.",
     "loadingModels": "Cargando modelos…",
-    "clickToChange": "Clic para cambiar de modelo"
+    "clickToChange": "Clic para cambiar de modelo",
+    "modelSelector": "Selector de modelo"
   },
   "session": {
     "continue": {
@@ -235,17 +427,66 @@
       "showingOf": "Mostrando {{shown}} de {{total}} mensajes",
       "scrollToLoad": "Desplázate hacia arriba para cargar más",
       "showingLast": "Mostrando los últimos {{count}} mensajes ({{total}} en total)",
-      "showingLast_one": "Mostrando el último mensaje ({{count}} de {{total}})",
-      "showingLast_other": "Mostrando los últimos {{count}} mensajes ({{total}} en total)",
-      "showingLast_many": "Mostrando los últimos {{count}} mensajes ({{total}} en total)",
       "loadEarlier": "Cargar mensajes anteriores",
       "loadAll": "Cargar todos los mensajes",
       "loadingAll": "Cargando todos los mensajes...",
       "allLoaded": "Todos los mensajes cargados",
-      "perfWarning": "Todos los mensajes cargados — el desplazamiento puede ser más lento. Haz clic en \"Ir al final\" para recuperar el rendimiento."
+      "perfWarning": "Todos los mensajes cargados — el desplazamiento puede ser más lento. Haz clic en \"Ir al final\" para recuperar el rendimiento.",
+      "showingLast_one": "Mostrando el último mensaje ({{count}} de {{total}})",
+      "showingLast_other": "Mostrando los últimos {{count}} mensajes ({{total}} en total)",
+      "showingLast_many": "Mostrando los últimos {{count}} mensajes ({{total}} en total)"
+    }
+  },
+  "sideQuestion": {
+    "openSideChat": "Abrir chat paralelo",
+    "closeSideChat": "Cerrar chat paralelo",
+    "label": "Pregunta rápida · no forma parte de la sesión",
+    "pending": "Respondiendo aparte",
+    "failed": "La pregunta rápida falló.",
+    "dismiss": "Descartar",
+    "unsupported": "Este proveedor no puede responder preguntas rápidas.",
+    "noSession": "Las preguntas rápidas necesitan un chat existente; este todavía no ha empezado.",
+    "panel": {
+      "title": "Preguntas rápidas",
+      "hide": "Ocultar preguntas rápidas",
+      "resize": "Cambiar el tamaño del panel de preguntas rápidas",
+      "closeThread": "Cerrar hilo",
+      "newSend": "Preguntar",
+      "newLabel": "Nueva pregunta rápida",
+      "newPlaceholder": "Pregunta algo aparte…",
+      "empty": "Pregunta sobre esta conversación: el agente principal no lo ve y sigue trabajando.",
+      "continueLabel": "Continuar esta pregunta rápida",
+      "continuePlaceholder": "Pregunta más sobre esta pregunta rápida…",
+      "send": "Enviar",
+      "unavailable": "Este hilo ya no está disponible (el servidor se reinició), así que no se puede continuar."
+    }
+  },
+  "sendMenu": {
+    "trigger": "Opciones de envío",
+    "queue": {
+      "label": "Poner en cola",
+      "descriptionResponding": "Se envía al terminar este turno",
+      "descriptionBackground": "Se envía al terminar el trabajo en segundo plano"
+    },
+    "steer": {
+      "label": "Redirigir",
+      "description": "Se envía dentro de este turno; se lee en la próxima llamada a una herramienta"
+    },
+    "sideQuestion": {
+      "label": "Pregunta rápida",
+      "description": "Pregunta aparte ahora; la sesión nunca la ve"
+    },
+    "stop": {
+      "label": "Detener",
+      "description": "Termina la respuesta que se está escribiendo"
+    },
+    "sendAnyway": {
+      "label": "Enviar igualmente",
+      "description": "Se envía ahora; esto detiene el trabajo en segundo plano"
     }
   },
   "shell": {
+    "agentsBusyConfirm": "Hay agentes trabajando: ¿cerrar de todos modos?",
     "selectProject": {
       "title": "Selecciona un proyecto",
       "description": "Elige un proyecto para abrir una shell interactiva en ese directorio"
@@ -275,7 +516,37 @@
     "startCli": "Iniciando Claude CLI en {{projectName}}",
     "defaultCommand": "comando"
   },
+  "imageEditor": {
+    "title": "Editar imagen",
+    "edit": "Editar {{name}}",
+    "draw": "Dibujar",
+    "line": "Línea",
+    "arrow": "Flecha",
+    "rectangle": "Rectángulo",
+    "ellipse": "Elipse",
+    "text": "Escribir",
+    "crop": "Recortar",
+    "applyCrop": "Aplicar recorte",
+    "color": "Color {{color}}",
+    "thickness": "Grosor",
+    "undo": "Deshacer último cambio",
+    "cancel": "Cancelar",
+    "save": "Confirmar",
+    "textField": "Texto que escribir",
+    "error": "No se pudo abrir o guardar esta imagen.",
+    "hint": {
+      "draw": "Arrastra sobre la imagen para dibujar.",
+      "shape": "Arrastra de un punto a otro. Mantén Shift para cuadrados, círculos y líneas rectas.",
+      "text": "Haz clic donde quieras escribir y pulsa Enter.",
+      "crop": "Arrastra sobre la parte que quieras conservar y aplica el recorte."
+    }
+  },
+  "terminalMods": {
+    "pane": "Panel de mods",
+    "bands": "Estado de los mods"
+  },
   "claudeStatus": {
+    "sendToBackground": "Continuar en segundo plano",
     "actions": {
       "thinking": "Pensando",
       "processing": "Procesando",
@@ -301,16 +572,19 @@
       "agent": "Agente {{description}}",
       "command": "Comando {{description}}",
       "count": "{{count}} tareas",
-      "count_one": "{{count}} tarea",
-      "count_other": "{{count}} tareas",
-      "count_many": "{{count}} tareas",
       "prompt": {
         "title": "Esta sesión aún tiene trabajo en segundo plano",
         "description": "Un mensaje nuevo inicia un turno nuevo y detiene ese trabajo; lo que aún no haya informado se pierde. Pon el mensaje en cola para enviarlo cuando termine.",
         "cancel": "Cancelar",
-        "queue": "Encolar",
-        "sendAnyway": "Enviar igualmente"
-      }
+        "queue": "Poner en cola",
+        "sendAnyway": "Enviar igualmente",
+        "sideQuestion": "Pregunta rápida"
+      },
+      "finished": "Tarea en segundo plano terminada",
+      "update": "Actualización de la tarea en segundo plano",
+      "count_one": "{{count}} tarea",
+      "count_other": "{{count}} tareas",
+      "count_many": "{{count}} tareas"
     },
     "controls": {
       "stopGeneration": "Detener generación",
@@ -329,7 +603,12 @@
   "message": {
     "editAndResend": "Editar y reenviar",
     "forkFromHere": "Bifurcar desde aquí",
-    "answeredBy": "Respondido por {{model}}"
+    "answeredBy": "Respondido por {{model}}",
+    "tokenUsage": {
+      "cache": "caché {{value}}",
+      "exact": "Entrada: {{input}} · Salida: {{output}} · Lectura de caché: {{cacheRead}} · Escritura en caché: {{cacheWrite}}",
+      "session": "Sesión"
+    }
   },
   "quote": {
     "reply": "Citar en la respuesta",
@@ -354,6 +633,18 @@
     "json": {
       "label": "JSON (.json)",
       "description": "Todos los mensajes, sin formato, para herramientas."
+    },
+    "includeSideQuestions": "Incluir preguntas rápidas",
+    "file": {
+      "summary_one": "{{count}} mensaje · exportado el {{date}}",
+      "summary_other": "{{count}} mensajes · exportado el {{date}}",
+      "you": "Tú",
+      "thinking": "{{provider}} — razonamiento",
+      "result": "Resultado:",
+      "failed": "Error:",
+      "images_one": "{{count}} imagen adjunta",
+      "images_other": "{{count}} imágenes adjuntas",
+      "attached": "Adjuntos: {{names}}"
     }
   },
   "schedule": {
@@ -371,6 +662,17 @@
     "failed": "No enviado — {{reason}}",
     "cancel": "Cancelar mensaje programado",
     "dismiss": "Descartar el aviso de fallo"
+  },
+  "questionCard": {
+    "selectAll": "Selecciona todas las que correspondan",
+    "other": "Otro...",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "submit": "Enviar",
+    "customAnswer": "(personalizada)",
+    "skipped": "Omitida",
+    "noAnswer": "Sin respuesta",
+    "enterKey": "Enter"
   },
   "misc": {
     "copyToClipboard": "Copiar al portapapeles",
@@ -412,7 +714,7 @@
       "modelsSubtitle": "Elige el modelo que debe usar este proveedor.",
       "costEyebrow": "Telemetría de la sesión",
       "costTitle": "Uso de tokens",
-      "costSubtitle": "Recuento de tokens de entrada, de salida y total de esta sesión.",
+      "costSubtitle": "Cuánto contexto está en uso ahora y lo que ha consumido la sesión.",
       "statusEyebrow": "Estado del runtime",
       "statusTitle": "Estado del sistema",
       "statusSubtitle": "Versión, proveedor, runtime y detalles del entorno en un solo lugar.",
@@ -422,23 +724,271 @@
     "choiceSavedDefault": "Tu elección pasa a ser el modelo predeterminado de los chats nuevos.",
     "tokensUsed_one": "{{count}} token usado",
     "tokensUsed_other": "{{count}} tokens usados",
-    "tokensUsed_many": "{{count}} tokens usados",
     "compacted": "Compactado",
+    "contextCleared": "Contexto borrado",
+    "clearContext": "Borrar contexto",
+    "clearContextConfirm": "¿Borrar el contexto de esta sesión? La conversación se queda aquí, pero el próximo mensaje empezará de cero.",
+    "clearContextEmpty": "El contexto ya está vacío.",
+    "clearContextFailed": "No se pudo borrar el contexto: {{message}}",
+    "clearContextUnsupported": "Borrar el contexto no está disponible para este proveedor.",
     "compactionSummary": "resumen completo",
     "expandImage": "Ampliar {{name}}",
     "tokensLabel_one": "token",
     "tokensLabel_other": "tokens",
-    "tokensLabel_many": "tokens",
     "escClosesModal": "Esc cierra el modal.",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "requestFailed": "La solicitud falló",
+    "tokensUsed_many": "{{count}} tokens usados",
+    "tokensLabel_many": "tokens",
+    "agentReport": "Informe del agente",
+    "openReport": "mostrar el informe"
   },
   "modelLibrary": {
     "effortLevels": "Niveles de razonamiento",
-    "effortLevelsHint": "Selecciona los niveles de esfuerzo de razonamiento que acepta este modelo. Si no seleccionas ninguno, no se podrá elegir un nivel para este modelo en el compositor.",
+    "effortLevelsHint": "Selecciona los niveles de razonamiento que acepta este modelo. Si no seleccionas ninguno, no se podrá elegir un nivel para este modelo en el campo de mensaje.",
     "effortSummary": "Razonamiento: {{levels}}",
     "customModelsOnly": "Usar solo mis modelos",
     "customModelsOnlyHint": "Oculta los modelos integrados de {{provider}} en todos los selectores de modelos y convierte tu primer modelo en el predeterminado. Los integrados siguen visibles hasta que añadas un modelo.",
     "builtInModelsHidden": "Ocultos en los selectores de modelos mientras «Usar solo mis modelos» esté activado.",
-    "customModelsOnlyFailed": "No se pudo cambiar este ajuste."
+    "customModelsOnlyFailed": "No se pudo cambiar este ajuste.",
+    "bedrockSource": "Amazon Bedrock, {{region}}",
+    "bedrockListedAt": "Listado {{time}}",
+    "bedrockNotListed": "Aún sin listar",
+    "bedrockRefresh": "Actualizar",
+    "bedrockRefreshFailed": "No se pudo actualizar la lista de modelos.",
+    "bedrockModelsHint": "Listados desde Amazon Bedrock y de solo lectura",
+    "custom": "Personalizado",
+    "hiddenInGroup_one": "{{count}} oculto: haz clic para mostrarlo",
+    "hiddenInGroup_other": "{{count}} ocultos: haz clic para mostrarlos",
+    "title": "Biblioteca de modelos",
+    "subtitle": "Añade ID de modelo admitidos por tu proveedor. Los modelos integrados están bloqueados.",
+    "back": "Volver a los modelos",
+    "addTitle": "Añadir un modelo personalizado",
+    "editTitle": "Editar modelo personalizado",
+    "idSentAsWritten": "El ID se envía a {{provider}} exactamente como lo escribas.",
+    "nameLabel": "Nombre del modelo",
+    "idLabel": "ID del modelo",
+    "example": "p. ej., {{value}}",
+    "idHint": "Usa el identificador exacto que acepta la CLI del proveedor. Los ID no pueden contener espacios.",
+    "idHasSpaces": "Los ID de modelo no pueden contener espacios.",
+    "saving": "Guardando…",
+    "saveChanges": "Guardar cambios",
+    "updated": "{{model}} se ha actualizado.",
+    "added": "{{model}} se ha añadido.",
+    "deleted": "{{model}} se ha eliminado.",
+    "yourModels": "Tus modelos",
+    "yourModelsHint": "Editables y guardados en auth.db",
+    "emptyTitle": "Aún no hay modelos personalizados",
+    "emptyHint": "Añade uno con el formulario y aparecerá en todos los selectores de modelo.",
+    "editModel": "Editar {{model}}",
+    "deleteModel": "Eliminar {{model}}",
+    "deleteConfirm": "¿Eliminar este modelo de todos los selectores?",
+    "builtInModels": "Modelos integrados",
+    "builtInModelsHint": "Mantenidos por CodeCLI y de solo lectura",
+    "sessionModelFailed": "No se pudo cambiar el modelo activo de esta sesión.",
+    "sessionEffortFailed": "No se pudo cambiar el nivel de razonamiento de esta sesión.",
+    "notEditable": "Este modelo no se puede editar.",
+    "notDeletable": "Este modelo no se puede eliminar."
+  },
+  "cacheTimer": {
+    "valid": "La caché sigue válida durante {{time}}",
+    "expired": "Caché caducada"
+  },
+  "agentActivity": {
+    "thinking": "Pensando",
+    "writing": "Escribiendo",
+    "tool": "Usando {{tool}}",
+    "toolUnknown": "Usando una herramienta",
+    "waiting": "Esperando tu respuesta"
+  },
+  "terminalHooks": {
+    "attention": {
+      "waitingForInput": "El terminal está esperando una respuesta",
+      "questionExpired": "La pregunta ha caducado: responde en el terminal",
+      "questionClosed": "La pregunta se cerró sin respuesta desde el chat"
+    },
+    "showTerminal": "Abrir terminal",
+    "dismiss": "Descartar",
+    "permissionTitle": "Claude quiere usar {{tool}}",
+    "allow": "Permitir",
+    "alwaysAllow": "Permitir siempre",
+    "deny": "Denegar",
+    "answerInTerminal": "Responder en el terminal",
+    "viewInput": "Ver la entrada de la herramienta"
+  },
+  "planApproval": {
+    "title": "El plan de Claude está listo",
+    "approve": "Aprobar",
+    "keepPlanning": "Seguir planificando",
+    "feedbackLabel": "Qué cambiar en el plan",
+    "feedbackPlaceholder": "Qué cambiar en el plan (opcional)"
+  },
+  "commandMenu": {
+    "empty": "No hay comandos disponibles",
+    "groups": {
+      "frequent": "Más usados",
+      "builtin": "Comandos integrados",
+      "skill": "Skills",
+      "project": "Comandos del proyecto",
+      "user": "Comandos de usuario",
+      "other": "Otros comandos"
+    },
+    "types": {
+      "builtin": "integrado",
+      "skill": "skill"
+    }
+  },
+  "commandResult": {
+    "unknown": "Desconocido",
+    "help": {
+      "noMatch": "Ningún comando coincide con ese filtro.",
+      "syntax": "Sintaxis",
+      "allArgs": "<code>$ARGUMENTS</code> pasa todos los argumentos.",
+      "positionalArgs": "<code>$1</code>, <code>$2</code> pasan argumentos posicionales.",
+      "fileContents": "<code>@file</code> incluye el contenido del archivo.",
+      "tipTitle": "Consejo rápido",
+      "tip": "Escribe <code>/</code> en el campo de mensaje para abrir la paleta de comandos y usa las flechas e Enter para ejecutar un comando."
+    },
+    "models": {
+      "active": "Modelo activo · {{provider}}",
+      "next": "{{model}} a continuación",
+      "searchPlaceholder": "Buscar modelos de {{provider}}...",
+      "select": "Seleccionar el modelo {{model}}",
+      "current": "Selección actual",
+      "session": "Modelo de la sesión",
+      "noMatch": "Ningún modelo coincide con esa búsqueda.",
+      "sessionChanged": "Esta sesión ahora usa {{model}}.",
+      "defaultChanged": "El modelo predeterminado de {{provider}} es ahora {{model}}."
+    },
+    "status": {
+      "package": "Paquete",
+      "version": "Versión",
+      "uptime": "Tiempo activo",
+      "provider": "Proveedor",
+      "platform": "Plataforma",
+      "memory": "Memoria",
+      "online": "Entorno de ejecución en línea",
+      "processResponding": "El proceso n.º {{pid}} responde.",
+      "responding": "El proceso responde.",
+      "healthy": "Correcto"
+    }
+  },
+  "toolRows": {
+    "lines_one": "{{count}} línea",
+    "lines_other": "{{count}} líneas",
+    "rawParams": "parámetros sin procesar",
+    "tasksCompleted": "{{completed}}/{{total}} completadas",
+    "taskStatus": {
+      "pending": "pendiente",
+      "in_progress": "en curso",
+      "completed": "completada",
+      "deleted": "eliminada"
+    },
+    "todoList_one": "Lista de pendientes ({{count}} elemento)",
+    "todoList_other": "Lista de pendientes ({{count}} elementos)",
+    "diffStats": "{{added}} líneas añadidas, {{removed}} eliminadas",
+    "status": {
+      "running": "En curso",
+      "completed": "Completada",
+      "error": "Error",
+      "denied": "Denegada"
+    },
+    "details": "Detalles",
+    "success": "Correcto"
+  },
+  "subagentPanel": {
+    "agent": "Agente",
+    "running": "en curso",
+    "failed": "fallido",
+    "noResult": "sin resultado",
+    "noResultHint": "La ejecución terminó antes de que este agente informara",
+    "done": "hecho",
+    "tools_one": "{{count}} herramienta",
+    "tools_other": "{{count}} herramientas",
+    "task": "Tarea",
+    "result": "Resultado",
+    "showMore_one": "Mostrar {{count}} paso más",
+    "showMore_other": "Mostrar {{count}} pasos más",
+    "earlierNotIncluded_one": "{{count}} paso anterior no está incluido",
+    "earlierNotIncluded_other": "{{count}} pasos anteriores no están incluidos"
+  },
+  "toolConfigs": {
+    "parameters": "Parámetros",
+    "checklist": "Lista de verificación",
+    "question": "Pregunta",
+    "search": "Buscar",
+    "fetch": "Obtener",
+    "task": "Tarea",
+    "tasks": "Tareas",
+    "searchResults": "Resultados de la búsqueda",
+    "fetchedPage": "Página obtenida",
+    "taskList": "Lista de tareas",
+    "taskDetails": "Detalles de la tarea",
+    "subagentResult": "Resultado del subagente",
+    "implementationPlan": "Plan de implementación",
+    "sandboxScript": "Script del sandbox",
+    "output": "Salida",
+    "file": "archivo",
+    "edit": "Editar",
+    "new": "Nuevo",
+    "patch": "Parche",
+    "inPath": "en {{path}}",
+    "foundFiles_one": "Se encontró {{count}} archivo",
+    "foundFiles_other": "Se encontraron {{count}} archivos",
+    "updatingChecklist": "Actualizando lista de verificación",
+    "checklistDone": "Hecho — {{done}}/{{total}}",
+    "checklistProgress": "{{done}}/{{total}} hechas",
+    "readingList": "leyendo lista",
+    "creatingTask": "Creando tarea",
+    "updatingTask": "actualizando",
+    "listingTasks": "listando tareas",
+    "fetchingTask": "obteniendo",
+    "subagent": "Subagente",
+    "agent": "Agente",
+    "runningTask": "Ejecutando tarea",
+    "subagentTitle": "Subagente / {{type}}: {{description}}",
+    "model": "Modelo:",
+    "prompt": "Prompt:",
+    "resumingFrom": "Reanudando desde:",
+    "noResponseText": "Sin texto de respuesta",
+    "noResponse": "Sin respuesta",
+    "questions_one": "{{count}} pregunta",
+    "questions_other": "{{count}} preguntas",
+    "questionsAnswered_one": "{{count}} pregunta — {{answered}} respondida",
+    "questionsAnswered_other": "{{count}} preguntas — {{answered}} respondidas"
+  },
+  "customCommand": {
+    "confirmBash": "Este comando contiene comandos de bash que se ejecutarán. ¿Quieres continuar?",
+    "cancelled": "Ejecución del comando cancelada",
+    "failed": "No se pudo ejecutar el comando ({{status}})",
+    "error": "Error al ejecutar el comando: {{message}}"
+  },
+  "upload": {
+    "withReference": "{{message}} Referencia: {{reference}}",
+    "connectionFailed": "Falló la conexión de subida. Comprueba tu conexión e inténtalo de nuevo.",
+    "httpFailed": "Falló la subida (HTTP {{status}}).",
+    "invalidResponse": "La respuesta de la subida se interrumpió o no es válida. Vuelve a adjuntar los archivos.",
+    "incomplete": "La subida de archivos devolvió un resultado incompleto. Vuelve a adjuntar los archivos."
+  },
+  "attachment": {
+    "unnamedFile": "Archivo adjunto",
+    "unnamedImage": "Imagen adjunta",
+    "file": "Archivo adjunto",
+    "download": "Descargar {{name}}"
+  },
+  "memoryCitations": {
+    "used_one": "Se usó {{count}} recuerdo",
+    "used_other": "Se usaron {{count}} recuerdos"
+  },
+  "runningSubagents": {
+    "count_one": "{{count}} subagente trabajando",
+    "count_other": "{{count}} subagentes trabajando"
+  },
+  "taskProgress": {
+    "label": "Progreso de las actividades",
+    "count": "{{done}} de {{total}}",
+    "allDone": "Todas las actividades completadas",
+    "showList": "Mostrar la lista",
+    "hideList": "Ocultar la lista"
   }
 }

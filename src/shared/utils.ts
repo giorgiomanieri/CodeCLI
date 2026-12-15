@@ -1,5 +1,5 @@
 import { clsx, type ClassValue } from 'clsx';
-import type { i18n as I18n } from 'i18next';
+import i18next, { type i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
@@ -236,10 +236,10 @@ export const getSessionOwnName = (session: ProjectSession): string =>
 export const getSessionTitle = (session: ProjectSession): string => {
   const title = getSessionOwnName(session);
   if (session.__provider === 'cursor') {
-    return title || 'Untitled Session';
+    return title || i18next.t('mainContent.untitledSession');
   }
 
-  return title || 'New Session';
+  return title || i18next.t('mainContent.newSession');
 };
 
 /**
@@ -328,4 +328,74 @@ export function formatTokenCount(count: number, language = 'it'): string {
   const [size, unit] = value < 999_500 ? [1e3, 'K'] : value < 999_500_000 ? [1e6, 'M'] : [1e9, 'B'];
   const scaled = value / Number(size);
   return `${scaled.toLocaleString(language, { maximumFractionDigits: scaled < 9.95 ? 1 : 0 })}${unit}`;
+}
+
+// ---------------------------
+
+//----------------- SERVER TEXT ------------
+
+type ServerTextParams = Record<string, unknown>;
+
+type ServerTextPattern = { key: string; pattern: RegExp; names: string[] };
+
+const SERVER_TEXT_PLACEHOLDER = /\{\{(\w+)\}\}/g;
+let serverTextPatterns: ServerTextPattern[] | null = null;
+
+/** The English server texts as patterns, the most specific first: "Pinned to X, the current Y release." also reads as "Pinned to X.". */
+function getServerTextPatterns(): ServerTextPattern[] {
+  if (serverTextPatterns) return serverTextPatterns;
+  const bundle = i18next.getResourceBundle('en', 'serverText') as Record<string, string> | undefined;
+  if (!bundle) return [];
+  const literalLength = (text: string) => text.replace(SERVER_TEXT_PLACEHOLDER, '').length;
+  serverTextPatterns = Object.entries(bundle)
+    .sort(([, left], [, right]) => literalLength(right) - literalLength(left))
+    .map(([key, text]) => {
+      // split() on a pattern with one group gives literal, name, literal, name, …
+      const parts = text.split(SERVER_TEXT_PLACEHOLDER);
+      const source = parts.map((part, index) => (index % 2 ? '([\\s\\S]+?)' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      return { key, pattern: new RegExp(`^${source.join('')}$`), names: parts.filter((_part, index) => index % 2) };
+    });
+  return serverTextPatterns;
+}
+
+/** One text of a server namespace in the current language, or null in English, without a translation, or when a value it names is missing. */
+function readServerTranslation(namespace: 'apiErrors' | 'serverText', key: string, params: ServerTextParams): string | null {
+  const language = i18next.resolvedLanguage ?? i18next.language;
+  if (!language || language === 'en') return null;
+  const template: unknown = i18next.getResource(language, namespace, key);
+  if (typeof template !== 'string') return null;
+  let isComplete = true;
+  const text = template.replace(SERVER_TEXT_PLACEHOLDER, (_match, name: string) => {
+    const value = params[name];
+    if (typeof value === 'string') return translateServerText(value);
+    if (typeof value === 'number') return String(value);
+    isComplete = false;
+    return '';
+  });
+  return isComplete ? text : null;
+}
+
+/**
+ * Translates a text the server wrote in English and sent without a code (a model's
+ * description, an account label, a note in the chat) through the `serverText` namespace.
+ * A text it does not know, such as a program's own output, comes back as it is.
+ */
+export function translateServerText(text: string): string {
+  const language = i18next.resolvedLanguage ?? i18next.language;
+  if (!text || !language || language === 'en') return text;
+  for (const { key, pattern, names } of getServerTextPatterns()) {
+    const match = pattern.exec(text);
+    if (match) {
+      return readServerTranslation('serverText', key, Object.fromEntries(names.map((name, index) => [name, match[index + 1]]))) ?? text;
+    }
+  }
+  return text;
+}
+
+/** The translation of a server error `{ code, params }` from the `apiErrors` namespace, or null when the server's own message is to be shown. */
+export function translateServerError(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  const { code, params } = error as { code?: unknown; params?: unknown };
+  if (typeof code !== 'string') return null;
+  return readServerTranslation('apiErrors', code, params && typeof params === 'object' ? params as ServerTextParams : {});
 }

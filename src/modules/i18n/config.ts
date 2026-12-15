@@ -23,6 +23,10 @@ import enCodeEditor from '@/modules/i18n/locales/en/codeEditor.json';
 import enTasks from '@/modules/i18n/locales/en/tasks.json';
 // oxlint-disable-next-line importx/order
 import enGit from '@/modules/i18n/locales/en/git.json';
+// oxlint-disable-next-line importx/order
+import enApiErrors from '@/modules/i18n/locales/en/apiErrors.json';
+// oxlint-disable-next-line importx/order
+import enServerText from '@/modules/i18n/locales/en/serverText.json';
 
 import frCommon from '@/modules/i18n/locales/fr/common.json';
 import frSettings from '@/modules/i18n/locales/fr/settings.json';
@@ -32,6 +36,12 @@ import frChat from '@/modules/i18n/locales/fr/chat.json';
 import frCodeEditor from '@/modules/i18n/locales/fr/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import frTasks from '@/modules/i18n/locales/fr/tasks.json';
+// oxlint-disable-next-line importx/order
+import frGit from '@/modules/i18n/locales/fr/git.json';
+// oxlint-disable-next-line importx/order
+import frApiErrors from '@/modules/i18n/locales/fr/apiErrors.json';
+// oxlint-disable-next-line importx/order
+import frServerText from '@/modules/i18n/locales/fr/serverText.json';
 
 import esCommon from '@/modules/i18n/locales/es/common.json';
 import esSettings from '@/modules/i18n/locales/es/settings.json';
@@ -43,6 +53,10 @@ import esCodeEditor from '@/modules/i18n/locales/es/codeEditor.json';
 import esTasks from '@/modules/i18n/locales/es/tasks.json';
 // oxlint-disable-next-line importx/order
 import esGit from '@/modules/i18n/locales/es/git.json';
+// oxlint-disable-next-line importx/order
+import esApiErrors from '@/modules/i18n/locales/es/apiErrors.json';
+// oxlint-disable-next-line importx/order
+import esServerText from '@/modules/i18n/locales/es/serverText.json';
 
 import koCommon from '@/modules/i18n/locales/ko/common.json';
 import koSettings from '@/modules/i18n/locales/ko/settings.json';
@@ -92,6 +106,12 @@ import deChat from '@/modules/i18n/locales/de/chat.json';
 import deCodeEditor from '@/modules/i18n/locales/de/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import deTasks from '@/modules/i18n/locales/de/tasks.json';
+// oxlint-disable-next-line importx/order
+import deGit from '@/modules/i18n/locales/de/git.json';
+// oxlint-disable-next-line importx/order
+import deApiErrors from '@/modules/i18n/locales/de/apiErrors.json';
+// oxlint-disable-next-line importx/order
+import deServerText from '@/modules/i18n/locales/de/serverText.json';
 
 import trCommon from '@/modules/i18n/locales/tr/common.json';
 import trSettings from '@/modules/i18n/locales/tr/settings.json';
@@ -109,6 +129,12 @@ import itChat from '@/modules/i18n/locales/it/chat.json';
 import itCodeEditor from '@/modules/i18n/locales/it/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import itTasks from '@/modules/i18n/locales/it/tasks.json';
+// oxlint-disable-next-line importx/order
+import itGit from '@/modules/i18n/locales/it/git.json';
+// oxlint-disable-next-line importx/order
+import itApiErrors from '@/modules/i18n/locales/it/apiErrors.json';
+// oxlint-disable-next-line importx/order
+import itServerText from '@/modules/i18n/locales/it/serverText.json';
 
 import idCommon from '@/modules/i18n/locales/id/common.json';
 import idSettings from '@/modules/i18n/locales/id/settings.json';
@@ -166,7 +192,7 @@ import ptBRTasks from '@/modules/i18n/locales/pt-BR/tasks.json';
 import ptBRGit from '@/modules/i18n/locales/pt-BR/git.json';
 
 // Import supported languages configuration
-import { languages } from '@/modules/i18n/languages';
+import { detectLanguage, languages } from '@/modules/i18n/languages';
 import {
   readUserPreference,
   subscribeToUserPreferences,
@@ -175,14 +201,22 @@ import {
 
 // The chosen language lives in auth.db so it follows the user between devices.
 // It is read synchronously from the preference mirror because i18n has to be
-// configured at module load, long before any request could resolve.
+// configured at module load, long before any request could resolve. Before any
+// choice, the app follows the browser's language.
 const getSavedLanguage = (): string => {
   const saved = readUserPreference<string | null>('userLanguage', null);
   // Validate that the saved language is supported
   if (saved && languages.some(lang => lang.value === saved)) {
     return saved;
   }
-  return 'en';
+  return detectLanguage(navigator.languages ?? [navigator.language]);
+};
+
+// The page and, in the desktop app, its tray, menus and dialogs speak the same language.
+const announceLanguage = (lng: string): void => {
+  document.documentElement.lang = lng;
+  // Exposed by the desktop app's preload (electron/preload.cjs).
+  (window as Window & { codecliDesktopLanguage?: { set(language: string): void } }).codecliDesktopLanguage?.set(lng);
 };
 
 // Initialize i18next
@@ -200,6 +234,8 @@ i18n
         codeEditor: enCodeEditor,
         tasks: enTasks,
 git: enGit,
+        apiErrors: enApiErrors,
+        serverText: enServerText,
       },
       fr: {
         common: frCommon,
@@ -209,6 +245,9 @@ git: enGit,
         chat: frChat,
         codeEditor: frCodeEditor,
         tasks: frTasks,
+        git: frGit,
+        apiErrors: frApiErrors,
+        serverText: frServerText,
       },
       es: {
         common: esCommon,
@@ -219,6 +258,8 @@ git: enGit,
         codeEditor: esCodeEditor,
         tasks: esTasks,
         git: esGit,
+        apiErrors: esApiErrors,
+        serverText: esServerText,
       },
       ko: {
         common: koCommon,
@@ -267,6 +308,9 @@ git: enGit,
         chat: deChat,
         codeEditor: deCodeEditor,
         tasks: deTasks,
+        git: deGit,
+        apiErrors: deApiErrors,
+        serverText: deServerText,
       },
       tr: {
         common: trCommon,
@@ -286,6 +330,9 @@ git: enGit,
         chat: itChat,
         codeEditor: itCodeEditor,
         tasks: itTasks,
+        git: itGit,
+        apiErrors: itApiErrors,
+        serverText: itServerText,
       },
       id: {
         common: idCommon,
@@ -349,7 +396,7 @@ git: enGit,
     debug: false,
 
     // Namespaces - load only what's needed
-    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor', 'tasks', 'git'],
+    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor', 'tasks', 'git', 'apiErrors', 'serverText'],
     defaultNS: 'common',
 
     // Key separator for nested keys (default: '.')
@@ -377,7 +424,9 @@ git: enGit,
 // Save language preference when it changes
 i18n.on('languageChanged', (lng: string) => {
   writeUserPreference('userLanguage', lng);
+  announceLanguage(lng);
 });
+announceLanguage(i18n.language);
 
 // A language chosen on another device arrives with the hydrated preferences,
 // after i18n was already initialized with whatever the mirror held.

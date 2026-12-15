@@ -7,6 +7,7 @@ import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHideToolResult } from '@/modules/chat/tools';
 import { Shimmer } from '@/shared/ui';
 import { Reasoning } from '@/modules/chat/transcript/Reasoning';
+import SendToBackgroundButton from '@/modules/chat/transcript/SendToBackgroundButton';
 import ReplyAuthor from '@/modules/chat/transcript/ReplyAuthor';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
@@ -76,7 +77,7 @@ function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDism
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
 const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onOpenQuoteSource }: MessageComponentProps) => {
-  const { t } = useTranslation('chat');
+  const { t, i18n } = useTranslation('chat');
   // A side question never groups with its neighbours: it is drawn as its own
   // tinted aside regardless of what came before or after it.
   const isGrouped = Boolean(prevMessage) && !message.sideQuestion && !prevMessage?.sideQuestion && prevMessage?.type === message.type &&
@@ -140,7 +141,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     !message.isThinking;
 
 
-  const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
+  const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(i18n?.language), [message.timestamp, i18n?.language]);
   const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
 
   if (shouldHideThinkingMessage) {
@@ -313,13 +314,30 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
           )}
         </details>
       ) : message.isTaskNotification ? (
-        /* Compact task notification on the left */
-        <div className="w-full">
-          <div className="flex items-center gap-2 py-0.5">
+        /* One row per finished task or agent, which opens its report when there is one */
+        <details className="group/task w-full">
+          <summary
+            className={`flex list-none items-center gap-2 py-0.5 [&::-webkit-details-marker]:hidden ${
+              message.taskNotificationResult ? 'cursor-pointer' : 'pointer-events-none'
+            }`}
+          >
             <span className={`inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full ${message.taskNotificationStatus === 'completed' ? 'bg-green-400 dark:bg-green-500' : 'bg-amber-400 dark:bg-amber-500'}`} />
             <span className="text-xs text-gray-500 dark:text-gray-400">{message.content}</span>
-          </div>
-        </div>
+            {message.taskNotificationResult && (
+              <ChevronRight
+                className="h-3 w-3 flex-shrink-0 text-gray-400 transition-transform group-open/task:rotate-90"
+                aria-label={t('chat:misc.openReport')}
+              />
+            )}
+          </summary>
+          {message.taskNotificationResult && (
+            <div className="ml-3.5 mt-1">
+              <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                {message.taskNotificationResult}
+              </Markdown>
+            </div>
+          )}
+        </details>
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
@@ -360,7 +378,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             ) : message.isSubagentContainer ? (
               /* A spawned agent owns its whole card — header, timeline and
                  result — so it never goes through the tool input/result pair. */
-              <div id={`tool-result-${message.toolId}`} className="scroll-mt-4">
+              <div id={`tool-result-${message.toolId}`} className="flex scroll-mt-4 items-start gap-1.5">
+                <div className="min-w-0 flex-1">
                 <SubagentPanel
                   toolInput={message.toolInput}
                   toolResult={message.toolResult}
@@ -371,6 +390,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   createDiff={createDiff}
                   selectedProject={selectedProject}
                 />
+                </div>
+                <SendToBackgroundButton messages={[message]} />
               </div>
             ) : message.isToolUse ? (
               <>
@@ -386,7 +407,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   // Bash draws its output inside this row rather than in the
                   // result section below, so for a backgrounded command this is
                   // the row the background-tasks strip scrolls to.
-                  <div id={message.toolName === 'Bash' ? `tool-result-${message.toolId}` : undefined} className="scroll-mt-4">
+                  <div id={message.toolName === 'Bash' ? `tool-result-${message.toolId}` : undefined} className="flex scroll-mt-4 items-start gap-1.5">
+                    <div className="min-w-0 flex-1">
                     <ToolRenderer
                       toolName={message.toolName || 'UnknownTool'}
                       toolInput={message.toolInput}
@@ -401,6 +423,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       toolStatus={message.toolStatus}
                       startedAt={message.timestamp}
                     />
+                    </div>
+                    <SendToBackgroundButton messages={[message]} />
                   </div>
                 )}
 

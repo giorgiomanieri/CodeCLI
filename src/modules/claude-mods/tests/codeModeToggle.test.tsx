@@ -53,3 +53,22 @@ test('in an open session the button changes that session alone and says when it 
   expect(button.getAttribute('aria-checked')).toBe('false');
   expect(setCodeMode).toHaveBeenLastCalledWith(false, 's1');
 });
+
+test('a session at work says that the change comes once Claude is done', async () => {
+  codeMode.mockReturnValue(answer(true));
+  setCodeMode.mockResolvedValue(new Response(JSON.stringify({ data: { enabled: false, isWaiting: true } })));
+  render(<CodeModeToggle sessionId="s1" />);
+  fireEvent.click(await screen.findByRole('switch'));
+  fireEvent.click(screen.getByText('codeMode.confirm'));
+  expect((await screen.findByRole('status')).textContent).toBe('codeMode.changedOffWhenDone');
+});
+
+test('an open session without Code Mode cannot turn it on, and says why', async () => {
+  codeMode.mockReturnValue(answer(false));
+  setCodeMode.mockClear();
+  render(<CodeModeToggle sessionId="s1" />);
+  fireEvent.click(await screen.findByRole('switch'));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('codeMode.sessionCannotTurnOn');
+  expect(setCodeMode).not.toHaveBeenCalled();
+});

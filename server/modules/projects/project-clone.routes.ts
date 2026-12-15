@@ -128,7 +128,10 @@ export function createProjectCloneRouter(dependencies: ProjectCloneRouterDepende
 
         await cloneOperation.waitForCompletion;
       } catch (error) {
-        sendEvent('error', { message: resolveRouteErrorMessage(error) });
+        sendEvent('error', {
+          message: resolveRouteErrorMessage(error),
+          ...(error instanceof AppError ? { code: error.code, params: error.params } : {}),
+        });
       } finally {
         req.off('close', closeListener);
         if (!res.writableEnded) {

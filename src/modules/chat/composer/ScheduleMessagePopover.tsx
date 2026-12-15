@@ -42,7 +42,7 @@ function toLocalInputValue(date: Date): string {
  * box can be sent later instead of now.
  */
 export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessagePopoverProps) {
-  const { t } = useTranslation('chat');
+  const { t, i18n } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
   // Portalled and anchored like the model and permission menus: the composer
@@ -90,7 +90,7 @@ export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessage
             <ComposerMenuItem
               key={minutes}
               label={t(`schedule.in.${minutes}`)}
-              description={new Date(Date.now() + minutes * 60_000).toLocaleTimeString([], {
+              description={new Date(Date.now() + minutes * 60_000).toLocaleTimeString(i18n.language, {
                 hour: '2-digit',
                 minute: '2-digit',
               })}

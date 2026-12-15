@@ -7,12 +7,9 @@ import { beforeEach, test, vi } from 'vitest';
 import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/shared/types';
 
 /**
- * The Projects list draws a session's state as a dot on the row's left edge:
- * amber when it needs the user, green when it was touched lately. A session
- * whose turn has ended while the tasks it launched still run takes that slot
- * in the purple of the workflow and agent cards, saying what is still going
- * on — while the spinner and the destructive-action lockout stay reserved for
- * a response in flight.
+ * One dot at the end of the row says a session's state: amber when it needs the
+ * user, green while it responds, purple when its turn has ended while the tasks
+ * it launched still run. An idle session has none.
  */
 
 const recordedOptionsProps: Record<string, unknown>[] = [];
@@ -67,9 +64,9 @@ beforeEach(() => {
   recordedOptionsProps.length = 0;
 });
 
-test('background work shows as the purple dot in place of the green one, with nothing spinning', () => {
+test('background work shows as a purple dot, an idle session as none', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
-  assert.ok(idle.container.querySelector('[role="status"].bg-green-500'), 'the fixture is a recently touched session');
+  assert.equal(idle.container.querySelector('[role="status"]'), null);
   idle.unmount();
 
   const { container } = renderRow({ isProcessing: false, hasBackgroundWork: true });
@@ -77,16 +74,15 @@ test('background work shows as the purple dot in place of the green one, with no
   const dot = container.querySelector('[role="status"]');
   assert.ok(dot);
   assert.ok(dot.className.includes('bg-purple-500'));
-  assert.ok(!dot.className.includes('bg-green-500'));
   assert.equal(dot.getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
-  assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');
 });
 
-test('a response in flight still spins and shows no dot', () => {
+test('a response in flight shows a green dot', () => {
   const { container } = renderRow({ isProcessing: true, hasBackgroundWork: false });
 
-  assert.equal(container.querySelector('[role="status"]'), null);
-  assert.equal(container.querySelectorAll('.animate-spin').length, 1);
+  const dot = container.querySelector('[role="status"]');
+  assert.ok(dot?.className.includes('bg-emerald-600'));
+  assert.equal(dot?.getAttribute('aria-label'), 'tooltips.processingSessionIndicator');
   assert.equal(recordedOptionsProps[0].isProcessing, true);
 });

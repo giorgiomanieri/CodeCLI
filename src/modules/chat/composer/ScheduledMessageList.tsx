@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Clock, X } from 'lucide-react';
 
 import type { ScheduledMessage } from '@/shared/types';
+import { translateServerText } from '@/shared/utils';
 
 type ScheduledMessageListProps = {
   scheduledMessages: ScheduledMessage[];
@@ -48,7 +49,7 @@ export function ScheduledMessageList({ scheduledMessages, onCancel }: ScheduledM
             <div className="min-w-0 flex-1">
               <p className="text-[11px] text-muted-foreground">
                 {isFailed
-                  ? t('schedule.failed', { reason: message.failureReason ?? '' })
+                  ? t('schedule.failed', { reason: translateServerText(message.failureReason ?? '') })
                   : t('schedule.pending', { when: new Date(message.scheduledFor).toLocaleString() })}
               </p>
               <p className="mt-0.5 truncate text-foreground">{message.content}</p>

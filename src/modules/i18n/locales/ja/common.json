@@ -148,7 +148,6 @@
     "dropToUploadTo": "ファイルをドロップして「{{folder}}」にアップロード",
     "dropToUpload": "ファイルをドロップしてアップロード",
     "delete": {
-      "title": "{{type}}を削除",
       "folderWarning": "このフォルダとその中身はすべて完全に削除されます。",
       "fileWarning": "このファイルは完全に削除されます。",
       "confirm": "削除"
@@ -156,7 +155,6 @@
     "uploadingFiles": "ファイルをアップロード中",
     "uploadComplete": "アップロードが完了しました",
     "uploadFailed": "アップロードに失敗しました",
-    "uploadedCount": "{{total}} 件中 {{uploaded}} 件のファイルをアップロードしました",
     "validation": {
       "emptyName": "ファイル名を空にはできません",
       "invalidChars": "ファイル名に使用できない文字が含まれています",

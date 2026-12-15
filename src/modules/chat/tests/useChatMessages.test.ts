@@ -174,7 +174,7 @@ test('preserves existing UI objects when an older message is prepended', () => {
   assert.strictEqual(withOlderHistory[2], initial[1]);
 });
 
-test('preserves both UI objects produced by an unchanged task notification', () => {
+test('preserves the one row produced by an unchanged task notification', () => {
   const notification = message('task-notification', {
     role: 'user',
     content: [
@@ -187,15 +187,27 @@ test('preserves both UI objects produced by an unchanged task notification', () 
   });
 
   const initial = normalizedToChatMessages([notification]);
-  assert.equal(initial.length, 2);
+  assert.equal(initial.length, 1);
 
   const unrelated = message('unrelated', { content: 'A later message' });
   const updated = normalizedToChatMessages([notification, unrelated]);
 
   assert.strictEqual(updated[0], initial[0]);
-  assert.strictEqual(updated[1], initial[1]);
   assert.equal(updated[0]?.isTaskNotification, true);
-  assert.equal(updated[1]?.content, 'Detailed result');
+  assert.equal(updated[0]?.taskNotificationResult, 'Detailed result');
+  assert.equal(updated[1]?.content, 'A later message');
+});
+
+test('a report handed back by an agent is one row that keeps only what the agent wrote', () => {
+  const report = '<agent-message from="a1">\n[Subagent hand-back] Not from the user. The report follows:\n  # Found\n  \n  - one\n</agent-message>';
+  const [row, ...rest] = normalizedToChatMessages([message('report', { role: 'user', content: report })]);
+  assert.equal(rest.length, 0);
+  assert.equal(row?.type, 'assistant');
+  assert.equal(row?.isTaskNotification, true);
+  assert.equal(row?.taskNotificationResult, '# Found\n\n- one');
+
+  const [quoted] = normalizedToChatMessages([message('quoted', { role: 'user', content: `what is this? ${report}` })]);
+  assert.equal(quoted?.type, 'user');
 });
 
 test('folds the live task events of a background launch onto the tool row that launched it', () => {

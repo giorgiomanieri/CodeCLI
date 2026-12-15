@@ -155,7 +155,6 @@
     "uploadToFolder": "Nahrát soubory do „{{folder}}“",
     "uploadComplete": "Nahrávání dokončeno",
     "uploadFailed": "Nahrávání se nezdařilo",
-    "uploadedCount": "Nahráno {{uploaded}} z {{total}} souborů",
     "context": {
       "rename": "Přejmenovat",
       "delete": "Smazat",
@@ -169,7 +168,6 @@
       "loading": "Načítání..."
     },
     "delete": {
-      "title": "Smazat položku",
       "folderWarning": "Tato složka a celý její obsah budou trvale smazány.",
       "fileWarning": "Tento soubor bude trvale smazán.",
       "confirm": "Smazat"

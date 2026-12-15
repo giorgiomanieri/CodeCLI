@@ -8,7 +8,7 @@ import { useWebSocket } from '@/shared/context/WebSocketContext';
 import PermissionContext from '@/modules/chat/context/PermissionContext';
 import { MarkdownWorkspaceContext } from '@/modules/chat/context/MarkdownWorkspaceContext';
 import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import { readDraftText, writeDraftText } from '@/shared/chatDrafts';
 import type {
   ChatMessage,
@@ -30,12 +30,14 @@ import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState'
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import ModelBadge from '@/shared/components/ModelBadge';
 import { CodeModeToggle } from '@/modules/claude-mods';
+import { findTaskProgress } from '@/modules/chat/utils/taskProgress';
 import { findRunningOperation, type RunningOperation } from '@/modules/chat/utils/runningOperation';
 import { publishSessionModel } from '@/modules/chat/utils/sessionModel';
 import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
 import BypassPermissionsNotice from '@/modules/chat/composer/BypassPermissionsNotice';
 import { readSessionTurn } from '@/modules/chat/utils/sessionTurn';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
+import { useRunningSubagents } from '@/shared/hooks/useRunningSubagents';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
@@ -45,6 +47,7 @@ import {
   useProcessingSessions,
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
+import { RunningToolContext } from '@/modules/chat/context/RunningToolContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
@@ -58,6 +61,8 @@ import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
 /** Ctrl+B: Claude Code moves the running command to the background. */
 const SEND_TO_BACKGROUND_KEY = '\x02';
+/** The tools Claude Code can move to the background while they run. */
+const BACKGROUND_TOOLS = /^(Bash|PowerShell|REPL|Agent|Task)$/;
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -294,7 +299,7 @@ function ChatInterface({
       const response = await api.clearSessionContext(sessionId);
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(payload?.error?.message || payload?.message || `HTTP ${response.status}`);
+        throw new Error(readApiErrorMessage(payload) ?? `HTTP ${response.status}`);
       }
       if (!payload?.data?.cleared) {
         addMessage({ type: 'assistant', content: t('misc.clearContextEmpty'), timestamp: Date.now() });
@@ -764,7 +769,25 @@ function ChatInterface({
     const name = activity === 'tool' ? toolName ?? t('agentActivity.toolUnknown') : t(`agentActivity.${activity}`);
     return { toolName: name, detail: '', since };
   }, [agentActivity, chatMessages, t]);
-  const hasActivityIndicator = Boolean(sessionActivity && pendingPermissionRequests.length === 0);
+  const taskProgress = useMemo(() => findTaskProgress(chatMessages), [chatMessages]);
+  const sendToBackground = useCallback(() => {
+    const bridge = terminalInput?.bridge;
+    if (!bridge || bridge.send(SEND_TO_BACKGROUND_KEY)) return;
+    // The terminal is being reattached: the key goes as soon as it is there, instead of being lost.
+    void bridge.ensureReady().then((isReady) => { if (isReady) bridge.send(SEND_TO_BACKGROUND_KEY); });
+  }, [terminalInput]);
+  const backgroundableToolId = provider === 'claude' && terminalInput
+    // Without the terminal's hooks nothing says that a turn runs: a live terminal and a call without a result do.
+    && (isProcessing || terminalInput.bridge.isReady()) && BACKGROUND_TOOLS.test(runningOperation?.toolName ?? '')
+    ? runningOperation?.toolId
+    : undefined;
+  const runningTool = useMemo(
+    () => (backgroundableToolId ? { toolId: backgroundableToolId, sendToBackground } : null),
+    [backgroundableToolId, sendToBackground],
+  );
+  const viewedSessionId = selectedSession?.id || currentSessionId || null;
+  const runningSubagents = useRunningSubagents(provider === 'claude' && !readOnly ? viewedSessionId : null, Boolean(sessionActivity));
+  const hasActivityIndicator = Boolean((sessionActivity || runningSubagents.length > 0) && pendingPermissionRequests.length === 0);
 
   const selectedProviderLabel =
     provider === 'cursor'
@@ -820,6 +843,7 @@ function ChatInterface({
         )}
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
+            <RunningToolContext.Provider value={runningTool}>
             <ChatMessagesPane
               scrollContainerRef={scrollContainerRef}
               // Not redundant with the `scroll` listener. A first page is 20 rows,
@@ -880,6 +904,7 @@ function ChatInterface({
               onOpenQuoteSource={handleOpenQuoteSource}
               hideSideQuestions={sideQuestionsInPanel}
             />
+            </RunningToolContext.Provider>
           </TranscriptSessionContext.Provider>
         </MarkdownWorkspaceContext.Provider>
 
@@ -1007,6 +1032,7 @@ function ChatInterface({
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
+          runningSubagents={runningSubagents}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           canAbortSession={canAbortSession || (isProcessing && Boolean(terminalInput))}
@@ -1045,7 +1071,7 @@ function ChatInterface({
           pendingSteers={pendingSteers}
           attachedFiles={attachedFiles}
           runningOperation={runningOperation}
-          onSendToBackground={provider === 'claude' && terminalInput ? () => { terminalInput.bridge.send(SEND_TO_BACKGROUND_KEY); } : undefined}
+          taskProgress={taskProgress}
           sessionId={tokenTotalSessionId ?? undefined}
           turn={readSessionTurn(tokenTotalSessionId ? sessionStore.getSessionSlot(tokenTotalSessionId) : undefined)}
           codeModeSessionId={provider === 'claude' ? selectedSession?.id ?? currentSessionId ?? undefined : undefined}

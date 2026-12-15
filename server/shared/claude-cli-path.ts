@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 
 const DEFAULT_CLAUDE_COMMAND = 'claude';
@@ -155,6 +156,68 @@ export function resolveClaudeCodeExecutablePath(
   }
 
   return resolveWindowsClaudeExecutablePath(normalizedPath, configuredExplicitly, deps);
+}
+
+/** Where Claude Code's installers put it, the most usual first: its own installer, npm, WinGet, Homebrew, bun, Volta, nvm. */
+export function claudeInstallFolders(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = os.homedir(),
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  const inHome = [path.join(home, '.local', 'bin'), path.join(home, '.claude', 'local')];
+  if (platform === 'win32') {
+    const roaming = env.APPDATA || path.join(home, 'AppData', 'Roaming');
+    const local = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+    return [
+      ...inHome,
+      path.join(roaming, 'npm'),
+      path.join(local, 'Microsoft', 'WinGet', 'Links'),
+      path.join(home, '.bun', 'bin'),
+      path.join(local, 'pnpm'),
+      path.join(local, 'Volta', 'bin'),
+    ];
+  }
+  const nvm = path.join(env.NVM_DIR || path.join(home, '.nvm'), 'versions', 'node');
+  let nodeVersions: string[] = [];
+  try {
+    nodeVersions = fs.readdirSync(nvm).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  } catch {
+    // No nvm.
+  }
+  return [
+    ...inHome,
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+    path.join(home, '.npm-global', 'bin'),
+    path.join(home, '.bun', 'bin'),
+    path.join(home, '.volta', 'bin'),
+    ...nodeVersions.map((version) => path.join(nvm, version, 'bin')),
+  ];
+}
+
+/**
+ * Makes `claude` start by name from this process and all it launches (chats,
+ * terminals, plugin commands) on a computer where it is installed but not on
+ * PATH: common on Windows after its installer, and on macOS for any app opened
+ * from the Finder. The folder goes last, so nothing already found changes.
+ * Returns that folder, or null when nothing was added.
+ *
+ * Called when the server starts, and whenever the app asks if Claude Code is
+ * installed, so one installed meanwhile is found without a restart.
+ */
+export function ensureClaudeOnPath(
+  env: NodeJS.ProcessEnv = process.env,
+  folders: string[] = claudeInstallFolders(env),
+): string | null {
+  const names = process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
+  const hasClaude = (folder: string) => names.some((name) => fs.existsSync(path.join(folder, name)));
+  const pathKey = Object.keys(env).find((key) => (process.platform === 'win32' ? /^path$/i.test(key) : key === 'PATH')) ?? 'PATH';
+  const onPath = (env[pathKey] ?? '').split(path.delimiter).map(stripWrappingQuotes).filter(Boolean);
+  if (onPath.some(hasClaude)) return null;
+  const folder = folders.find(hasClaude);
+  if (!folder) return null;
+  env[pathKey] = [...onPath, folder].join(path.delimiter);
+  return folder;
 }
 
 /**

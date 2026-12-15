@@ -553,6 +553,7 @@ export const sessionsService = {
     if (!fork) {
       throw new AppError(`Sessions cannot be forked for provider "${provider}".`, {
         code: 'FORK_NOT_SUPPORTED',
+        params: { provider },
         statusCode: 409,
       });
     }
@@ -725,6 +726,7 @@ export const sessionsService = {
     if (!providerCapabilitiesService.getProviderCapabilities(provider)?.supportsContextClearing) {
       throw new AppError(`Context cannot be cleared for provider "${provider}".`, {
         code: 'CONTEXT_CLEAR_NOT_SUPPORTED',
+        params: { provider },
         statusCode: 409,
       });
     }

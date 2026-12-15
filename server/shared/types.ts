@@ -523,6 +523,8 @@ export type SessionUpsertedEvent = {
     launchedBySessionId?: string | null;
     /** When the session's prompt cache runs out, from the tail of its transcript; Claude sessions only. */
     cache?: { lastRequestAt: string; ttlMs: number } | null;
+    /** How many subagents the session has launched; Claude sessions only. */
+    subagentCount?: number;
   };
   project: SessionUpsertedProject | null;
   timestamp: string;
@@ -1160,6 +1162,8 @@ export type AppErrorOptions = {
   code?: string;
   statusCode?: number;
   details?: unknown;
+  /** Values the message names, so the interface can put them into the translation of `code`. */
+  params?: Record<string, string | number>;
 };
 
 // ---------------------------

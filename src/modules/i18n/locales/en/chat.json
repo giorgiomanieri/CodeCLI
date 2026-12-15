@@ -116,7 +116,13 @@
     "needsInput": "{{agent}} needs your input",
     "dismiss": "Dismiss",
     "alwaysAllow": "Always allow",
-    "alwaysAllowCovers": "Always allow covers"
+    "alwaysAllowCovers": "Always allow covers",
+    "permissionRequired": "Permission required",
+    "tool": "Tool:",
+    "allowRule": "Allow rule:",
+    "allowOnce": "Allow once",
+    "allowRemember": "Allow & remember",
+    "allowSaved": "Allow (saved)"
   },
   "mcpElicitation": {
     "asks": "{{server}} asks for your input",
@@ -155,7 +161,11 @@
   },
   "plan": {
     "viewPlan": "📋 View implementation plan",
-    "title": "Implementation Plan"
+    "title": "Implementation Plan",
+    "toggle": "Toggle plan",
+    "generating": "Generating plan...",
+    "revise": "Revise",
+    "build": "Build"
   },
   "usageLimit": {
     "resetAt": "Claude usage limit reached. Your limit will reset at **{{time}} {{timezone}}** - {{date}}"
@@ -184,7 +194,16 @@
     "transcribing": "Transcribing…",
     "speak": "Read aloud",
     "stopSpeaking": "Stop",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "tooShort": "Recording too short",
+    "noSpeech": "No speech detected",
+    "transcriptionFailed": "Transcription failed: {{message}}",
+    "micError": "Mic error: {{message}}",
+    "micDenied": "Microphone access denied.",
+    "noMicrophone": "No microphone found.",
+    "readAloudFailed": "Read-aloud failed",
+    "readAloudFailedStatus": "Read-aloud failed ({{status}})",
+    "readAloudTimedOut": "Read-aloud timed out."
   },
   "resumingSession": "Resuming the session…",
   "resumeFailed": "Can't resume the session. Your message is still in the input.",
@@ -293,7 +312,9 @@
       "label": "Queued",
       "willSend": "Will send when this finishes",
       "edit": "Edit queued message",
-      "delete": "Delete queued message"
+      "delete": "Delete queued message",
+      "failed": "Failed to queue message: {{reason}}",
+      "noReply": "The server returned no queued message"
     },
     "steer": {
       "label": "Steering",
@@ -311,7 +332,10 @@
     "unknownError": "Unknown error",
     "serverStatus": "the server answered {{status}}",
     "terminalReadOnly": "Send to terminal is off, so the chat only mirrors the terminal. Turn it on to send from here.",
-    "terminalBusy": "A chat reply is still running in this session. Wait for it to finish, then send to the terminal."
+    "terminalBusy": "A chat reply is still running in this session. Wait for it to finish, then send to the terminal.",
+    "dropFiles": "Drop files here",
+    "removeAttachment": "Remove {{name}}",
+    "unknownFile": "Unknown file"
   },
   "usageDialog": {
     "context": "Context in use now",
@@ -378,7 +402,8 @@
     "manageModels": "Manage models",
     "noModelsFound": "No models found.",
     "loadingModels": "Loading models…",
-    "clickToChange": "Click to change model"
+    "clickToChange": "Click to change model",
+    "modelSelector": "Model Selector"
   },
   "session": {
     "continue": {
@@ -542,7 +567,9 @@
         "queue": "Queue",
         "sendAnyway": "Send anyway",
         "sideQuestion": "Side question"
-      }
+      },
+      "finished": "Background task finished",
+      "update": "Background task update"
     },
     "controls": {
       "stopGeneration": "Stop Generation",
@@ -592,7 +619,18 @@
       "label": "JSON (.json)",
       "description": "Every message, unformatted, for tooling."
     },
-    "includeSideQuestions": "Include side questions"
+    "includeSideQuestions": "Include side questions",
+    "file": {
+      "summary_one": "{{count}} message · exported {{date}}",
+      "summary_other": "{{count}} messages · exported {{date}}",
+      "you": "You",
+      "thinking": "{{provider}} — thinking",
+      "result": "Result:",
+      "failed": "Failed:",
+      "images_one": "{{count}} image attachment",
+      "images_other": "{{count}} image attachments",
+      "attached": "Attached: {{names}}"
+    }
   },
   "schedule": {
     "trigger": "Schedule this message",
@@ -615,7 +653,11 @@
     "other": "Other...",
     "back": "Back",
     "next": "Next",
-    "submit": "Submit"
+    "submit": "Submit",
+    "customAnswer": "(custom)",
+    "skipped": "Skipped",
+    "noAnswer": "No answer provided",
+    "enterKey": "Enter"
   },
   "misc": {
     "copyToClipboard": "Copy to clipboard",
@@ -679,7 +721,10 @@
     "tokensLabel_one": "token",
     "tokensLabel_other": "tokens",
     "escClosesModal": "Esc closes the modal.",
-    "close": "Close"
+    "close": "Close",
+    "requestFailed": "Request failed",
+    "agentReport": "Agent report",
+    "openReport": "show the report"
   },
   "modelLibrary": {
     "effortLevels": "Reasoning levels",
@@ -694,7 +739,39 @@
     "bedrockNotListed": "Not listed yet",
     "bedrockRefresh": "Refresh",
     "bedrockRefreshFailed": "Unable to refresh the model list.",
-    "bedrockModelsHint": "Listed from Amazon Bedrock and read-only"
+    "bedrockModelsHint": "Listed from Amazon Bedrock and read-only",
+    "custom": "Custom",
+    "hiddenInGroup_one": "{{count}} hidden — click to show",
+    "hiddenInGroup_other": "{{count}} hidden — click to show",
+    "title": "Model library",
+    "subtitle": "Add model IDs supported by your provider. Built-in models stay locked.",
+    "back": "Back to models",
+    "addTitle": "Add a custom model",
+    "editTitle": "Edit custom model",
+    "idSentAsWritten": "The ID is sent to {{provider}} exactly as written.",
+    "nameLabel": "Model name",
+    "idLabel": "Model ID",
+    "example": "e.g. {{value}}",
+    "idHint": "Use the exact identifier accepted by the provider CLI. IDs cannot contain spaces.",
+    "idHasSpaces": "Model IDs cannot contain spaces.",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "updated": "{{model}} was updated.",
+    "added": "{{model}} was added.",
+    "deleted": "{{model}} was deleted.",
+    "yourModels": "Your models",
+    "yourModelsHint": "Editable and stored in auth.db",
+    "emptyTitle": "No custom models yet",
+    "emptyHint": "Add one with the form and it will appear in every model picker.",
+    "editModel": "Edit {{model}}",
+    "deleteModel": "Delete {{model}}",
+    "deleteConfirm": "Delete this model from all pickers?",
+    "builtInModels": "Built-in models",
+    "builtInModelsHint": "Maintained by CodeCLI and read-only",
+    "sessionModelFailed": "Unable to change the active model for this session.",
+    "sessionEffortFailed": "Unable to change the reasoning effort for this session.",
+    "notEditable": "This model cannot be edited.",
+    "notDeletable": "This model cannot be deleted."
   },
   "cacheTimer": {
     "valid": "Cache still valid for {{time}}",
@@ -728,5 +805,173 @@
     "keepPlanning": "Keep planning",
     "feedbackLabel": "What to change in the plan",
     "feedbackPlaceholder": "What to change in the plan (optional)"
+  },
+  "commandMenu": {
+    "empty": "No commands available",
+    "groups": {
+      "frequent": "Frequently Used",
+      "builtin": "Built-in Commands",
+      "skill": "Skills",
+      "project": "Project Commands",
+      "user": "User Commands",
+      "other": "Other Commands"
+    },
+    "types": {
+      "builtin": "builtin",
+      "skill": "skill"
+    }
+  },
+  "commandResult": {
+    "unknown": "Unknown",
+    "help": {
+      "noMatch": "No commands match that filter.",
+      "syntax": "Syntax",
+      "allArgs": "<code>$ARGUMENTS</code> passes all args.",
+      "positionalArgs": "<code>$1</code>, <code>$2</code> pass positional args.",
+      "fileContents": "<code>@file</code> includes file contents.",
+      "tipTitle": "Quick tip",
+      "tip": "Type <code>/</code> in the composer to open the command palette, then use arrows and Enter to run a command."
+    },
+    "models": {
+      "active": "Active model · {{provider}}",
+      "next": "{{model}} next",
+      "searchPlaceholder": "Search {{provider}} models...",
+      "select": "Select model {{model}}",
+      "current": "Current selection",
+      "session": "Session model",
+      "noMatch": "No models match that search.",
+      "sessionChanged": "This session now uses {{model}}.",
+      "defaultChanged": "Default {{provider}} model set to {{model}}."
+    },
+    "status": {
+      "package": "Package",
+      "version": "Version",
+      "uptime": "Uptime",
+      "provider": "Provider",
+      "platform": "Platform",
+      "memory": "Memory",
+      "online": "Runtime online",
+      "processResponding": "Process #{{pid}} is responding.",
+      "responding": "Process status is responding.",
+      "healthy": "Healthy"
+    }
+  },
+  "toolRows": {
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "rawParams": "raw params",
+    "tasksCompleted": "{{completed}}/{{total}} completed",
+    "taskStatus": {
+      "pending": "pending",
+      "in_progress": "in progress",
+      "completed": "completed",
+      "deleted": "deleted"
+    },
+    "todoList_one": "Todo List ({{count}} item)",
+    "todoList_other": "Todo List ({{count}} items)",
+    "diffStats": "{{added}} lines added, {{removed}} removed",
+    "status": {
+      "running": "Running",
+      "completed": "Completed",
+      "error": "Error",
+      "denied": "Denied"
+    },
+    "details": "Details",
+    "success": "Success"
+  },
+  "subagentPanel": {
+    "agent": "Agent",
+    "running": "running",
+    "failed": "failed",
+    "noResult": "no result",
+    "noResultHint": "The run ended before this agent reported back",
+    "done": "done",
+    "tools_one": "{{count}} tool",
+    "tools_other": "{{count}} tools",
+    "task": "Task",
+    "result": "Result",
+    "showMore_one": "Show {{count}} more step",
+    "showMore_other": "Show {{count}} more steps",
+    "earlierNotIncluded_one": "{{count}} earlier step is not included",
+    "earlierNotIncluded_other": "{{count}} earlier steps are not included"
+  },
+  "toolConfigs": {
+    "parameters": "Parameters",
+    "checklist": "Checklist",
+    "question": "Question",
+    "search": "Search",
+    "fetch": "Fetch",
+    "task": "Task",
+    "tasks": "Tasks",
+    "searchResults": "Search results",
+    "fetchedPage": "Fetched page",
+    "taskList": "Task list",
+    "taskDetails": "Task details",
+    "subagentResult": "Subagent result",
+    "implementationPlan": "Implementation plan",
+    "sandboxScript": "Sandbox script",
+    "output": "Output",
+    "file": "file",
+    "edit": "Edit",
+    "new": "New",
+    "patch": "Patch",
+    "inPath": "in {{path}}",
+    "foundFiles_one": "Found {{count}} file",
+    "foundFiles_other": "Found {{count}} files",
+    "updatingChecklist": "Updating checklist",
+    "checklistDone": "Done — {{done}}/{{total}}",
+    "checklistProgress": "{{done}}/{{total}} done",
+    "readingList": "reading list",
+    "creatingTask": "Creating task",
+    "updatingTask": "updating",
+    "listingTasks": "listing tasks",
+    "fetchingTask": "fetching",
+    "subagent": "Subagent",
+    "agent": "Agent",
+    "runningTask": "Running task",
+    "subagentTitle": "Subagent / {{type}}: {{description}}",
+    "model": "Model:",
+    "prompt": "Prompt:",
+    "resumingFrom": "Resuming from:",
+    "noResponseText": "No response text",
+    "noResponse": "No response",
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
+    "questionsAnswered_one": "{{count}} question — {{answered}} answered",
+    "questionsAnswered_other": "{{count}} questions — {{answered}} answered"
+  },
+  "customCommand": {
+    "confirmBash": "This command contains bash commands that will be executed. Do you want to proceed?",
+    "cancelled": "Command execution cancelled",
+    "failed": "Failed to execute command ({{status}})",
+    "error": "Error executing command: {{message}}"
+  },
+  "upload": {
+    "withReference": "{{message}} Reference: {{reference}}",
+    "connectionFailed": "Upload connection failed. Check your connection and try again.",
+    "httpFailed": "Upload failed (HTTP {{status}}).",
+    "invalidResponse": "The upload response was interrupted or invalid. Please try attaching the files again.",
+    "incomplete": "File upload returned an incomplete result. Please try attaching the files again."
+  },
+  "attachment": {
+    "unnamedFile": "Attached file",
+    "unnamedImage": "Attached image",
+    "file": "File attachment",
+    "download": "Download {{name}}"
+  },
+  "memoryCitations": {
+    "used_one": "Used {{count}} memory",
+    "used_other": "Used {{count}} memories"
+  },
+  "runningSubagents": {
+    "count_one": "{{count}} subagent at work",
+    "count_other": "{{count}} subagents at work"
+  },
+  "taskProgress": {
+    "label": "Progress of the activities",
+    "count": "{{done}} of {{total}}",
+    "allDone": "All activities completed",
+    "showList": "Show the list",
+    "hideList": "Hide the list"
   }
 }

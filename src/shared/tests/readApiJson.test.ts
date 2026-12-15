@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import '@/modules/i18n';
 import { ApiRequestError, readApiJson } from '@/shared/api';
 
 const jsonResponse = (body: unknown, status = 200): Response =>

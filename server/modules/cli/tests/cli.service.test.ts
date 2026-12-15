@@ -74,7 +74,7 @@ test('update only says how to update CodeCLI from git: it never installs the npm
 
   assert.equal(exitCode, 0);
   assert.ok(harness.logMessages.some((line) => line.includes(
-    'Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto',
+    'To update CodeCLI: git pull, then npm ci && npm run build in the project folder',
   )));
   assert.equal(harness.logMessages.some((line) => line.includes('@cloudcli-ai')), false);
   assert.deepEqual(harness.errorMessages, []);

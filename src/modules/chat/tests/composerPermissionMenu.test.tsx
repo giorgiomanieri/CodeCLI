@@ -242,7 +242,7 @@ test('the trigger and the menu speak the user\'s language', async () => {
       trigger.getAttribute('aria-label'),
       frChat.composer.permissionTriggerLabel.replace('{{mode}}', frChat.codex.modes.plan).replace('{{heading}}', heading),
     );
-    assert.match(trigger.getAttribute('aria-label') ?? '', /^Mode planification : /);
+    assert.match(trigger.getAttribute('aria-label') ?? '', /^Mode plan\s:\s/);
 
     fireEvent.click(trigger);
     const rows = getAllByRole('menuitemradio');

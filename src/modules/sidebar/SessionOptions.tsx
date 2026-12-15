@@ -1,20 +1,22 @@
 import { useEffect, useRef } from 'react';
-import { Archive, Check, CornerDownRight, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Archive, Check, CornerDownRight, Edit2, GitBranch, MoreHorizontal, Pin, PinOff, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { api } from '@/shared/api';
 import { ActionMenu } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import { PROVIDER_LABELS } from '@/modules/sidebar/utils/sidebarProjectFormatting';
-import SessionPinButton from '@/modules/sidebar/SessionPinButton';
+import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
+import { createNestedSession } from '@/modules/sidebar/utils/createNestedSession';
 
 type SessionOptionsProps = {
   sessionId: string;
   sessionName: string;
   provider: LLMProvider;
+  /** Provider, model and number of messages, under the name at the top of the menu. */
+  details: string;
   /**
    * The project that owns the session. Null where the row does not know it, in
    * which case rename is withheld rather than guessed — it is keyed by project.
@@ -32,8 +34,6 @@ type SessionOptionsProps = {
   onDeleteSession: (sessionId: string, sessionTitle: string) => void;
   /** Bound by the caller, which owns the session object the fork needs. */
   onFork?: () => void;
-  /** Withheld where the row has nowhere to send an archive or delete. */
-  canDelete?: boolean;
   className?: string;
   t: TFunction;
 };
@@ -42,16 +42,12 @@ type SessionOptionsProps = {
  * A session row's controls: the options menu, and the inline rename that
  * replaces it while a rename is open.
  *
- * Shared by the Projects list and the Conversations list so the two rows cannot
- * drift — the first cut of the Conversations row copied this markup, which is
- * how two rows end up diverging one fix at a time. Callers keep only what is
- * genuinely theirs: where the controls sit, and whether archiving and deleting
- * are offered.
  */
 export default function SessionOptions({
   sessionId,
   sessionName,
   provider,
+  details,
   projectId,
   isProcessing,
   isEditing,
@@ -63,15 +59,16 @@ export default function SessionOptions({
   onArchiveSession,
   onDeleteSession,
   onFork,
-  canDelete = true,
   className,
   t,
 }: SessionOptionsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const pins = useSessionPins();
+  const isPinned = pins?.pinnedIds.has(sessionId) ?? false;
   const showRename = isEditing;
   const providerLabel = PROVIDER_LABELS[provider];
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
-    useProviderSessionIdCopy(sessionId, providerLabel);
+    useProviderSessionIdCopy(sessionId, providerLabel, t);
 
   // Read from the backend capability matrix rather than branching on the
   // provider id here; the request is cached module-side, so every row shares one.
@@ -95,14 +92,6 @@ export default function SessionOptions({
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [showRename, onCancelEditingSession]);
-
-  // Its row arrives over the websocket, under this one; a double click renames it.
-  const createNestedSession = async () => {
-    const response = await api.createNestedSession(sessionId, t('sessions.nestedSessionName')).catch(() => null);
-    if (!response?.ok) {
-      alert(t('messages.nestedSessionError'));
-    }
-  };
 
   const saveRename = () => {
     if (projectId === null) {
@@ -154,31 +143,36 @@ export default function SessionOptions({
           </button>
         </>
       ) : (
-        <>
-        <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
         <ActionMenu
-          label="Session options"
-          ariaLabel={`Session options for ${sessionName}`}
+          label={t('sessionOptions.title')}
+          ariaLabel={t('sessionOptions.titleFor', { session: sessionName })}
           icon={MoreHorizontal}
           iconOnly
           portal
           variant="ghost"
           size="icon"
           onOpenChange={setOptionsOpen}
-          triggerClassName="h-7 w-7 text-muted-foreground opacity-70 hover:bg-muted hover:opacity-100"
+          triggerClassName="h-7 w-7 text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 touch:opacity-100"
           menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
           header={(
             <div className="mb-1 border-b border-border px-3 py-2">
               <p className="truncate text-xs font-medium text-foreground" title={sessionName}>
                 {sessionName}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{providerLabel} session</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{details}</p>
             </div>
           )}
           items={[
+            ...(pins ? [{
+              key: 'pin',
+              label: isPinned ? t('contextMenu.unpin') : t('contextMenu.pin'),
+              icon: isPinned ? PinOff : Pin,
+              disabled: !pins.ready || pins.pendingSessionId !== null,
+              onSelect: () => { void pins.setPinned(sessionId, !isPinned); },
+            }] : []),
             ...(projectId !== null ? [{
               key: 'rename',
-              label: 'Rename session',
+              label: t('sessionOptions.rename'),
               icon: Edit2,
               onSelect: () => {
                 onStartEditingSession(projectId, sessionId, sessionName);
@@ -187,7 +181,7 @@ export default function SessionOptions({
             {
               key: 'copy',
               label: copyLabel,
-              description: copyState === 'error' ? 'Click to try again.' : undefined,
+              description: copyState === 'error' ? t('sessionOptions.clickToRetry') : undefined,
               icon: CopyStateIcon,
               loading: isCopyPending,
               closeOnSelect: false,
@@ -198,31 +192,30 @@ export default function SessionOptions({
               label: t('sessions.newNestedSession'),
               description: t('sessions.newNestedSessionHint'),
               icon: CornerDownRight,
-              onSelect: () => void createNestedSession(),
+              onSelect: () => void createNestedSession(sessionId, t),
             }] : []),
             ...(canFork && onFork ? [{
               key: 'fork',
-              label: 'Fork session',
-              description: 'Continue from a copy, leaving this one untouched.',
+              label: t('sessionOptions.fork'),
+              description: t('sessionOptions.forkHint'),
               icon: GitBranch,
               onSelect: onFork,
             }] : []),
-            ...(canDelete && !isProcessing ? [{
+            ...(!isProcessing ? [{
               key: 'archive',
-              label: 'Archive session',
+              label: t('sessionOptions.archive'),
               icon: Archive,
               showDividerBefore: true,
               onSelect: () => onArchiveSession(sessionId),
             }, {
               key: 'delete',
-              label: 'Delete session',
+              label: t('sessionOptions.delete'),
               icon: Trash2,
               isDanger: true,
               onSelect: () => onDeleteSession(sessionId, sessionName),
             }] : []),
           ]}
         />
-        </>
       )}
     </div>
   );

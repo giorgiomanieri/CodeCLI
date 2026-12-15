@@ -131,7 +131,8 @@
     "done": "Hecha",
     "blocked": "Bloqueada",
     "deferred": "Aplazada",
-    "cancelled": "Cancelada"
+    "cancelled": "Cancelada",
+    "review": "En revisión"
   },
   "priorities": {
     "high": "Alta",
@@ -157,5 +158,88 @@
     "viewAllTasks": "Ver todas las tareas",
     "allComplete": "Todas las tareas completadas",
     "noPending": "No hay tareas pendientes"
+  },
+  "prdEditor": {
+    "loading": "Cargando el PRD...",
+    "emptyContentAlert": "Añade contenido al PRD antes de generar tareas.",
+    "loadFailed": "No se pudo cargar el archivo: {{status}} {{statusText}}",
+    "loadError": "No se pudo cargar el contenido del archivo: {{message}}",
+    "unknownError": "Error desconocido",
+    "generateModal": {
+      "title": "Generar tareas desde el PRD",
+      "askDirectly": "Pídeselo directamente a Claude Code",
+      "instructions": "Guarda este PRD y luego pídele a Claude Code en el chat que analice el archivo y cree tus tareas iniciales.",
+      "examplePromptLabel": "Prompt de ejemplo",
+      "examplePrompt": "Tengo un PRD en .taskmaster/docs/{{fileName}}. Analízalo y crea las tareas iniciales."
+    },
+    "overwrite": {
+      "title": "El archivo ya existe",
+      "message": "Ya existe un PRD llamado \"{{fileName}}\". ¿Quieres sobrescribirlo?",
+      "saving": "Guardando...",
+      "overwrite": "Sobrescribir"
+    },
+    "footer": {
+      "lines": "Líneas:",
+      "characters": "Caracteres:",
+      "words": "Palabras:",
+      "format": "Formato: Markdown",
+      "shortcuts": "Pulsa Ctrl+S para guardar y Esc para cerrar"
+    },
+    "header": {
+      "filenamePlaceholder": "Introduce el nombre del archivo PRD",
+      "focusFilename": "Enfocar el campo del nombre de archivo",
+      "new": "Nuevo",
+      "subtitle": "Documento de requisitos del producto",
+      "switchToEdit": "Cambiar al modo de edición",
+      "previewMarkdown": "Vista previa de markdown",
+      "disableWrap": "Desactivar ajuste de línea",
+      "enableWrap": "Activar ajuste de línea",
+      "wrap": "AJUSTE",
+      "toggleTheme": "Cambiar tema",
+      "download": "Descargar PRD",
+      "generateTasksTitle": "Generar tareas desde el contenido del PRD",
+      "generateTasks": "Generar tareas",
+      "saved": "¡Guardado!",
+      "saving": "Guardando...",
+      "save": "Guardar PRD",
+      "exitFullscreen": "Salir de pantalla completa",
+      "fullscreen": "Pantalla completa"
+    }
+  },
+  "taskLabel": "Tarea {{id}}",
+  "modals": {
+    "docsLink": "Ver la documentación de TaskMaster",
+    "gotIt": "Entendido"
+  },
+  "createModal": {
+    "title": "Crear una tarea generada por IA",
+    "tipTitle": "Consejo: pídeselo directamente a Claude Code",
+    "tipBody": "Pide una tarea en el chat con contexto y requisitos. TaskMaster puede generar tareas listas para implementar.",
+    "exampleLabel": "Ejemplo:",
+    "examplePrompt": "Añade una tarea para la subida de imágenes de perfil e incluye una investigación de buenas prácticas."
+  },
+  "detail": {
+    "copyId": "Copiar ID de la tarea",
+    "cancelEdit": "Cancelar edición",
+    "editTask": "Editar tarea",
+    "status": "Estado",
+    "priority": "Prioridad",
+    "notSet": "Sin definir",
+    "dependencies": "Dependencias",
+    "noDependencies": "Sin dependencias",
+    "description": "Descripción",
+    "noDescription": "No se proporcionó descripción",
+    "implementationDetails": "Detalles de implementación",
+    "testStrategy": "Estrategia de pruebas",
+    "updateFailed": "No se pudo actualizar la tarea",
+    "statusUpdateFailed": "No se pudo actualizar el estado de la tarea"
+  },
+  "card": {
+    "taskId": "ID de la tarea: {{id}}",
+    "dependsOn": "Depende de: {{ids}}",
+    "status": "Estado: {{status}}",
+    "progress": "Progreso:",
+    "subtasksCompleted": "{{completed}} de {{total}} subtareas completadas",
+    "noPriority": "Sin prioridad definida"
   }
 }

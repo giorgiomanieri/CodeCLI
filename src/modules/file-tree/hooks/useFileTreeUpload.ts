@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 
+import { i18n } from '@/modules/i18n';
 import { IS_PLATFORM } from '@/shared/utils';
 import type { FileTreeUploadProgressState, Project } from '@/shared/types';
 import { api } from '@/shared/api';
@@ -27,8 +28,6 @@ const MAX_FILE_UPLOAD_COUNT = 20;
 const COMPLETE_PROGRESS_CLEAR_DELAY_MS = 1400;
 const ERROR_PROGRESS_CLEAR_DELAY_MS = 3200;
 
-const pluralizeFiles = (count: number) => (count === 1 ? 'file' : 'files');
-
 const getRelativePath = (file: File) => {
   const fileWithRelativePath = file as File & { webkitRelativePath?: string };
   return fileWithRelativePath.webkitRelativePath || file.name;
@@ -41,12 +40,12 @@ const getFileDisplayName = (file: File) => {
 
 const validateFilesForUpload = (files: File[]): string | null => {
   if (files.length > MAX_FILE_UPLOAD_COUNT) {
-    return `You can upload up to ${MAX_FILE_UPLOAD_COUNT} files at once.`;
+    return i18n.t('common:fileTree.upload.tooMany', { count: MAX_FILE_UPLOAD_COUNT });
   }
 
   const oversizedFile = files.find((file) => file.size > MAX_FILE_UPLOAD_SIZE_BYTES);
   if (oversizedFile) {
-    return `${getFileDisplayName(oversizedFile)} is larger than ${MAX_FILE_UPLOAD_SIZE_LABEL}.`;
+    return i18n.t('common:fileTree.upload.tooLarge', { name: getFileDisplayName(oversizedFile), size: MAX_FILE_UPLOAD_SIZE_LABEL });
   }
 
   return null;
@@ -66,10 +65,10 @@ const parseUploadResponse = (xhr: XMLHttpRequest): UploadResponse => {
 
 const formatUploadSuccessMessage = (uploadedCount: number, requestedFileCount: number) => {
   if (uploadedCount !== requestedFileCount) {
-    return `Uploaded ${uploadedCount} of ${requestedFileCount} ${pluralizeFiles(requestedFileCount)}`;
+    return i18n.t('common:fileTree.upload.partial', { uploaded: uploadedCount, count: requestedFileCount });
   }
 
-  return `Uploaded ${uploadedCount} ${pluralizeFiles(uploadedCount)} successfully`;
+  return i18n.t('common:fileTree.upload.done', { count: uploadedCount });
 };
 
 const buildUploadFormData = (files: File[], targetPath: string) => {
@@ -135,11 +134,11 @@ const uploadFormDataWithProgress = (
         return;
       }
 
-      reject(new Error(payload.error || payload.message || `Upload failed with status ${xhr.status}`));
+      reject(new Error(payload.error || payload.message || i18n.t('common:fileTree.upload.failedStatus', { status: xhr.status })));
     };
 
-    xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
-    xhr.onabort = () => reject(new Error('Upload canceled.'));
+    xhr.onerror = () => reject(new Error(i18n.t('common:fileTree.upload.connection')));
+    xhr.onabort = () => reject(new Error(i18n.t('common:fileTree.upload.canceled')));
 
     xhr.send(formData);
   });
@@ -292,7 +291,7 @@ export const useFileTreeUpload = ({
       const fileName = files.length === 1 ? getFileDisplayName(files[0]) : undefined;
 
       if (!selectedProject) {
-        const message = 'Select a project before uploading files.';
+        const message = i18n.t('common:fileTree.upload.noProject');
         showToast(message, 'error');
         setUploadError(message, files.length, targetPath, fileName);
         return;
@@ -349,7 +348,7 @@ export const useFileTreeUpload = ({
         scheduleProgressClear(COMPLETE_PROGRESS_CLEAR_DELAY_MS);
         onRefresh();
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Upload failed';
+        const message = err instanceof Error ? err.message : i18n.t('common:fileTree.uploadFailed');
         console.error('Upload error:', err);
         showToast(message, 'error');
         setUploadError(message, files.length, targetPath, fileName, latestProgress);
@@ -411,7 +410,7 @@ export const useFileTreeUpload = ({
         const files = await collectDroppedFiles(e.dataTransfer);
         await uploadFiles(files, targetPath);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not read dropped files';
+        const message = err instanceof Error ? err.message : i18n.t('common:fileTree.upload.unreadable');
         console.error('Upload error:', err);
         showToast(message, 'error');
         setUploadError(message, 0, targetPath);

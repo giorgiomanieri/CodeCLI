@@ -182,7 +182,7 @@ export default function AppearanceSettingsTab({
                       className={cn(SELECT_CLASS, 'w-44')}
                     >
                       {FONT_CHOICES[kind].map((choice) => (
-                        <option key={choice} value={choice}>{choice}</option>
+                        <option key={choice} value={choice}>{choice === 'Sistema' ? t('appearanceSettings.fonts.system') : choice}</option>
                       ))}
                     </select>
                     <select

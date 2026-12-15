@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import type { ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
+import { translateServerText } from '@/shared/utils';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import {
   ComposerMenuHeading,
@@ -74,7 +75,7 @@ function ComposerModelMenu({
   }
 
   // The button keeps to the version: "Opus 5.5 (latest)" reads "Opus 5.5".
-  const triggerLabel = hasModelSection ? modelLabel.replace(/ \(latest(?:, (1M) context)?\)$/, (_match, size?: string) => (size ? ` ${size}` : '')) : effortLabel;
+  const triggerLabel = hasModelSection ? translateServerText(modelLabel.replace(/ \(latest(?:, (1M) context)?\)$/, (_match, size?: string) => (size ? ` ${size}` : ''))) : effortLabel;
   const ariaLabel = t('composer.modelMenu', {
     defaultValue: 'Select model and reasoning effort',
   });
@@ -111,7 +112,7 @@ function ComposerModelMenu({
                 <ComposerMenuItem
                   key={option.value}
                   label={option.value === DEFAULT_EFFORT_VALUE ? defaultEffortLabel : option.value}
-                  description={option.description}
+                  description={option.description && translateServerText(option.description)}
                   isSelected={option.value === effort}
                   onSelect={() => {
                     onSelectEffort(option.value);
@@ -152,7 +153,7 @@ function ComposerModelMenu({
                   {modelOptions.map((option) => (
                     <ComposerMenuItem
                       key={option.value}
-                      label={option.label || option.value}
+                      label={translateServerText(option.label || option.value)}
                       isSelected={option.value === model}
                       onSelect={() => {
                         onSelectModel(option.value);

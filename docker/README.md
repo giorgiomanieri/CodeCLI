@@ -144,8 +144,7 @@ The web UI itself doesn't need a policy — access it via `sbx ports`.
 
 ## Links
 
-- [Discord](https://discord.gg/buxwujPNRE) — community support
-- [GitHub](https://github.com/siteboon/claudecodeui) — source code and issues
+- [GitHub](https://github.com/giorgiomanieri/CodeCLI) — source code and issues
 
 ## License
 

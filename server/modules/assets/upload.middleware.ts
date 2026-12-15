@@ -75,7 +75,12 @@ export function createAssetUploadMiddleware(
       logger.warn({ event: 'attachment_upload_failed', requestId, kind: options.kind, code, status });
       // A disconnected client cannot receive JSON; do not write to its closed socket.
       if (response.destroyed || response.headersSent) return;
-      response.status(status).json({ error: message, code, requestId });
+      response.status(status).json({
+        error: message,
+        code,
+        params: { maxMb: options.maxBytes / (1024 * 1024), maxFiles: options.maxFiles },
+        requestId,
+      });
     });
   };
 }

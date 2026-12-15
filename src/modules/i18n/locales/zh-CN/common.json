@@ -148,7 +148,6 @@
     "dropToUploadTo": "将文件拖到此处，上传至“{{folder}}”",
     "dropToUpload": "将文件拖到此处上传",
     "delete": {
-      "title": "确认删除",
       "folderWarning": "此文件夹及其所有内容将被永久删除。",
       "fileWarning": "此文件将被永久删除。",
       "confirm": "删除"
@@ -156,7 +155,6 @@
     "uploadingFiles": "正在上传文件",
     "uploadComplete": "上传完成",
     "uploadFailed": "上传失败",
-    "uploadedCount": "已上传 {{uploaded}} 个文件，共 {{total}} 个",
     "validation": {
       "emptyName": "文件名不能为空",
       "invalidChars": "文件名包含无效字符",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, readApiErrorMessage } from '@/shared/api';
+import { i18n } from '@/modules/i18n';
 
 type HooksResult = { installed: boolean } | { error: string };
 
@@ -10,7 +11,7 @@ async function readResult(response: Response): Promise<HooksResult> {
   if (response.ok && body && typeof (body as { installed?: unknown }).installed === 'boolean') {
     return { installed: (body as { installed: boolean }).installed };
   }
-  return { error: readApiErrorMessage(body) ?? `Request failed (${response.status})` };
+  return { error: readApiErrorMessage(body) ?? i18n.t('common:messages.requestFailed', { status: response.status }) };
 }
 
 /**

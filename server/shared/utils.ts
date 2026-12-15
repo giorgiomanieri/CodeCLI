@@ -179,6 +179,7 @@ export class AppError extends Error {
   readonly code: string;
   readonly statusCode: number;
   readonly details?: unknown;
+  readonly params?: AppErrorOptions['params'];
 
   constructor(message: string, options: AppErrorOptions = {}) {
     super(message);
@@ -186,6 +187,7 @@ export class AppError extends Error {
     this.code = options.code ?? 'INTERNAL_ERROR';
     this.statusCode = options.statusCode ?? 500;
     this.details = options.details;
+    this.params = options.params;
   }
 }
 

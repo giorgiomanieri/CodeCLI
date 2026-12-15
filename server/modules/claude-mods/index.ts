@@ -53,8 +53,8 @@ function runClaude(args: string[], { cwd = os.homedir(), input, timeout = COMMAN
   });
 }
 
-/** Mounted by the server at /api/claude-mods. */
-export const claudeModsRoutes = createClaudeModsRouter(createClaudeModsService({ runClaude }), createCodeModeComparisonService({
+/** Mounted by the server at /api/claude-mods; the running terminals belong to the websocket module. */
+export const createClaudeModsRoutes = (applyToTerminal: Parameters<typeof createClaudeModsRouter>[2]) => createClaudeModsRouter(createClaudeModsService({ runClaude }), createCodeModeComparisonService({
   // Not saved as a session, and in auto mode: nobody is there to answer a permission request.
   runTask: ({ cwd, codeMode, model, task, note, signal, onLine }) => runClaude([
     '-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--permission-mode', 'auto',
@@ -63,4 +63,4 @@ export const claudeModsRoutes = createClaudeModsRouter(createClaudeModsService({
     ...(model ? ['--model', model] : []),
   ], { cwd, input: task, signal, timeout: COMPARISON_TIMEOUT_MS, anyExitCode: true, onLine }),
   getProjectPath: (projectId) => projectsDb.getProjectPathById(projectId),
-}));
+}), applyToTerminal);

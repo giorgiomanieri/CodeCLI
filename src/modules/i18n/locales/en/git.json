@@ -245,5 +245,9 @@
     "explainerTitle": "Work on branches in parallel",
     "explainerDescription": "A worktree checks out a branch in its own folder, so you can run separate chat sessions side by side and merge the results back when they're ready.",
     "createFirst": "Create your first worktree"
+  },
+  "diff": {
+    "noDiff": "No diff available",
+    "largePreview": "Large diff preview: rendering is limited to keep the tab responsive."
   }
 }

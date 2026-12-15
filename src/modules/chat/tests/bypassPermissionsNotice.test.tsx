@@ -55,7 +55,7 @@ test('a terminal still running with the bypass keeps the notice after it is swit
 
   fireEvent.click(screen.getByRole('button', { name: 'Disattiva' }));
 
-  screen.getByText('Modalità senza conferme ancora attiva in questo terminale: si spegne al prossimo avvio');
+  screen.getByText('Modalità senza conferme ancora attiva in questo terminale: si disattiva al prossimo avvio');
   assert.equal(screen.queryByRole('button', { name: 'Disattiva' }), null);
   act(() => { publishRunningBypassPermissions('sess-1', OWNER, false); });
   assert.equal(screen.queryByText(/Modalità senza conferme/), null);

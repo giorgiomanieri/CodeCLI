@@ -1,7 +1,7 @@
 <div align="center">
  <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
  <h1>CodeCLI</h1>
- <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale: app desktop per Windows, interfaccia web dal browser del PC e del telefono in LAN.</p>
+ <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale, con un'interfaccia pensata per la sua <b>Code Mode</b> sperimentale: app desktop per Windows, interfaccia web dal browser del PC e del telefono in LAN.</p>
 </div>
 
 > [English](README.md) · **Italiano**
@@ -11,6 +11,29 @@
 ## Che cos'è
 
 CodeCLI mette un'interfaccia sopra Claude Code installato sul tuo PC. Ogni messaggio della chat passa dal `claude` interattivo in un terminale (PTY): le sessioni, le impostazioni, i server MCP e i permessi sono gli stessi di Claude Code (`~/.claude`). Funziona solo in locale, senza account cloud.
+
+## Pensata per la Code Mode
+
+La Code Mode è una funzione sperimentale di Claude Code: invece di chiamare gli strumenti uno alla volta e leggere ogni risultato, Claude scrive piccoli programmi JavaScript che li chiamano. Uno script può eseguire comandi in parallelo, usare un risultato nel passo successivo e restituire a Claude solo la parte che deve leggere. È adatta ai lavori con molti passaggi collegati: modifiche ripetute su tanti file, ricerche da filtrare, comandi indipendenti.
+
+**Quanto fa risparmiare?** Anthropic non pubblica una stima per la Code Mode di Claude Code ([documentazione](https://code.claude.com/docs/en/code-mode)). I suoi numeri riguardano la stessa tecnica in altri contesti:
+
+| Caso misurato da Anthropic | Token | Tempo |
+|---|---|---|
+| [Chiamate da codice nell'API di Claude](https://www.anthropic.com/engineering/advanced-tool-use), ricerche complesse | da 43.588 a 27.297 in media (−37%) | Nessuna percentuale: uno script con 20 o più chiamate evita almeno 19 passaggi dal modello |
+| [Esecuzione di codice con MCP](https://www.anthropic.com/engineering/code-execution-with-mcp), un esempio | da 150.000 a 2.000 (−98,7%) | Indicato come lo stesso risparmio, per quell'esempio |
+
+Sui compiti brevi il risparmio può essere nullo o negativo: per questo CodeCLI ha un confronto.
+
+L'interfaccia di CodeCLI è pensata per sfruttare la Code Mode:
+
+- si sceglie prima di avviare una sessione; un interruttore nella barra di scrittura la spegne per quella sessione dal messaggio successivo, mantenendo la conversazione. Claude Code non può accenderla in una sessione iniziata senza;
+- la chat mostra l'operazione in corso e che cosa eseguono gli script;
+- un confronto esegue lo stesso compito con e senza, così vedi sul tuo progetto se fa risparmiare tempo e token.
+
+**Che cosa si perde con la Code Mode accesa:** in quella sessione non sono disponibili il computer use e l'estensione Claude in Chrome. Per le sessioni che ne hanno bisogno, spegni la Code Mode.
+
+Essendo sperimentale, può cambiare o sparire con un aggiornamento di Claude Code, e non sempre costa meno. Tutto il resto di CodeCLI funziona anche con la Code Mode spenta.
 
 ## Requisiti
 

@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type { ServerEvent,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,GetSessionActivity,MarkSessionBackground,SideQuestionEvent,SteerOutcome } from '@/shared/types';
+import { readApiErrorMessage } from '@/shared/api';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
+import { i18n } from '@/modules/i18n';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
@@ -264,7 +266,7 @@ export function useChatRealtimeHandlers({
               timestamp: new Date().toISOString(),
               provider,
               kind: 'error',
-              content: String(msg.error || 'Request failed'),
+              content: readApiErrorMessage(msg) ?? i18n.t('chat:misc.requestFailed'),
             } as NormalizedMessage);
           }
           return;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/shared/ui';
 import { CollapsibleSection } from '@/modules/chat/tools/CollapsibleSection';
@@ -42,6 +43,7 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
   toolCategory,
   durationMs,
 }) => {
+  const { t } = useTranslation('chat');
   return (
     <div className={`my-0.5 ${className}`}>
       <CollapsibleSection
@@ -68,7 +70,7 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
-              raw params
+              {t('toolRows.rawParams')}
             </CollapsibleTrigger>
             <CollapsibleContent>
               <pre className="mt-1 overflow-hidden whitespace-pre-wrap break-words rounded-md bg-muted/60 p-2 font-mono text-[11px] text-muted-foreground">

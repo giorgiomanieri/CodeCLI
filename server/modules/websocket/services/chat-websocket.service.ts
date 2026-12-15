@@ -210,7 +210,7 @@ function resolveSendTarget(
 
   const provider = session.provider as LLMProvider;
   if (!dependencies.runtime.hasRuntime(provider)) {
-    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId);
+    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId, { params: { provider } });
     return null;
   }
 
@@ -450,7 +450,7 @@ function handleChatSideQuestion(
   // answer out of context, so the question is refused instead.
   const threadId = typeof data.threadId === 'string' && data.threadId.trim() ? data.threadId.trim() : null;
   if (threadId && threadId !== sideQuestionId && !sideQuestionsService.hasThread(sessionId, threadId)) {
-    sendSideQuestionError(ws, sessionId, sideQuestionId, 'Il filo non è più disponibile', undefined, threadId);
+    sendSideQuestionError(ws, sessionId, sideQuestionId, 'This thread is no longer available', undefined, threadId);
     return;
   }
 
@@ -529,7 +529,8 @@ async function handleChatEditSend(
         ws,
         'EDIT_NOT_SUPPORTED',
         `Provider "${provider}" cannot replace an already-sent message.`,
-        sessionId
+        sessionId,
+        { params: { provider } }
       );
       return;
     }
@@ -540,7 +541,7 @@ async function handleChatEditSend(
     resumeThroughId = anchor.resumeThroughId;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${message}`, sessionId);
+    sendProtocolError(ws, 'ANCHOR_LOOKUP_FAILED', `Could not read the transcript: ${message}`, sessionId, { params: { reason: message } });
     return;
   }
 
@@ -593,7 +594,7 @@ async function handleChatEditSend(
           await sessionsService.rewindSessionForEdit(sessionId, resumeThroughId);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not rewind the conversation: ${message}`, sessionId);
+          sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not rewind the conversation: ${message}`, sessionId, { params: { reason: message } });
           // Ends the run before the provider is asked to continue a
           // conversation that was not rewound after all.
           throw error;
@@ -754,7 +755,7 @@ async function handleChatStopTask(
       `Session "${sessionId}" has no running background task "${taskId}".`,
       sessionId,
       // Names the task so the client can settle a chip whose end it missed.
-      { taskId },
+      { taskId, params: { taskId } },
     );
   }
 }

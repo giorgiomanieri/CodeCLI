@@ -5,11 +5,11 @@
     "nextChange": "Modification suivante",
     "hideDiff": "Masquer la mise en évidence des différences",
     "showDiff": "Afficher la mise en évidence des différences",
-    "settings": "Paramètres de l'éditeur",
-    "collapse": "Réduire l'éditeur",
-    "expand": "Étendre l'éditeur en pleine largeur"
+    "settings": "Paramètres de l’éditeur",
+    "collapse": "Réduire l’éditeur",
+    "expand": "Étendre l’éditeur en pleine largeur"
   },
-  "loading": "Chargement de {{fileName}}...",
+  "loading": "Chargement de {{fileName}}…",
   "header": {
     "showingChanges": "Affichage des modifications"
   },
@@ -18,25 +18,47 @@
     "pathCopied": "Chemin du fichier copié",
     "download": "Télécharger le fichier",
     "save": "Enregistrer",
-    "saving": "Enregistrement...",
-    "saved": "Enregistré !",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré !",
     "exitFullscreen": "Quitter le plein écran",
     "fullscreen": "Plein écran",
     "close": "Fermer",
     "previewMarkdown": "Aperçu markdown",
-    "editMarkdown": "Modifier le markdown"
+    "editMarkdown": "Modifier le markdown",
+    "previewHtml": "Ouvrir l’aperçu HTML dans un nouvel onglet"
   },
   "footer": {
-    "lines": "Lignes :",
-    "characters": "Caractères :",
+    "lines": "Lignes :",
+    "characters": "Caractères :",
     "shortcuts": "Ctrl+S pour enregistrer • Échap pour fermer"
   },
   "binaryFile": {
     "title": "Fichier binaire",
-    "message": "Le fichier \"{{fileName}}\" ne peut pas être affiché dans l'éditeur de texte car c'est un fichier binaire."
+    "message": "Le fichier « {{fileName}} » ne peut pas être affiché dans l’éditeur de texte car il s’agit d’un fichier binaire.",
+    "download": "Télécharger le fichier d’origine",
+    "downloading": "Téléchargement…",
+    "downloadFailed": "Impossible de télécharger le fichier. Veuillez réessayer."
+  },
+  "filePreview": {
+    "loading": "Chargement de l’aperçu…",
+    "error": "Impossible d’afficher ce fichier.",
+    "openInNewTab": "Ouvrir dans un nouvel onglet"
   },
   "unsavedChanges": {
-    "confirmClose": "Vous avez des modifications non enregistrées. Fermer ce fichier et les abandonner ?",
+    "confirmClose": "Vous avez des modifications non enregistrées. Fermer ce fichier et les abandonner ?",
     "indicator": "Modifications non enregistrées"
+  },
+  "sidebar": {
+    "dragToResize": "Faites glisser pour redimensionner"
+  },
+  "markdown": {
+    "copied": "Copié !"
+  },
+  "errors": {
+    "missingProject": "Identifiant du projet manquant",
+    "saveFailed": "Échec de l’enregistrement : {{status}}",
+    "saveFailedStatus": "Échec de l’enregistrement : {{status}} {{statusText}}",
+    "downloadFailed": "Échec du téléchargement du fichier ({{status}})",
+    "loadFile": "// Erreur de chargement du fichier : {{message}}\n// Fichier : {{fileName}}\n// Chemin : {{filePath}}"
   }
 }

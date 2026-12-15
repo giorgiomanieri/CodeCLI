@@ -1,8 +1,8 @@
 import { getToolInputPreview } from '@/modules/chat/utils/toolGrouping';
 import type { ChatMessage } from '@/shared/types';
 
-/** What the agent does right now: its name, what it works on ('' when unknown) and when it began, in ms since the epoch. */
-export type RunningOperation = { toolName: string; detail: string; since: number };
+/** What the agent does right now: its name, what it works on ('' when unknown), when it began, in ms since the epoch, and the call's id when it is one of the transcript. */
+export type RunningOperation = { toolName: string; detail: string; since: number; toolId?: string };
 
 /** Claude Code's way to wait for a script it already started: the script is what runs. */
 const WAITING_TOOL = 'Poll';
@@ -11,6 +11,7 @@ const toOperation = (message: ChatMessage, toolName: string): RunningOperation =
   toolName,
   detail: oneLine(getToolInputPreview(message)),
   since: new Date(message.timestamp).getTime(),
+  toolId: message.toolId,
 });
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();

@@ -21,7 +21,7 @@ type SystemUpdateDependencies = {
   logError(message: string, detail?: string): void;
 };
 
-export const MANUAL_UPDATE_MESSAGE = 'Per aggiornare CodeCLI: git pull, poi npm ci && npm run build nella cartella del progetto';
+export const MANUAL_UPDATE_MESSAGE = 'To update CodeCLI: git pull, then npm ci && npm run build in the project folder';
 
 /** On the branch checked out (never a switch to main), fast-forward only, then reinstall and rebuild. */
 export const GIT_UPDATE_COMMAND = 'git pull --ff-only && npm ci && npm run build';
@@ -66,7 +66,7 @@ export function createSystemUpdateService(dependencies: SystemUpdateDependencies
         return {
           success: false as const,
           error: [
-            `Aggiornamento non riuscito (${updateCommand}, uscito con codice ${result.exitCode}): vedi i dettagli.`,
+            `Update failed (${updateCommand}, exit code ${result.exitCode}): see the details.`,
             ...(dependencies.isPlatform ? [] : [MANUAL_UPDATE_MESSAGE]),
           ].join(' '),
           output: result.output,

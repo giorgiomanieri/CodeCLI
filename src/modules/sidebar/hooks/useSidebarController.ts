@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import { subscribeToUserPreferences } from '@/shared/userSettings';
 import { usePaletteOps } from '@/modules/command-palette';
-import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationProjectResult, ConversationSearchResults, LLMProvider, Project, ProjectSession, ProjectSortOrder, RecentConversationListItem, SearchProgress, ActiveSidebarRename, PendingSidebarDeletion, SessionTitleSearchResult, SessionWithProvider, SidebarSearchMode, SidebarSessionSelection } from '@/shared/types';
+import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationProjectResult, ConversationSearchResults, LLMProvider, Project, ProjectSession, ProjectSortOrder, SearchProgress, ActiveSidebarRename, PendingSidebarDeletion, SessionTitleSearchResult, SessionWithProvider, SidebarSearchMode, SidebarSessionSelection } from '@/shared/types';
 import {
   filterProjects,
   getAllSessions,
@@ -46,15 +46,6 @@ type ArchivedProjectsApiPayload = {
   success?: boolean;
   data?: {
     projects?: ArchivedProjectListItem[];
-  };
-};
-
-type RecentConversationsApiPayload = {
-  success?: boolean;
-  data?: {
-    conversations?: RecentConversationListItem[];
-    total?: number;
-    hasMore?: boolean;
   };
 };
 
@@ -171,11 +162,8 @@ export function useSidebarController({
   const [archivedProjects, setArchivedProjects] = useState<ArchivedProjectListItem[]>([]);
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSessionListItem[]>([]);
   const [isArchivedSessionsLoading, setIsArchivedSessionsLoading] = useState(false);
-  const [recentConversations, setRecentConversations] = useState<RecentConversationListItem[]>([]);
-  const [recentConversationsHasMore, setRecentConversationsHasMore] = useState(false);
-  const [isRecentConversationsLoading, setIsRecentConversationsLoading] = useState(false);
-  const [isLoadingMoreRecentConversations, setIsLoadingMoreRecentConversations] = useState(false);
-  const [recentConversationsError, setRecentConversationsError] = useState(false);
+  // The search also reads what was written in the sessions; otherwise only project and session names.
+  const [searchInMessages, setSearchInMessages] = useState(false);
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [optimisticStarByProjectId, setOptimisticStarByProjectId] = useState<Map<string, boolean>>(new Map());
   const [loadingMoreProjects, setLoadingMoreProjects] = useState<Set<string>>(new Set());
@@ -185,7 +173,6 @@ export function useSidebarController({
   // not set yet when read back: React may hold the updater until the next render.
   const projectIdsLoadingMoreSessionsRef = useRef<Set<string>>(new Set());
   const searchSeqRef = useRef(0);
-  const recentConversationsSeqRef = useRef(0);
   const eventSourceRef = useRef<EventSource | null>(null);
   const starToggleSequenceByProjectRef = useRef<Map<string, number>>(new Map());
   const migrationStartedRef = useRef(false);
@@ -194,6 +181,8 @@ export function useSidebarController({
   const isSidebarCollapsed = !isMobile && !sidebarVisible;
   const activeSessionIds = activeSessions;
   const runningSessionsCount = activeSessionIds.size;
+  // A search or a filter chose the rows: their projects show open until closed by hand.
+  const isFiltered = searchMode !== 'projects' || debouncedSearchQuery !== '';
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -292,72 +281,6 @@ export function useSidebarController({
     }
   }, []);
 
-  const fetchRecentConversationsPage = useCallback(async (offset: number, append: boolean) => {
-    const requestSequence = ++recentConversationsSeqRef.current;
-    if (append) {
-      setIsLoadingMoreRecentConversations(true);
-    } else {
-      setIsRecentConversationsLoading(true);
-    }
-    setRecentConversationsError(false);
-
-    try {
-      const response = await api.recentConversations({ limit: 40, offset });
-      if (!response.ok) {
-        throw new Error(`Failed to load recent conversations: ${response.status}`);
-      }
-
-      const payload = (await response.json()) as RecentConversationsApiPayload;
-      const conversations = Array.isArray(payload.data?.conversations)
-        ? payload.data.conversations
-        : [];
-
-      if (requestSequence !== recentConversationsSeqRef.current) {
-        return;
-      }
-
-      setRecentConversations((previous) => {
-        if (!append) {
-          return conversations;
-        }
-
-        const existingIds = new Set(previous.map((conversation) => conversation.sessionId));
-        return [
-          ...previous,
-          ...conversations.filter((conversation) => !existingIds.has(conversation.sessionId)),
-        ];
-      });
-      setRecentConversationsHasMore(Boolean(payload.data?.hasMore));
-    } catch (error) {
-      if (requestSequence !== recentConversationsSeqRef.current) {
-        return;
-      }
-      console.error('[Sidebar] Failed to load recent conversations:', error);
-      setRecentConversationsError(true);
-    } finally {
-      if (requestSequence === recentConversationsSeqRef.current) {
-        setIsRecentConversationsLoading(false);
-        setIsLoadingMoreRecentConversations(false);
-      }
-    }
-  }, []);
-
-  const reloadRecentConversations = useCallback(() => {
-    void fetchRecentConversationsPage(0, false);
-  }, [fetchRecentConversationsPage]);
-
-  const loadMoreRecentConversations = useCallback(() => {
-    if (isLoadingMoreRecentConversations || !recentConversationsHasMore) {
-      return;
-    }
-    void fetchRecentConversationsPage(recentConversations.length, true);
-  }, [
-    fetchRecentConversationsPage,
-    isLoadingMoreRecentConversations,
-    recentConversations.length,
-    recentConversationsHasMore,
-  ]);
-
   useEffect(() => {
     if (migrationStartedRef.current) {
       return;
@@ -387,49 +310,6 @@ export function useSidebarController({
   useEffect(() => {
     void fetchArchivedSessions();
   }, [fetchArchivedSessions]);
-
-  useEffect(() => {
-    if (searchMode !== 'conversations' || debouncedSearchQuery.length >= 2) {
-      return;
-    }
-
-    reloadRecentConversations();
-  }, [debouncedSearchQuery, reloadRecentConversations, searchMode]);
-
-  // The Conversations list is only fetched when its tab opens, while `projects`
-  // is patched the moment a session is renamed from the workspace header. Fold
-  // those title changes into the rows already loaded, or a header rename would
-  // leave the highlighted conversation on its old name. The loaded rows are
-  // returned as-is when no session carries a different custom name, so
-  // unrelated `projects` updates do not re-render the list, and an empty
-  // summary never overwrites the id the server shows for an unnamed session.
-  const recentConversationsWithCurrentTitles = useMemo(() => {
-    if (recentConversations.length === 0) {
-      return recentConversations;
-    }
-
-    // Trimmed, because that is how the server derives a row's `sessionTitle`.
-    const summaryBySessionId = new Map<string, string>();
-    for (const project of projects) {
-      for (const session of project.sessions ?? []) {
-        const summary = typeof session.summary === 'string' ? session.summary.trim() : '';
-        if (summary) {
-          summaryBySessionId.set(session.id, summary);
-        }
-      }
-    }
-
-    let changed = false;
-    const next = recentConversations.map((conversation) => {
-      const summary = summaryBySessionId.get(conversation.sessionId);
-      if (summary === undefined || summary === conversation.sessionTitle) {
-        return conversation;
-      }
-      changed = true;
-      return { ...conversation, sessionTitle: summary };
-    });
-    return changed ? next : recentConversations;
-  }, [projects, recentConversations]);
 
   useEffect(() => {
     if (searchMode !== 'archived') {
@@ -480,7 +360,7 @@ export function useSidebarController({
     };
   }, [searchFilter]);
 
-  // Debounced conversation search with SSE streaming
+  // Debounced search with SSE streaming: the session titles come first, then what is in the messages.
   useEffect(() => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -488,7 +368,7 @@ export function useSidebarController({
     }
 
     const query = debouncedSearchQuery;
-    if (searchMode !== 'conversations' || query.length < 2) {
+    if (searchMode === 'archived' || query.length < 2) {
       searchSeqRef.current += 1;
       setConversationResults(null);
       setSearchProgress(null);
@@ -524,6 +404,11 @@ export function useSidebarController({
           totalMatches,
           query,
         });
+        if (!searchInMessages) {
+          es.close();
+          eventSourceRef.current = null;
+          setIsSearching(false);
+        }
       } catch {
         // Ignore malformed SSE data
       }
@@ -597,7 +482,7 @@ export function useSidebarController({
         eventSourceRef.current = null;
       }
     };
-  }, [debouncedSearchQuery, searchMode]);
+  }, [debouncedSearchQuery, searchInMessages, searchMode]);
 
   // All sidebar state keys (expanded, starred, loading, etc.) use the DB
   // `projectId` as their identifier after the migration.
@@ -607,7 +492,7 @@ export function useSidebarController({
       // selection they belong to is dropped with them.
       setSessionSelection(null);
 
-      if (searchMode === 'running') {
+      if (isFiltered) {
         setCollapsedRunningProjects((prev) => {
           const next = new Set(prev);
           if (!next.delete(projectId)) {
@@ -628,15 +513,15 @@ export function useSidebarController({
         return next;
       });
     },
-    [searchMode, keepProjectsExpanded],
+    [isFiltered, keepProjectsExpanded],
   );
 
   const isProjectExpanded = useCallback(
     (projectId: string) =>
-      searchMode === 'running'
+      isFiltered
         ? !collapsedRunningProjects.has(projectId)
         : expandedProjects.has(projectId),
-    [collapsedRunningProjects, expandedProjects, searchMode],
+    [collapsedRunningProjects, expandedProjects, isFiltered],
   );
 
   const handleSessionClick = useCallback(
@@ -675,15 +560,7 @@ export function useSidebarController({
       try {
         const response = await api.toggleProjectStar(projectId);
         if (!response.ok) {
-          const payload = (await response.json()) as { error?: string | { message?: string } };
-          const errorPayload = payload.error;
-          const message =
-            typeof errorPayload === 'string'
-              ? errorPayload
-              : errorPayload && typeof errorPayload === 'object' && errorPayload.message
-                ? errorPayload.message
-                : t('messages.updateProjectError');
-          throw new Error(message);
+          throw new Error(readApiErrorMessage(await response.json()) ?? t('messages.updateProjectError'));
         }
 
         const payload = (await response.json()) as { isStarred?: boolean };
@@ -811,8 +688,11 @@ export function useSidebarController({
   }, [activeSessionIds, sortedProjects]);
 
   const filteredProjects = useMemo(
-    () => filterProjects(searchMode === 'running' ? runningProjects : sortedProjects, debouncedSearchQuery),
-    [debouncedSearchQuery, runningProjects, searchMode, sortedProjects],
+    () => searchMode === 'running'
+      ? filterProjects(runningProjects, debouncedSearchQuery)
+      // Results of an earlier query may still be here until the new ones arrive.
+      : filterProjects(sortedProjects, debouncedSearchQuery, conversationResults?.query === debouncedSearchQuery ? conversationResults.titleResults : []),
+    [conversationResults, debouncedSearchQuery, runningProjects, searchMode, sortedProjects],
   );
 
   const filteredArchivedSessions = useMemo(() => {
@@ -921,9 +801,6 @@ export function useSidebarController({
 
       if (response.ok) {
         onSessionDelete?.(sessionId);
-        // Same gap as rename: nothing refetched the recents feed, so the row the
-        // user just archived stayed in the list.
-        setRecentConversations((previous) => previous.filter((conversation) => conversation.sessionId !== sessionId));
         await fetchArchivedSessions();
       } else {
         const errorText = await response.text();
@@ -1049,13 +926,7 @@ export function useSidebarController({
     });
 
     if (deletedSessionIds.length > 0) {
-      const deletedIdSet = new Set(deletedSessionIds);
       deletedSessionIds.forEach((sessionId) => onSessionDelete?.(sessionId));
-      // Same bookkeeping as the single delete, batched: the recents feed is not
-      // refetched here, so the rows that just went are pruned from it by hand.
-      setRecentConversations((previous) =>
-        previous.filter((conversation) => !deletedIdSet.has(conversation.sessionId)),
-      );
       await fetchArchivedSessions();
     }
 
@@ -1074,7 +945,7 @@ export function useSidebarController({
         }),
       );
     }
-  }, [activeSessions, backgroundSessionIds, fetchArchivedSessions, onSessionDelete, pendingDeletion, recentConversations, sessionSelection, t]);
+  }, [activeSessions, backgroundSessionIds, fetchArchivedSessions, onSessionDelete, pendingDeletion, sessionSelection, t]);
 
   const requestProjectDelete = useCallback(
     (project: Project) => {
@@ -1105,11 +976,7 @@ export function useSidebarController({
       if (response.ok) {
         onProjectDelete?.(project.projectId);
       } else {
-        const data = (await response.json()) as { error?: string | { message?: string } };
-        const err = data.error;
-        const message =
-          typeof err === 'string' ? err : err && typeof err === 'object' && err.message ? err.message : t('messages.deleteProjectFailed');
-        alert(message);
+        alert(readApiErrorMessage(await response.json()) ?? t('messages.deleteProjectFailed'));
       }
     } catch (error) {
       console.error('Error deleting project:', error);
@@ -1208,14 +1075,11 @@ export function useSidebarController({
       await Promise.all([
         Promise.resolve(onRefresh()),
         fetchArchivedSessions(),
-        searchMode === 'conversations'
-          ? fetchRecentConversationsPage(0, false)
-          : Promise.resolve(),
       ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [fetchArchivedSessions, fetchRecentConversationsPage, onRefresh, searchMode]);
+  }, [fetchArchivedSessions, onRefresh]);
 
   const updateSessionSummary = useCallback(
     // `_projectId` and `_provider` are preserved for compatibility with
@@ -1229,15 +1093,6 @@ export function useSidebarController({
       try {
         const response = await api.renameSession(sessionId, trimmed);
         if (response.ok) {
-          // onRefresh reloads projects, not the recents feed, so a row renamed
-          // from the Conversations list kept its old title until the next fetch.
-          // Patching in place also preserves the pages already loaded past the
-          // first, which refetching page zero would discard.
-          setRecentConversations((previous) => previous.map((conversation) => (
-            conversation.sessionId === sessionId
-              ? { ...conversation, sessionTitle: trimmed }
-              : conversation
-          )));
           await onRefresh();
         } else {
           console.error('[Sidebar] Failed to rename session:', response.status);
@@ -1291,10 +1146,11 @@ export function useSidebarController({
     setSidebarVisible(true);
   }, [setSidebarVisible]);
 
-  // Wrapped rather than reset from an effect: leaving the Projects tab hides the
-  // ticked rows, and a selection left behind would come back with the tab.
+  // Wrapped rather than reset from an effect: another filter hides the ticked
+  // rows, and a selection left behind would come back with them.
   const changeSearchMode = useCallback((mode: SidebarSearchMode) => {
     setSessionSelection(null);
+    setCollapsedRunningProjects(new Set());
     setSearchMode(mode);
   }, []);
 
@@ -1317,13 +1173,6 @@ export function useSidebarController({
     archivedSessions: filteredArchivedSessions,
     archivedSessionsCount: archivedProjects.length + archivedSessions.length,
     isArchivedSessionsLoading,
-    recentConversations: recentConversationsWithCurrentTitles,
-    recentConversationsHasMore,
-    isRecentConversationsLoading,
-    isLoadingMoreRecentConversations,
-    recentConversationsError,
-    reloadRecentConversations,
-    loadMoreRecentConversations,
     toggleProject,
     handleSessionClick,
     forkSession,
@@ -1361,16 +1210,9 @@ export function useSidebarController({
     conversationResults,
     isSearching,
     searchProgress,
-    clearConversationResults: useCallback(() => {
-      searchSeqRef.current += 1;
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
-      setIsSearching(false);
-      setSearchProgress(null);
-      setConversationResults(null);
-    }, []),
+    isFiltered,
+    searchInMessages,
+    setSearchInMessages,
     setSearchFilter,
     setPendingDeletion,
     setShowVersionModal,

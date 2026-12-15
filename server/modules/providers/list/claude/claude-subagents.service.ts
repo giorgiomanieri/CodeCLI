@@ -22,6 +22,8 @@ export type SubagentSummary = {
   startedAt: string | null;
   lastActivityAt: string;
   messageCount: number;
+  /** Whether its transcript stops in the middle of the work. A killed agent looks the same, so age matters too. */
+  isRunning: boolean;
 };
 
 /** An agent id names a file under the session's `subagents/` folder, so nothing else may reach the disk. */
@@ -73,6 +75,64 @@ export function readLatestModel(rows: AnyRecord[]): string | null {
     }
   }
   return null;
+}
+
+const contentBlocks = (row: AnyRecord): AnyRecord[] => (Array.isArray(row.message?.content) ? row.message.content : []);
+
+/**
+ * Whether the agent still has work to do, from the last rows of its transcript:
+ * it is over when its last turn is a reply that calls no tool, when it handed
+ * its report back, or when it was interrupted. Request records carry a
+ * `message` too, so only real turns are looked at.
+ */
+export function isSubagentRunning(rows: AnyRecord[]): boolean {
+  const turns = rows.filter((row) => (row.type === 'user' || row.type === 'assistant') && row.message && typeof row.message === 'object');
+  const last = turns[turns.length - 1];
+  if (!last) return true;
+  if (last.type === 'user') {
+    const text = typeof last.message.content === 'string' ? last.message.content : contentBlocks(last).find((block) => block.type === 'text')?.text;
+    if (typeof text === 'string' && text.startsWith('[Request interrupted')) return false;
+    const reply = turns.filter((row) => row.type === 'assistant').pop();
+    return !(reply && contentBlocks(reply).some((block) => block.type === 'tool_use' && block.name === 'SubagentHandback'));
+  }
+  if (contentBlocks(last).some((block) => block.type === 'tool_use')) return true;
+  return last.message.stop_reason !== 'end_turn' && last.message.stop_reason !== 'stop_sequence';
+}
+
+const TAIL_BYTES = 256 * 1024;
+
+/** `isSubagentRunning` from the end of the file alone, for the watcher that asks at every write. */
+export async function readSubagentIsRunning(transcriptPath: string): Promise<boolean> {
+  const { size } = await fsp.stat(transcriptPath);
+  const { rows } = await readCompleteRowsFrom(transcriptPath, Math.max(0, size - TAIL_BYTES));
+  return isSubagentRunning(rows);
+}
+
+/** Summaries by transcript path: a finished agent's file never changes, and a session can hold a hundred. */
+const summaryCache = new Map<string, { size: number; mtimeMs: number; rows: SummaryFromRows }>();
+const SUMMARY_CACHE_LIMIT = 2_000;
+
+type SummaryFromRows = Pick<SubagentSummary, 'model' | 'startedAt' | 'lastActivityAt' | 'messageCount' | 'isRunning'>;
+
+async function readSummaryFromRows(transcriptPath: string): Promise<SummaryFromRows> {
+  const stats = await fsp.stat(transcriptPath);
+  const cached = summaryCache.get(transcriptPath);
+  if (cached && cached.size === stats.size && cached.mtimeMs === stats.mtimeMs) return cached.rows;
+  const rows = await readJsonlRows(transcriptPath);
+  const timestamps = rows
+    .map((row) => readString(row.timestamp))
+    .filter((value): value is string => value !== null && !Number.isNaN(Date.parse(value)));
+  const summary: SummaryFromRows = {
+    model: readLatestModel(rows),
+    startedAt: timestamps[0] ?? null,
+    lastActivityAt: timestamps[timestamps.length - 1] ?? stats.mtime.toISOString(),
+    messageCount: rows.filter((row) => row.message && typeof row.message === 'object').length,
+    isRunning: isSubagentRunning(rows),
+  };
+  summaryCache.delete(transcriptPath);
+  summaryCache.set(transcriptPath, { size: stats.size, mtimeMs: stats.mtimeMs, rows: summary });
+  if (summaryCache.size > SUMMARY_CACHE_LIMIT) summaryCache.delete(summaryCache.keys().next().value as string);
+  return summary;
 }
 
 type LaunchInfo = Map<string, { description: string | null; subagentType: string | null }>;
@@ -161,6 +221,17 @@ async function readLaunchInfo(
   return new Map(cached.launches);
 }
 
+/** How many agents the session of this transcript spawned: their files are only counted, not read. */
+export async function countClaudeSubagents(transcriptPath: string | null | undefined): Promise<number> {
+  if (!transcriptPath) return 0;
+  try {
+    const entries = await fsp.readdir(path.join(transcriptPath.replace(/\.jsonl$/, ''), 'subagents'));
+    return entries.filter((name) => SUBAGENT_FILE_PATTERN.test(name)).length;
+  } catch {
+    return 0;
+  }
+}
+
 /** The agents a Claude session spawned, most recently active first. */
 export async function listClaudeSubagents(
   projectDir: string,
@@ -186,23 +257,16 @@ export async function listClaudeSubagents(
     const agentId = match[1];
     const transcriptPath = path.join(subagentsDir, name);
     try {
-      const [rows, stats, meta] = await Promise.all([
-        readJsonlRows(transcriptPath),
-        fsp.stat(transcriptPath),
+      const [fromRows, meta] = await Promise.all([
+        readSummaryFromRows(transcriptPath),
         readClaudeSubagentMeta(transcriptPath.replace(/\.jsonl$/, '.meta.json')),
       ]);
-      const timestamps = rows
-        .map((row) => readString(row.timestamp))
-        .filter((value): value is string => value !== null && !Number.isNaN(Date.parse(value)));
       const launch = launches.get(agentId);
       return {
         agentId,
         description: meta.description ?? launch?.description ?? null,
         subagentType: meta.agentType ?? launch?.subagentType ?? null,
-        model: readLatestModel(rows),
-        startedAt: timestamps[0] ?? null,
-        lastActivityAt: timestamps[timestamps.length - 1] ?? stats.mtime.toISOString(),
-        messageCount: rows.filter((row) => row.message && typeof row.message === 'object').length,
+        ...fromRows,
       };
     } catch {
       return null;

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import ProviderCliVersion from '@/modules/settings/tabs/agents-settings/sections/content/ProviderCliVersion';
 import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
+import { translateServerText } from '@/shared/utils';
 import type { AgentProvider, ProviderAuthStatus, ProviderAuthSubscriptionOverride } from '@/shared/types';
 
 type AccountContentProps = {
@@ -18,7 +19,6 @@ type AgentVisualConfig = {
   textClass: string;
   subtextClass: string;
   buttonClass: string;
-  description?: string;
 };
 
 const agentConfig: Record<AgentProvider, AgentVisualConfig> = {
@@ -48,7 +48,6 @@ const agentConfig: Record<AgentProvider, AgentVisualConfig> = {
   },
   opencode: {
     name: 'OpenCode',
-    description: 'OpenCode CLI assistant',
     bgClass: 'bg-zinc-50 dark:bg-zinc-900/20',
     borderClass: 'border-zinc-200 dark:border-zinc-700',
     textClass: 'text-zinc-900 dark:text-zinc-100',
@@ -110,9 +109,7 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
         <div>
           <h3 className="text-lg font-medium text-foreground">{config.name}</h3>
           <p className="text-sm text-muted-foreground">
-            {t(`agents.account.${agent}.description`, {
-              defaultValue: config.description || `${config.name} CLI assistant`,
-            })}
+            {t(`agents.account.${agent}.description`)}
           </p>
         </div>
       </div>
@@ -128,10 +125,10 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
                 {authStatus.loading ? (
                   t('agents.authStatus.checkingAuth')
                 ) : authStatus.authenticated && usesBedrock ? (
-                  authStatus.email
+                  translateServerText(authStatus.email ?? '')
                 ) : authStatus.authenticated ? (
                   t('agents.authStatus.loggedInAs', {
-                    email: authStatus.email || t('agents.authStatus.authenticatedUser'),
+                    email: translateServerText(authStatus.email ?? '') || t('agents.authStatus.authenticatedUser'),
                   })
                 ) : (
                   t('agents.authStatus.notConnected')
@@ -194,7 +191,7 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
           {authStatus.error && (
             <div className="border-t border-border/50 pt-4">
               <div className="text-sm text-red-600 dark:text-red-400">
-                {t('agents.error', { error: authStatus.error })}
+                {t('agents.error', { error: translateServerText(authStatus.error) })}
               </div>
             </div>
           )}

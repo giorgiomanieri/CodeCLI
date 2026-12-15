@@ -116,6 +116,7 @@ export async function createProject(
     throw new AppError('Project path already exists and is active', {
       code: 'PROJECT_ALREADY_EXISTS',
       statusCode: 409,
+      params: { path: resolvedProjectPath },
       details: `Project path already exists: ${resolvedProjectPath}`,
     });
   }

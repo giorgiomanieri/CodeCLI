@@ -1,3 +1,4 @@
+import { i18n } from '@/modules/i18n';
 import { api, readApiErrorMessage } from '@/shared/api';
 
 /** Used by the chat composer to upload files with a correlation ID and readable failures. */
@@ -9,14 +10,14 @@ export async function uploadAttachmentFiles(files: File[], requestId: string): P
   const failure = (message: string, phase: string, status?: number, reference = requestId) => {
     // Do not log filenames, file data, auth headers or raw fetch/parser errors.
     console.warn({ event: 'attachment_upload_failed', requestId: reference, phase, status });
-    return new Error(`${message} Reference: ${reference}`);
+    return new Error(i18n.t('chat:upload.withReference', { message, reference }));
   };
 
   let response: Response;
   try {
     response = await api.assets.uploadFiles(formData, requestId);
   } catch {
-    throw failure('Upload connection failed. Check your connection and try again.', 'network');
+    throw failure(i18n.t('chat:upload.connectionFailed'), 'network');
   }
 
   const headerId = response.headers.get('X-Upload-Request-ID');
@@ -24,7 +25,7 @@ export async function uploadAttachmentFiles(files: File[], requestId: string): P
     ? headerId : requestId;
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    throw failure(readApiErrorMessage(body) ?? `Upload failed (HTTP ${response.status}).`,
+    throw failure(readApiErrorMessage(body) ?? i18n.t('chat:upload.httpFailed', { status: response.status }),
       'http', response.status, reference);
   }
 
@@ -32,12 +33,12 @@ export async function uploadAttachmentFiles(files: File[], requestId: string): P
   try {
     result = await response.json();
   } catch {
-    throw failure('The upload response was interrupted or invalid. Please try attaching the files again.',
+    throw failure(i18n.t('chat:upload.invalidResponse'),
       'response', response.status, reference);
   }
   if (!result || typeof result !== 'object' || !('attachments' in result)
     || !Array.isArray(result.attachments) || result.attachments.length !== files.length) {
-    throw failure('File upload returned an incomplete result. Please try attaching the files again.',
+    throw failure(i18n.t('chat:upload.incomplete'),
       'metadata', response.status, reference);
   }
   return result.attachments;

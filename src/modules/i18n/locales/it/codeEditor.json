@@ -24,7 +24,8 @@
     "fullscreen": "Schermo intero",
     "close": "Chiudi",
     "previewMarkdown": "Anteprima markdown",
-    "editMarkdown": "Modifica markdown"
+    "editMarkdown": "Modifica markdown",
+    "previewHtml": "Apri anteprima HTML in una nuova scheda"
   },
   "footer": {
     "lines": "Righe:",
@@ -33,10 +34,31 @@
   },
   "binaryFile": {
     "title": "File binario",
-    "message": "Il file \"{{fileName}}\" non può essere visualizzato nell'editor di testo perché è un file binario."
+    "message": "Il file \"{{fileName}}\" non può essere visualizzato nell'editor di testo perché è un file binario.",
+    "download": "Scarica il file originale",
+    "downloading": "Download in corso…",
+    "downloadFailed": "Impossibile scaricare il file. Riprova."
+  },
+  "filePreview": {
+    "loading": "Caricamento dell'anteprima...",
+    "error": "Impossibile mostrare questo file.",
+    "openInNewTab": "Apri in una nuova scheda"
   },
   "unsavedChanges": {
     "confirmClose": "Ci sono modifiche non salvate. Chiudere questo file e scartarle?",
     "indicator": "Modifiche non salvate"
+  },
+  "sidebar": {
+    "dragToResize": "Trascina per ridimensionare"
+  },
+  "markdown": {
+    "copied": "Copiato!"
+  },
+  "errors": {
+    "missingProject": "Identificativo del progetto mancante",
+    "saveFailed": "Salvataggio non riuscito: {{status}}",
+    "saveFailedStatus": "Salvataggio non riuscito: {{status}} {{statusText}}",
+    "downloadFailed": "Impossibile scaricare il file ({{status}})",
+    "loadFile": "// Errore nel caricamento del file: {{message}}\n// File: {{fileName}}\n// Percorso: {{filePath}}"
   }
 }

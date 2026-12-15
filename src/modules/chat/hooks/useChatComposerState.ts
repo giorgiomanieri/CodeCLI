@@ -12,14 +12,14 @@ import type {
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
-import { api, ApiRequestError } from '@/shared/api';
+import { api, ApiRequestError, readApiErrorMessage } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
   MAX_CHAT_ATTACHMENT_SIZE_BYTES,
   PROVIDER_PERMISSION_PREFERENCE_KEYS,
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
-import { isImageAttachment } from '@/shared/utils';
+import { isImageAttachment, translateServerText } from '@/shared/utils';
 import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge,TerminalDeliveryOutcome } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
@@ -635,7 +635,7 @@ export function useChatComposerState({
           } else {
             addMessage({
               type: 'assistant',
-              content: `${data.message}\n\nPath: \`${data.path}\``,
+              content: `${translateServerText(String(data.message))}\n\nPath: \`${data.path}\``,
               timestamp: Date.now(),
             });
             if (data.exists && onFileOpen) {
@@ -671,12 +671,12 @@ export function useChatComposerState({
 
     if (hasBashCommands) {
       const confirmed = window.confirm(
-        'This command contains bash commands that will be executed. Do you want to proceed?',
+        t('customCommand.confirmBash'),
       );
       if (!confirmed) {
         addMessage({
           type: 'assistant',
-          content: 'Command execution cancelled',
+          content: t('customCommand.cancelled'),
           timestamp: Date.now(),
         });
         return;
@@ -694,7 +694,7 @@ export function useChatComposerState({
         handleSubmitRef.current(createFakeSubmitEvent(), undefined, { skipCommandInterception: true });
       }
     }, 0);
-  }, [addMessage]);
+  }, [addMessage, t]);
 
   const executeCommand = useCallback(
     async (command: SlashCommand, rawInput?: string, options?: { preserveInput?: boolean }) => {
@@ -742,10 +742,10 @@ export function useChatComposerState({
         });
 
         if (!response.ok) {
-          let errorMessage = `Failed to execute command (${response.status})`;
+          let errorMessage = t('customCommand.failed', { status: response.status });
           try {
             const errorData = await response.json();
-            errorMessage = errorData?.message || errorData?.error || errorMessage;
+            errorMessage = translateServerText(errorData?.message || '') || readApiErrorMessage(errorData) || errorMessage;
           } catch {
             // Ignore JSON parse failures and use fallback message.
           }
@@ -774,7 +774,7 @@ export function useChatComposerState({
         console.error('Error executing command:', error);
         addMessage({
           type: 'assistant',
-          content: `Error executing command: ${message}`,
+          content: t('customCommand.error', { message }),
           timestamp: Date.now(),
         });
       }
@@ -790,6 +790,7 @@ export function useChatComposerState({
       selectedProject,
       selectedSession?.id,
       addMessage,
+      t,
       tokenBudget,
     ],
   );
@@ -881,7 +882,7 @@ export function useChatComposerState({
         console.warn('Invalid file object:', file);
         return;
       }
-      const fileName = file.name || 'Unknown file';
+      const fileName = file.name || t('input.unknownFile');
       if (file.size > MAX_CHAT_ATTACHMENT_SIZE_BYTES) {
         rejections.push({ fileName, reason: 'too-large' });
         return;
@@ -1162,7 +1163,7 @@ export function useChatComposerState({
             // the user's language; any other failure shows the server's text.
             content: error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE'
               ? t('input.queue.notCombinable')
-              : `Failed to queue message: ${message}`,
+              : t('input.queue.failed', { reason: message }),
             timestamp: new Date(),
           });
           const withTypedSince = (typedSince: string) => (

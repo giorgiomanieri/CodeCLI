@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectSession,
   ProjectSortOrder,
+  SessionTitleSearchResult,
   SessionWithProvider,
   SettingsProject,
 } from '@/shared/types';
@@ -19,6 +20,7 @@ type SessionViewModel = {
 export const formatCompactAge = (
   dateString: string | null | undefined,
   currentTime: Date,
+  t: TFunction,
 ): string => {
   if (!dateString) return '';
 
@@ -26,11 +28,13 @@ export const formatCompactAge = (
   if (Number.isNaN(date.getTime())) return '';
 
   const minutes = Math.floor(Math.max(0, currentTime.getTime() - date.getTime()) / 60000);
-  if (minutes < 1) return '<1m';
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return t('time.compact.underMinute');
+  if (minutes < 60) return t('time.compact.minutes', { value: minutes });
 
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}hr` : `${Math.floor(hours / 24)}d`;
+  return hours < 24
+    ? t('time.compact.hours', { value: hours })
+    : t('time.compact.days', { count: Math.floor(hours / 24) });
 };
 
 /** A short date and time in the app's language. Used by the sidebar's session rows (when one was started) and project rows. */
@@ -145,41 +149,45 @@ export const sortProjects = (
   return byName;
 };
 
-export const filterProjects = (projects: Project[], searchFilter: string): Project[] => {
+/**
+ * The projects a search leaves: whole when their name or path matches, else with the sessions whose
+ * title does. `titleResults` are the server's matches, which also cover the pages not loaded yet.
+ */
+export const filterProjects = (
+  projects: Project[],
+  searchFilter: string,
+  titleResults: SessionTitleSearchResult[] = [],
+): Project[] => {
   const normalizedSearch = searchFilter.trim().toLowerCase();
   if (!normalizedSearch) {
     return projects;
   }
 
-  return projects.filter((project) => {
+  return projects.flatMap((project) => {
     const displayName = (project.displayName || project.projectId).toLowerCase();
     // `project.path`/`fullPath` is the most useful search target now that the
     // folder-derived name is gone; fall back to displayName above.
     const searchPath = (project.path || project.fullPath || '').toLowerCase();
-    return displayName.includes(normalizedSearch) || searchPath.includes(normalizedSearch);
+    if (displayName.includes(normalizedSearch) || searchPath.includes(normalizedSearch)) {
+      return [project];
+    }
+
+    const sessions = (project.sessions ?? []).filter((session) =>
+      String(session.summary || session.name || '').toLowerCase().includes(normalizedSearch));
+    const loadedIds = new Set((project.sessions ?? []).map((session) => session.id));
+    const furtherSessions: ProjectSession[] = titleResults
+      .filter((result) => result.projectId === project.projectId && !loadedIds.has(result.sessionId))
+      .map((result) => ({
+        id: result.sessionId,
+        summary: result.sessionTitle,
+        provider: result.provider as LLMProvider,
+        lastActivity: result.lastActivity ?? undefined,
+      }));
+    const matches = [...sessions, ...furtherSessions];
+    return matches.length > 0
+      ? [{ ...project, sessions: matches, sessionMeta: { ...project.sessionMeta, total: matches.length, hasMore: false } }]
+      : [];
   });
-};
-
-export const getTaskIndicatorStatus = (
-  project: Project,
-  mcpServerStatus: { hasMCPServer?: boolean; isConfigured?: boolean } | null,
-) => {
-  const projectConfigured = Boolean(project.taskmaster?.hasTaskmaster);
-  const mcpConfigured = Boolean(mcpServerStatus?.hasMCPServer && mcpServerStatus?.isConfigured);
-
-  if (projectConfigured && mcpConfigured) {
-    return 'fully-configured';
-  }
-
-  if (projectConfigured) {
-    return 'taskmaster-only';
-  }
-
-  if (mcpConfigured) {
-    return 'mcp-only';
-  }
-
-  return 'not-configured';
 };
 
 export const normalizeProjectForSettings = (project: Project): SettingsProject => {

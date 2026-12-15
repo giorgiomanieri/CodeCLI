@@ -245,5 +245,9 @@
     "explainerTitle": "并行处理多个分支",
     "explainerDescription": "工作树会在独立文件夹中检出一个分支，因此您可以同时运行多个聊天会话，并在结果就绪时将其合并回来。",
     "createFirst": "创建您的第一个工作树"
+  },
+  "diff": {
+    "noDiff": "没有可用的差异",
+    "largePreview": "大型差异预览：为保持标签页响应流畅，渲染已受限。"
   }
 }

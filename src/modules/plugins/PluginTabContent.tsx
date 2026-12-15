@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
+import { i18n } from '@/modules/i18n';
 import { usePlugins } from '@/modules/plugins/context/PluginsContext';
 import { usePluginProjectActions, usePluginSessionActions } from '@/modules/plugins/usePluginProjectActions';
 import type { Project, ProjectSession } from '@/shared/types';
@@ -96,7 +97,7 @@ export default function PluginTabContent({
         // Fetch the plugin JS with auth headers (Cloudflare Worker requires auth on all routes).
         // Then import it via a Blob URL so the browser never makes an unauthenticated request.
         const res = await api.plugins.asset(pluginName, entryFile);
-        if (!res.ok) throw new Error(`Failed to fetch plugin (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(i18n.t('common:misc.pluginFetchFailed', { status: res.status }));
         const jsText = await res.text();
         const blob = new Blob([jsText], { type: 'application/javascript' });
         const blobUrl = URL.createObjectURL(blob);

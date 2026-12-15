@@ -54,7 +54,7 @@ export const providerMcpService = {
    */
   async addMcpServerToAllProviders(
     input: Omit<UpsertProviderMcpServerInput, 'scope'> & { scope?: Exclude<McpScope, 'local'> },
-  ): Promise<Array<{ provider: LLMProvider; created: boolean; error?: string }>> {
+  ): Promise<Array<{ provider: LLMProvider; created: boolean; error?: string; code?: string; params?: AppError['params'] }>> {
     if (input.transport !== 'stdio' && input.transport !== 'http') {
       throw new AppError('Global MCP add supports only "stdio" and "http".', {
         code: 'INVALID_GLOBAL_MCP_TRANSPORT',
@@ -63,7 +63,7 @@ export const providerMcpService = {
     }
 
     const scope = input.scope ?? 'project';
-    const results: Array<{ provider: LLMProvider; created: boolean; error?: string }> = [];
+    const results: Array<{ provider: LLMProvider; created: boolean; error?: string; code?: string; params?: AppError['params'] }> = [];
     const providers = providerRegistry.listProviders();
     for (const provider of providers) {
       try {
@@ -74,6 +74,7 @@ export const providerMcpService = {
           provider: provider.id,
           created: false,
           error: error instanceof Error ? error.message : 'Unknown error',
+          ...(error instanceof AppError ? { code: error.code, params: error.params } : {}),
         });
       }
     }
@@ -88,8 +89,8 @@ export const providerMcpService = {
    */
   async removeMcpServerFromAllProviders(
     input: { name: string; scope?: McpScope; workspacePath?: string },
-  ): Promise<Array<{ provider: LLMProvider; removed: boolean; error?: string }>> {
-    const results: Array<{ provider: LLMProvider; removed: boolean; error?: string }> = [];
+  ): Promise<Array<{ provider: LLMProvider; removed: boolean; error?: string; code?: string; params?: AppError['params'] }>> {
+    const results: Array<{ provider: LLMProvider; removed: boolean; error?: string; code?: string; params?: AppError['params'] }> = [];
     const providers = providerRegistry.listProviders();
     for (const provider of providers) {
       try {
@@ -100,6 +101,7 @@ export const providerMcpService = {
           provider: provider.id,
           removed: false,
           error: error instanceof Error ? error.message : 'Unknown error',
+          ...(error instanceof AppError ? { code: error.code, params: error.params } : {}),
         });
       }
     }

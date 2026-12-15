@@ -1,9 +1,11 @@
-const STATUS_LABELS = {
-  ok: 'Server: attivo',
-  restarting: 'Server: riavvio…',
-  down: 'Server: non risponde',
-  failed: 'Server: errore',
-  slow: 'Server: occupato, in attesa…',
+import { t } from './i18n.js';
+
+const STATUS_KEYS = {
+  ok: 'statusOk',
+  restarting: 'statusRestarting',
+  down: 'statusDown',
+  failed: 'statusFailed',
+  slow: 'statusSlow',
 };
 
 /**
@@ -11,7 +13,7 @@ const STATUS_LABELS = {
  * acceso. Si esce solo da "Esci" dell'icona nel tray.
  */
 export function buildAppHideMenuItem(appName, hide) {
-  return { label: `Riduci ${appName} a icona`, accelerator: 'CmdOrCtrl+Q', click: () => hide() };
+  return { label: t('hideToTray', { app: appName }), accelerator: 'CmdOrCtrl+Q', click: () => hide() };
 }
 
 /**
@@ -21,36 +23,36 @@ export function buildAppHideMenuItem(appName, hide) {
  *            toggleOpenAtLogin, toggleKeepServerRunning, quit }
  */
 export function buildTrayMenuTemplate(state, actions) {
-  const statusLabel = STATUS_LABELS[state.serverStatus] || STATUS_LABELS.down;
+  const statusLabel = t(STATUS_KEYS[state.serverStatus] || STATUS_KEYS.down);
 
   return [
-    { label: state.owned ? statusLabel : `${statusLabel} (avviato a mano)`, enabled: false },
+    { label: state.owned ? statusLabel : t('startedByHand', { status: statusLabel }), enabled: false },
     { type: 'separator' },
-    { label: 'Apri', click: () => actions.open() },
-    { label: 'Apri nel browser', click: () => actions.openInBrowser() },
-    { label: 'Copia indirizzo LAN', enabled: Boolean(state.lanUrl), click: () => actions.copyLanUrl() },
+    { label: t('open'), click: () => actions.open() },
+    { label: t('openInBrowser'), click: () => actions.openInBrowser() },
+    { label: t('copyLanAddress'), enabled: Boolean(state.lanUrl), click: () => actions.copyLanUrl() },
     { type: 'separator' },
     // Spento durante l'avvio o un riavvio: un secondo avvio lancerebbe un altro server.
     {
-      label: 'Riavvia server',
+      label: t('restartServer'),
       enabled: Boolean(state.owned) && state.serverStatus !== 'restarting',
       click: () => actions.restartServer(),
     },
-    { label: 'Mostra log', click: () => actions.showLogs() },
+    { label: t('showLogs'), click: () => actions.showLogs() },
     { type: 'separator' },
     {
-      label: 'Avvia con Windows',
+      label: t('openAtLogin'),
       type: 'checkbox',
       checked: Boolean(state.openAtLogin),
       click: () => actions.toggleOpenAtLogin(),
     },
     {
-      label: "Lascia acceso il server all'uscita",
+      label: t('keepServerRunning'),
       type: 'checkbox',
       checked: Boolean(state.keepServerRunning),
       click: () => actions.toggleKeepServerRunning(),
     },
     { type: 'separator' },
-    { label: 'Esci', click: () => actions.quit() },
+    { label: t('quit'), click: () => actions.quit() },
   ];
 }

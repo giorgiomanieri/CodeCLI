@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { LLMProviderLogo } from '@/shared/ui';
+import { translateServerText } from '@/shared/utils';
 import type { LLMProvider, ProviderAuthStatus } from '@/shared/types';
 
 type AgentConnectionCardProps = {
@@ -30,8 +31,8 @@ export default function AgentConnectionCard({
   const statusText = status.loading
     ? t('onboarding.checking')
     : status.authenticated
-      ? status.email || t('onboarding.connected')
-      : status.error || t('onboarding.notConnected');
+      ? translateServerText(status.email ?? '') || t('onboarding.connected')
+      : translateServerText(status.error ?? '') || t('onboarding.notConnected');
 
   return (
     <div className={`rounded-xl border px-3 py-2.5 transition-colors ${containerClassName}`}>

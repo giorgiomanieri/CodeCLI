@@ -5,6 +5,8 @@ import type { Terminal } from '@xterm/xterm';
 
 import type { Project, ProjectSession } from '@/shared/types';
 import { TERMINAL_INIT_DELAY_MS } from '@/shared/constants';
+import { translateServerText } from '@/shared/utils';
+import { i18n } from '@/modules/i18n';
 import {
   getShellWebSocketUrl,
   parseShellMessage,
@@ -213,8 +215,8 @@ export function useShellConnection({
         // closing the socket: `onclose` clears the screen and would erase
         // the very message being surfaced here.
         const detail = typeof message.message === 'string' && message.message
-          ? message.message
-          : 'Shell error';
+          ? translateServerText(message.message)
+          : i18n.t('common:misc.shellError');
         terminalRef.current?.write(`\r\n\x1b[31m${detail}\x1b[0m\r\n`);
         return;
       }

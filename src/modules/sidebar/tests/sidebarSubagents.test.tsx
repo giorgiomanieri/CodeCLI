@@ -64,8 +64,8 @@ const t = ((key: string, options?: Record<string, unknown>) => {
 
 const noop = () => {};
 const NOW = Date.parse('2026-12-14T12:00:00Z');
-const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', lastActivity: '2026-12-10T10:00:00Z' };
-const altra: SessionWithProvider = { id: 'altra', summary: 'Altra', __provider: 'claude', lastActivity: '2026-12-09T10:00:00Z' };
+const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', subagentCount: 2, lastActivity: '2026-12-10T10:00:00Z' };
+const altra: SessionWithProvider = { id: 'altra', summary: 'Altra', __provider: 'claude', subagentCount: 0, lastActivity: '2026-12-09T10:00:00Z' };
 
 const subagent = (agentId: string, lastActivityAt: string, description: string | null = `Agente ${agentId}`): SubagentSummary => ({
   agentId, description, subagentType: 'general-purpose', startedAt: null, lastActivityAt, messageCount: 3,
@@ -80,12 +80,12 @@ const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>>
   currentTime: new Date('2026-12-14T00:00:00Z'), sessionRenameId: null, sessionRenameDraft: '',
   onRenameDraftChange: noop, onStartEditingSession: noop, onCancelEditingSession: noop,
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
-  onForkSession: noop, onLoadMoreSessions: noop, onNewSession: noop, selectedSessionIds: null,
+  onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop, t, ...overrides,
 });
 
-const toggleFor = (name: string) => screen.getByRole('button', { name: new RegExp(`subagenti di ${name}`) });
+const toggleFor = (name: string) => screen.getByRole('button', { name: new RegExp(`sotto ${name}$`) });
 const subagentRows = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('[data-subagent-row]')).map((row) => row.getAttribute('data-subagent-row'));
 const frame = (event: Record<string, unknown>) => act(() => { mocks.listener?.(event as ServerEvent); });
@@ -112,11 +112,18 @@ test('expandsAndLoadsSubagentsOnce: nothing is read until a row opens, and reope
   assert.deepEqual(mocks.sessionSubagents.mock.calls, [['regia']]);
   assert.equal(toggleFor('Regia').getAttribute('aria-expanded'), 'true');
 
-  fireEvent.click(screen.getByRole('button', { name: /Comprimi i subagenti di Regia/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Nascondi cosa c'è sotto Regia/ }));
   assert.deepEqual(subagentRows(container), []);
   fireEvent.click(toggleFor('Regia'));
   assert.deepEqual(subagentRows(container), ['a1']);
   assert.equal(mocks.sessionSubagents.mock.calls.length, 1);
+});
+
+test('only a session with subagents has an arrow, and its group says how many they are', async () => {
+  render(<SidebarProjectSessions {...props()} />);
+  assert.equal(screen.queryByRole('button', { name: /sotto Altra$/ }), null);
+  fireEvent.click(toggleFor('Regia'));
+  assert.ok(await screen.findByRole('button', { name: 'Subagenti (2)' }));
 });
 
 test('an empty list says there are no subagents', async () => {
@@ -188,26 +195,25 @@ test('activeSubagentShowsIcon: an idle parent session means no subagent is shown
   assert.equal(container.querySelector('[data-subagent-row] [data-activity]'), null);
 });
 
-test('sessionActivityIconOnRow: a working session shows its icon on the row, an idle one none', () => {
+test('sessionActivityOnRow: a working session has a dot that says what it does, an idle one none', () => {
   setActivity('regia', { activity: 'thinking', since: NOW });
+  setActivity('altra', { activity: 'idle', since: NOW });
   const { container } = render(<SidebarProjectSessions {...props()} />);
 
-  const regiaRow = container.querySelector('[data-session-id="regia"]') as HTMLElement;
-  const altraRow = container.querySelector('[data-session-id="altra"]') as HTMLElement;
-  assert.ok(regiaRow.querySelector('[data-activity="thinking"]'));
-  assert.equal(altraRow.querySelector('[data-activity]'), null);
+  const dotOf = (id: string) => container.querySelector(`[data-session-id="${id}"] [role="status"]`);
+  assert.equal(dotOf('regia')?.getAttribute('aria-label'), 'agentActivity.thinking');
+  assert.equal(dotOf('altra'), null);
 });
 
-test('renamePinSearchNewSessionStillWork: rename, pin, filtering and "+ Nuova" with subagents open', async () => {
+test('renamePinSearchStillWork: rename, pin and filtering with subagents open', async () => {
   mocks.sessionSubagents.mockResolvedValue(reply([subagent('a1', '2026-12-14T11:00:00Z')]));
   mocks.pinnedSessions.mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
   mocks.setSessionPinned.mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
   const onStartEditingSession = vi.fn();
-  const onNewSession = vi.fn();
   const onSessionSelect = vi.fn();
   const view = render(
     <SessionPinsProvider projects={[]}>
-      <SidebarProjectSessions {...props({ onStartEditingSession, onNewSession, onSessionSelect })} />
+      <SidebarProjectSessions {...props({ onStartEditingSession, onSessionSelect })} />
     </SessionPinsProvider>,
   );
   fireEvent.click(toggleFor('Regia'));
@@ -220,10 +226,6 @@ test('renamePinSearchNewSessionStillWork: rename, pin, filtering and "+ Nuova" w
   fireEvent.doubleClick(title, { detail: 2 });
   assert.deepEqual(onStartEditingSession.mock.calls, [['project', 'regia', 'Regia']]);
   assert.equal(onSessionSelect.mock.calls.length, 1, 'opening the list is not a selection, a single click is');
-
-  // "+ Nuova" still starts a session in the project.
-  fireEvent.click(screen.getByRole('button', { name: /Nuova sessione|sessions\.newSession/ }));
-  assert.equal(onNewSession.mock.calls.length, 1);
 
   // A search narrows the sessions: the filtered-out row and its subagents go, the other row keeps its list.
   view.rerender(
@@ -240,7 +242,7 @@ test('renamePinSearchNewSessionStillWork: rename, pin, filtering and "+ Nuova" w
   assert.ok(await screen.findByText('Agente a1'), 'the open state of the row survives the filter');
 });
 
-test('renamePinSearchNewSessionStillWork: the pin button of a compact row keeps working', async () => {
+test('renamePinSearchStillWork: a compact row is pinned from its options', async () => {
   mocks.compact = true;
   mocks.pinnedSessions.mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
   mocks.setSessionPinned.mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
@@ -253,7 +255,8 @@ test('renamePinSearchNewSessionStillWork: the pin button of a compact row keeps 
   fireEvent.click(toggleFor('Regia'));
   await screen.findByText('Agente a1');
 
-  const pin = await screen.findByRole('button', { name: /Regia$/, pressed: false });
+  fireEvent.click(screen.getByRole('button', { name: /Regia$/, expanded: false }));
+  const pin = await screen.findByRole('button', { name: 'Fissa' });
   await waitFor(() => assert.equal((pin as HTMLButtonElement).disabled, false));
   fireEvent.click(pin);
   await waitFor(() => assert.equal(mocks.setSessionPinned.mock.calls[0]?.[0], 'regia'));
@@ -307,7 +310,7 @@ test('closedListStopsReading: updates while a list is closed read nothing, and r
   const { container } = render(<SidebarProjectSessions {...props()} />);
   fireEvent.click(toggleFor('Regia'));
   await waitFor(() => assert.deepEqual(subagentRows(container), ['a1']));
-  fireEvent.click(screen.getByRole('button', { name: /Comprimi i subagenti di Regia/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Nascondi cosa c'è sotto Regia/ }));
 
   frame({ kind: 'subagents_updated', sessionId: 'regia', agentId: 'a2', lastActivityAt: '2026-12-14T11:30:00Z' });
   frame({ kind: 'subagents_updated', sessionId: 'regia', agentId: 'a3', lastActivityAt: '2026-12-14T11:40:00Z' });

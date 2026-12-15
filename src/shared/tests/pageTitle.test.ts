@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
+import '@/modules/i18n';
 import type { Project, ProjectSession } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
 

@@ -1,12 +1,35 @@
 <div align="center">
  <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
  <h1>CodeCLI</h1>
- <p>A local-first chat for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> that runs the real interactive CLI: a Windows desktop app, plus a web interface for your phone and other PCs on your network.</p>
+ <p>A local-first chat for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> that runs the real interactive CLI and is built around its experimental <b>Code Mode</b>: a Windows desktop app, plus a web interface for your phone and other PCs on your network.</p>
 </div>
 
 > **English** · [Italiano](README.it.md)
 
 > CodeCLI is a modified version of **CloudCLI UI (https://github.com/siteboon/claudecodeui)**, forked in December 2026 and licensed under AGPL-3.0-or-later with the additional terms of Section 7 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). It is an independent project: it is not the original software and it is not affiliated with or endorsed by Siteboon.
+
+## Built for Code Mode
+
+Code Mode is an experimental Claude Code feature: instead of calling tools one at a time and reading every result, Claude writes small JavaScript programs that call them. One script can run commands in parallel, use one result in the next step and give back to Claude only the part it needs to read. It suits work with many related steps: changes repeated over many files, searches to filter, independent commands.
+
+**How much does it save?** Anthropic publishes no figure for Code Mode in Claude Code ([documentation](https://code.claude.com/docs/en/code-mode)). Its figures are about the same technique elsewhere:
+
+| Case measured by Anthropic | Tokens | Time |
+|---|---|---|
+| [Tool calls from code in the Claude API](https://www.anthropic.com/engineering/advanced-tool-use), complex research tasks | 43,588 → 27,297 on average (−37%) | No percentage: a script with 20 or more calls avoids at least 19 passes through the model |
+| [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp), one example | 150,000 → 2,000 (−98.7%) | Described as the same saving, for that example |
+
+On short tasks the saving can be nil or negative, which is why CodeCLI has a comparison.
+
+CodeCLI's interface is designed to make the most of Code Mode:
+
+- you choose it before a session starts; a switch in the composer turns it off for that session from your next message, with the conversation kept. Claude Code cannot turn it on in a session that started without it;
+- the chat shows the operation in progress and what the scripts run;
+- a comparison runs the same task with and without it, so you can see on your own project whether it saves time and tokens.
+
+**What you lose with Code Mode on:** computer use and the Claude in Chrome extension are not available in that session. Turn Code Mode off for the sessions that need them.
+
+Being experimental, Code Mode can change or disappear with a Claude Code update, and it does not always cost less. Everything else in CodeCLI also works with it off.
 
 ## What is different from CloudCLI
 
@@ -15,6 +38,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 | | CloudCLI (at the time of the fork) | CodeCLI |
 |---|---|---|
 | **Focus** | Several agents, locally or in the cloud | Claude Code on your own PC; Codex is optional |
+| **Code Mode** | No dedicated controls | The interface is designed around it: per-session switch and comparison |
 | **Workspace** | Chat, shell, files, Git, tasks, browser | Chat first; the terminal is a panel you show or hide |
 | **Cloud** | Optional hosted service | None: no cloud account, everything stays in `~/.codecli` |
 | **Desktop app** | Companion for cloud and local servers | Starts and supervises the local server and lives in the tray |
@@ -37,7 +61,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 ### Claude Code mods and Code Mode
 
 - A Mods tab turns installed mods on and off, and what they draw appears in the chat.
-- Code Mode can be switched for each session.
+- Code Mode can be chosen for each session.
 - A comparison runs the same task with and without Code Mode on two temporary copies of a project, then shows cost, duration and tokens.
 
 ### Everyday comfort

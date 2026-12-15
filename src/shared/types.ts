@@ -117,6 +117,8 @@ export type ProjectSession = {
   model?: string | null;
   /** When the session's prompt cache runs out, read by the server from the end of its transcript; absent or null when unknown. */
   cache?: { lastRequestAt: string; ttlMs: number } | null;
+  /** How many subagents a Claude session has launched; absent for other providers. */
+  subagentCount?: number;
   provider?: LLMProvider;
   __provider?: LLMProvider;
   // Tags the session with the owning project's DB `projectId` so UI handlers
@@ -441,6 +443,8 @@ export type ChatMessage = {
   /** Set on the row that stands for a background task's completion report, with the status it reported. */
   isTaskNotification?: boolean;
   taskNotificationStatus?: string;
+  /** What the agent or task reported, shown only when its row is opened. */
+  taskNotificationResult?: string;
   /** Stored memory this reply drew on, shown as a footnote beneath it. */
   memoryCitations?: MemoryCitation[];
   /** Lifecycle the provider reported for this tool call, when it reports one; otherwise the status is inferred from whether a result has arrived. */
@@ -1739,8 +1743,12 @@ export type SessionRowActions = {
 };
 
 export type SidebarProjectListProps = SessionRowActions & {
-  /** Running supplies its complete eligible slice; only Projects augments it with off-page pins. */
-  includeOffPagePins?: boolean;
+  /** A search or a filter decides the rows: projects and branches start open and off-page pins are left out. */
+  isFiltered?: boolean;
+  /** Only pinned sessions, with their projects. */
+  isPinnedOnly?: boolean;
+  /** What to say when a filter leaves no project; absent, the search's own message. */
+  emptyMessage?: string;
   projects: Project[];
   filteredProjects: Project[];
   selectedProject: Project | null;
@@ -1751,8 +1759,6 @@ export type SidebarProjectListProps = SessionRowActions & {
   initialSessionsLoaded: Set<string>;
   currentTime: Date;
   deletingProjects: Set<string>;
-  tasksEnabled: boolean;
-  mcpServerStatus: MCPServerStatus;
   getProjectSessions: (project: Project) => SessionWithProvider[];
   onLoadMoreSessions: (projectId: string) => void;
   loadingMoreProjects: Set<string>;
@@ -1792,8 +1798,8 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 /** The ordering applied to the project list, either alphabetically by name or by most recent activity, persisted alongside the user's appearance settings. */
 export type ProjectSortOrder = 'name' | 'date';
 
-/** Which list the sidebar is currently showing: projects, conversation search results, running sessions or archived items. */
-export type SidebarSearchMode = 'projects' | 'conversations' | 'running' | 'archived';
+/** Which sessions the sidebar is currently showing: all of them, the pinned or the running ones, or the archive. */
+export type SidebarSearchMode = 'projects' | 'pinned' | 'running' | 'archived';
 
 /** A Project narrowed to the archived state so archived entries can be listed and restored without being mistaken for active projects. */
 export type ArchivedProjectListItem = Project & { isArchived: true };
@@ -2186,6 +2192,8 @@ export type SubagentSummary = {
   startedAt: string | null;
   lastActivityAt: string;
   messageCount: number;
+  /** Whether its transcript stops in the middle of the work; absent from an older server. */
+  isRunning?: boolean;
 };
 
 /** What the agent of a session is doing right now; see `session_activity` on the server. */

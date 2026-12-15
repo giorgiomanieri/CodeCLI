@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { hasBundledClaudeCode, resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
+import { ensureClaudeOnPath, hasBundledClaudeCode, resolveClaudeCodeExecutablePath } from '@/shared/claude-cli-path.js';
 import type { IProviderAuth } from '@/shared/interfaces.js';
 import type {
   BedrockTarget,
@@ -44,6 +44,7 @@ export class ClaudeProviderAuth implements IProviderAuth {
    * host, and which version it is.
    */
   checkInstalled(): CliVersionProbe {
+    ensureClaudeOnPath();
     const cliPath = resolveClaudeCodeExecutablePath(process.env.CLAUDE_CLI_PATH);
     if (!cliPath) {
       // Windows with no resolvable CLI: the SDK falls back to the binary it

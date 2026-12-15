@@ -24,7 +24,8 @@
     "fullscreen": "Vollbild",
     "close": "Schließen",
     "previewMarkdown": "Markdown-Vorschau",
-    "editMarkdown": "Markdown bearbeiten"
+    "editMarkdown": "Markdown bearbeiten",
+    "previewHtml": "HTML-Vorschau in neuem Tab öffnen"
   },
   "footer": {
     "lines": "Zeilen:",
@@ -33,10 +34,31 @@
   },
   "binaryFile": {
     "title": "Binärdatei",
-    "message": "Die Datei \"{{fileName}}\" kann im Texteditor nicht angezeigt werden, da es sich um eine Binärdatei handelt."
+    "message": "Die Datei „{{fileName}}“ kann im Texteditor nicht angezeigt werden, da es sich um eine Binärdatei handelt.",
+    "download": "Originaldatei herunterladen",
+    "downloading": "Wird heruntergeladen…",
+    "downloadFailed": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es erneut."
+  },
+  "filePreview": {
+    "loading": "Vorschau wird geladen…",
+    "error": "Diese Datei kann nicht angezeigt werden.",
+    "openInNewTab": "In neuem Tab öffnen"
   },
   "unsavedChanges": {
     "confirmClose": "Du hast ungespeicherte Änderungen. Diese Datei schließen und die Änderungen verwerfen?",
     "indicator": "Ungespeicherte Änderungen"
+  },
+  "sidebar": {
+    "dragToResize": "Zum Ändern der Größe ziehen"
+  },
+  "markdown": {
+    "copied": "Kopiert!"
+  },
+  "errors": {
+    "missingProject": "Projektkennung fehlt",
+    "saveFailed": "Speichern fehlgeschlagen: {{status}}",
+    "saveFailedStatus": "Speichern fehlgeschlagen: {{status}} {{statusText}}",
+    "downloadFailed": "Datei konnte nicht heruntergeladen werden ({{status}})",
+    "loadFile": "// Fehler beim Laden der Datei: {{message}}\n// Datei: {{fileName}}\n// Pfad: {{filePath}}"
   }
 }

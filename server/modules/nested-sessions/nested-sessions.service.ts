@@ -54,10 +54,10 @@ export function createNestedSessionsService(dependencies: NestedSessionsDependen
         throw new AppError('A name is required.', { code: 'NESTED_SESSION_NAME_REQUIRED', statusCode: 400 });
       }
       if (depthOf(parent.session_id) >= MAX_DEPTH) {
-        throw new AppError(`Sessions can be nested ${MAX_DEPTH} levels deep at most.`, { code: 'NESTED_SESSION_TOO_DEEP', statusCode: 409 });
+        throw new AppError(`Sessions can be nested ${MAX_DEPTH} levels deep at most.`, { code: 'NESTED_SESSION_TOO_DEEP', statusCode: 409, params: { max: MAX_DEPTH } });
       }
       if (sessionsDb.getNestedSessions(parent.session_id).length >= MAX_CHILDREN) {
-        throw new AppError(`A session can have ${MAX_CHILDREN} nested sessions at most.`, { code: 'NESTED_SESSION_LIMIT', statusCode: 409 });
+        throw new AppError(`A session can have ${MAX_CHILDREN} nested sessions at most.`, { code: 'NESTED_SESSION_LIMIT', statusCode: 409, params: { max: MAX_CHILDREN } });
       }
 
       // With a prompt the first turn runs here, and Claude names the transcript

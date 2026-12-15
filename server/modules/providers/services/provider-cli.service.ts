@@ -467,7 +467,8 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
       const update = resolveUpdateCommand(provider.id);
       if (!update) {
         throw new AppError(`${getProviderLabel(provider.id)} ships with CodeCLI and is updated together with it.`, {
-          code: 'PROVIDER_CLI_UPDATE_UNAVAILABLE',
+          code: 'PROVIDER_CLI_BUNDLED',
+          params: { provider: getProviderLabel(provider.id) },
           statusCode: 400,
         });
       }
@@ -488,7 +489,7 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
       if (busyProviders.includes(provider.id)) {
         throw new AppError(
           `${getProviderLabel(provider.id)} is busy in at least one session. Wait for it to finish or stop it, then update.`,
-          { code: 'PROVIDER_CLI_BUSY', statusCode: 409 },
+          { code: 'PROVIDER_CLI_BUSY', statusCode: 409, params: { provider: getProviderLabel(provider.id) } },
         );
       }
 
@@ -496,6 +497,7 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
       if (!before.installed) {
         throw new AppError(`${getProviderLabel(provider.id)} is not installed on the server, so there is nothing to update.`, {
           code: 'PROVIDER_CLI_NOT_INSTALLED',
+          params: { provider: getProviderLabel(provider.id) },
           statusCode: 409,
         });
       }

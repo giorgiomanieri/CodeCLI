@@ -7,47 +7,142 @@
     "edit": "Modifier",
     "close": "Fermer",
     "confirm": "Confirmer",
-    "submit": "Soumettre",
+    "submit": "Envoyer",
     "retry": "Réessayer",
     "refresh": "Actualiser",
     "search": "Rechercher",
     "clear": "Effacer",
     "copy": "Copier",
     "download": "Télécharger",
-    "upload": "Envoyer",
+    "upload": "Téléverser",
     "browse": "Parcourir"
   },
+  "codeMode": {
+    "confirmOn": "Activer Code Mode ? Il s’appliquera au prochain démarrage d’une session.",
+    "confirmOff": "Désactiver Code Mode ? Il s’appliquera au prochain démarrage d’une session.",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "on": "Code Mode activé",
+    "off": "Code Mode désactivé",
+    "changedOn": "Code Mode sera activé pour cette session à son prochain démarrage : redémarrez son terminal pour l’utiliser dès maintenant.",
+    "changedOff": "Code Mode est désactivé pour cette session dès votre prochain message.",
+    "title": "Code Mode de Claude",
+    "description": "Expérimental : Claude travaille en écrivant de petits scripts. Cela s’applique aux sessions démarrées à partir de maintenant ; une session déjà ouverte a son propre bouton sous la zone de texte.",
+    "sessionDescription": "Code Mode pour cette session uniquement. La désactivation s'applique dès le prochain message.",
+    "saveError": "Impossible d’enregistrer ce choix.",
+    "sessionConfirmOff": "Désactiver Code Mode pour cette session ? Le changement s'applique dès votre prochain message et Code Mode ne pourra plus être réactivé ici : la session garde les outils ordinaires.",
+    "sessionCannotTurnOn": "Claude Code ne peut pas activer le Code Mode dans une session démarrée sans lui, même après un redémarrage. Démarrez une nouvelle session pour l’utiliser.",
+    "changedOffWhenDone": "Claude est en train de travailler : dès qu'il aura terminé, Code Mode sera désactivé pour cette session à partir du message suivant."
+  },
+  "codeModeComparison": {
+    "title": "Comparer avec et sans Code Mode",
+    "description": "Demande à Claude d’effectuer la même tâche des deux façons et mesure les tokens, le coût et la durée.",
+    "task": "Rédigez la tâche que Claude effectuera des deux façons",
+    "model": "Modèle",
+    "defaultModel": "Modèle par défaut de Claude Code",
+    "taskNote": "La tâche est effectuée deux fois, sur deux copies de {{project}} : le projet n’est pas modifié, mais les deux exécutions consomment de vrais tokens. Les fichiers ignorés par git (node_modules, par exemple) ne sont pas copiés. Une seule exécution n’est qu’indicative : les chiffres changent si vous la répétez.",
+    "noProject": "Ouvrez d’abord un projet.",
+    "start": "Comparer",
+    "stop": "Arrêter",
+    "running": "En cours : {{done}} exécution(s) terminée(s) sur 2",
+    "waitTool": "Attente la plus longue : {{time}} pour {{tools}}.",
+    "waitAnswer": "Attente la plus longue : {{time}}, pour une réponse de Claude.",
+    "copying": "Préparation des deux copies du projet…",
+    "emptyFolder": "Le dossier de ce projet est vide : cela ne convient que pour une tâche qui crée elle-même les fichiers dont elle a besoin.",
+    "leftOut_one": "Gros projet : {{count}} fichier de plus de 1 Mo n’est pas dans les copies ({{size}} Go). Il en va de même pour les deux exécutions.",
+    "leftOut_other": "Gros projet : {{count}} fichiers de plus de 1 Mo ne sont pas dans les copies ({{size}} Go). Il en va de même pour les deux exécutions.",
+    "verdict": {
+      "cheaper": "Avec Code Mode, le coût est inférieur de {{percent}} %.",
+      "dearer": "Avec Code Mode, le coût est supérieur de {{percent}} %.",
+      "even": "Égalité : le coût diffère de {{percent}} %, soit moins que l’écart habituel entre deux exécutions.",
+      "noCost": "Claude n’a pas indiqué le coût : comparez les tokens et la durée.",
+      "sideFailed": "Comparaison non valide : l’une des deux exécutions ne s’est pas terminée.",
+      "denied": "Comparaison non valide : des autorisations ont bloqué certaines actions, le travail peut donc différer.",
+      "differentWork": "Comparaison non valide : une seule des deux exécutions a modifié des fichiers.",
+      "check": "Ce résultat n’est fiable que si les deux réponses ci-dessous sont équivalentes. Répétez la comparaison : ce qui compte, c’est d’obtenir deux fois le même sens.",
+      "repeat": "Ne vous fiez pas à ces chiffres : fixez la tâche et recommencez."
+    },
+    "cancelled": "Comparaison arrêtée.",
+    "failed": "La comparaison a échoué : {{message}}",
+    "error": "La requête a échoué.",
+    "errors": {
+      "COMPARISON_FOLDER_TOO_BROAD": "Le projet ouvert correspond à votre dossier personnel ou à un lecteur entier : trop vaste pour être copié. Ouvrez le dossier d’un seul projet et réessayez.",
+      "COMPARISON_ABSOLUTE_PATH": "La tâche contient le chemin complet du projet : Claude modifierait l’original. Utilisez des chemins à l’intérieur du projet.",
+      "COMPARISON_RUNNING": "Une autre comparaison est déjà en cours."
+    },
+    "without": "Sans Code Mode",
+    "with": "Avec Code Mode",
+    "difference": "Écart",
+    "rows": {
+      "total": "Total des tokens",
+      "input": "Entrée",
+      "output": "Sortie",
+      "cacheRead": "Lus dans le cache",
+      "cacheWrite": "Écrits dans le cache",
+      "cost": "Coût au tarif public de l’API",
+      "duration": "Durée",
+      "steps": "Étapes",
+      "models": "Modèles"
+    },
+    "sideFailed": "{{side}} : Claude n’a pas terminé la tâche. {{message}}",
+    "denied_one": "{{count}} action bloquée par les autorisations",
+    "denied_other": "{{count}} actions bloquées par les autorisations",
+    "noFiles": "Aucun fichier modifié"
+  },
+  "claudeMods": {
+    "title": "Mods de Claude",
+    "description": "Les mods installés dans Claude Code, qui modifient son interface ou son comportement. Un changement s’applique aux sessions démarrées à partir de maintenant ; dans une session ouverte, saisissez /reload-plugins.",
+    "loading": "Chargement des mods…",
+    "loadError": "Impossible de lire les mods de Claude Code.",
+    "empty": "Aucun mod installé. Demandez à Claude d’en créer un, ou saisissez /plugin dans le terminal pour en installer.",
+    "toggle": "Activer {{name}}",
+    "refresh": "Actualiser",
+    "filter": "Filtrer les mods"
+  },
   "tabs": {
+    "mods": "Mods",
     "chat": "Chat",
     "shell": "Terminal",
     "files": "Fichiers",
     "git": "Contrôle de source",
     "tasks": "Tâches",
     "browser": "Navigateur",
-    "computer": "Ordinateur"
+    "computer": "Ordinateur",
+    "views": "Vues de l’espace de travail"
+  },
+  "terminalPanel": {
+    "toggle": "Terminal",
+    "toggleHint": "Afficher ou masquer le terminal de cette session",
+    "title": "Terminal",
+    "close": "Fermer le terminal"
+  },
+  "sideQuestions": {
+    "toggle": "Questions annexes",
+    "toggleHint": "Afficher ou masquer le panneau des questions annexes ({{count}} ouverte(s))"
   },
   "status": {
-    "loading": "Chargement...",
+    "loading": "Chargement…",
     "success": "Succès",
     "error": "Erreur",
     "failed": "Échec",
     "pending": "En attente",
     "completed": "Terminé",
     "inProgress": "En cours",
-    "reconnecting": "Reconnexion...",
-    "chatConnectionLost": "Connexion du chat perdue. Reconnexion..."
+    "reconnecting": "Reconnexion…",
+    "chatConnectionLost": "Connexion du chat perdue. Reconnexion…"
   },
   "messages": {
     "savedSuccessfully": "Enregistré avec succès",
     "deletedSuccessfully": "Supprimé avec succès",
     "updatedSuccessfully": "Mis à jour avec succès",
-    "operationFailed": "Opération échouée",
+    "operationFailed": "Échec de l’opération",
     "networkError": "Erreur réseau. Vérifiez votre connexion.",
     "unauthorized": "Non autorisé. Veuillez vous connecter.",
     "notFound": "Introuvable",
     "invalidInput": "Entrée invalide",
     "requiredField": "Ce champ est obligatoire",
-    "unknownError": "Une erreur inconnue s'est produite"
+    "unknownError": "Une erreur inconnue s’est produite",
+    "requestFailed": "Échec de la requête ({{status}})"
   },
   "navigation": {
     "settings": "Paramètres",
@@ -55,7 +150,9 @@
     "back": "Retour",
     "next": "Suivant",
     "previous": "Précédent",
-    "logout": "Déconnexion"
+    "logout": "Déconnexion",
+    "scrollTabsLeft": "Faire défiler les onglets vers la gauche",
+    "scrollTabsRight": "Faire défiler les onglets vers la droite"
   },
   "common": {
     "language": "Langue",
@@ -66,14 +163,18 @@
     "description": "Description",
     "enabled": "Activé",
     "disabled": "Désactivé",
-    "optional": "Optionnel",
+    "optional": "Facultatif",
     "version": "Version",
     "select": "Sélectionner",
     "selectAll": "Tout sélectionner",
-    "deselectAll": "Tout désélectionner"
+    "deselectAll": "Tout désélectionner",
+    "cancel": "Annuler",
+    "done": "Terminé",
+    "failed": "Échec",
+    "toggleDarkMode": "Basculer le mode sombre"
   },
   "time": {
-    "justNow": "À l'instant",
+    "justNow": "À l’instant",
     "minutesAgo": "Il y a {{count}} min",
     "hoursAgo": "Il y a {{count}} h",
     "daysAgo": "Il y a {{count}} j",
@@ -85,37 +186,42 @@
     "rename": "Renommer",
     "move": "Déplacer",
     "copyPath": "Copier le chemin",
-    "openInEditor": "Ouvrir dans l'éditeur"
+    "openInEditor": "Ouvrir dans l’éditeur"
   },
   "mainContent": {
     "loading": "Chargement de CodeCLI",
-    "settingUpWorkspace": "Préparation de votre espace de travail...",
+    "pathCopied": "Chemin copié",
+    "pathFallback": "Chemin : {{path}}",
+    "settingUpWorkspace": "Préparation de votre espace de travail…",
     "chooseProject": "Choisissez votre projet",
-    "selectProjectDescription": "Sélectionnez un projet dans la barre latérale pour commencer à coder avec Claude. Chaque projet contient vos sessions de chat et l'historique des fichiers.",
+    "selectProjectDescription": "Sélectionnez un projet dans la barre latérale pour commencer à coder avec Claude. Chaque projet contient vos sessions de chat et l’historique des fichiers.",
     "tip": "Astuce",
     "createProjectMobile": "Appuyez sur le bouton menu ci-dessus pour accéder aux projets",
-    "createProjectDesktop": "Créez un nouveau projet en cliquant sur l'icône de dossier dans la barre latérale",
+    "createProjectDesktop": "Créez un nouveau projet en cliquant sur l’icône de dossier dans la barre latérale",
     "newSession": "Nouvelle session",
     "untitledSession": "Session sans titre",
-    "projectFiles": "Fichiers du projet"
+    "projectFiles": "Fichiers du projet",
+    "renameSessionHint": "{{title}} (double-cliquez pour renommer)",
+    "renameSessionLabel": "Titre de la session"
   },
   "fileTree": {
-    "loading": "Chargement des fichiers...",
+    "loading": "Chargement des fichiers…",
     "files": "Fichiers",
     "simpleView": "Vue simple",
     "compactView": "Vue compacte",
     "detailedView": "Vue détaillée",
-    "searchPlaceholder": "Rechercher fichiers et dossiers...",
+    "searchPlaceholder": "Rechercher fichiers et dossiers…",
     "clearSearch": "Effacer la recherche",
     "name": "Nom",
     "size": "Taille",
     "modified": "Modifié",
-    "permissions": "Permissions",
+    "permissions": "Autorisations",
     "noFilesFound": "Aucun fichier trouvé",
     "checkProjectPath": "Vérifiez si le chemin du projet est accessible",
+    "loadFailed": "Impossible de charger les fichiers",
     "noMatchesFound": "Aucun résultat",
     "tryDifferentSearch": "Essayez un autre terme ou effacez la recherche",
-    "justNow": "à l'instant",
+    "justNow": "à l’instant",
     "minAgo": "il y a {{count}} min",
     "hoursAgo": "il y a {{count}} h",
     "daysAgo": "il y a {{count}} j",
@@ -133,7 +239,58 @@
       "upload": "Téléverser des fichiers",
       "refresh": "Actualiser",
       "menuLabel": "Menu contextuel du fichier",
-      "loading": "Chargement..."
+      "loading": "Chargement…"
+    },
+    "uploadToFolder": "Téléverser des fichiers dans « {{folder}} »",
+    "dropToUploadTo": "Déposez des fichiers pour les téléverser dans « {{folder}} »",
+    "dropToUpload": "Déposez des fichiers pour les téléverser",
+    "delete": {
+      "folderWarning": "Ce dossier et tout son contenu seront définitivement supprimés.",
+      "fileWarning": "Ce fichier sera définitivement supprimé.",
+      "confirm": "Supprimer",
+      "folderTitle": "Supprimer le dossier",
+      "fileTitle": "Supprimer le fichier"
+    },
+    "uploadingFiles": "Téléversement des fichiers",
+    "uploadComplete": "Téléversement terminé",
+    "uploadFailed": "Échec du téléversement",
+    "validation": {
+      "emptyName": "Le nom de fichier ne peut pas être vide",
+      "invalidChars": "Le nom de fichier contient des caractères non valides",
+      "reserved": "Ce nom de fichier est réservé",
+      "dotsOnly": "Le nom de fichier ne peut pas être composé uniquement de points"
+    },
+    "toast": {
+      "renamed": "Renommé",
+      "folderDeleted": "Dossier supprimé",
+      "fileDeleted": "Fichier supprimé",
+      "fileCreated": "Fichier créé",
+      "folderCreated": "Dossier créé",
+      "pathCopied": "Chemin copié dans le presse-papiers",
+      "copyFailed": "Impossible de copier le chemin",
+      "folderDownloaded": "Dossier téléchargé en ZIP"
+    },
+    "uploadFiles": "Téléverser des fichiers ({{size}} max. chacun)",
+    "fileCount_one": "{{count}} fichier",
+    "fileCount_other": "{{count}} fichiers",
+    "upload": {
+      "partial_one": "{{uploaded}} sur {{count}} fichier téléversé",
+      "partial_other": "{{uploaded}} sur {{count}} fichiers téléversés",
+      "done_one": "{{count}} fichier téléversé",
+      "done_other": "{{count}} fichiers téléversés",
+      "tooMany": "Vous pouvez téléverser jusqu’à {{count}} fichiers à la fois.",
+      "tooLarge": "{{name}} dépasse {{size}}.",
+      "failedStatus": "Échec du téléversement (statut {{status}})",
+      "connection": "Échec du téléversement. Vérifiez votre connexion et réessayez.",
+      "canceled": "Téléversement annulé.",
+      "noProject": "Sélectionnez un projet avant de téléverser des fichiers.",
+      "unreadable": "Impossible de lire les fichiers déposés"
+    },
+    "downloadFailed": "Impossible de télécharger le fichier",
+    "zipFailed": "Impossible d’ajouter « {{name}} » au ZIP",
+    "imageViewer": {
+      "loading": "Chargement de l’image...",
+      "loadError": "Impossible de charger l’image"
     }
   },
   "projectWizard": {
@@ -144,10 +301,10 @@
       "confirm": "Confirmer"
     },
     "step1": {
-      "question": "Avez-vous déjà un espace de travail, ou souhaitez-vous en créer un nouveau ?",
+      "question": "Avez-vous déjà un espace de travail, ou souhaitez-vous en créer un nouveau ?",
       "existing": {
         "title": "Espace de travail existant",
-        "description": "J'ai déjà un espace de travail sur mon serveur et je veux juste l'ajouter à la liste des projets"
+        "description": "J’ai déjà un espace de travail sur mon serveur et je veux juste l’ajouter à la liste des projets"
       },
       "new": {
         "title": "Nouvel espace de travail",
@@ -155,18 +312,18 @@
       }
     },
     "step2": {
-      "existingPath": "Chemin de l'espace de travail",
-      "newPath": "Chemin de l'espace de travail",
+      "existingPath": "Chemin de l’espace de travail",
+      "newPath": "Chemin de l’espace de travail",
       "existingPlaceholder": "/chemin/vers/espace-de-travail",
       "newPlaceholder": "/chemin/vers/nouvel-espace",
-      "existingHelp": "Chemin complet vers votre répertoire d'espace de travail existant",
-      "newHelp": "Chemin complet vers votre répertoire d'espace de travail",
-      "githubUrl": "URL GitHub (optionnel)",
+      "existingHelp": "Chemin complet vers le dossier de votre espace de travail existant",
+      "newHelp": "Chemin complet vers le dossier de votre espace de travail",
+      "githubUrl": "URL GitHub (facultative)",
       "githubPlaceholder": "https://github.com/utilisateur/depot",
-      "githubHelp": "Optionnel : fournissez une URL GitHub pour cloner un dépôt",
-      "githubAuth": "Authentification GitHub (optionnel)",
+      "githubHelp": "Facultatif : indiquez une URL GitHub pour cloner un dépôt",
+      "githubAuth": "Authentification GitHub (facultative)",
       "githubAuthHelp": "Uniquement requis pour les dépôts privés. Les dépôts publics peuvent être clonés sans authentification.",
-      "loadingTokens": "Chargement des tokens enregistrés...",
+      "loadingTokens": "Chargement des tokens enregistrés…",
       "storedToken": "Token enregistré",
       "newToken": "Nouveau token",
       "nonePublic": "Aucun (Public)",
@@ -174,40 +331,49 @@
       "selectTokenPlaceholder": "-- Sélectionner un token --",
       "tokenPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "tokenHelp": "Ce token sera utilisé uniquement pour cette opération",
-      "publicRepoInfo": "Les dépôts publics ne nécessitent pas d'authentification. Vous pouvez ignorer le token pour cloner un dépôt public.",
+      "publicRepoInfo": "Les dépôts publics ne nécessitent pas d’authentification. Vous pouvez ignorer le token pour cloner un dépôt public.",
       "noTokensHelp": "Aucun token enregistré. Vous pouvez en ajouter dans Paramètres → Clés API.",
-      "optionalTokenPublic": "Token GitHub (optionnel pour les dépôts publics)",
-      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (laisser vide pour les dépôts publics)"
+      "optionalTokenPublic": "Token GitHub (facultatif pour les dépôts publics)",
+      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (laisser vide pour les dépôts publics)",
+      "pathPlaceholder": "/chemin/vers/espace-de-travail/du/projet",
+      "pathPlaceholderWindows": "C:\\Projets\\site"
     },
     "step3": {
       "reviewConfig": "Vérifiez votre configuration",
       "existingWorkspace": "Espace de travail existant",
       "newWorkspace": "Nouvel espace de travail",
-      "path": "Chemin :",
-      "cloneFrom": "Cloner depuis :",
-      "authentication": "Authentification :",
-      "usingStoredToken": "Utilisation du token enregistré :",
+      "path": "Chemin :",
+      "cloneFrom": "Cloner depuis :",
+      "authentication": "Authentification :",
+      "usingStoredToken": "Utilisation du token enregistré :",
       "usingProvidedToken": "Utilisation du token fourni",
       "noAuthentication": "Sans authentification",
       "sshKey": "Clé SSH",
-      "existingInfo": "L'espace de travail sera ajouté à votre liste de projets et disponible pour les sessions Claude/Cursor.",
-      "newWithClone": "Le dépôt sera cloné depuis ce dossier.",
-      "newEmpty": "L'espace de travail sera ajouté à votre liste de projets et disponible pour les sessions Claude/Cursor.",
-      "cloningRepository": "Clonage du dépôt..."
+      "existingInfo": "L’espace de travail sera ajouté à votre liste de projets et disponible pour les sessions Claude/Cursor.",
+      "newWithClone": "Le dépôt sera cloné dans ce dossier.",
+      "newEmpty": "L’espace de travail sera ajouté à votre liste de projets et disponible pour les sessions Claude/Cursor.",
+      "cloningRepository": "Clonage du dépôt…"
     },
     "buttons": {
       "cancel": "Annuler",
       "back": "Retour",
       "next": "Suivant",
       "createProject": "Créer le projet",
-      "creating": "Création...",
-      "cloning": "Clonage..."
+      "creating": "Création…",
+      "cloning": "Clonage…"
     },
     "errors": {
       "selectType": "Veuillez indiquer si vous avez un espace de travail existant ou si vous souhaitez en créer un nouveau",
-      "providePath": "Veuillez fournir un chemin d'espace de travail",
-      "failedToCreate": "Échec de la création de l'espace de travail",
-      "failedToCreateFolder": "Échec de la création du dossier"
+      "providePath": "Veuillez fournir un chemin d’espace de travail",
+      "failedToCreate": "Échec de la création de l’espace de travail",
+      "failedToCreateFolder": "Échec de la création du dossier",
+      "loadTokensFailed": "Impossible de charger les tokens GitHub",
+      "pathExists": "Le chemin du projet existe déjà : {{path}}",
+      "browseFailed": "Impossible de parcourir le système de fichiers",
+      "createProjectFailed": "Impossible de créer le projet",
+      "startCloneFailed": "Impossible de lancer le clonage",
+      "cloneFailed": "Impossible de cloner le dépôt",
+      "cloneConnectionLost": "Connexion perdue pendant le clonage"
     }
   },
   "notifications": {
@@ -227,15 +393,15 @@
       "run": {
         "stopped": {
           "title": "Exécution arrêtée",
-          "body": "Raison : {{reason}}"
+          "body": "Raison : {{reason}}"
         },
         "failed": {
-          "title": "Exécution échouée"
+          "title": "Échec de l’exécution"
         }
       },
       "agent": {
         "notification": {
-          "title": "Notification de l'agent"
+          "title": "Notification de l’agent"
         }
       }
     }
@@ -245,13 +411,13 @@
     "newVersionReady": "Une nouvelle version est prête",
     "currentVersion": "Version actuelle",
     "latestVersion": "Dernière version",
-    "whatsNew": "Nouveautés :",
+    "whatsNew": "Nouveautés :",
     "viewFullRelease": "Voir les notes de version complètes",
-    "updateProgress": "Progression de la mise à jour :",
-    "manualUpgrade": "Mise à jour manuelle :",
+    "updateProgress": "Progression de la mise à jour :",
+    "manualUpgrade": "Mise à jour manuelle :",
     "npmUpgradeCommand": "git pull && npm ci && npm run build",
-    "manualUpgradeHint": "Ou cliquez sur « Mettre à jour maintenant » pour lancer la mise à jour automatiquement.",
-    "updateCompleted": "Mise à jour effectuée avec succès !",
+    "manualUpgradeHint": "Ou cliquez sur « Mettre à jour maintenant » pour lancer la mise à jour automatiquement.",
+    "updateCompleted": "Mise à jour effectuée avec succès !",
     "restartServer": "Veuillez redémarrer le serveur pour appliquer les modifications.",
     "updateFailed": "Échec de la mise à jour",
     "buttons": {
@@ -259,7 +425,7 @@
       "later": "Plus tard",
       "copyCommand": "Copier la commande",
       "updateNow": "Mettre à jour maintenant",
-      "updating": "Mise à jour..."
+      "updating": "Mise à jour…"
     },
     "ariaLabels": {
       "closeModal": "Fermer la fenêtre de mise à jour",
@@ -268,6 +434,137 @@
       "updateAvailable": "Mise à jour disponible",
       "closeSidebar": "Masquer la barre latérale",
       "resizeSidebar": "Redimensionner la barre latérale"
-    }
+    },
+    "startingUpdate": "Démarrage de la mise à jour…",
+    "updateStartedRestarting": "Mise à jour lancée. Le serveur semble redémarrer pour l’appliquer.",
+    "unexpectedResponse": "Le point d’accès de mise à jour a renvoyé une réponse inattendue (HTTP {{status}}). Mettez à jour manuellement avec la commande ci-dessous.",
+    "connectionInterrupted": "La connexion au serveur a été interrompue : il redémarre probablement pour appliquer la mise à jour.",
+    "unknownError": "Erreur inconnue",
+    "refreshNow": "Actualisation de la fenêtre…",
+    "refreshIn_one": "La fenêtre sera actualisée dans {{count}} seconde. Si la mise à jour ne s’applique pas, REDÉMARREZ l’environnement.",
+    "refreshIn_other": "La fenêtre sera actualisée dans {{count}} secondes. Si la mise à jour ne s’applique pas, REDÉMARREZ l’environnement."
+  },
+  "commandPalette": {
+    "title": "Palette de commandes",
+    "pages": {
+      "actions": "Actions",
+      "files": "Fichiers",
+      "sessions": "Sessions",
+      "commits": "Commits",
+      "branches": "Branches"
+    },
+    "backToAll": "Retour à tout",
+    "backspaceHint": "Retour arrière pour revenir",
+    "searchPage": "Rechercher dans {{page}}…",
+    "searchAnything": "Saisissez pour tout rechercher…",
+    "noResults": "Aucun résultat.",
+    "groupActions": "Actions",
+    "groupNavigate": "Navigation",
+    "groupGit": "Git",
+    "groupSettings": "Paramètres",
+    "groupSessions": "Sessions",
+    "groupFiles": "Fichiers",
+    "groupCommits": "Commits",
+    "groupBranches": "Branches",
+    "startNewChat": "Démarrer un nouveau chat",
+    "selectProjectFirst": "Sélectionnez d’abord un projet",
+    "openSettings": "Ouvrir les paramètres",
+    "toggleTheme": "Changer de thème",
+    "navChat": "Aller au chat",
+    "navFiles": "Aller aux fichiers",
+    "navShell": "Aller au terminal",
+    "navGit": "Aller à Git",
+    "navTasks": "Aller aux tâches",
+    "gitFetch": "Git : fetch",
+    "gitPull": "Git : pull",
+    "gitPush": "Git : push",
+    "settingsItem": "Paramètres : {{label}}",
+    "browseAllSessions": "Parcourir toutes les sessions ({{count}})",
+    "browseAllFiles": "Parcourir tous les fichiers ({{count}})",
+    "browseAllCommits": "Parcourir tous les commits ({{count}})",
+    "browseAllBranches": "Parcourir toutes les branches ({{count}})",
+    "switchTo": "Basculer vers : {{name}}"
+  },
+  "folderBrowser": {
+    "title": "Sélectionner un dossier",
+    "hideHidden": "Masquer les dossiers cachés",
+    "showHidden": "Afficher les dossiers cachés",
+    "createNew": "Créer un dossier",
+    "newFolderPlaceholder": "Nom du nouveau dossier",
+    "create": "Créer",
+    "loadFailed": "Impossible de charger les dossiers",
+    "createFailed": "Impossible de créer le dossier",
+    "noSubfolders": "Aucun sous-dossier",
+    "select": "Sélectionner",
+    "pathLabel": "Chemin :",
+    "useThisFolder": "Utiliser ce dossier"
+  },
+  "misc": {
+    "errorTitle": "Une erreur s’est produite",
+    "errorDescription": "Une erreur s’est produite lors du chargement de l’interface de chat.",
+    "errorDetails": "Détails de l’erreur",
+    "tryAgain": "Réessayer",
+    "projectFallback": "Projet",
+    "openMenu": "Ouvrir le menu",
+    "noProjectSelected": "Aucun projet sélectionné",
+    "projectRequiredForShell": "Un projet est nécessaire pour ouvrir un terminal",
+    "completedBadge": "(Terminé)",
+    "close": "Fermer",
+    "hideToken": "Masquer le token",
+    "showToken": "Afficher le token",
+    "unknownProvider": "Inconnu",
+    "browseFolders": "Parcourir les dossiers",
+    "closeLoginModal": "Fermer la fenêtre de connexion",
+    "pluginLoadFailed": "Échec du chargement du plugin : {{error}}",
+    "pluginFetchFailed": "Impossible de récupérer le plugin (HTTP {{status}})",
+    "shellError": "Erreur du terminal"
+  },
+  "workflow": {
+    "title": "Workflow",
+    "status": {
+      "running": "en cours",
+      "completed": "terminé",
+      "failed": "échec",
+      "stopped": "sans résultat"
+    },
+    "stoppedHint": "L’exécution s’est terminée avant que ce workflow ne renvoie son résultat",
+    "phases": "Phases",
+    "agents": "Agents",
+    "agentsFinished_one": "{{finished}} agent sur {{count}} a terminé",
+    "agentsFinished_other": "{{finished}} agents sur {{count}} ont terminé",
+    "agentsFailed": "{{count}} en échec",
+    "agentsProgress_one": "{{finished}}/{{count}} agent",
+    "agentsProgress_other": "{{finished}}/{{count}} agents",
+    "agentStatus": {
+      "queued": "en attente",
+      "running": "en cours",
+      "completed": "terminé",
+      "failed": "échec",
+      "stopped": "sans résultat"
+    },
+    "agentTokens": "{{tokens}} tokens",
+    "agentToolCalls_one": "{{count}} appel d’outil",
+    "agentToolCalls_other": "{{count}} appels d’outils",
+    "agentTimelineLoading": "Lecture des étapes de l’agent…",
+    "agentTimelineEmpty": "Rien d’enregistré pour l’instant",
+    "agentTimelineUnavailable": "Étapes indisponibles : {{reason}}",
+    "usage": "{{toolUses}} utilisations d’outils · {{elapsed}}",
+    "currentAgent": "en cours : {{label}}",
+    "result": "Résultat",
+    "script": "Script",
+    "backgroundTasks": "Tâches en arrière-plan",
+    "backgroundAgent": "Agent",
+    "backgroundCommand": "Commande",
+    "backgroundMonitor": "Moniteur",
+    "stopTask": "Arrêter",
+    "taskRowNotLoaded": "Lancée plus tôt dans cette conversation ; cliquez pour la charger",
+    "taskOfAgent": "Lancée par l’un des agents de cette session"
+  },
+  "cancel": "Annuler",
+  "terminalHooks": {
+    "prompt": "Activer les alertes d’autorisation du terminal",
+    "enable": "Activer",
+    "notNow": "Plus tard",
+    "installFailed": "Impossible d’activer les alertes : {{error}}"
   }
 }

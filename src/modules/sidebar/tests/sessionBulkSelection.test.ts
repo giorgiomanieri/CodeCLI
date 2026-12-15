@@ -121,7 +121,6 @@ const renderSessions = (overrides: ListOverrides = {}) =>
       onArchiveSession: noop,
       onDeleteSession: noop,
       onLoadMoreSessions: noop,
-      onNewSession: noop,
       selectedSessionIds: null,
       onSetSessionSelection: noop,
       onToggleSessionSelected: noop,
@@ -158,20 +157,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('the idle list offers Select and opens an empty selection with it', () => {
-  const onSetSessionSelection = vi.fn();
-  const { container } = renderSessions({ onSetSessionSelection });
+test('no row acts as a checkbox before selecting', () => {
+  const { container } = renderSessions();
 
-  assert.equal(checkboxes(container).length, 0, 'no row acts as a checkbox before selecting');
+  assert.equal(checkboxes(container).length, 0);
   assert.equal(recordedOptionsProps.length, SESSIONS.length, 'every row still has its options menu');
-
-  const selectButton = buttonWithText(container, 'sessions.select');
-  assert.ok(selectButton, 'the idle list offers to start selecting');
-
-  fireEvent.click(selectButton);
-  const selection = onSetSessionSelection.mock.calls[0][0] as SidebarSessionSelection;
-  assert.equal(selection.projectId, PROJECT.projectId);
-  assert.deepEqual([...selection.sessionIds], [], 'selection mode opens with nothing ticked');
 });
 
 test('a list whose every session is running has nothing to offer Select for', () => {
@@ -300,7 +290,7 @@ test('a page emptied by deleting every loaded row keeps Load more', () => {
     false,
     'the server still has sessions, so the list must not say there are none',
   );
-  const loadMore = buttonWithText(emptied.container, 'Load more sessions');
+  const loadMore = buttonWithText(emptied.container, 'sessions.loadMore');
   assert.ok(loadMore, 'the rest of the sessions stay reachable without a refresh');
   fireEvent.click(loadMore);
   assert.deepEqual(onLoadMoreSessions.mock.calls, [['project-1']]);
@@ -308,7 +298,7 @@ test('a page emptied by deleting every loaded row keeps Load more', () => {
 
   const reallyEmpty = renderSessions({ sessions: [], hasMoreSessions: false });
   assert.equal(reallyEmpty.container.textContent?.includes('sessions.noSessions'), true);
-  assert.equal(buttonWithText(reallyEmpty.container, 'Load more sessions'), null);
+  assert.equal(buttonWithText(reallyEmpty.container, 'sessions.loadMore'), null);
 });
 
 test('the compact layout selects with the same rules and hides its options button', () => {
@@ -324,7 +314,7 @@ test('the compact layout selects with the same rules and hides its options butto
   assert.equal(rows.length, SESSIONS.length);
   assert.deepEqual(rows.map((row) => row.getAttribute('aria-checked')), ['true', 'false', 'false']);
   assert.equal(
-    container.querySelector('[aria-label^="Session options for"]'),
+    container.querySelector('[aria-label^="sessionOptions.titleFor"]'),
     null,
     'the mobile row hides its "..." button while selecting',
   );
@@ -437,20 +427,8 @@ test('a bulk delete that only partly succeeds keeps the failed rows ticked and s
   consoleError.mockRestore();
 });
 
-test('a bulk delete prunes the recents feed and refetches the archive', async () => {
-  recentConversations.mockImplementation(() =>
-    jsonResponse({
-      conversations: ['s1', 's2', 's9'].map((sessionId) => ({ sessionId, provider: 'claude', projectId: 'project-1' })),
-      total: 7,
-      hasMore: true,
-    }),
-  );
+test('a bulk delete refetches the archive once', async () => {
   const { result } = renderController();
-
-  act(() => {
-    result.current.setSearchMode('conversations');
-  });
-  await waitFor(() => assert.equal(result.current.recentConversations.length, 3));
   const archiveFetchesBefore = getArchivedSessions.mock.calls.length;
 
   act(() => {
@@ -460,7 +438,6 @@ test('a bulk delete prunes the recents feed and refetches the archive', async ()
     await result.current.confirmDeleteSessions(false);
   });
 
-  assert.deepEqual(result.current.recentConversations.map((conversation) => conversation.sessionId), ['s9']);
   assert.equal(getArchivedSessions.mock.calls.length, archiveFetchesBefore + 1, 'the archive is refetched once');
 });
 
@@ -580,9 +557,9 @@ test('the selection is dropped when the project collapses or the tab changes', (
     result.current.toggleSessionSelected('project-1', 's1');
   });
   act(() => {
-    result.current.setSearchMode('conversations');
+    result.current.setSearchMode('pinned');
   });
-  assert.equal(result.current.sessionSelection, null, 'so does leaving the Projects tab');
+  assert.equal(result.current.sessionSelection, null, 'so does choosing another filter');
 });
 
 test('an empty selection opens no confirmation', () => {

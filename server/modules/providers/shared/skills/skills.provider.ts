@@ -62,6 +62,7 @@ const resolveSkillSupportingFilePath = (
       `Skill entry ${entryIndex + 1} includes an invalid supporting file path "${relativePath}".`,
       {
         code: 'PROVIDER_SKILL_FILE_PATH_INVALID',
+        params: { index: entryIndex + 1, path: relativePath },
         statusCode: 400,
       },
     );
@@ -73,7 +74,8 @@ const resolveSkillSupportingFilePath = (
     throw new AppError(
       `Skill entry ${entryIndex + 1} supporting files must stay inside the skill directory.`,
       {
-        code: 'PROVIDER_SKILL_FILE_PATH_INVALID',
+        code: 'PROVIDER_SKILL_FILE_OUTSIDE',
+        params: { index: entryIndex + 1 },
         statusCode: 400,
       },
     );
@@ -132,6 +134,7 @@ export abstract class SkillsProvider implements IProviderSkills {
     if (!globalSkillSource) {
       throw new AppError(`${this.provider} does not support managed global skills.`, {
         code: 'PROVIDER_SKILLS_WRITE_UNSUPPORTED',
+        params: { provider: this.provider },
         statusCode: 400,
       });
     }
@@ -151,6 +154,7 @@ export abstract class SkillsProvider implements IProviderSkills {
       if (!content) {
         throw new AppError(`Skill entry ${index + 1} must include markdown content.`, {
           code: 'PROVIDER_SKILL_CONTENT_REQUIRED',
+          params: { index: index + 1 },
           statusCode: 400,
         });
       }
@@ -169,6 +173,7 @@ export abstract class SkillsProvider implements IProviderSkills {
       if (!resolvedDirectoryName) {
         throw new AppError(`Skill entry ${index + 1} must include a valid skill name.`, {
           code: 'PROVIDER_SKILL_NAME_REQUIRED',
+          params: { index: index + 1 },
           statusCode: 400,
         });
       }
@@ -179,6 +184,7 @@ export abstract class SkillsProvider implements IProviderSkills {
       if (seenSkillPaths.has(normalizedSkillPath)) {
         throw new AppError(`Duplicate skill target "${resolvedDirectoryName}" in one request.`, {
           code: 'PROVIDER_SKILL_DUPLICATE_TARGET',
+          params: { name: resolvedDirectoryName },
           statusCode: 400,
         });
       }
@@ -195,6 +201,7 @@ export abstract class SkillsProvider implements IProviderSkills {
         if (seenSupportingPaths.has(file.targetPath)) {
           throw new AppError(`Skill entry ${index + 1} includes a duplicate supporting file path.`, {
             code: 'PROVIDER_SKILL_DUPLICATE_FILE',
+            params: { index: index + 1 },
             statusCode: 400,
           });
         }
@@ -244,6 +251,7 @@ export abstract class SkillsProvider implements IProviderSkills {
     if (!globalSkillSource) {
       throw new AppError(`${this.provider} does not support managed global skills.`, {
         code: 'PROVIDER_SKILLS_WRITE_UNSUPPORTED',
+        params: { provider: this.provider },
         statusCode: 400,
       });
     }

@@ -57,7 +57,8 @@ const okJson = (data: unknown) => Promise.resolve({
   json: async () => data,
 });
 
-vi.mock('@/shared/api', () => ({
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   api: {
     user: {
       preferences: () => okJson({ success: true, preferences: {} }),

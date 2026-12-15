@@ -1,3 +1,5 @@
+import i18next from 'i18next';
+
 import { api, ApiRequestError, readApiErrorMessage } from '@/shared/api';
 import type { QueuedSendOptions } from '@/shared/types';
 
@@ -283,7 +285,7 @@ export async function appendQueuedMessage(
         isRecord(payload?.queuedMessage) ? (payload?.queuedMessage as StoredQueuedMessage) : null,
       );
       if (!queuedMessage) {
-        throw new Error('The server returned no queued message');
+        throw new Error(i18next.t('chat:input.queue.noReply'));
       }
       return {
         queuedMessage,

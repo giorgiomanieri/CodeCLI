@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, readApiJson } from '@/shared/api';
 import type { CodeEditorFile } from '@/shared/types';
 import { downloadBlob } from '@/shared/utils';
+import { i18n } from '@/modules/i18n';
 import { isBinaryFile } from '@/modules/code-editor/utils/binaryFile';
 import { getPreviewKind } from '@/modules/code-editor/utils/previewableFile';
 
@@ -96,7 +97,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
         }
 
         if (!fileProjectId) {
-          throw new Error('Missing project identifier');
+          throw new Error(i18n.t('codeEditor:errors.missingProject'));
         }
 
         const response = await api.readFile(fileProjectId, filePath);
@@ -114,7 +115,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
         }
         const message = getErrorMessage(error);
         console.error('Error loading file:', error);
-        applyLoadedContent(`// Error loading file: ${message}\n// File: ${fileName}\n// Path: ${filePath}`);
+        applyLoadedContent(i18n.t('codeEditor:errors.loadFile', { message, fileName, filePath }));
       } finally {
         if (!isStaleLoad()) {
           setLoading(false);
@@ -140,7 +141,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
 
     try {
       if (!fileProjectId) {
-        throw new Error('Missing project identifier');
+        throw new Error(i18n.t('codeEditor:errors.missingProject'));
       }
 
       const response = await api.saveFile(fileProjectId, filePath, content);
@@ -149,12 +150,12 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
         const contentType = response.headers.get('content-type');
         if (contentType?.includes('application/json')) {
           const errorData = await response.json();
-          throw new Error(errorData.error || `Save failed: ${response.status}`);
+          throw new Error(errorData.error || i18n.t('codeEditor:errors.saveFailed', { status: response.status }));
         }
 
         const textError = await response.text();
         console.error('Non-JSON error response:', textError);
-        throw new Error(`Save failed: ${response.status} ${response.statusText}`);
+        throw new Error(i18n.t('codeEditor:errors.saveFailedStatus', { status: response.status, statusText: response.statusText }));
       }
 
       await response.json();
@@ -192,12 +193,12 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
   // Rejects on failure so the caller can show it.
   const handleDownloadOriginal = useCallback(async () => {
     if (!fileProjectId) {
-      throw new Error('Missing project identifier');
+      throw new Error(i18n.t('codeEditor:errors.missingProject'));
     }
 
     const response = await api.readFileBlob(fileProjectId, filePath);
     if (!response.ok) {
-      throw new Error(`Failed to download file (${response.status})`);
+      throw new Error(i18n.t('codeEditor:errors.downloadFailed', { status: response.status }));
     }
 
     downloadBlob(await response.blob(), fileName);

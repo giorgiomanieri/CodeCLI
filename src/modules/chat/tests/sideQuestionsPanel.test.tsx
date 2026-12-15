@@ -273,7 +273,7 @@ test('a thread the server no longer holds says so and cannot be continued', asyn
       sideQuestionId: String(sent[0].sideQuestionId),
       threadId: 'sq-1',
       phase: 'error',
-      error: 'Il filo non è più disponibile',
+      error: 'This thread is no longer available',
       timestamp: CREATED_AT,
     });
   });

@@ -1,3 +1,5 @@
+import { i18n } from '@/modules/i18n';
+
 export function normalizeInlineCodeFences(text: string) {
   if (!text || typeof text !== 'string') return text;
   try {
@@ -35,7 +37,7 @@ export function formatUsageLimitText(text: string) {
       if (timestampMs < 1e12) timestampMs *= 1000;
       const reset = new Date(timestampMs);
 
-      const timeStr = new Intl.DateTimeFormat(undefined, {
+      const timeStr = new Intl.DateTimeFormat(i18n.language, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
@@ -55,10 +57,10 @@ export function formatUsageLimitText(text: string) {
         .replace(/\b\w/g, (char) => char.toUpperCase());
       const tzHuman = city ? `${gmt} (${city})` : gmt;
 
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const dateReadable = `${reset.getDate()} ${months[reset.getMonth()]} ${reset.getFullYear()}`;
+      const month = new Intl.DateTimeFormat(i18n.language, { month: 'short' }).format(reset);
+      const dateReadable = `${reset.getDate()} ${month} ${reset.getFullYear()}`;
 
-      return `Claude usage limit reached. Your limit will reset at **${timeStr} ${tzHuman}** - ${dateReadable}`;
+      return i18n.t('chat:usageLimit.resetAt', { time: timeStr, timezone: tzHuman, date: dateReadable });
     });
   } catch {
     return text;

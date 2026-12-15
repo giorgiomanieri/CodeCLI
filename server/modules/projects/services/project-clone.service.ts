@@ -296,6 +296,7 @@ export async function startCloneProject(
       {
         code: 'CLONE_TARGET_ALREADY_EXISTS',
         statusCode: 409,
+        params: { name: repoName },
       },
     );
   }
@@ -340,6 +341,7 @@ export async function startCloneProject(
             new AppError(`Clone succeeded but failed to add project: ${resolveErrorMessage(error)}`, {
               code: 'CLONE_PROJECT_REGISTRATION_FAILED',
               statusCode: 500,
+              params: { reason: resolveErrorMessage(error) },
             }),
           );
         }

@@ -1,235 +1,194 @@
-import { FolderPlus, Plus, RefreshCw, Search, X, PanelLeftClose } from 'lucide-react';
+import { Archive, ArrowDownAZ, Bug, ChevronLeft, Clock, FolderPlus, MoreHorizontal, PanelLeftClose, Plus, RefreshCw, Search, Settings, X } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 
-import { Button, Input } from '@/shared/ui';
-import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
+import { ActionMenu, Button, Input } from '@/shared/ui';
+import { REPOSITORY_URL } from '@/shared/constants';
+import { cn } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
-import ProjectSortSelect from '@/modules/sidebar/ProjectSortSelect';
-import SidebarModeTabs from '@/modules/sidebar/SidebarModeTabs';
+import { subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
+import { readProjectSortOrder } from '@/modules/sidebar/utils/sidebarStoredPreferences';
 
-const MOD_KEY =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const GITHUB_ISSUES_URL = `${REPOSITORY_URL}/issues/new`;
 
 type SidebarHeaderProps = {
   isPWA: boolean;
   isMobile: boolean;
-  isLoading: boolean;
-  projectsCount: number;
   runningSessionsCount: number;
-  archivedSessionsCount: number;
-  isArchivedSessionsLoading: boolean;
   searchFilter: string;
   onSearchFilterChange: (value: string) => void;
   onClearSearchFilter: () => void;
+  searchInMessages: boolean;
+  onSearchInMessagesChange: (value: boolean) => void;
   searchMode: SidebarSearchMode;
   onSearchModeChange: (mode: SidebarSearchMode) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
+  onNewSession: () => void;
   onCreateProject: () => void;
+  /** Hides the sidebar; on a phone, closes the panel that covers the chat. */
   onCollapseSidebar: () => void;
+  onShowSettings: () => void;
   t: TFunction;
 };
 
-/** Module-level, not a nested render function, so the wordmark is not remounted on every SidebarHeader render. */
-function LogoBlock({ t }: { t: TFunction }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/90 shadow-sm">
-        <svg className="h-3.5 w-3.5 text-primary-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-      </div>
-      <h1
-        className="truncate text-sm font-bold tracking-tight text-foreground"
-        style={{ fontFamily: CLOUDCLI_WORDMARK_FONT_FAMILY }}
-      >
-        {t('app.title')}
-      </h1>
-    </div>
-  );
-}
-
-/** Rendered by SidebarContent at the top of the panel for the search box, search-mode tabs, refresh and new-project actions. */
+/** Rendered by SidebarContent at the top of the panel: one search, three filters, and everything else in a "…" menu. */
 export default function SidebarHeader({
   isPWA,
   isMobile,
-  isLoading,
-  projectsCount,
   runningSessionsCount,
-  archivedSessionsCount,
-  isArchivedSessionsLoading,
   searchFilter,
   onSearchFilterChange,
   onClearSearchFilter,
+  searchInMessages,
+  onSearchInMessagesChange,
   searchMode,
   onSearchModeChange,
   onRefresh,
   isRefreshing,
+  onNewSession,
   onCreateProject,
   onCollapseSidebar,
+  onShowSettings,
   t,
 }: SidebarHeaderProps) {
-  const showSearchTools = (projectsCount > 0 || runningSessionsCount > 0 || archivedSessionsCount > 0 || isArchivedSessionsLoading) && !isLoading;
-  const searchPlaceholder = searchMode === 'conversations'
-    ? t('search.conversationsPlaceholder')
-    : searchMode === 'archived'
-      ? t('search.archivedPlaceholder', 'Search archived sessions...')
-      : searchMode === 'running'
-        ? t('search.runningPlaceholder', 'Search running sessions...')
-        : t('projects.searchPlaceholder');
+  const sortOrder = useSyncExternalStore(subscribeToUserPreferences, readProjectSortOrder);
+  const isArchive = searchMode === 'archived';
+  const placeholder = isArchive ? t('search.archivedPlaceholder') : t('search.placeholder');
+  const iconButton = cn(
+    'flex-shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground',
+    isMobile ? 'h-10 w-10' : 'h-8 w-8',
+  );
+
+  const actions = (
+    <div className="flex flex-shrink-0 items-center">
+      <Button variant="ghost" size="sm" className={iconButton} onClick={onNewSession} title={t('sessions.newSession')} aria-label={t('sessions.newSession')}>
+        <Plus className="h-4 w-4" />
+      </Button>
+      <ActionMenu
+        label={t('header.more')}
+        ariaLabel={t('header.more')}
+        icon={isRefreshing ? RefreshCw : MoreHorizontal}
+        iconOnly
+        portal
+        variant="ghost"
+        size="sm"
+        triggerClassName={cn(iconButton, isRefreshing && '[&_svg]:animate-spin')}
+        menuClassName="w-[230px] rounded-xl p-1.5 shadow-xl"
+        items={[
+          { key: 'newProject', label: t('header.newProject'), icon: FolderPlus, onSelect: onCreateProject },
+          { key: 'refresh', label: t('header.refresh'), icon: RefreshCw, disabled: isRefreshing, onSelect: onRefresh },
+          sortOrder === 'date'
+            ? { key: 'sort', label: t('header.sortByName'), icon: ArrowDownAZ, onSelect: () => writeUserPreference('projectSortOrder', 'name') }
+            : { key: 'sort', label: t('header.sortByDate'), icon: Clock, onSelect: () => writeUserPreference('projectSortOrder', 'date') },
+          { key: 'archive', label: t('archived.title'), icon: Archive, onSelect: () => onSearchModeChange('archived') },
+          { key: 'settings', label: t('actions.settings'), icon: Settings, showDividerBefore: true, onSelect: onShowSettings },
+          { key: 'report', label: t('actions.reportIssue'), icon: Bug, onSelect: () => { window.open(GITHUB_ISSUES_URL, '_blank', 'noopener,noreferrer'); } },
+        ]}
+      />
+    </div>
+  );
+
+  const closeLabel = isMobile ? t('header.close') : t('tooltips.hideSidebar');
+  const CloseIcon = isMobile ? X : PanelLeftClose;
+  const closeButton = (
+    <Button variant="ghost" size="sm" className={iconButton} onClick={onCollapseSidebar} title={closeLabel} aria-label={closeLabel}>
+      <CloseIcon className="h-4 w-4" />
+    </Button>
+  );
+
+  const filters: { mode: SidebarSearchMode; label: string }[] = [
+    { mode: 'projects', label: t('filters.all') },
+    { mode: 'pinned', label: t('filters.pinned') },
+    { mode: 'running', label: t('filters.running') },
+  ];
 
   return (
-    <div className="flex-shrink-0">
-      {/* Desktop header */}
-      <div
-        className="hidden px-3 pb-2 pt-3 md:block"
-        style={{}}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <LogoBlock t={t} />
-
-          <div className="flex flex-shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title={t('tooltips.refresh')}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  isRefreshing ? 'animate-spin' : ''
-                }`}
-              />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onCreateProject}
-              title={t('tooltips.createProject')}
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onCollapseSidebar}
-              title={t('tooltips.hideSidebar')}
-            >
-              <PanelLeftClose className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+    <div className="flex-shrink-0 px-2.5 pb-1.5 pt-2.5" style={isPWA && isMobile ? { paddingTop: '16px' } : undefined}>
+      {isMobile && (
+        <div className="mb-1 flex items-center justify-between pl-1.5">
+          <h1 className="text-base font-semibold text-foreground">{t('header.title')}</h1>
+          {closeButton}
         </div>
+      )}
 
-        {/* Search bar */}
-        {showSearchTools && (
-          <div className="mt-2.5 space-y-2">
-            {/* Search mode toggle */}
-            <SidebarModeTabs
-              searchMode={searchMode}
-              onSearchModeChange={onSearchModeChange}
-              runningSessionsCount={runningSessionsCount}
-              t={t}
-            />
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
-              <Input
-                type="text"
-                placeholder={searchPlaceholder}
-                value={searchFilter}
-                onChange={(event) => onSearchFilterChange(event.target.value)}
-                className="nav-search-input h-9 rounded-xl border-0 pl-9 pr-14 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-              {searchFilter ? (
-                <button
-                  onClick={onClearSearchFilter}
-                  aria-label={t('tooltips.clearSearch')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 hover:bg-accent"
-                >
-                  <X className="h-3 w-3 text-muted-foreground" />
-                </button>
-              ) : (
-                <kbd
-                  aria-hidden
-                  title={t('tooltips.openCommandPalette')}
-                  className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline-flex"
-                >
-                  {MOD_KEY}
-                  <span>K</span>
-                </kbd>
-              )}
-            </div>
-            {(searchMode === 'projects' || searchMode === 'running') && <ProjectSortSelect t={t} />}
-          </div>
-        )}
+      <div className="flex items-center gap-1">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/60" aria-hidden />
+          <Input
+            type="text"
+            placeholder={placeholder}
+            aria-label={placeholder}
+            value={searchFilter}
+            onChange={(event) => onSearchFilterChange(event.target.value)}
+            className={cn('rounded-lg border-border bg-card pl-8 pr-8 placeholder:text-muted-foreground/60', isMobile ? 'h-10 text-base' : 'h-8 text-sm')}
+          />
+          {searchFilter && (
+            <button
+              type="button"
+              onClick={onClearSearchFilter}
+              aria-label={t('tooltips.clearSearch')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 hover:bg-accent"
+            >
+              <X className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+          )}
+        </div>
+        {isMobile ? actions : closeButton}
       </div>
 
-      {/* Desktop divider */}
-      <div className="nav-divider hidden md:block" />
+      {searchFilter.trim().length >= 2 && !isArchive && (
+        <label className="mt-2 flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={searchInMessages}
+            onChange={(event) => onSearchInMessagesChange(event.target.checked)}
+            className="h-3.5 w-3.5 accent-primary"
+          />
+          {t('search.inMessages')}
+        </label>
+      )}
 
-      {/* Mobile header */}
-      <div
-        className="p-3 pb-2 md:hidden"
-        style={isPWA && isMobile ? { paddingTop: '16px' } : {}}
-      >
-        <div className="flex items-center justify-between">
-          <LogoBlock t={t} />
-
-          <div className="flex flex-shrink-0 gap-1.5">
+      {isArchive ? (
+        <button
+          type="button"
+          onClick={() => onSearchModeChange('projects')}
+          className="mt-2 flex min-h-8 items-center gap-1 rounded-md pr-2 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+          {t('header.backToSessions')}
+        </button>
+      ) : (
+        <div className="mt-2 flex gap-0.5" role="group" aria-label={t('filters.label')}>
+          {filters.map(({ mode, label }) => (
             <button
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50 transition-all active:scale-95"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={`h-4 w-4 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/90 text-primary-foreground transition-all active:scale-95"
-              onClick={onCreateProject}
-            >
-              <FolderPlus className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile search */}
-        {showSearchTools && (
-          <div className="mt-2.5 space-y-2">
-            <SidebarModeTabs
-              searchMode={searchMode}
-              onSearchModeChange={onSearchModeChange}
-              runningSessionsCount={runningSessionsCount}
-              t={t}
-            />
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
-              <Input
-                type="text"
-                placeholder={searchPlaceholder}
-                value={searchFilter}
-                onChange={(event) => onSearchFilterChange(event.target.value)}
-                className="nav-search-input h-10 rounded-xl border-0 pl-10 pr-9 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-              {searchFilter && (
-                <button
-                  onClick={onClearSearchFilter}
-                  aria-label={t('tooltips.clearSearch')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 hover:bg-accent"
-                >
-                  <X className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
+              key={mode}
+              type="button"
+              aria-pressed={searchMode === mode}
+              onClick={() => onSearchModeChange(mode)}
+              className={cn(
+                'flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1.5 text-[13px] transition-colors',
+                isMobile ? 'h-10' : 'h-7',
+                searchMode === mode
+                  ? 'bg-card font-semibold text-foreground ring-1 ring-border'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
-            </div>
-            {(searchMode === 'projects' || searchMode === 'running') && <ProjectSortSelect t={t} />}
-          </div>
-        )}
-      </div>
+            >
+              <span className="truncate">{label}</span>
+              {mode === 'running' && runningSessionsCount > 0 && (
+                <span className="flex-shrink-0 text-xs tabular-nums text-emerald-600 dark:text-emerald-400">{runningSessionsCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Mobile divider */}
-      <div className="nav-divider md:hidden" />
+      {!isMobile && !isArchive && (
+        <div className="mt-1.5 flex items-center justify-between pl-1.5">
+          <h2 className="text-[12.5px] font-semibold text-muted-foreground">{t('header.projects')}</h2>
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

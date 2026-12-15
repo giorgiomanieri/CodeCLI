@@ -21,10 +21,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/siteboon/claudecodeui.git"
+    "url": "git+https://github.com/giorgiomanieri/CodeCLI.git"
   },
   "bugs": {
-    "url": "https://github.com/siteboon/claudecodeui/issues"
+    "url": "https://github.com/giorgiomanieri/CodeCLI/issues"
   },
   "scripts": {
     "dev": "concurrently --kill-others \"npm run server:dev\" \"npm run client\"",
@@ -43,8 +43,7 @@
     "desktop:dist:win": "npm run build && npm run desktop:stage && electron-builder --projectDir .desktop-build/desktop-app --win nsis",
     "desktop:dist:linux": "npm run build && npm run desktop:stage && electron-builder --projectDir .desktop-build/desktop-app --linux deb",
     "server:bundle": "npm run build && node scripts/release/build-server-bundle.js",
-    "desktop:icon:mac": "node electron/scripts/generate-macos-icon.js",
-    "desktop:icon:linux": "node electron/scripts/generate-linux-icons.js",
+    "icons": "node electron/scripts/generate-icons.js",
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
     "prebuild:server": "node -e \"require('node:fs').rmSync('dist-server.next', { recursive: true, force: true })\"",
@@ -112,8 +111,8 @@
     "linux": {
       "icon": "electron/assets/icons",
       "category": "Development",
-      "maintainer": "Siteboon AI B.V. <simos@siteboon.ai>",
-      "vendor": "Siteboon AI B.V.",
+      "maintainer": "giorgiomanieri <54476289+giorgiomanieri@users.noreply.github.com>",
+      "vendor": "CodeCLI",
       "synopsis": "A web-based UI for Claude Code CLI",
       "executableName": "codecli-desktop",
       "syncDesktopName": true,

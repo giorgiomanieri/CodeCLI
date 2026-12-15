@@ -11,6 +11,7 @@ import {
 import { Markdown } from '@/modules/chat/transcript/Markdown';
 import type { SideQuestion } from '@/shared/types';
 import { Shimmer } from '@/shared/ui';
+import { translateServerText } from '@/shared/utils';
 import { readUserPreference, writeUserPreference } from '@/shared/userSettings';
 
 const DEFAULT_WIDTH = 360;
@@ -196,7 +197,7 @@ function SideQuestionTurn({ item }: { item: SideQuestion }) {
   } else if (item.status === 'error' && item.error === THREAD_UNAVAILABLE_ERROR) {
     answer = <p className="text-xs italic text-muted-foreground">{t('sideQuestion.panel.unavailable')}</p>;
   } else if (item.status === 'error' && !item.answer.trim()) {
-    answer = <p className="text-xs italic text-muted-foreground">{item.error || t('sideQuestion.failed')}</p>;
+    answer = <p className="text-xs italic text-muted-foreground">{translateServerText(item.error || '') || t('sideQuestion.failed')}</p>;
   } else {
     answer = (
       <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">

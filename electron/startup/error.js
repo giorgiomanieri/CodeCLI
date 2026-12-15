@@ -9,9 +9,13 @@ retryButton.addEventListener('click', () => {
   });
 });
 
-void bridge.getError().then(({ message, logs }) => {
+void bridge.getError().then(({ message, logs, language, texts }) => {
+  document.documentElement.lang = language;
+  document.getElementById('title').textContent = texts.title;
+  document.getElementById('show-logs').textContent = texts.showLogs;
+  retryButton.textContent = texts.retry;
   document.getElementById('message').textContent = message || '';
   const logsElement = document.getElementById('logs');
-  logsElement.textContent = logs && logs.length ? logs.join('\n') : 'Nessun log disponibile.';
+  logsElement.textContent = logs && logs.length ? logs.join('\n') : texts.noLogs;
   logsElement.scrollTop = logsElement.scrollHeight;
 });

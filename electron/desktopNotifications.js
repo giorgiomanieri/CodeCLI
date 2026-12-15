@@ -4,6 +4,8 @@ import path from 'node:path';
 import { Notification } from 'electron';
 import WebSocket from 'ws';
 
+import { t } from './i18n.js';
+
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
 const TARGET_REGISTER_TIMEOUT_MS = 8000;
@@ -134,7 +136,7 @@ export class DesktopNotificationsController {
     if (!Notification.isSupported()) {
       this.stop();
       this.lastEvent = 'unsupported';
-      this.lastError = 'Native notifications are not supported on this system.';
+      this.lastError = t('notificationsUnsupported');
       this.onChange?.();
       return;
     }

@@ -157,6 +157,7 @@ const assertEffortLevelsSupported = (
   if (supportedLevels.length === 0) {
     throw new AppError(`${provider} models do not support reasoning effort.`, {
       code: 'MODEL_EFFORT_NOT_SUPPORTED',
+      params: { provider },
       statusCode: 400,
     });
   }
@@ -279,6 +280,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
       throw new AppError(`A ${provider} model with this ID already exists.`, {
         code: 'MODEL_ID_ALREADY_EXISTS',
         statusCode: 409,
+        params: { provider },
       });
     }
   };
@@ -303,6 +305,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         throw new AppError(`A ${provider} model with this ID already exists.`, {
           code: 'MODEL_ID_ALREADY_EXISTS',
           statusCode: 409,
+          params: { provider },
         });
       }
       throw error;
@@ -338,6 +341,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
         throw new AppError(`A ${provider} model with this ID already exists.`, {
           code: 'MODEL_ID_ALREADY_EXISTS',
           statusCode: 409,
+          params: { provider },
         });
       }
       throw error;

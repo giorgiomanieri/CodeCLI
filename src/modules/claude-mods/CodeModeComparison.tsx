@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, readApiErrorMessage } from '@/shared/api';
-import { formatTokenCount } from '@/shared/utils';
+import { formatTokenCount, translateServerText } from '@/shared/utils';
 import type { CodeModeComparison as Comparison, CodeModeMeasure } from '@/shared/types';
 
 const POLL_MS = 2000;
@@ -193,12 +193,12 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
       )}
       {comparison?.status === 'cancelled' && <p className="text-sm text-muted-foreground">{t('codeModeComparison.cancelled')}</p>}
       {comparison?.status === 'failed' && (
-        <p role="alert" className="whitespace-pre-wrap text-sm text-red-500">{t('codeModeComparison.failed', { message: comparison.error })}</p>
+        <p role="alert" className="whitespace-pre-wrap text-sm text-red-500">{t('codeModeComparison.failed', { message: translateServerText(comparison.error ?? '') })}</p>
       )}
 
       {sides?.map((side, index) => side.error && (
         <p key={index} role="alert" className="whitespace-pre-wrap text-sm text-red-500">
-          {t('codeModeComparison.sideFailed', { side: sideTitle(index), message: side.error })}
+          {t('codeModeComparison.sideFailed', { side: sideTitle(index), message: translateServerText(side.error) })}
         </p>
       ))}
 

@@ -4,7 +4,7 @@
  * server answers on a loopback-only route.
  */
 
-export const AGENTS_BUSY_MESSAGE = 'Ci sono agenti al lavoro: chiudere comunque?';
+import { t } from './i18n.js';
 
 /** How many live terminals have agents at work; 0 when the server does not answer in time. */
 export async function fetchBusyAgentCount(baseUrl, { fetchImpl = fetch, timeoutMs = 2000 } = {}) {
@@ -29,5 +29,5 @@ export async function confirmIfAgentsBusy({ endsServer, countBusy, ask }) {
   if (!endsServer) return true;
   const busy = await countBusy();
   if (busy <= 0) return true;
-  return ask(AGENTS_BUSY_MESSAGE, busy);
+  return ask(t('agentsBusy'), busy);
 }

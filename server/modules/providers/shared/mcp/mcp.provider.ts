@@ -134,6 +134,7 @@ export abstract class McpProvider implements IProviderMcp {
     if (!this.supportedScopes.includes(scope)) {
       throw new AppError(`Provider "${this.provider}" does not support "${scope}" MCP scope.`, {
         code: 'MCP_SCOPE_NOT_SUPPORTED',
+        params: { provider: this.provider, scope },
         statusCode: 400,
       });
     }
@@ -144,6 +145,7 @@ export abstract class McpProvider implements IProviderMcp {
     if (!this.supportedTransports.includes(transport)) {
       throw new AppError(`Provider "${this.provider}" does not support "${transport}" MCP transport.`, {
         code: 'MCP_TRANSPORT_NOT_SUPPORTED',
+        params: { provider: this.provider, transport },
         statusCode: 400,
       });
     }

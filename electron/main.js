@@ -4,12 +4,13 @@ import { fileURLToPath } from 'node:url';
 
 import { confirmIfAgentsBusy, fetchBusyAgentCount } from './agentsBusy.js';
 import { DesktopWindowManager } from './desktopWindow.js';
+import { getLanguage, loadLanguage, saveLanguage, t } from './i18n.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
 import { getNodeRuntime, LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
 import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
-import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, IMPORT_DONE_MESSAGE, offerLegacyImport } from './startup/legacyImport.js';
+import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, offerLegacyImport } from './startup/legacyImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,6 +53,10 @@ function getSettingsPath() {
   return path.join(app.getPath('userData'), 'desktop-settings.json');
 }
 
+function getLanguagePath() {
+  return path.join(app.getPath('userData'), 'desktop-language.json');
+}
+
 function getDesktopNotificationsSettingsPath() {
   return path.join(app.getPath('userData'), 'desktop-notifications-settings.json');
 }
@@ -82,8 +87,8 @@ function getTrayState() {
   };
 }
 
-function guarded(title, action) {
-  return () => void Promise.resolve().then(action).catch((error) => showError(title, error));
+function guarded(titleKey, action) {
+  return () => void Promise.resolve().then(action).catch((error) => showError(t(titleKey), error));
 }
 
 function setServerStatus(status) {
@@ -184,25 +189,25 @@ async function offerCloudCliImport() {
       ask: async () => {
         const { response } = await dialog.showMessageBox(parent(), {
           type: 'question',
-          buttons: ['Importa', 'Non importare'],
+          buttons: [t('import'), t('doNotImport')],
           defaultId: 0,
           cancelId: 1,
           title: APP_NAME,
-          message: 'Importare login e impostazioni da CloudCLI?',
-          detail: `I dati di CloudCLI (${legacyAppDataDir()}) vengono copiati in ${appDataDir()}: CloudCLI continua a usare i suoi. Se rifiuti, la domanda non torna.`,
+          message: t('importQuestion'),
+          detail: t('importDetail', { from: legacyAppDataDir(), to: appDataDir() }),
         });
         return response === 0;
       },
     });
   } catch (error) {
-    await showError('Importazione da CloudCLI non riuscita', error);
+    await showError(t('importFailed'), error);
     return;
   }
   if (result === 'imported') {
     await dialog.showMessageBox(parent(), {
       type: 'info',
       title: APP_NAME,
-      message: IMPORT_DONE_MESSAGE,
+      message: t('importDone'),
     });
   }
 }
@@ -248,7 +253,7 @@ function confirmEndOfServer(endsServer) {
     ask: async (message) => {
       const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
         type: 'warning',
-        buttons: ['Chiudi comunque', 'Annulla'],
+        buttons: [t('closeAnyway'), t('cancel')],
         defaultId: 1,
         cancelId: 1,
         title: APP_NAME,
@@ -294,7 +299,7 @@ async function restartServer() {
 
 function showLogs() {
   const logs = localServer.getStartupLogs();
-  desktopWindow.showLogsWindow(logs.length ? logs.join('\n') : 'Nessun log disponibile.');
+  desktopWindow.showLogsWindow(logs.length ? logs.join('\n') : t('noLogs'));
 }
 
 function toggleOpenAtLogin() {
@@ -374,8 +379,8 @@ async function copyDiagnostics() {
   clipboard.writeText(getDiagnosticsText());
   await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
     type: 'info',
-    title: 'Diagnostica copiata',
-    message: 'La diagnostica di CodeCLI desktop è stata copiata negli appunti.',
+    title: t('diagnosticsCopiedTitle'),
+    message: t('diagnosticsCopied'),
   });
 }
 
@@ -385,17 +390,17 @@ async function copyLocalWebUrl() {
   const localUrl = localServer.getLocalServerUrl();
 
   if (!shareableUrl) {
-    throw new Error('L\'URL locale di CodeCLI non è ancora disponibile.');
+    throw new Error(t('urlUnavailable'));
   }
 
   clipboard.writeText(shareableUrl);
   const isLanUrl = shareableUrl !== localUrl;
   await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
     type: 'info',
-    title: 'URL copiato',
-    message: isLanUrl ? 'URL di rete locale copiato.' : 'URL locale copiato.',
+    title: t('urlCopiedTitle'),
+    message: isLanUrl ? t('lanUrlCopied') : t('localUrlCopied'),
     detail: isLanUrl
-      ? `${shareableUrl}\n\nUsa questo URL da un altro dispositivo sulla stessa rete.`
+      ? `${shareableUrl}\n\n${t('lanUrlHint')}`
       : shareableUrl,
   });
 
@@ -406,7 +411,7 @@ async function openLocalWebUi() {
   await localServer.ensureLocalServer();
   const url = localServer.getShareableWebUrl() || localServer.getLocalServerUrl();
   if (!url) {
-    throw new Error('L\'URL locale di CodeCLI non è ancora disponibile.');
+    throw new Error(t('urlUnavailable'));
   }
 
   await openExternalUrl(url);
@@ -474,7 +479,11 @@ function registerIpcHandlers() {
   ipcMain.handle('cloudcli-desktop:choose-folder', chooseFolder);
   ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {
     if (!isStartupErrorSender(event)) return null;
-    return startupError || { message: '', logs: [] };
+    return {
+      ...(startupError || { message: '', logs: [] }),
+      language: getLanguage(),
+      texts: { title: t('serverDidNotStart'), retry: t('retry'), showLogs: t('showLogs'), noLogs: t('noLogs') },
+    };
   });
   ipcMain.handle('cloudcli-desktop:retry-startup', async (event) => {
     if (!isStartupErrorSender(event)) return;
@@ -482,6 +491,10 @@ function registerIpcHandlers() {
   });
   ipcMain.on('cloudcli-desktop:show-logs', (event) => {
     if (isStartupErrorSender(event)) showLogs();
+  });
+  ipcMain.on('codecli-desktop:set-language', (event, language) => {
+    if (!isLocalAppSender(event) || !saveLanguage(getLanguagePath(), language)) return;
+    syncDesktopState();
   });
   ipcMain.handle('cloudcli-desktop:get-state', () => getDesktopState());
   ipcMain.handle('cloudcli-desktop:update-desktop-notifications', async (_event, settings) => {
@@ -495,7 +508,7 @@ function registerAppEvents() {
     if (BrowserWindow.getAllWindows().length === 0) {
       if (desktopWindow) {
         void desktopWindow.createWindow().then(() => openLocalInDesktop())
-          .catch((error) => showError('Impossibile aprire CodeCLI', error));
+          .catch((error) => showError(t('openFailed'), error));
       } else {
         void createDesktopWindow();
       }
@@ -545,20 +558,20 @@ async function createDesktopWindow({ showWindow = true } = {}) {
     getTrayState,
     actions: {
       tray: {
-        open: guarded('Impossibile aprire CodeCLI', async () => {
+        open: guarded('openFailed', async () => {
           await showMainWindow();
           await openLocalInDesktop();
         }),
-        openInBrowser: guarded('Impossibile aprire l\'interfaccia web', openLocalWebUi),
-        copyLanUrl: guarded('Impossibile copiare l\'indirizzo LAN', copyLocalWebUrl),
-        restartServer: guarded('Impossibile riavviare il server', restartServer),
-        showLogs: guarded('Impossibile mostrare i log', showLogs),
-        toggleOpenAtLogin: guarded('Impossibile cambiare l\'avvio con Windows', toggleOpenAtLogin),
-        toggleKeepServerRunning: guarded('Impossibile cambiare l\'impostazione', () => updateDesktopSetting(
+        openInBrowser: guarded('openWebFailed', openLocalWebUi),
+        copyLanUrl: guarded('copyLanFailed', copyLocalWebUrl),
+        restartServer: guarded('restartFailed', restartServer),
+        showLogs: guarded('showLogsFailed', showLogs),
+        toggleOpenAtLogin: guarded('openAtLoginFailed', toggleOpenAtLogin),
+        toggleKeepServerRunning: guarded('settingFailed', () => updateDesktopSetting(
           'keepLocalServerRunning',
           !localServer.getSettings().keepLocalServerRunning,
         )),
-        quit: guarded('Impossibile uscire', quitApp),
+        quit: guarded('quitFailed', quitApp),
       },
       shouldHideOnClose: () => decideWindowClose({ quitRequested }) === 'hide',
       copyDiagnostics,
@@ -591,7 +604,7 @@ function registerSingleInstance() {
     if (decideReveal(window) === 'create') {
       // Avviata nascosta: rilanciare l'app deve aprirla, come "Apri" nel tray.
       void showMainWindow().then(() => openLocalInDesktop())
-        .catch((error) => showError('Impossibile aprire CodeCLI', error));
+        .catch((error) => showError(t('openFailed'), error));
       return;
     }
     if (window.isMinimized()) window.restore();
@@ -608,6 +621,7 @@ async function bootstrap() {
   process.title = APP_NAME;
 
   await app.whenReady();
+  loadLanguage(getLanguagePath(), app.getPreferredSystemLanguages());
   try {
     migrateLegacyLoginItem();
   } catch (error) {
@@ -617,7 +631,7 @@ async function bootstrap() {
   app.setAboutPanelOptions({
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
-    copyright: 'CodeCLI, basato su CloudCLI (siteboon/claudecodeui)',
+    copyright: t('basedOn'),
   });
 
   localServer = new LocalServerController({
@@ -650,7 +664,7 @@ async function bootstrap() {
 
 if (registerSingleInstance()) {
   bootstrap().catch(async (error) => {
-    await showError('Avvio di CodeCLI non riuscito', error);
+    await showError(t('startFailed'), error);
     app.quit();
   });
 }

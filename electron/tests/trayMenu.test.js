@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { loadLanguage } from '../i18n.js';
 import { buildAppHideMenuItem, buildTrayMenuTemplate } from '../trayMenu.js';
+
+loadLanguage('', ['it']);
 
 const baseState = {
   lanUrl: 'http://192.168.1.10:3011',
@@ -40,7 +43,7 @@ describe('buildTrayMenuTemplate', () => {
       'Mostra log',
       '---',
       'Avvia con Windows',
-      "Lascia acceso il server all'uscita",
+      "Lascia acceso il server all’uscita",
       '---',
       'Esci',
     ]);
@@ -82,7 +85,7 @@ describe('buildTrayMenuTemplate', () => {
   it('checkboxesReflectState', () => {
     const off = buildTrayMenuTemplate(baseState, makeActions().actions);
     const on = buildTrayMenuTemplate({ ...baseState, openAtLogin: true, keepServerRunning: true }, makeActions().actions);
-    for (const label of ['Avvia con Windows', "Lascia acceso il server all'uscita"]) {
+    for (const label of ['Avvia con Windows', "Lascia acceso il server all’uscita"]) {
       assert.equal(find(off, label).type, 'checkbox');
       assert.equal(find(off, label).checked, false);
       assert.equal(find(on, label).checked, true);
@@ -92,7 +95,7 @@ describe('buildTrayMenuTemplate', () => {
   it('clicksCallActions', () => {
     const { actions, calls } = makeActions();
     const template = buildTrayMenuTemplate(baseState, actions);
-    for (const label of ['Apri', 'Apri nel browser', 'Copia indirizzo LAN', 'Riavvia server', 'Mostra log', 'Avvia con Windows', "Lascia acceso il server all'uscita", 'Esci']) {
+    for (const label of ['Apri', 'Apri nel browser', 'Copia indirizzo LAN', 'Riavvia server', 'Mostra log', 'Avvia con Windows', "Lascia acceso il server all’uscita", 'Esci']) {
       find(template, label).click();
     }
     assert.deepEqual(calls.map((call) => call[0]), actionNames);

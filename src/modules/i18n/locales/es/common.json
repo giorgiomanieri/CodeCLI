@@ -17,7 +17,90 @@
     "upload": "Subir",
     "browse": "Explorar"
   },
+  "codeMode": {
+    "confirmOn": "¿Activar Code Mode? Se aplicará la próxima vez que se inicie una sesión.",
+    "confirmOff": "¿Desactivar Code Mode? Se aplicará la próxima vez que se inicie una sesión.",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "on": "Code Mode activado",
+    "off": "Code Mode desactivado",
+    "changedOn": "Code Mode estará activado en esta sesión desde su próximo inicio: reinicia su terminal para usarlo ya.",
+    "changedOff": "Code Mode queda desactivado en esta sesión a partir de tu próximo mensaje.",
+    "title": "Code Mode de Claude",
+    "description": "Experimental: Claude trabaja escribiendo pequeños scripts. Se aplica a las sesiones que inicies a partir de ahora; una sesión ya abierta tiene su propio botón bajo la barra de texto.",
+    "sessionDescription": "Code Mode solo para esta sesión. Al desactivarlo, se aplica desde el próximo mensaje.",
+    "saveError": "No se pudo guardar la elección.",
+    "sessionConfirmOff": "¿Desactivar Code Mode en esta sesión? Se aplica desde tu próximo mensaje y aquí no se podrá volver a activar: la sesión se queda con las herramientas normales.",
+    "sessionCannotTurnOn": "Claude Code no puede activar Code Mode en una sesión iniciada sin él, ni siquiera tras reiniciarla. Inicia una sesión nueva para usarlo.",
+    "changedOffWhenDone": "Claude está trabajando: en cuanto termine, Code Mode se desactivará en esta sesión a partir del mensaje siguiente."
+  },
+  "codeModeComparison": {
+    "title": "Comparar con y sin Code Mode",
+    "description": "Hace que Claude realice la misma tarea de ambas formas y mide tokens, coste y duración.",
+    "task": "Escribe la tarea que Claude hará de ambas formas",
+    "model": "Modelo",
+    "defaultModel": "Modelo predeterminado de Claude Code",
+    "taskNote": "La tarea se hace dos veces, en dos copias de {{project}}: el proyecto no se toca, pero ambas ejecuciones consumen tokens reales. Los archivos que git ignora (node_modules, por ejemplo) no se copian. Una sola ejecución es solo orientativa: los números cambian al repetirla.",
+    "noProject": "Abre primero un proyecto.",
+    "start": "Comparar",
+    "stop": "Detener",
+    "running": "En curso: {{done}} de 2 ejecuciones terminadas",
+    "waitTool": "Espera más larga: {{time}} por {{tools}}.",
+    "waitAnswer": "Espera más larga: {{time}}, esperando una respuesta de Claude.",
+    "copying": "Preparando las dos copias del proyecto…",
+    "emptyFolder": "La carpeta de este proyecto está vacía: solo sirve para una tarea que cree los archivos que necesita.",
+    "leftOut_one": "Proyecto grande: {{count}} archivo de más de 1 MB no está en las copias ({{size}} GB). Igual en ambas ejecuciones.",
+    "leftOut_other": "Proyecto grande: {{count}} archivos de más de 1 MB no están en las copias ({{size}} GB). Igual en ambas ejecuciones.",
+    "verdict": {
+      "cheaper": "Con Code Mode costó un {{percent}} % menos.",
+      "dearer": "Con Code Mode costó un {{percent}} % más.",
+      "even": "Empate: el coste difiere en un {{percent}} %, menos de lo que pueden diferir dos ejecuciones.",
+      "noCost": "Claude no indicó el coste: compara los tokens y la duración.",
+      "sideFailed": "Comparación no válida: uno de los dos lados no terminó.",
+      "denied": "Comparación no válida: los permisos bloquearon algunas acciones, así que el trabajo puede diferir.",
+      "differentWork": "Comparación no válida: solo uno de los dos lados modificó archivos.",
+      "check": "Solo vale si las dos respuestas de abajo son equivalentes. Repítela: lo que cuenta es que salga en la misma dirección dos veces.",
+      "repeat": "No decidas con estos números: ajusta la tarea y repite."
+    },
+    "cancelled": "Comparación detenida.",
+    "failed": "La comparación falló: {{message}}",
+    "error": "La solicitud falló.",
+    "errors": {
+      "COMPARISON_FOLDER_TOO_BROAD": "El proyecto abierto es tu carpeta personal o un disco entero: demasiado amplio para copiarlo. Abre la carpeta de un único proyecto e inténtalo de nuevo.",
+      "COMPARISON_ABSOLUTE_PATH": "La tarea contiene la ruta completa del proyecto, así que Claude modificaría el original. Usa rutas dentro del proyecto.",
+      "COMPARISON_RUNNING": "Ya hay otra comparación en curso."
+    },
+    "without": "Sin Code Mode",
+    "with": "Con Code Mode",
+    "difference": "Diferencia",
+    "rows": {
+      "total": "Tokens totales",
+      "input": "Entrada",
+      "output": "Salida",
+      "cacheRead": "Leído de la caché",
+      "cacheWrite": "Escrito en la caché",
+      "cost": "Coste a precio de tarifa de la API",
+      "duration": "Duración",
+      "steps": "Pasos",
+      "models": "Modelos"
+    },
+    "sideFailed": "{{side}}: Claude no completó la tarea. {{message}}",
+    "denied_one": "{{count}} acción bloqueada por permisos",
+    "denied_other": "{{count}} acciones bloqueadas por permisos",
+    "noFiles": "Ningún archivo modificado"
+  },
+  "claudeMods": {
+    "title": "Mods de Claude",
+    "description": "Los mods instalados en Claude Code, que cambian su interfaz o su comportamiento. Los cambios se aplican a las sesiones que inicies a partir de ahora; en una ya abierta escribe /reload-plugins.",
+    "loading": "Cargando mods…",
+    "loadError": "No se pudieron leer los mods de Claude Code.",
+    "empty": "No hay mods instalados. Pide a Claude que cree uno o escribe /plugin en el terminal para instalar alguno.",
+    "toggle": "Activar {{name}}",
+    "refresh": "Actualizar",
+    "filter": "Filtrar mods"
+  },
   "tabs": {
+    "mods": "Mods",
     "chat": "Chat",
     "shell": "Shell",
     "files": "Archivos",
@@ -26,6 +109,16 @@
     "browser": "Navegador",
     "computer": "Equipo",
     "views": "Vistas del espacio de trabajo"
+  },
+  "terminalPanel": {
+    "toggle": "Terminal",
+    "toggleHint": "Mostrar u ocultar el terminal de esta sesión",
+    "title": "Terminal",
+    "close": "Cerrar terminal"
+  },
+  "sideQuestions": {
+    "toggle": "Preguntas rápidas",
+    "toggleHint": "Mostrar u ocultar el panel de preguntas rápidas ({{count}} abiertas)"
   },
   "status": {
     "loading": "Cargando...",
@@ -48,7 +141,8 @@
     "notFound": "No encontrado",
     "invalidInput": "Entrada no válida",
     "requiredField": "Este campo es obligatorio",
-    "unknownError": "Ocurrió un error desconocido"
+    "unknownError": "Ocurrió un error desconocido",
+    "requestFailed": "La solicitud falló ({{status}})"
   },
   "navigation": {
     "settings": "Ajustes",
@@ -76,31 +170,34 @@
     "deselectAll": "Deseleccionar todo",
     "cancel": "Cancelar",
     "done": "Listo",
-    "failed": "Error"
+    "failed": "Error",
+    "toggleDarkMode": "Cambiar a modo oscuro"
   },
   "time": {
     "justNow": "Justo ahora",
     "minutesAgo": "hace {{count}} min",
     "hoursAgo": "hace {{count}} horas",
+    "daysAgo": "hace {{count}} días",
+    "yesterday": "Ayer",
     "hoursAgo_one": "hace {{count}} hora",
     "hoursAgo_other": "hace {{count}} horas",
     "hoursAgo_many": "hace {{count}} horas",
-    "daysAgo": "hace {{count}} días",
     "daysAgo_one": "hace {{count}} día",
     "daysAgo_other": "hace {{count}} días",
-    "daysAgo_many": "hace {{count}} días",
-    "yesterday": "Ayer"
+    "daysAgo_many": "hace {{count}} días"
   },
   "fileOperations": {
     "newFile": "Archivo nuevo",
     "newFolder": "Carpeta nueva",
-    "rename": "Renombrar",
+    "rename": "Cambiar nombre",
     "move": "Mover",
     "copyPath": "Copiar ruta",
     "openInEditor": "Abrir en el editor"
   },
   "mainContent": {
     "loading": "Cargando CodeCLI",
+    "pathCopied": "Ruta copiada",
+    "pathFallback": "Ruta: {{path}}",
     "settingUpWorkspace": "Preparando tu espacio de trabajo...",
     "chooseProject": "Elige tu proyecto",
     "selectProjectDescription": "Selecciona un proyecto en la barra lateral para empezar a programar con Claude. Cada proyecto contiene tus sesiones de chat e historial de archivos.",
@@ -110,7 +207,7 @@
     "newSession": "Nueva sesión",
     "untitledSession": "Sesión sin título",
     "projectFiles": "Archivos del proyecto",
-    "renameSessionHint": "{{title}} (doble clic para renombrar)",
+    "renameSessionHint": "{{title}} (doble clic para cambiar el nombre)",
     "renameSessionLabel": "Título de la sesión"
   },
   "fileTree": {
@@ -133,27 +230,13 @@
     "justNow": "justo ahora",
     "minAgo": "hace {{count}} min",
     "hoursAgo": "hace {{count}} horas",
-    "hoursAgo_one": "hace {{count}} hora",
-    "hoursAgo_other": "hace {{count}} horas",
-    "hoursAgo_many": "hace {{count}} horas",
     "daysAgo": "hace {{count}} días",
-    "daysAgo_one": "hace {{count}} día",
-    "daysAgo_other": "hace {{count}} días",
-    "daysAgo_many": "hace {{count}} días",
     "newFile": "Archivo nuevo (Cmd+N)",
     "newFolder": "Carpeta nueva (Cmd+Shift+N)",
     "refresh": "Actualizar",
     "collapseAll": "Contraer todo",
-    "dropToUpload": "Suelta archivos para subirlos",
-    "dropToUploadTo": "Suelta archivos para subirlos a \"{{folder}}\"",
-    "uploadingFiles": "Subiendo archivos",
-    "uploadFiles": "Subir archivos (máx. {{size}} cada uno)",
-    "uploadToFolder": "Subir archivos a \"{{folder}}\"",
-    "uploadComplete": "Subida completada",
-    "uploadFailed": "Error al subir",
-    "uploadedCount": "Se subieron {{uploaded}} de {{total}} archivos",
     "context": {
-      "rename": "Renombrar",
+      "rename": "Cambiar nombre",
       "delete": "Eliminar",
       "copyPath": "Copiar ruta",
       "download": "Descargar",
@@ -164,27 +247,62 @@
       "menuLabel": "Menú contextual de archivo",
       "loading": "Cargando..."
     },
+    "uploadToFolder": "Subir archivos a \"{{folder}}\"",
+    "dropToUploadTo": "Suelta archivos para subirlos a \"{{folder}}\"",
+    "dropToUpload": "Suelta archivos para subirlos",
     "delete": {
-      "title": "Eliminar elemento",
       "folderWarning": "Esta carpeta y todo su contenido se eliminarán permanentemente.",
       "fileWarning": "Este archivo se eliminará permanentemente.",
-      "confirm": "Eliminar"
+      "confirm": "Eliminar",
+      "folderTitle": "Eliminar carpeta",
+      "fileTitle": "Eliminar archivo"
+    },
+    "uploadingFiles": "Subiendo archivos",
+    "uploadComplete": "Subida completada",
+    "uploadFailed": "Error al subir",
+    "validation": {
+      "emptyName": "El nombre del archivo no puede estar vacío",
+      "invalidChars": "El nombre del archivo contiene caracteres no válidos",
+      "reserved": "El nombre del archivo es un nombre reservado",
+      "dotsOnly": "El nombre del archivo no puede contener solo puntos"
     },
     "toast": {
-      "renamed": "Renombrado correctamente",
-      "fileDeleted": "Archivo eliminado",
+      "renamed": "Nombre cambiado correctamente",
       "folderDeleted": "Carpeta eliminada",
+      "fileDeleted": "Archivo eliminado",
       "fileCreated": "Archivo creado correctamente",
       "folderCreated": "Carpeta creada correctamente",
       "pathCopied": "Ruta copiada al portapapeles",
       "copyFailed": "No se pudo copiar la ruta",
       "folderDownloaded": "Carpeta descargada como ZIP"
     },
-    "validation": {
-      "emptyName": "El nombre del archivo no puede estar vacío",
-      "invalidChars": "El nombre del archivo contiene caracteres no válidos",
-      "reserved": "El nombre del archivo es un nombre reservado",
-      "dotsOnly": "El nombre del archivo no puede contener solo puntos"
+    "uploadFiles": "Subir archivos (máx. {{size}} cada uno)",
+    "hoursAgo_one": "hace {{count}} hora",
+    "hoursAgo_other": "hace {{count}} horas",
+    "hoursAgo_many": "hace {{count}} horas",
+    "daysAgo_one": "hace {{count}} día",
+    "daysAgo_other": "hace {{count}} días",
+    "daysAgo_many": "hace {{count}} días",
+    "fileCount_one": "{{count}} archivo",
+    "fileCount_other": "{{count}} archivos",
+    "upload": {
+      "partial_one": "Se subieron {{uploaded}} de {{count}} archivo",
+      "partial_other": "Se subieron {{uploaded}} de {{count}} archivos",
+      "done_one": "{{count}} archivo subido",
+      "done_other": "{{count}} archivos subidos",
+      "tooMany": "Puedes subir hasta {{count}} archivos a la vez.",
+      "tooLarge": "{{name}} supera {{size}}.",
+      "failedStatus": "Error al subir (estado {{status}})",
+      "connection": "Error al subir. Comprueba la conexión e inténtalo de nuevo.",
+      "canceled": "Subida cancelada.",
+      "noProject": "Selecciona un proyecto antes de subir archivos.",
+      "unreadable": "No se pudieron leer los archivos soltados"
+    },
+    "downloadFailed": "No se pudo descargar el archivo",
+    "zipFailed": "No se pudo añadir «{{name}}» al ZIP",
+    "imageViewer": {
+      "loading": "Cargando imagen...",
+      "loadError": "No se pudo cargar la imagen"
     }
   },
   "projectWizard": {
@@ -228,7 +346,9 @@
       "publicRepoInfo": "Los repositorios públicos no requieren autenticación. Puedes omitir el token si clonas un repo público.",
       "noTokensHelp": "No hay tokens guardados disponibles. Puedes añadir tokens en Ajustes → Claves API para reutilizarlos fácilmente.",
       "optionalTokenPublic": "Token de GitHub (opcional para repos públicos)",
-      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (déjalo vacío para repos públicos)"
+      "tokenPublicPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (déjalo vacío para repos públicos)",
+      "pathPlaceholder": "/ruta/al/espacio-de-trabajo/del/proyecto",
+      "pathPlaceholderWindows": "C:\\Projects\\site"
     },
     "step3": {
       "reviewConfig": "Revisa tu configuración",
@@ -242,7 +362,7 @@
       "noAuthentication": "Sin autenticación",
       "sshKey": "Clave SSH",
       "existingInfo": "El espacio de trabajo se añadirá a tu lista de proyectos y estará disponible para sesiones de Claude/Cursor.",
-      "newWithClone": "El repositorio se clonará desde esta carpeta.",
+      "newWithClone": "El repositorio se clonará en esta carpeta.",
       "newEmpty": "El espacio de trabajo se añadirá a tu lista de proyectos y estará disponible para sesiones de Claude/Cursor.",
       "cloningRepository": "Clonando repositorio..."
     },
@@ -258,7 +378,14 @@
       "selectType": "Selecciona si tienes un espacio de trabajo existente o quieres crear uno nuevo",
       "providePath": "Proporciona la ruta del espacio de trabajo",
       "failedToCreate": "No se pudo crear el espacio de trabajo",
-      "failedToCreateFolder": "No se pudo crear la carpeta"
+      "failedToCreateFolder": "No se pudo crear la carpeta",
+      "loadTokensFailed": "No se pudieron cargar los tokens de GitHub",
+      "pathExists": "La ruta del proyecto ya existe: {{path}}",
+      "browseFailed": "No se pudo explorar el sistema de archivos",
+      "createProjectFailed": "No se pudo crear el proyecto",
+      "startCloneFailed": "No se pudo iniciar la clonación",
+      "cloneFailed": "No se pudo clonar el repositorio",
+      "cloneConnectionLost": "Se perdió la conexión durante la clonación"
     }
   },
   "notifications": {
@@ -401,7 +528,9 @@
     "unknownProvider": "Desconocido",
     "browseFolders": "Explorar carpetas",
     "closeLoginModal": "Cerrar el inicio de sesión",
-    "pluginLoadFailed": "No se pudo cargar el plugin: {{error}}"
+    "pluginLoadFailed": "No se pudo cargar el plugin: {{error}}",
+    "pluginFetchFailed": "No se pudo obtener el plugin (HTTP {{status}})",
+    "shellError": "Error del shell"
   },
   "workflow": {
     "title": "Flujo",
@@ -416,11 +545,9 @@
     "agents": "Agentes",
     "agentsFinished_one": "{{finished}} de {{count}} agente terminó",
     "agentsFinished_other": "{{finished}} de {{count}} agentes terminaron",
-    "agentsFinished_many": "{{finished}} de {{count}} agentes terminaron",
     "agentsFailed": "{{count}} con error",
     "agentsProgress_one": "{{finished}}/{{count}} agente",
     "agentsProgress_other": "{{finished}}/{{count}} agentes",
-    "agentsProgress_many": "{{finished}}/{{count}} agentes",
     "agentStatus": {
       "queued": "en cola",
       "running": "en curso",
@@ -431,7 +558,6 @@
     "agentTokens": "{{tokens}} tokens",
     "agentToolCalls_one": "{{count}} llamada a herramienta",
     "agentToolCalls_other": "{{count}} llamadas a herramientas",
-    "agentToolCalls_many": "{{count}} llamadas a herramientas",
     "agentTimelineLoading": "Leyendo los pasos del agente…",
     "agentTimelineEmpty": "Aún no hay nada registrado",
     "agentTimelineUnavailable": "Pasos no disponibles: {{reason}}",
@@ -445,7 +571,16 @@
     "backgroundMonitor": "Monitor",
     "stopTask": "Detener",
     "taskRowNotLoaded": "Se lanzó antes en esta conversación; haz clic para cargarla",
-    "taskOfAgent": "Lanzada por uno de los agentes de esta sesión"
+    "taskOfAgent": "Lanzada por uno de los agentes de esta sesión",
+    "agentsFinished_many": "{{finished}} de {{count}} agentes terminaron",
+    "agentsProgress_many": "{{finished}}/{{count}} agentes",
+    "agentToolCalls_many": "{{count}} llamadas a herramientas"
   },
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "terminalHooks": {
+    "prompt": "Activar las alertas de permisos del terminal",
+    "enable": "Activar",
+    "notNow": "Ahora no",
+    "installFailed": "No se pudieron activar las alertas: {{error}}"
+  }
 }

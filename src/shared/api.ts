@@ -1,9 +1,11 @@
+import i18next from 'i18next';
+
 import {
   expireAuthSession,
   getStoredAuthToken,
   storeAuthToken,
 } from '@/shared/authToken';
-import { IS_PLATFORM } from '@/shared/utils';
+import { IS_PLATFORM, translateServerError, translateServerText } from '@/shared/utils';
 import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 
 // Headers are a plain record rather than the full `HeadersInit` union so the
@@ -112,7 +114,7 @@ export async function readApiJson<T>(response: Response): Promise<T> {
   if (!response.ok || data.success === false) {
     const raw = data.error ?? data.details;
     const payload = raw && typeof raw === 'object' ? raw : {};
-    const message = (typeof raw === 'string' ? raw : payload?.message) || data.details || `Request failed (${response.status})`;
+    const message = readApiErrorMessage(data) || data.details || i18next.t('messages.requestFailed', { status: response.status });
     throw new ApiRequestError(message, {
       code: typeof payload?.code === 'string' ? payload.code : undefined,
       details: payload?.details ?? data.details,
@@ -126,7 +128,8 @@ export async function readApiJson<T>(response: Response): Promise<T> {
  * Picks the server's human-readable message out of a failed response body, or
  * null when it carries none. Accepts the legacy string envelope
  * (`error: 'message'`), the structured AppError envelope
- * (`error: { code, message, details }`) and a top-level `message`.
+ * (`error: { code, message, details }`) and a top-level `message`. Outside
+ * English the translation of the error's code, or of a known text, comes first.
  *
  * The non-throwing counterpart of readApiJson, used by the auth and onboarding
  * screens because they show their own localized message when the server gives
@@ -140,6 +143,11 @@ export function readApiErrorMessage(body: unknown): string | null {
   }
 
   const { error, message } = body as { error?: unknown; message?: unknown };
+  const translated = translateServerError(error) ?? translateServerError(body);
+  if (translated) {
+    return translated;
+  }
+
   const candidates = [
     error && typeof error === 'object' ? (error as { message?: unknown }).message : error,
     message,
@@ -149,7 +157,7 @@ export function readApiErrorMessage(body: unknown): string | null {
   const readable = candidates.find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate.trim() !== '',
   );
-  return readable ?? null;
+  return readable ? translateServerText(readable) : null;
 }
 
 const get = (url: string, options: ApiRequestOptions = {}) => authenticatedFetch(url, options);

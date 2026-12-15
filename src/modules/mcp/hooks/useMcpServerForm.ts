@@ -178,7 +178,7 @@ export function useMcpServerForm({
         setJsonValidationError(t('mcpForm.validation.missingType'));
       } else if (!supportedTransports.includes(transportInput)) {
         setJsonValidationError(
-          unsupportedTransportMessage?.(transportInput) ?? `${provider} does not support ${transportInput} MCP servers`,
+          unsupportedTransportMessage?.(transportInput) ?? t('mcpForm.validation.transportUnsupported', { provider, transport: transportInput }),
         );
       } else if (transportInput === 'stdio' && !parsed.command) {
         setJsonValidationError(t('mcpForm.validation.stdioRequiresCommand'));
@@ -239,7 +239,7 @@ export function useMcpServerForm({
       // lines or partial KEY=value entries without the form rewriting them.
       await onSubmit(createSubmitFormData(), editingServer);
     } catch (error) {
-      alert(`Error: ${getErrorMessage(error)}`);
+      alert(t('mcpForm.submitError', { message: getErrorMessage(error) }));
     } finally {
       setIsSubmitting(false);
     }

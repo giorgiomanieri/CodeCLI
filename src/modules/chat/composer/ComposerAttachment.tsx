@@ -46,7 +46,7 @@ const ComposerAttachment = ({ file, onRemove, onReplace }: ComposerAttachmentPro
         <button
           type="button"
           onClick={() => preview && setExpanded(true)}
-          aria-label={`Expand ${file.name}`}
+          aria-label={t('misc.expandImage', { name: file.name })}
           className="block overflow-hidden rounded-xl border border-border/50 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
         >
           {preview
@@ -68,7 +68,7 @@ const ComposerAttachment = ({ file, onRemove, onReplace }: ComposerAttachmentPro
         type="button"
         onClick={onRemove}
         className="absolute -right-1.5 -top-1.5 rounded-full border border-border/40 bg-background/90 p-1 text-foreground shadow-sm backdrop-blur transition-opacity hover:bg-background focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-        aria-label={`Remove ${file.name}`}
+        aria-label={t('input.removeAttachment', { name: file.name })}
       >
         <XIcon className="h-3 w-3" aria-hidden />
       </button>

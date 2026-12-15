@@ -3,9 +3,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
 
-import { api } from "@/shared/api";
+import { api, readApiErrorMessage } from "@/shared/api";
 import type { ReleaseInfo,InstallMode } from "@/shared/types";
-import { copyTextToClipboard,IS_PLATFORM } from "@/shared/utils";
+import { copyTextToClipboard, IS_PLATFORM, translateServerText } from "@/shared/utils";
 
 type VersionUpgradeModalProps = {
     isOpen: boolean;
@@ -102,15 +102,15 @@ export function VersionUpgradeModal({
             }
 
             if (response.ok) {
-                setUpdateOutput(prev => prev + (data.output || '') + '\n');
+                setUpdateOutput(prev => prev + translateServerText(data.output || '') + '\n');
                 setUpdateOutput(prev => prev + '\n✅ ' + t('versionUpdate.updateCompleted') + '\n');
                 if (!IS_PLATFORM) {
                     setUpdateOutput(prev => prev + t('versionUpdate.restartServer') + '\n');
                 }
             } else {
                 setReloadCountdown(null);
-                setUpdateError(data.error || t('versionUpdate.updateFailed'));
-                setUpdateOutput(prev => prev + '\n❌ ' + t('versionUpdate.updateFailed') + ': ' + (data.error || t('versionUpdate.unknownError')) + '\n');
+                setUpdateError(readApiErrorMessage(data) || t('versionUpdate.updateFailed'));
+                setUpdateOutput(prev => prev + '\n❌ ' + t('versionUpdate.updateFailed') + ': ' + (readApiErrorMessage(data) || t('versionUpdate.unknownError')) + '\n');
             }
         } catch (error: any) {
             if (IS_PLATFORM) {

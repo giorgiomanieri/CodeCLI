@@ -10,6 +10,8 @@ import type { createCodeModeComparisonService } from './code-mode-comparison.ser
 export function createClaudeModsRouter(
   service: ReturnType<typeof createClaudeModsService>,
   comparisons: ReturnType<typeof createCodeModeComparisonService>,
+  /** Makes a session's running terminal take (true) or keep (false) the mode; returns whether that waits for its agent. */
+  applyToTerminal: (sessionId: string, isTurnedOff: boolean) => { isWaiting: boolean },
 ): express.Router {
   const router = express.Router();
   router.get('/', asyncHandler(async (_req, res) => {
@@ -31,7 +33,9 @@ export function createClaudeModsRouter(
       throw new AppError('enabled must be true or false', { code: 'INVALID_CODE_MODE', statusCode: 400 });
     }
     saveCodeModeChoice(enabled, sessionId);
-    res.json(createApiSuccessResponse({ enabled: isCodeModeEnabled(sessionId) }));
+    // Claude reads the choice when it starts: ending the idle terminal lets the next message resume without Code Mode.
+    const { isWaiting } = sessionId ? applyToTerminal(sessionId, !enabled) : { isWaiting: false };
+    res.json(createApiSuccessResponse({ enabled: isCodeModeEnabled(sessionId), isWaiting }));
   }));
   // The last comparison between Claude with and without Code Mode: read it, start one, stop it.
   router.get('/code-mode/comparison', (_req, res) => {

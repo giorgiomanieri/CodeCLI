@@ -31,7 +31,7 @@
         "description": "Bitte deinen KI-Assistenten, die Aufgabenkomplexität zu analysieren und sie in detaillierte Unteraufgaben für eine einfachere Implementierung zu erweitern."
       },
       "startBuilding": {
-        "title": "Mit dem Bauen beginnen",
+        "title": "Mit der Umsetzung loslegen",
         "description": "Bitte deinen KI-Assistenten, mit der Bearbeitung von Aufgaben zu beginnen, deren Status zu aktualisieren und neue Aufgaben hinzuzufügen, wenn dein Projekt sich weiterentwickelt."
       }
     },
@@ -39,7 +39,7 @@
   },
   "setupModal": {
     "title": "TaskMaster-Einrichtung",
-    "subtitle": "Interaktives CLI für {{projectName}}",
+    "subtitle": "Interaktive CLI für {{projectName}}",
     "willStart": "Die TaskMaster-Initialisierung startet automatisch",
     "completed": "TaskMaster-Einrichtung abgeschlossen! Du kannst dieses Fenster jetzt schließen.",
     "closeButton": "Schließen",
@@ -112,7 +112,7 @@
     "statusTasksHere": "Aufgaben mit diesem Status werden hier angezeigt"
   },
   "buttons": {
-    "help": "TaskMaster-Leitfaden für Erste Schritte",
+    "help": "TaskMaster-Leitfaden für den Einstieg",
     "prds": "PRDs",
     "addPRD": "PRD hinzufügen",
     "addTask": "Aufgabe hinzufügen",
@@ -128,15 +128,115 @@
     "done": "Erledigt",
     "blocked": "Blockiert",
     "deferred": "Zurückgestellt",
-    "cancelled": "Abgebrochen"
+    "cancelled": "Abgebrochen",
+    "review": "In Prüfung"
   },
   "priorities": {
     "high": "Hoch",
     "medium": "Mittel",
-    "low": "Niedrig"
+    "low": "Niedrig",
+    "highTitle": "Hohe Priorität",
+    "mediumTitle": "Mittlere Priorität",
+    "lowTitle": "Niedrige Priorität"
   },
   "noMatchingTasks": {
     "title": "Keine Aufgaben entsprechen deinen Filtern",
     "description": "Versuche, deine Such- oder Filterkriterien anzupassen."
+  },
+  "banner": {
+    "initialize": "Initialisieren",
+    "hideDetails": "Details ausblenden",
+    "whatIsTaskmaster": "Was ist TaskMaster?",
+    "detailAiPowered": "- KI-gestützte Aufgabenverwaltung mit Abhängigkeiten und Teilaufgaben.",
+    "detailPrdDriven": "- PRD-basierte Aufgabenerstellung für einen schnelleren Projektstart.",
+    "detailKanbanList": "- Kanban- und Listenansichten für die tägliche Umsetzung.",
+    "startTask": "Aufgabe starten",
+    "viewTaskDetails": "Aufgabendetails ansehen",
+    "viewAllTasks": "Alle Aufgaben ansehen",
+    "allComplete": "Alle Aufgaben erledigt",
+    "noPending": "Keine offenen Aufgaben"
+  },
+  "prdEditor": {
+    "loading": "PRD wird geladen...",
+    "emptyContentAlert": "Füge dem PRD Inhalt hinzu, bevor du Aufgaben generierst.",
+    "loadFailed": "Datei konnte nicht geladen werden: {{status}} {{statusText}}",
+    "loadError": "Dateiinhalt konnte nicht geladen werden: {{message}}",
+    "unknownError": "Unbekannter Fehler",
+    "generateModal": {
+      "title": "Aufgaben aus dem PRD generieren",
+      "askDirectly": "Frag Claude Code direkt",
+      "instructions": "Speichere dieses PRD und bitte Claude Code dann im Chat, die Datei zu analysieren und deine ersten Aufgaben zu erstellen.",
+      "examplePromptLabel": "Beispiel-Prompt",
+      "examplePrompt": "Ich habe ein PRD unter .taskmaster/docs/{{fileName}}. Analysiere es und erstelle die ersten Aufgaben."
+    },
+    "overwrite": {
+      "title": "Datei existiert bereits",
+      "message": "Ein PRD namens \"{{fileName}}\" existiert bereits. Möchtest du es überschreiben?",
+      "saving": "Wird gespeichert...",
+      "overwrite": "Überschreiben"
+    },
+    "footer": {
+      "lines": "Zeilen:",
+      "characters": "Zeichen:",
+      "words": "Wörter:",
+      "format": "Format: Markdown",
+      "shortcuts": "Drücke Strg+S zum Speichern und Esc zum Schließen"
+    },
+    "header": {
+      "filenamePlaceholder": "Dateiname des PRD eingeben",
+      "focusFilename": "Dateinamenfeld fokussieren",
+      "new": "Neu",
+      "subtitle": "Produktanforderungsdokument",
+      "switchToEdit": "Zum Bearbeitungsmodus wechseln",
+      "previewMarkdown": "Markdown-Vorschau",
+      "disableWrap": "Zeilenumbruch deaktivieren",
+      "enableWrap": "Zeilenumbruch aktivieren",
+      "wrap": "UMBRUCH",
+      "toggleTheme": "Design wechseln",
+      "download": "PRD herunterladen",
+      "generateTasksTitle": "Aufgaben aus dem PRD-Inhalt generieren",
+      "generateTasks": "Aufgaben generieren",
+      "saved": "Gespeichert!",
+      "saving": "Wird gespeichert...",
+      "save": "PRD speichern",
+      "exitFullscreen": "Vollbild beenden",
+      "fullscreen": "Vollbild"
+    }
+  },
+  "taskLabel": "Aufgabe {{id}}",
+  "modals": {
+    "docsLink": "TaskMaster-Dokumentation ansehen",
+    "gotIt": "Verstanden"
+  },
+  "createModal": {
+    "title": "KI-generierte Aufgabe erstellen",
+    "tipTitle": "Profi-Tipp: Frag Claude Code direkt",
+    "tipBody": "Bitte im Chat mit Kontext und Anforderungen um eine Aufgabe. TaskMaster kann umsetzungsbereite Aufgaben generieren.",
+    "exampleLabel": "Beispiel:",
+    "examplePrompt": "Füge bitte eine Aufgabe für Profilbild-Uploads hinzu und recherchiere die Best Practices."
+  },
+  "detail": {
+    "copyId": "Aufgaben-ID kopieren",
+    "cancelEdit": "Bearbeitung abbrechen",
+    "editTask": "Aufgabe bearbeiten",
+    "status": "Status",
+    "priority": "Priorität",
+    "notSet": "Nicht festgelegt",
+    "dependencies": "Abhängigkeiten",
+    "noDependencies": "Keine Abhängigkeiten",
+    "description": "Beschreibung",
+    "noDescription": "Keine Beschreibung vorhanden",
+    "implementationDetails": "Implementierungsdetails",
+    "testStrategy": "Teststrategie",
+    "updateFailed": "Aufgabe konnte nicht aktualisiert werden",
+    "statusUpdateFailed": "Aufgabenstatus konnte nicht aktualisiert werden"
+  },
+  "card": {
+    "taskId": "Aufgaben-ID: {{id}}",
+    "dependsOn": "Hängt ab von: {{ids}}",
+    "status": "Status: {{status}}",
+    "progress": "Fortschritt:",
+    "subtasksCompleted": "{{completed}} von {{total}} Unteraufgaben abgeschlossen",
+    "noPriority": "Keine Priorität festgelegt"
   }
 }

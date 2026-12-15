@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Brain, MessageSquareText } from 'lucide-react';
 
 import type { DiffLine, Project, SubagentActivity } from '@/shared/types';
@@ -53,6 +54,7 @@ SubagentNote.displayName = 'SubagentNote';
  * hundred tool renderers.
  */
 export const SubagentTimeline = memo(({ activity, activityCount, onFileOpen, createDiff, selectedProject }: SubagentTimelineProps) => {
+  const { t } = useTranslation('chat');
   const isExporting = useIsExportingTranscript();
   // Raised by the "show more" step so a long run can be inspected in full
   // without paying for it up front.
@@ -98,13 +100,13 @@ export const SubagentTimeline = memo(({ activity, activityCount, onFileOpen, cre
           onClick={() => setRenderLimit((previous) => previous + INITIALLY_RENDERED_ACTIVITIES * 4)}
           className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
         >
-          Show {hiddenCount} more {hiddenCount === 1 ? 'step' : 'steps'}
+          {t('subagentPanel.showMore', { count: hiddenCount })}
         </button>
       )}
 
       {untransmittedCount > 0 && hiddenCount === 0 && (
         <div className="text-[11px] text-muted-foreground/60">
-          {untransmittedCount} earlier {untransmittedCount === 1 ? 'step is' : 'steps are'} not included
+          {t('subagentPanel.earlierNotIncluded', { count: untransmittedCount })}
         </div>
       )}
     </>

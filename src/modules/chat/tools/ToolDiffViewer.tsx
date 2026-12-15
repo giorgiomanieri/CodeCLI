@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { DiffLine } from '@/shared/types';
 
@@ -24,9 +25,10 @@ export const ToolDiffViewer: React.FC<ToolDiffViewerProps> = ({
   filePath,
   createDiff,
   onFileClick,
-  badge = 'Diff',
+  badge,
   badgeColor = 'gray'
 }) => {
+  const { t } = useTranslation('chat');
   const badgeClasses = badgeColor === 'green'
     ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
     : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400';
@@ -58,7 +60,7 @@ export const ToolDiffViewer: React.FC<ToolDiffViewerProps> = ({
           </span>
         )}
         <span className={`rounded px-1.5 py-px text-[10px] font-medium ${badgeClasses} ml-2 flex-shrink-0`}>
-          {badge}
+          {badge ?? t('fileOperations.diff')}
         </span>
       </div>
 

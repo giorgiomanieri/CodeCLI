@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import { MCP_GLOBAL_SUPPORTED_TRANSPORTS, MCP_PROVIDER_NAMES, MCP_SUPPORTED_SCOPES } from '@/shared/constants';
 import type { McpFormState, McpProject, McpProvider, McpScope, McpTransport, ProviderMcpServer, UpsertProviderMcpServerPayload } from '@/shared/types';
+import { i18n } from '@/modules/i18n';
 import {
   createMcpPayloadFromForm,
   getErrorMessage,
@@ -76,16 +77,9 @@ const getApiErrorMessage = (payload: unknown, fallback: string): string => {
   }
 
   const record = payload as Record<string, unknown>;
-  const error = record.error;
-  if (error && typeof error === 'object') {
-    const message = (error as Record<string, unknown>).message;
-    if (typeof message === 'string' && message.trim()) {
-      return message;
-    }
-  }
-
-  if (typeof error === 'string' && error.trim()) {
-    return error;
+  const message = readApiErrorMessage(payload);
+  if (message) {
+    return message;
   }
 
   const details = record.details;
@@ -165,7 +159,7 @@ const fetchProviderScopeServers = async (
   const data = await toResponseJson<ApiResponse<ProviderMcpServerResponse>>(response);
 
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, `Failed to load ${provider} MCP servers`));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:mcpServersAddErrors.loadFailedProvider', { provider })));
   }
 
   return (data.data.servers || []).map((server) => normalizeServer(provider, scope, server, project));
@@ -182,7 +176,7 @@ const deleteProviderServer = async (
   const data = await toResponseJson<ApiResponse<{ removed: boolean }>>(response);
 
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, 'Failed to delete MCP server'));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:mcpServersAddErrors.deleteFailed')));
   }
 };
 
@@ -194,7 +188,7 @@ const saveProviderServer = async (
   const data = await toResponseJson<ApiResponse<{ server: ProviderMcpServer }>>(response);
 
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, 'Failed to save MCP server'));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:mcpServersAddErrors.saveFailed')));
   }
 };
 
@@ -205,7 +199,7 @@ const saveGlobalServer = async (
   const data = await toResponseJson<ApiResponse<GlobalMcpServerResponse>>(response);
 
   if (!response.ok || !data.success) {
-    throw new Error(getApiErrorMessage(data, 'Failed to save MCP server to all providers'));
+    throw new Error(getApiErrorMessage(data, i18n.t('settings:mcpServersAddErrors.saveGlobalFailed')));
   }
 
   return data.data.results || [];
@@ -231,7 +225,7 @@ const getCacheKey = (provider: McpProvider, projects: ProjectTarget[]): string =
 
 const formatGlobalAddFailures = (failures: GlobalMcpServerResult[], t: (key: string) => string): string => (
   failures
-    .map((failure) => `${MCP_PROVIDER_NAMES[failure.provider]}: ${failure.error || t('mcpServersAddErrors.unknownError')}`)
+    .map((failure) => `${MCP_PROVIDER_NAMES[failure.provider]}: ${readApiErrorMessage(failure) ?? t('mcpServersAddErrors.unknownError')}`)
     .join('; ')
 );
 

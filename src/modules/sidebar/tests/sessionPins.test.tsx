@@ -10,7 +10,6 @@ import type { Project, RecentConversationListItem, SessionRowActions, SidebarPro
 import { SessionPinsProvider } from '@/modules/sidebar/SessionPinsProvider';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
-import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(), save: vi.fn(), compact: false,
@@ -27,8 +26,10 @@ vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar:
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
 vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
 
-const t = ((key: string, fallback?: string | { defaultValue?: string }) =>
-  typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key) as TFunction;
+const t = ((key: string, fallback?: string | { defaultValue?: string; session?: string }) =>
+  typeof fallback === 'string'
+    ? fallback
+    : fallback?.defaultValue ?? (key === 'sessionOptions.titleFor' ? `${key} ${fallback?.session}` : key)) as TFunction;
 const noop = () => {};
 const EMPTY_PROJECTS: Project[] = [];
 const NOW = new Date('2026-10-23T12:00:00Z');
@@ -51,26 +52,24 @@ const listProps: SidebarProjectListProps = {
   ...actions, projects: PROJECTS, filteredProjects: PROJECTS, selectedProject: null, selectedSession: null,
   isLoading: false, loadingProgress: null, isProjectExpanded: () => true,
   initialSessionsLoaded: new Set(['project-1']), currentTime: NOW, deletingProjects: new Set(),
-  tasksEnabled: false, mcpServerStatus: {}, getProjectSessions: (project) => (project.sessions ?? []).map((session) => ({ ...session, __provider: session.__provider ?? 'codex' })),
+  getProjectSessions: (project) => (project.sessions ?? []).map((session) => ({ ...session, __provider: session.__provider ?? 'codex' })),
   onLoadMoreSessions: noop, loadingMoreProjects: new Set(), isProjectStarred: () => false,
   onToggleProject: noop, onProjectSelect: noop, onToggleStarProject: noop,
   onStartEditingProject: noop, onCancelEditingProject: noop, onSaveProjectName: noop, onDeleteProject: noop,
   onSessionSelect: noop, onNewSession: noop, sessionSelection: null, onSetSessionSelection: noop,
   onToggleSessionSelected: noop, onCancelSessionSelection: noop, onDeleteSelectedSessions: noop, t,
 };
-const contentProps = (mode: 'projects' | 'conversations'): ComponentProps<typeof SidebarContent> => ({
-  isPWA: false, isMobile: false, isLoading: false, projects: PROJECTS, runningSessionsCount: 0,
+const contentProps = (mode: 'projects' | 'pinned' | 'running'): ComponentProps<typeof SidebarContent> => ({
+  isPWA: false, isMobile: false, runningSessionsCount: 0,
   archivedProjects: [], archivedSessions: [], archivedSessionsCount: 0, isArchivedSessionsLoading: false,
-  recentConversations: [A, B], recentConversationsHasMore: false,
-  isRecentConversationsLoading: false, isLoadingMoreRecentConversations: false, recentConversationsError: false,
   searchFilter: '', onSearchFilterChange: noop, onClearSearchFilter: noop, searchMode: mode,
-  onSearchModeChange: noop, conversationResults: null, isSearching: false, searchProgress: null,
-  onRestoreArchivedProject: noop, onLoadMoreRecentConversations: noop, onRetryRecentConversations: noop,
+  onSearchModeChange: noop, searchInMessages: false, onSearchInMessagesChange: noop, conversationResults: null, isSearching: false, searchProgress: null,
+  onRestoreArchivedProject: noop, 
   onArchivedSessionClick: noop, onRestoreArchivedSession: noop, onDeleteArchivedSession: noop,
-  onConversationResultClick: noop, onRefresh: noop, isRefreshing: false, onCreateProject: noop,
+  onConversationResultClick: noop, onRefresh: noop, isRefreshing: false, onNewSession: noop, onCreateProject: noop,
   onCollapseSidebar: noop, updateAvailable: false, restartRequired: false, releaseInfo: null,
-  latestVersion: null, currentVersion: '1.37.4', onShowVersionModal: noop, onShowSettings: noop,
-  projectListProps: listProps, t,
+  latestVersion: null, onShowVersionModal: noop, onShowSettings: noop,
+  projectListProps: mode === 'projects' ? listProps : { ...listProps, isFiltered: true, isPinnedOnly: mode === 'pinned', emptyMessage: 'none' }, t,
 });
 const response = (sessions: RecentConversationListItem[]) => ({ ok: true, json: async () => ({ data: { sessions } }) });
 const wrapper = ({ children }: { children: ReactNode }) => <SessionPinsProvider projects={EMPTY_PROJECTS}>{children}</SessionPinsProvider>;
@@ -80,43 +79,46 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+const isPinned = (id: string) => Boolean(document.querySelector(`[data-session-id="${id}"] [data-session-pinned]`));
+/** Pins or unpins a session from its menu: the right click one, or the sheet of a phone. */
+const togglePin = async (id: string, label: 'Pin' | 'Unpin') => {
+  if (mocks.compact) fireEvent.click(screen.getByRole('button', { name: `sessionOptions.titleFor Title ${id}` }));
+  else fireEvent.contextMenu(screen.getByText(`Title ${id}`));
+  const entry = () => (mocks.compact
+    ? screen.getByRole('button', { name: `contextMenu.${label.toLowerCase()}` })
+    : screen.getByRole('menuitem', { name: label }));
+  await waitFor(() => assert.equal(entry().hasAttribute('disabled'), false));
+  fireEvent.click(entry());
+};
+
 beforeEach(() => {
   mocks.compact = false;
   mocks.load.mockReset().mockResolvedValue(response([A]));
   mocks.save.mockReset().mockResolvedValue(response([]));
 });
 
-test('Projects places pins inside their own project; Conversations collects pins first without a heading or duplicates', async () => {
+test('pins come first in their own project, with a star', async () => {
   mocks.load.mockResolvedValue(response([B]));
-  const { rerender } = render(
-    <SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('projects')} /></SessionPinsProvider>,
-  );
-  const projectTree = screen.getByTestId('project-session-tree');
-  await within(projectTree).findByRole('button', { name: 'Unpin session: Title b' }, { timeout: 4000 });
-  assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false);
+  render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('projects')} /></SessionPinsProvider>);
+  await waitFor(() => assert.equal(isPinned('b'), true), { timeout: 4000 });
+  assert.equal(isPinned('a'), false);
   assert.deepEqual([...screen.getByTestId('project-session-tree').querySelectorAll('[data-session-id]')].map((row) => row.getAttribute('data-session-id')), ['b', 'a']);
   assert.equal(screen.getAllByText('Title b').length, 1);
-
-  rerender(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('conversations')} /></SessionPinsProvider>);
-  const pinned = screen.getByTestId('pinned-sessions-section');
-  const recent = screen.getByTestId('recent-conversations-list');
-  assert.ok(within(pinned).getByText('Title b'));
-  assert.ok(within(pinned).getByText('Project one'));
-  assert.equal(screen.getAllByText('Title b').length, 1);
-  assert.ok(within(recent).getByText('Title a'));
-  assert.ok(pinned.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.equal(Boolean(screen.queryByText('Pinned sessions')), false);
 });
 
-test('unpin uses the server response in both views and returns the session to the recent feed', async () => {
-  const { rerender } = render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('conversations')} /></SessionPinsProvider>);
-  await waitFor(() => assert.ok(screen.queryByTestId('pinned-sessions-section')));
-  fireEvent.click(within(screen.getByTestId('pinned-sessions-section')).getByRole('button', { name: 'Unpin session: Title a' }));
-  await waitFor(() => assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false));
-  assert.deepEqual(mocks.save.mock.calls.map(([id, pinned]) => [id, pinned]), [['a', false]]);
-  assert.ok(within(screen.getByTestId('recent-conversations-list')).getByText('Title a'));
-  rerender(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('projects')} /></SessionPinsProvider>);
-  assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false);
+test('the pinned filter lists the pins alone, also those beyond the loaded pages, and empties as they go', async () => {
+  mocks.load.mockResolvedValue(response([conversation('older'), B]));
+  mocks.save.mockResolvedValueOnce(response([conversation('older')])).mockResolvedValueOnce(response([]));
+  render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...contentProps('pinned')} /></SessionPinsProvider>);
+  await screen.findByText('Title older');
+  assert.ok(screen.getByText('Project one'));
+  assert.ok(screen.getByText('Title b'));
+  assert.equal(Boolean(screen.queryByText('Title a')), false);
+  await togglePin('b', 'Unpin');
+  await waitFor(() => assert.equal(Boolean(screen.queryByText('Title b')), false));
+  await togglePin('older', 'Unpin');
+  await screen.findByText('none');
+  assert.equal(Boolean(screen.queryByText('Project one')), false);
 });
 
 test('project pins remain scoped to their owner and include older pages without altering pagination', async () => {
@@ -132,7 +134,6 @@ test('project pins remain scoped to their owner and include older pages without 
   mocks.load.mockResolvedValue(response([c, older, B]));
   const more = vi.fn();
   const props = contentProps('projects');
-  props.projects = projects;
   props.projectListProps = { ...listProps, projects, filteredProjects: projects,
     initialSessionsLoaded: new Set(['project-1', 'project-2']), onLoadMoreSessions: more };
   render(<SessionPinsProvider projects={projects}><SidebarContent {...props} /></SessionPinsProvider>);
@@ -142,7 +143,7 @@ test('project pins remain scoped to their owner and include older pages without 
   assert.deepEqual(ids(trees[0]), ['older', 'b', 'a']);
   assert.deepEqual(ids(trees[1]), ['c', 'd']);
   assert.equal(screen.getAllByText('Title c').length, 1);
-  fireEvent.click(screen.getByRole('button', { name: 'Load more sessions' }));
+  fireEvent.click(screen.getByRole('button', { name: 'sessions.loadMore' }));
   assert.deepEqual(more.mock.calls, [['project-1']]);
 });
 
@@ -170,39 +171,34 @@ test.each([false, true])('pinning any family member preserves its tree and marks
     .map((row) => [row.getAttribute('data-session-id'), row.getAttribute('data-parent-session-id'), row.getAttribute('data-fork-depth')]);
   const family = [['a', null, '0'], ['b', 'a', '1'], ['c', 'b', '2'], ['sibling', 'a', '1']];
   const newest = ['newest', null, '0'];
-  await waitFor(() => assert.equal(treeUi.getByRole('button', { name: 'Pin session: Title a' }).hasAttribute('disabled'), false));
+  const pinnedRows = () => tree.querySelectorAll('[data-session-pinned]').length;
   assert.deepEqual(rows(), [newest, ...family]);
 
   for (const id of ['a', 'b', 'c']) {
-    fireEvent.click(treeUi.getByRole('button', { name: `Pin session: Title ${id}` }));
+    await togglePin(id, 'Pin');
     await waitFor(() => assert.deepEqual(rows(), [...family, newest]));
-    const unpin = treeUi.getByRole('button', { name: `Unpin session: Title ${id}` });
-    assert.equal(unpin.getAttribute('aria-pressed'), 'true');
-    assert.equal(tree.querySelectorAll('button[aria-pressed="true"]').length, 1);
-    for (const other of ['a', 'b', 'c'].filter((value) => value !== id)) {
-      assert.equal(treeUi.getByRole('button', { name: `Pin session: Title ${other}` }).getAttribute('aria-pressed'), 'false');
-    }
+    assert.deepEqual(['a', 'b', 'c'].filter(isPinned), [id]);
     assert.equal(tree.querySelector('[data-session-id="b"] [data-fork-connector]')?.getAttribute('data-fork-connector'), 'branch');
     assert.equal(tree.querySelector('[data-session-id="sibling"] [data-fork-connector]')?.getAttribute('data-fork-connector'), 'last');
-    fireEvent.click(within(tree.querySelector('[data-session-id="a"]') as HTMLElement).getByRole('button', { name: 'sessions.collapseForks' }));
+    fireEvent.click(within(tree.querySelector('[data-session-id="a"]') as HTMLElement).getByRole('button', { name: 'sessions.collapseBranch' }));
     assert.deepEqual(rows(), [family[0], newest]);
-    fireEvent.click(treeUi.getByRole('button', { name: 'sessions.expandForks' }));
+    fireEvent.click(treeUi.getByRole('button', { name: 'sessions.expandBranch' }));
     assert.deepEqual(rows(), [...family, newest]);
-    fireEvent.click(treeUi.getByRole('button', { name: `Unpin session: Title ${id}` }));
+    await togglePin(id, 'Unpin');
     await waitFor(() => assert.deepEqual(rows(), [newest, ...family]));
-    assert.equal(tree.querySelectorAll('button[aria-pressed="true"]').length, 0);
+    assert.equal(pinnedRows(), 0);
   }
 
   // Removing one of multiple explicit pins must keep the family lifted.
-  fireEvent.click(treeUi.getByRole('button', { name: 'Pin session: Title a' }));
-  await waitFor(() => assert.ok(treeUi.queryByRole('button', { name: 'Unpin session: Title a' })));
-  fireEvent.click(treeUi.getByRole('button', { name: 'Pin session: Title c' }));
-  await waitFor(() => assert.ok(treeUi.queryByRole('button', { name: 'Unpin session: Title c' })));
-  fireEvent.click(treeUi.getByRole('button', { name: 'Unpin session: Title a' }));
-  await waitFor(() => assert.ok(treeUi.queryByRole('button', { name: 'Pin session: Title a' })));
+  await togglePin('a', 'Pin');
+  await waitFor(() => assert.equal(isPinned('a'), true));
+  await togglePin('c', 'Pin');
+  await waitFor(() => assert.equal(isPinned('c'), true));
+  await togglePin('a', 'Unpin');
+  await waitFor(() => assert.equal(isPinned('a'), false));
   assert.deepEqual(rows(), [...family, newest]);
-  assert.equal(tree.querySelectorAll('button[aria-pressed="true"]').length, 1);
-  fireEvent.click(treeUi.getByRole('button', { name: 'Unpin session: Title c' }));
+  assert.equal(pinnedRows(), 1);
+  await togglePin('c', 'Unpin');
   await waitFor(() => assert.deepEqual(rows(), [newest, ...family]));
 }, 15_000);
 
@@ -219,14 +215,14 @@ test('an off-page pinned ancestor keeps its own parent and paginated descendants
   const more = vi.fn();
   props.projectListProps = { ...listProps, projects, filteredProjects: projects, onLoadMoreSessions: more };
   render(<SessionPinsProvider projects={projects}><SidebarContent {...props} /></SessionPinsProvider>);
-  await waitFor(() => assert.ok(screen.queryByRole('button', { name: 'Unpin session: Title b' })));
+  await waitFor(() => assert.equal(isPinned('b'), true));
   const tree = screen.getByTestId('project-session-tree');
   assert.deepEqual([...tree.querySelectorAll('[data-session-id]')].map((row) => [
     row.getAttribute('data-session-id'), row.getAttribute('data-parent-session-id'), row.getAttribute('data-fork-depth'),
   ]), [['a', null, '0'], ['b', 'a', '1'], ['c', 'b', '2'], ['newest', null, '0']]);
-  assert.equal(tree.querySelectorAll('button[aria-pressed="true"]').length, 1);
+  assert.equal(tree.querySelectorAll('[data-session-pinned]').length, 1);
   assert.equal(screen.getAllByText('Title b').length, 1);
-  fireEvent.click(screen.getByRole('button', { name: 'Load more sessions' }));
+  fireEvent.click(screen.getByRole('button', { name: 'sessions.loadMore' }));
   assert.deepEqual(more.mock.calls, [['project-1']]);
 });
 
@@ -241,15 +237,15 @@ test('renaming a pinned project row opens one editor in its project', async () =
     return <SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>;
   }
   render(<RenameHarness />);
-  await waitFor(() => assert.ok(screen.queryByRole('button', { name: 'Unpin session: Title a' })));
+  await waitFor(() => assert.equal(isPinned('a'), true));
   const pinned = screen.getByTestId('project-session-tree');
-  fireEvent.click(within(pinned).getByRole('button', { name: 'Session options for Title a' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename session' }));
+  fireEvent.click(within(pinned).getByRole('button', { name: 'sessionOptions.titleFor Title a' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'sessionOptions.rename' }));
   assert.equal(screen.getAllByRole('textbox').length, 1);
   assert.ok(within(pinned).getByRole('textbox'));
 });
 
-test('mobile project pin is reachable directly and does not select the session', async () => {
+test('a phone pins from the options of the row, which does not select the session', async () => {
   mocks.compact = true;
   const select = vi.fn();
   const props = contentProps('projects');
@@ -257,93 +253,30 @@ test('mobile project pin is reachable directly and does not select the session',
   mocks.load.mockResolvedValue(response([]));
   mocks.save.mockResolvedValue(response([B]));
   render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>);
-  const button = screen.getByRole('button', { name: 'Pin session: Title b' });
-  await waitFor(() => assert.equal(button.hasAttribute('disabled'), false));
-  fireEvent.click(button);
-  await waitFor(() => assert.ok(screen.queryByRole('button', { name: 'Unpin session: Title b' })));
+  await togglePin('b', 'Pin');
+  await waitFor(() => assert.equal(isPinned('b'), true));
   assert.deepEqual([...screen.getByTestId('project-session-tree').querySelectorAll('[data-session-id]')].map((row) => row.getAttribute('data-session-id')), ['b', 'a']);
   assert.equal(screen.getAllByText('Title b').length, 1);
   assert.equal(select.mock.calls.length, 0);
   assert.deepEqual(mocks.save.mock.calls.map(([id, pinned]) => [id, pinned]), [['b', true]]);
 });
 
-test('search and archived views do not show unrelated pinned shortcuts', async () => {
-  const props = contentProps('conversations');
-  const { rerender } = render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} searchFilter="x" /></SessionPinsProvider>);
-  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Unpin session: Title a' }).hasAttribute('disabled'), false));
-  assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false);
-  assert.ok(screen.getByText('Title a'), 'a one-character query must not hide pins when recents is still visible');
-  rerender(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} searchMode="archived" /></SessionPinsProvider>);
-  assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false);
-});
-
-test('title and message search results share the same pin without opening the conversation', async () => {
-  const props = contentProps('conversations');
+test('the search in the messages shows the text it found and opens that message', async () => {
+  const props = contentProps('projects');
   const open = vi.fn();
   const match = { role: 'user', snippet: 'A matched message', highlights: [], timestamp: '2026-10-23T11:00:00Z' };
-  const result = { ...conversation('off-page'), projectId: null };
   props.onConversationResultClick = open;
   props.searchFilter = 'matched';
   props.conversationResults = {
-    query: props.searchFilter,
-    titleResults: [result],
-    results: [{
-      projectId: result.projectId,
-      projectName: 'one',
-      projectDisplayName: result.projectDisplayName,
-      sessions: [{ sessionId: result.sessionId, provider: result.provider, sessionSummary: result.sessionTitle, matches: [match] }],
-    }],
-    totalMatches: 1,
+    query: 'matched', titleResults: [], totalMatches: 1,
+    results: [{ projectId: 'project-1', projectName: 'one', projectDisplayName: 'Project one',
+      sessions: [{ sessionId: 'b', provider: 'codex', sessionSummary: 'Title b', matches: [match] }] }],
   };
-  mocks.save.mockResolvedValueOnce(response([A, result])).mockResolvedValueOnce(response([A]));
-
-  const { rerender } = render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} isMobile /></SessionPinsProvider>);
-  const titles = within(screen.getByRole('region', { name: 'Session' }));
-  const messages = within(screen.getByRole('region', { name: 'Conversation contents' }));
-  const pinName = `Pin session: ${result.sessionTitle}`;
-  const unpinName = `Unpin session: ${result.sessionTitle}`;
-  const messagePin = messages.getByRole('button', { name: pinName });
-  await waitFor(() => assert.equal(messagePin.hasAttribute('disabled'), false));
-  assert.equal(titles.getByRole('button', { name: pinName }).getAttribute('aria-pressed'), 'false');
-
-  fireEvent.click(messagePin);
-  const titleUnpin = await titles.findByRole('button', { name: unpinName });
-  assert.equal(messages.getByRole('button', { name: unpinName }).getAttribute('aria-pressed'), 'true');
-  assert.equal(screen.queryByTestId('pinned-sessions-section'), null);
-  assert.equal(open.mock.calls.length, 0);
-
-  fireEvent.click(messages.getByText(match.snippet));
-  fireEvent.click(titles.getByText(result.sessionTitle));
-  assert.deepEqual(open.mock.calls, [
-    [null, result.sessionId, result.provider, match.timestamp, match.snippet],
-    [null, result.sessionId, result.provider],
-  ]);
-
-  fireEvent.click(titleUnpin);
-  await messages.findByRole('button', { name: pinName });
-  assert.equal(titles.getByRole('button', { name: pinName }).getAttribute('aria-pressed'), 'false');
-  assert.equal(open.mock.calls.length, 2);
-  assert.deepEqual(mocks.save.mock.calls.map(([id, pinned]) => [id, pinned]), [
-    [result.sessionId, true], [result.sessionId, false],
-  ]);
-
-  rerender(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} searchFilter="" isMobile /></SessionPinsProvider>);
-  const pinned = within(screen.getByTestId('pinned-sessions-section'));
-  assert.ok(pinned.getByText(A.sessionTitle));
-  assert.equal(pinned.queryByText(result.sessionTitle), null);
-});
-
-test('pins outside the loaded recent page still render; loading older conversations keeps its pagination callback', async () => {
-  const props = contentProps('conversations');
-  props.recentConversations = [B];
-  props.recentConversationsHasMore = true;
-  const more = vi.fn();
-  props.onLoadMoreRecentConversations = more;
-  render(<SessionPinsProvider projects={EMPTY_PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>);
-  await waitFor(() => assert.ok(screen.queryByTestId('pinned-sessions-section')));
-  assert.ok(screen.getByText('Title a'));
-  fireEvent.click(screen.getByRole('button', { name: 'Load older conversations' }));
-  assert.equal(more.mock.calls.length, 1);
+  const { rerender } = render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>);
+  assert.equal(screen.queryByText(match.snippet), null, 'only when asked to look in the messages');
+  rerender(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} searchInMessages /></SessionPinsProvider>);
+  fireEvent.click(await screen.findByText(match.snippet));
+  assert.deepEqual(open.mock.calls, [['project-1', 'b', 'codex', match.timestamp, match.snippet]]);
 });
 
 test('an older in-flight refresh cannot reinsert a session after unpin', async () => {
@@ -378,8 +311,7 @@ test('a failed initial load shows a retry control even with no pinned sessions',
   await waitFor(() => assert.ok(screen.queryByRole('alert')));
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => assert.equal(Boolean(screen.queryByRole('alert')), false));
-  assert.ok(screen.getByRole('button', { name: 'Unpin session: Title a' }));
-  assert.equal(Boolean(screen.queryByTestId('pinned-sessions-section')), false);
+  assert.equal(isPinned('a'), true);
 });
 
 test('double taps serialize mutations and a focus refresh picks up another device\'s pins', async () => {
@@ -397,23 +329,13 @@ test('double taps serialize mutations and a focus refresh picks up another devic
   await waitFor(() => assert.deepEqual(result.current?.sessions, [B]));
 });
 
-test('standalone recent rows retain their existing controls without a pin provider', () => {
-  render(<SidebarRecentConversations conversations={[A]} hasMore={false} isLoading={false}
-    isLoadingMore={false} hasError={false} selectedSession={null} sessionActions={actions}
-    onConversationSelect={noop} onLoadMore={noop} onRetry={noop} t={t} />);
-  assert.ok(screen.getByText('Title a'));
-  assert.equal(Boolean(screen.queryByRole('button', { name: 'Pin session: Title a' })), false);
-});
-
-
 test('Running does not reinsert ended off-page pins or include them in bulk selection', async () => {
   mocks.load.mockResolvedValue(response([B]));
   const runningProjects: Project[] = [{ ...PROJECTS[0], sessions: [PROJECTS[0].sessions![0]],
     sessionMeta: { total: 1, hasMore: false } }];
   const select = vi.fn();
-  const props = contentProps('projects');
-  props.searchMode = 'running';
-  props.projectListProps = { ...listProps, filteredProjects: runningProjects,
+  const props = contentProps('running');
+  props.projectListProps = { ...props.projectListProps, filteredProjects: runningProjects,
     activeSessions: new Set(['a']), backgroundSessionIds: new Set(['a']),
     sessionSelection: { projectId: 'project-1', sessionIds: new Set() }, onSetSessionSelection: select };
   function PinReadiness() {
@@ -440,7 +362,7 @@ test('an off-page pinned child supplies ancestry without a loaded descendant and
   const props = contentProps('projects');
   props.projectListProps = { ...listProps, projects, filteredProjects: projects };
   render(<SessionPinsProvider projects={projects}><SidebarContent {...props} /></SessionPinsProvider>);
-  await waitFor(() => assert.ok(screen.queryByRole('button', { name: 'Unpin session: Title b' })));
+  await waitFor(() => assert.equal(isPinned('b'), true));
   const tree = screen.getByTestId('project-session-tree');
   assert.deepEqual([...tree.querySelectorAll('[data-session-id]')].map((row) => [
     row.getAttribute('data-session-id'), row.getAttribute('data-parent-session-id'), row.getAttribute('data-fork-depth'),

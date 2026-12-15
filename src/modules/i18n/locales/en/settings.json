@@ -319,7 +319,8 @@
         "family": "Terminal font",
         "size": "Terminal size",
         "preview": "$ npm run build  # terminal text"
-      }
+      },
+      "system": "System"
     },
     "device": {
       "title": "On this device",
@@ -372,7 +373,9 @@
       "invalidJson": "Invalid JSON format",
       "jsonHelp": "Paste your MCP server configuration in JSON format. Example formats:",
       "jsonExampleStdio": "• stdio: {\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"@upstash/context7-mcp\"]}",
-      "jsonExampleHttp": "• http/sse: {\"type\":\"http\",\"url\":\"https://api.example.com/mcp\"}"
+      "jsonExampleHttp": "• http/sse: {\"type\":\"http\",\"url\":\"https://api.example.com/mcp\"}",
+      "transportUnsupported": "{{provider}} does not support {{transport}} MCP servers",
+      "notAnObject": "JSON configuration must be an object"
     },
     "configDetails": "Configuration Details (from {{configFile}})",
     "projectPath": "Path: {{path}}",
@@ -398,7 +401,8 @@
     "addToProvider": "{{action}} to {{provider}}",
     "workingDirectory": "Working Directory",
     "envVarNames": "Environment Variable Names",
-    "bearerTokenEnvVar": "Bearer Token Environment Variable"
+    "bearerTokenEnvVar": "Bearer Token Environment Variable",
+    "submitError": "Error: {{message}}"
   },
   "saveStatus": {
     "success": "Settings saved successfully!",
@@ -818,7 +822,10 @@
     "disable": "Disable",
     "installAriaLabel": "Plugin git repository URL",
     "tab": "tab",
-    "runningStatus": "running"
+    "runningStatus": "running",
+    "fetchFailed": "Failed to fetch plugins",
+    "fetchFailedStatus": "Failed to fetch plugins ({{status}})",
+    "toggleFailedStatus": "Toggle failed ({{status}})"
   },
   "skillsPage": {
     "description": "Manage {{provider}} skills from local files, complete folders, and project-aware locations.",
@@ -868,7 +875,11 @@
       "readFailed": "Failed to read skill folder",
       "dropMarkdown": "Drop one or more markdown files or a folder containing SKILL.md.",
       "addFirst": "Add one or more markdown files first.",
-      "importFailed": "Failed to import skills"
+      "importFailed": "Failed to import skills",
+      "loadFailed": "Failed to load skills",
+      "loadFailedProvider": "Failed to load {{provider}} skills",
+      "saveFailed": "Failed to save skills",
+      "readFileFailed": "Failed to read {{name}}"
     },
     "scopes": {
       "user": "User",
@@ -992,7 +1003,7 @@
     "unknownError": "Unknown error"
   },
   "about": {
-    "tagline": "Open-source AI coding assistant interface",
+    "tagline": "Open-source interface for Claude Code, designed for its experimental Code Mode",
     "licensed": "Licensed under AGPL-3.0",
     "updates": "Updates: git pull, then npm ci && npm run build in the project folder",
     "basedOn": "Based on CloudCLI (siteboon/claudecodeui)"

@@ -5,10 +5,10 @@ import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSidebarController } from '@/modules/sidebar/hooks/useSidebarController';
-import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
+import { useTaskMaster } from '@/modules/task-master';
 import { usePaletteOps } from '@/modules/command-palette';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
-import type { LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectSession, SidebarProjectListProps } from '@/shared/types';
+import type { LLMProvider, LoadingProgress, Project, ProjectSession, SidebarProjectListProps } from '@/shared/types';
 import SidebarCollapsed from '@/modules/sidebar/SidebarCollapsed';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 import SidebarModals from '@/modules/sidebar/SidebarModals';
@@ -35,11 +35,12 @@ type SidebarProps = {
   settingsInitialTab: string;
   onCloseSettings: () => void;
   isMobile: boolean;
+  /** Closes the panel on a phone, where it covers the chat. */
+  onClose: () => void;
 };
 
 type TaskMasterSidebarContext = {
   setCurrentProject: (project: Project) => void;
-  mcpServerStatus: MCPServerStatus;
 };
 
 /** Exported through the sidebar barrel; the project-workspace module renders it as the app's project and session navigation panel. */
@@ -62,6 +63,7 @@ function Sidebar({
   settingsInitialTab,
   onCloseSettings,
   isMobile,
+  onClose,
 }: SidebarProps) {
   const { t } = useTranslation(['sidebar', 'common']);
   const { isPWA } = useDeviceSettings({ trackMobile: false });
@@ -69,8 +71,7 @@ function Sidebar({
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
   const { sidebarVisible } = preferences;
-  const { setCurrentProject, mcpServerStatus } = useTaskMaster() as TaskMasterSidebarContext;
-  const { tasksEnabled } = useTasksSettings();
+  const { setCurrentProject } = useTaskMaster() as TaskMasterSidebarContext;
   const paletteOps = usePaletteOps();
   // Only membership is rendered here, so subscribing to the full activity map
   // would re-render the whole tree on every provider status frame.
@@ -91,7 +92,9 @@ function Sidebar({
     conversationResults,
     isSearching,
     searchProgress,
-    clearConversationResults,
+    isFiltered,
+    searchInMessages,
+    setSearchInMessages,
     runningSessionsCount,
     deletingProjects,
     pendingDeletion,
@@ -101,13 +104,6 @@ function Sidebar({
     archivedSessions,
     archivedSessionsCount,
     isArchivedSessionsLoading,
-    recentConversations,
-    recentConversationsHasMore,
-    isRecentConversationsLoading,
-    isLoadingMoreRecentConversations,
-    recentConversationsError,
-    reloadRecentConversations,
-    loadMoreRecentConversations,
     toggleProject,
     handleSessionClick,
     toggleStarProject,
@@ -194,6 +190,9 @@ function Sidebar({
   const projectListProps: SidebarProjectListProps = {
     projects,
     filteredProjects,
+    isFiltered,
+    isPinnedOnly: searchMode === 'pinned',
+    emptyMessage: searchFilter.trim() ? undefined : searchMode === 'pinned' ? t('filters.nonePinned') : searchMode === 'running' ? t('filters.noneRunning') : undefined,
     selectedProject,
     selectedSession,
     isLoading,
@@ -203,8 +202,6 @@ function Sidebar({
     initialSessionsLoaded,
     currentTime,
     deletingProjects,
-    tasksEnabled,
-    mcpServerStatus,
     getProjectSessions,
     loadingMoreProjects,
     activeSessions,
@@ -274,32 +271,22 @@ function Sidebar({
         <SidebarContent
             isPWA={isPWA}
             isMobile={isMobile}
-            isLoading={isLoading}
-            projects={projects}
             runningSessionsCount={runningSessionsCount}
             archivedProjects={archivedProjects}
             archivedSessions={archivedSessions}
             archivedSessionsCount={archivedSessionsCount}
             isArchivedSessionsLoading={isArchivedSessionsLoading}
-            recentConversations={recentConversations}
-            recentConversationsHasMore={recentConversationsHasMore}
-            isRecentConversationsLoading={isRecentConversationsLoading}
-            isLoadingMoreRecentConversations={isLoadingMoreRecentConversations}
-            recentConversationsError={recentConversationsError}
             searchFilter={searchFilter}
             onSearchFilterChange={setSearchFilter}
             onClearSearchFilter={() => setSearchFilter('')}
             searchMode={searchMode}
-            onSearchModeChange={(mode) => {
-              setSearchMode(mode);
-              if (mode === 'projects') clearConversationResults();
-            }}
+            onSearchModeChange={setSearchMode}
+            searchInMessages={searchInMessages}
+            onSearchInMessagesChange={setSearchInMessages}
             conversationResults={conversationResults}
             isSearching={isSearching}
             searchProgress={searchProgress}
             onRestoreArchivedProject={restoreArchivedProject}
-            onLoadMoreRecentConversations={loadMoreRecentConversations}
-            onRetryRecentConversations={reloadRecentConversations}
             onArchivedSessionClick={openArchivedSession}
             onRestoreArchivedSession={restoreArchivedSession}
             onDeleteArchivedSession={(session) => {
@@ -337,12 +324,19 @@ function Sidebar({
             }}
             isRefreshing={isRefreshing}
             onCreateProject={() => setShowNewProject(true)}
-            onCollapseSidebar={handleCollapseSidebar}
+            onNewSession={() => {
+              const project = selectedProject ?? projects[0];
+              if (!project) setShowNewProject(true);
+              else {
+                if (project !== selectedProject) handleProjectSelect(project);
+                onNewSession(project);
+              }
+            }}
+            onCollapseSidebar={isMobile ? onClose : handleCollapseSidebar}
             updateAvailable={updateAvailable}
             restartRequired={restartRequired}
             releaseInfo={releaseInfo}
             latestVersion={latestVersion}
-            currentVersion={currentVersion}
             onShowVersionModal={() => setShowVersionModal(true)}
             onShowSettings={onShowSettings}
             projectListProps={projectListProps}

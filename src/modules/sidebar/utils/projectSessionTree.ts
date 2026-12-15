@@ -6,7 +6,7 @@ type TreeNode = {
   /** True when parentId is the session that launched this one, not a fork source. */
   viaLaunch: boolean;
   children: TreeNode[];
-  /** Sessions this one started with `start_session`, shown as one collapsible group. */
+  /** Sessions this one started with `start_session`. */
   launchedChildren: TreeNode[];
   rank: number;
   pinRank: number;
@@ -15,9 +15,9 @@ type TreeNode = {
 export type ProjectSessionTreeRow = {
   session: SessionWithProvider;
   parentId: string | null;
-  /** The launcher whose "launched sessions" group holds this row; null for every other row. */
+  /** The session that launched this one, when it is shown under it; null for every other row. */
   launchedBy: string | null;
-  /** How many sessions this one launched; their group follows its fork children. */
+  /** How many sessions this one launched; they follow its fork children. */
   launchedCount: number;
   depth: number;
   hasChildren: boolean;
@@ -37,10 +37,9 @@ const activityTime = (session: SessionWithProvider): number => {
  * while actual page rows take precedence over their older context snapshots.
  * A pin lifts its entire family; only root ordering changes, never ancestry.
  *
- * A session launched by another (`launchedBySessionId`) moves into its
- * launcher's "launched sessions" group, one level below a group row the view
- * draws. A fork source always wins over a launcher, and a launcher that is not
- * listed (or archived) leaves the session at the top level.
+ * A session launched by another (`launchedBySessionId`) moves under its
+ * launcher, after the forks. A fork source always wins over a launcher, and a
+ * launcher that is not listed (or archived) leaves the session at the top level.
  */
 export function buildProjectSessionTree(sessions: SessionWithProvider[], projectId: string, pinnedIds: readonly string[] = []): ProjectSessionTreeRow[] {
   const pinRanks = new Map(pinnedIds.map((id, rank) => [id, rank]));
@@ -158,10 +157,9 @@ export function buildProjectSessionTree(sessions: SessionWithProvider[], project
       hasChildren: node.children.length + node.launchedChildren.length > 0,
       isLastSibling,
     });
-    // Launched sessions come after the fork children, one level below the
-    // group row, so they are pushed first and popped last.
+    // Launched sessions come after the fork children, so they are pushed first and popped last.
     for (let index = node.launchedChildren.length - 1; index >= 0; index -= 1) {
-      stack.push({ node: node.launchedChildren[index], depth: depth + 2, isLastSibling: index === node.launchedChildren.length - 1 });
+      stack.push({ node: node.launchedChildren[index], depth: depth + 1, isLastSibling: index === node.launchedChildren.length - 1 });
     }
     for (let index = node.children.length - 1; index >= 0; index -= 1) {
       stack.push({

@@ -1,4 +1,5 @@
-import { synthesizeVoice, voiceConfigSignature } from '@/shared/api';
+import { i18n } from '@/modules/i18n';
+import { readApiErrorMessage, synthesizeVoice, voiceConfigSignature } from '@/shared/api';
 import type { VoicePlayState, VoiceSnapshot } from '@/shared/types';
 
 // A single app-level audio player for read-aloud. It owns one <audio> element, lives
@@ -151,10 +152,9 @@ class VoicePlayer {
         });
         if (myToken !== this.token) return; // superseded by another play/stop
         if (!res.ok) {
-          let msg = `Read-aloud failed (${res.status})`;
+          let msg = i18n.t('chat:voice.readAloudFailedStatus', { status: res.status });
           try {
-            const j = await res.json();
-            if (j?.error) msg = String(j.error);
+            msg = readApiErrorMessage(await res.json()) ?? msg;
           } catch {
             /* non-JSON error body */
           }
@@ -175,7 +175,7 @@ class VoicePlayer {
     } catch (e) {
       if (myToken !== this.token) return;
       const aborted = e instanceof Error && e.name === 'AbortError';
-      this.setError(id, aborted ? 'Read-aloud timed out.' : e instanceof Error ? e.message : 'Read-aloud failed');
+      this.setError(id, aborted ? i18n.t('chat:voice.readAloudTimedOut') : e instanceof Error ? e.message : i18n.t('chat:voice.readAloudFailed'));
     }
   }
 
