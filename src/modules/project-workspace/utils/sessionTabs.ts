@@ -1,7 +1,15 @@
 import type { LLMProvider } from '@/shared/types';
 
 /** What a tab shows, kept with it: its session may be on a page of the sidebar that is not loaded. */
-export type SessionTab = { id: string; title: string; provider: LLMProvider; projectId: string; projectName: string };
+export type SessionTab = {
+  id: string;
+  title: string;
+  provider: LLMProvider;
+  projectId: string;
+  projectName: string;
+  /** The model the session last ran on; known once its chat was open on this device. */
+  model?: string;
+};
 
 type TabsState = {
   tabs: SessionTab[];
@@ -52,7 +60,7 @@ export function openSessionTabs(sessions: SessionTab[], { isByPerson = false } =
   const tabs = [...state.tabs];
   for (const session of sessions) {
     const index = tabs.findIndex((tab) => tab.id === session.id);
-    if (index >= 0) tabs[index] = session;
+    if (index >= 0) tabs[index] = { ...session, model: session.model ?? tabs[index].model };
     else if (isByPerson || !state.dismissed.includes(session.id)) tabs.push(session);
   }
   const dismissed = isByPerson ? state.dismissed.filter((id) => !sessions.some((session) => session.id === id)) : state.dismissed;

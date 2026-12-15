@@ -2,6 +2,23 @@ import type { NormalizedMessage } from '@/shared/types';
 
 export const SESSION_MESSAGES_PAGE_SIZE = 20;
 
+/** How many messages of the conversation an opened session shows at once, whatever tool rows stand between them. */
+export const MIN_OPENING_MESSAGES = 20;
+/** A conversation made of tool calls alone is not read to its start. */
+const MAX_OPENING_ROWS = 1000;
+/** The page asked for while messages are missing. */
+export const OPENING_PAGE_SIZE = 100;
+
+/**
+ * Whether the rows loaded for an opened session are too few to show: tool
+ * calls fill a page and fold into one row. What a context clear hides is not
+ * looked for.
+ */
+export function needsMoreOpeningRows(rows: NormalizedMessage[]): boolean {
+  if (rows.length >= MAX_OPENING_ROWS || rows.some((row) => row.contextCleared)) return false;
+  return rows.filter((row) => row.kind === 'text' && Boolean(row.content?.trim())).length < MIN_OPENING_MESSAGES;
+}
+
 export type SessionMessagesRequestOptions = {
   limit?: number | null;
   offset?: number;

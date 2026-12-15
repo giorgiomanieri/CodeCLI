@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/shared/api';
 import type { MarkSessionIdle, SessionActivityMap,Project,ProjectSession,LLMProvider,NormalizedMessage,ChatMessage,DiffCalculator } from '@/shared/types';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
-import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat/utils/sessionMessagePagination';
+import { needsMoreOpeningRows, OPENING_PAGE_SIZE, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat/utils/sessionMessagePagination';
 import { parseSubagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
 import { createMessageHistoryRefreshCoordinator } from '@/modules/chat/utils/messageHistoryRefreshCoordinator';
 import { createCachedDiffCalculator } from '@/modules/chat/utils/messageTransforms';
@@ -15,6 +15,7 @@ import { readSelectedProvider } from '@/shared/selectedProvider';
 import type { SearchTarget } from '@/modules/chat/utils/searchTargetLocator';
 import { takePendingQuoteJump } from '@/modules/chat/utils/quoteReply';
 import { sideQuestionStore, useSideQuestions } from '@/modules/chat/hooks/useSideQuestions';
+import { clearKey, lastClearIndex } from '@/modules/chat/utils/clearedConversation';
 import { mergeSideQuestions } from '@/modules/chat/utils/sideQuestions';
 
 const INITIAL_VISIBLE_MESSAGES = 100;
@@ -216,7 +217,9 @@ export function useChatSessionState({
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(selectedSession?.id || null);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState(false);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
-  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [hasOlderPages, setHasMoreMessages] = useState(false);
+  // The clear whose earlier conversation the person asked to see (`clearKey`).
+  const [shownClearKey, setShownClearKey] = useState<string | null>(null);
   const [totalMessages, setTotalMessages] = useState(0);
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const [tokenBudget, setTokenBudget] = useState<Record<string, unknown> | null>(null);
@@ -424,7 +427,7 @@ export function useChatSessionState({
   const storeMessages = activeSessionId ? sessionStore.getMessages(activeSessionId) : NO_MESSAGES;
   const sideQuestions = useSideQuestions(activeSessionId);
 
-  const chatMessages = useMemo(() => {
+  const allChatMessages = useMemo(() => {
     const all = normalizedToChatMessages(storeMessages);
     // Show pending user message when no session data exists yet (new session, pre-backend-response)
     if (pendingUserMessage && all.length === 0) {
@@ -434,10 +437,21 @@ export function useChatSessionState({
     // the oldest loaded row is left out, so it does not jump to the top of
     // the window and move again once those older pages arrive.
     return mergeSideQuestions(all, sideQuestions, {
-      hasOlder: hasMoreMessages,
+      hasOlder: hasOlderPages,
       failedText: t('sideQuestion.failed'),
     });
-  }, [storeMessages, pendingUserMessage, sideQuestions, hasMoreMessages, t]);
+  }, [storeMessages, pendingUserMessage, sideQuestions, hasOlderPages, t]);
+
+  // /clear empties the chat with the context: the list starts at its divider,
+  // and what came before is shown only when asked for.
+  const currentClearKey = useMemo(() => clearKey(activeSessionId, allChatMessages), [activeSessionId, allChatMessages]);
+  const isEarlierHidden = currentClearKey !== null && currentClearKey !== shownClearKey;
+  const chatMessages = useMemo(
+    () => (isEarlierHidden ? allChatMessages.slice(lastClearIndex(allChatMessages)) : allChatMessages),
+    [allChatMessages, isEarlierHidden],
+  );
+  const hasMoreMessages = hasOlderPages && !isEarlierHidden;
+  const showEarlierConversation = useCallback(() => setShownClearKey(currentClearKey), [currentClearKey]);
 
   /* ---------------------------------------------------------------- */
   /*  addMessage                                                       */
@@ -785,15 +799,25 @@ export function useChatSessionState({
 
     // Fetch from server → store updates → chatMessages re-derives automatically
     setIsLoadingSessionMessages(true);
-    sessionStore.fetchFromServer(selectedSessionId, {
-      limit: SESSION_MESSAGES_PAGE_SIZE,
-      offset: 0,
-      canRequest: () => (
-        isActiveRef.current
-        && activeSessionIdRef.current === selectedSessionId
-      ),
-    }).then(slot => {
+    const canRequest = () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId;
+    const loadOpening = async () => {
+      let slot = await sessionStore.fetchFromServer(selectedSessionId, {
+        limit: OPENING_PAGE_SIZE,
+        offset: 0,
+        canRequest,
+      });
+      while (slot?.hasMore && canRequest() && needsMoreOpeningRows(sessionStore.getMessages(selectedSessionId))) {
+        const older = await sessionStore.fetchMore(selectedSessionId, { limit: OPENING_PAGE_SIZE, canRequest });
+        if (older.prependedCount === 0) break;
+        slot = older.slot;
+      }
+      return slot;
+    };
+    loadOpening().then(slot => {
+      // Another session was opened meanwhile: its own load owns this state.
+      if (activeSessionIdRef.current !== selectedSessionId) return;
       if (slot) {
+        setVisibleMessageCount((previous) => Math.max(previous, sessionStore.getMessages(selectedSessionId).length));
         setHasMoreMessages(slot.hasMore);
         setTotalMessages(slot.total);
         messagesOffsetRef.current = slot.offset;
@@ -904,7 +928,7 @@ export function useChatSessionState({
       const isLoadedQuoteSource = hasCertainQuoteSource(chatMessages, target);
       // Whether the transcript will still be missing its older pages once
       // this has run, which decides where side questions are drawn in it.
-      let hasOlderPages = hasMoreMessages;
+      let isMissingOlderPages = hasOlderPages;
       if (!allMessagesLoadedRef.current && !isLoadedQuoteSource && selectedSession && selectedProject) {
           try {
             // Load all messages into the store for search navigation
@@ -921,7 +945,7 @@ export function useChatSessionState({
               // not render all of it — the window below is widened to exactly
               // what the resolved target needs.
               setHasMoreMessages(false);
-              hasOlderPages = false;
+              isMissingOlderPages = false;
               setTotalMessages(slot.total);
               messagesOffsetRef.current = slot.offset;
               setAllMessagesLoaded(true);
@@ -952,7 +976,7 @@ export function useChatSessionState({
         messagesForSearch = mergeSideQuestions(
           messagesForSearch,
           sideQuestionStore.forSession(searchedSessionId),
-          { hasOlder: hasOlderPages, failedText: t('sideQuestion.failed') },
+          { hasOlder: isMissingOlderPages, failedText: t('sideQuestion.failed') },
         );
       }
       const targetIndex = findSearchTargetIndex(messagesForSearch, target);
@@ -961,6 +985,11 @@ export function useChatSessionState({
         // plausible would claim a hit that does not exist.
         searchScrollActiveRef.current = false;
         return;
+      }
+
+      // A hit before the last clear is in the part of the chat it emptied.
+      if (targetIndex < lastClearIndex(messagesForSearch)) {
+        setShownClearKey(clearKey(searchedSessionId, messagesForSearch));
       }
 
       // Widen the window so the target is rendered. `visibleMessages` is a tail
@@ -1214,6 +1243,7 @@ export function useChatSessionState({
 
   return {
     chatMessages,
+    showEarlierConversation: isEarlierHidden ? showEarlierConversation : undefined,
     addMessage,
     sessionActivity,
     isProcessing,

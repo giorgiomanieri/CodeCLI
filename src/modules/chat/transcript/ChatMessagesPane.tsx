@@ -56,10 +56,14 @@ type ChatMessagesPaneProps = {
   setInput: Dispatch<SetStateAction<string>>;
   isLoadingMoreMessages: boolean;
   hasMoreMessages: boolean;
+  /** Shows the conversation before the last /clear; absent when there is none or it is shown already. */
+  onShowEarlierConversation?: () => void;
   totalMessages: number;
   sessionMessagesCount: number;
   visibleMessageCount: number;
   visibleMessages: ChatMessage[];
+  /** What Claude is writing in the terminal, not in the transcript yet: shown after the last row. */
+  liveText?: string | null;
   loadEarlierMessages: () => void;
   revealMessage: (message: ChatMessage) => void;
   /** The session's running background tasks from the activity map, for the strip to list ones whose rows are not loaded. */
@@ -133,10 +137,12 @@ function ChatMessagesPane({
   setInput,
   isLoadingMoreMessages,
   hasMoreMessages,
+  onShowEarlierConversation,
   totalMessages,
   sessionMessagesCount,
   visibleMessageCount,
   visibleMessages,
+  liveText,
   loadEarlierMessages,
   revealMessage,
   backgroundTasks,
@@ -163,6 +169,10 @@ function ChatMessagesPane({
 }: ChatMessagesPaneProps) {
   const { t } = useTranslation('chat');
   const lazyRows = useLazyRowObserver(scrollContainerRef);
+  const liveMessage = useMemo<ChatMessage | null>(
+    () => (liveText ? { type: 'assistant', content: liveText, timestamp: new Date(), isStreaming: true } : null),
+    [liveText],
+  );
   const groupedVisibleMessages = useMemo(
     () => groupConsecutiveTools(withoutSideQuestionRows(visibleMessages, hideSideQuestions), Boolean(showThinking)),
     [visibleMessages, hideSideQuestions, showThinking],
@@ -283,6 +293,18 @@ function ChatMessagesPane({
             </div>
           )}
 
+          {onShowEarlierConversation && (
+            <div className="py-2 text-center">
+              <button
+                type="button"
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                onClick={onShowEarlierConversation}
+              >
+                {t('misc.showEarlierConversation')}
+              </button>
+            </div>
+          )}
+
           <LoadAllMessagesOverlay
             showLoadAllOverlay={showLoadAllOverlay}
             isLoadingAllMessages={isLoadingAllMessages}
@@ -378,6 +400,16 @@ function ChatMessagesPane({
               );
             });
           })()}
+          {liveMessage && (
+            <MessageComponent
+              message={liveMessage}
+              prevMessage={null}
+              createDiff={createDiff}
+              onFileOpen={onFileOpen}
+              selectedProject={selectedProject}
+              provider={provider}
+            />
+          )}
         </>
       )}
       </div>

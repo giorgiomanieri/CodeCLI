@@ -23,6 +23,23 @@ const OLD = '11111111-1111-4111-8111-111111111111';
 const NEW = '22222222-2222-4222-8222-222222222222';
 const NESTED = '44444444-4444-4444-8444-444444444444';
 
+test('only a /clear keeps the old conversation as the earlier part, and tells the open chats', () => {
+  const rows = [{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }];
+  const reasons: Array<string | undefined> = [];
+  const cleared: string[] = [];
+  const db = fakeDb(rows);
+  const resolve = createAppSessionResolver({
+    ...db,
+    replaceProviderSession: (sessionId, id, reason) => { reasons.push(reason); db.replaceProviderSession(sessionId, id); },
+  }, { onCleared: (id) => cleared.push(id) });
+  resolve.noteSessionEnd(OLD, 'clear');
+  resolve.noteSessionStart(NEW, 'clear', 'app-1');
+  assert.deepEqual([reasons, cleared], [['context_cleared'], ['app-1']]);
+  resolve.expectFallback('app-1', NESTED);
+  resolve(NESTED, 'app-1');
+  assert.deepEqual([reasons, cleared], [['context_cleared', 'edit'], ['app-1']]);
+});
+
 test('a known Claude session id maps to its app session, whatever the hint says', () => {
   const db = fakeDb([{ session_id: 'app-1', provider: 'claude', provider_session_id: OLD }]);
   const resolve = createAppSessionResolver(db);

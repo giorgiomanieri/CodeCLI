@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownIcon } from 'lucide-react';
 
@@ -43,7 +43,7 @@ import { readSessionTurn } from '@/modules/chat/utils/sessionTurn';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
 import { useRunningSubagents } from '@/shared/hooks/useRunningSubagents';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
-import { shouldShowTerminalAttention, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
+import { terminalAttentionTarget, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
 import { useSessionActivity } from '@/shared/hooks/useSessionActivity';
 import { useSessionCachePublication } from '@/modules/chat/hooks/useSessionCachePublication';
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
@@ -55,9 +55,12 @@ import { RunningToolContext } from '@/modules/chat/context/RunningToolContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
+import OpenQuestionCard from '@/modules/chat/composer/OpenQuestionCard';
+import { endsWithQuestion, readOpenQuestion } from '@/modules/chat/utils/openQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
 import { TerminalModsBands, TerminalModsPane } from '@/modules/chat/terminal-mods/TerminalMods';
+import { useTerminalLiveText } from '@/modules/chat/hooks/useTerminalLiveText';
 import { useTerminalDialog } from '@/modules/chat/hooks/useTerminalDialog';
 import ParentQuestionNotice from '@/modules/chat/composer/ParentQuestionNotice';
 import { useParentSessionQuestions } from '@/modules/chat/hooks/useParentSessionQuestions';
@@ -165,7 +168,6 @@ function ChatInterface({
     [selectedSessionProp, subagentKey],
   );
   const streamTimerRef = useRef<number | null>(null);
-  const accumulatedStreamRef = useRef('');
   // When each session's `chat.subscribe` was last sent; idle acks older than
   // a later local request are discarded as stale.
   const statusCheckSentAtRef = useRef(new Map<string, number>());
@@ -179,11 +181,11 @@ function ChatInterface({
       clearTimeout(streamTimerRef.current);
       streamTimerRef.current = null;
     }
-    accumulatedStreamRef.current = '';
   }, []);
 
   const {
     chatMessages,
+    showEarlierConversation,
     addMessage,
     sessionActivity,
     isProcessing,
@@ -319,12 +321,6 @@ function ChatInterface({
     }
   }, [addMessage, currentSessionId, requestLatestMessages, routeSessionId, selectedSession?.id, setTokenBudget, supportsContextClearing, t]);
 
-  // The button asks first: unlike a typed `/clear`, a click can be a slip.
-  const handleClearContextClick = useCallback(() => {
-    if (window.confirm(t('misc.clearContextConfirm'))) {
-      void handleClearContext();
-    }
-  }, [handleClearContext, t]);
 
   const {
     input,
@@ -362,6 +358,7 @@ function ChatInterface({
     openAttachmentPicker,
     handleSubmit,
     handleSendMenuChoice,
+    sendAnswer,
     backgroundSendPrompt,
     resolveBackgroundSendPrompt,
     queuedDraft,
@@ -465,7 +462,6 @@ function ChatInterface({
     pendingPermissionRequests,
     setPendingPermissionRequests,
     streamTimerRef,
-    accumulatedStreamRef,
     lastSeqRef,
     statusCheckSentAtRef,
     onSessionProcessing,
@@ -768,6 +764,11 @@ function ChatInterface({
   // What the hidden terminal asks, for the card above the composer.
   const terminalBridge = terminalInput?.bridge ?? newSessionTerminal?.bridge ?? null;
   const { dialog: terminalDialog, answer: answerTerminalDialog } = useTerminalDialog(terminalBridge);
+  // Claude's text as soon as the terminal shows it: the transcript can be a minute behind.
+  const liveText = useTerminalLiveText(terminalBridge, chatMessages);
+  useEffect(() => {
+    if (liveText && !isUserScrolledUp) scrollToBottom();
+  }, [isUserScrolledUp, liveText, scrollToBottom]);
   // The running tool call as the transcript shows it, else the phase the terminal's hooks report.
   const runningOperation = useMemo<RunningOperation | null>(() => {
     const operation = findRunningOperation(chatMessages);
@@ -776,6 +777,30 @@ function ChatInterface({
     const name = activity === 'tool' ? toolName ?? t('agentActivity.toolUnknown') : t(`agentActivity.${activity}`);
     return { toolName: name, detail: '', since };
   }, [agentActivity, chatMessages, t]);
+  const attentionTarget = useMemo(
+    () => terminalAttentionTarget(terminalAttention, pendingPermissionRequests, endsWithQuestion(chatMessages)),
+    [chatMessages, pendingPermissionRequests, terminalAttention],
+  );
+  // The button asks first: unlike a typed `/clear`, a click can be a slip.
+  const handleClearContextClick = () => {
+    if (!window.confirm(t('misc.clearContextConfirm'))) return;
+    // With a terminal, Claude there holds the context: only its own /clear empties it, and the chat follows.
+    void (terminalInput ? sendAnswer('/clear') : handleClearContext());
+  };
+  // Claude's turn ended with a question whose answers are clear: they are buttons above the composer.
+  const [dismissedQuestionId, setDismissedQuestionId] = useState<string | null>(null);
+  const isTurnOver = !isProcessing && agentActivity.activity === 'idle';
+  const openQuestion = useMemo(
+    () => (isTurnOver && !readOnly && !editingAnchorId ? readOpenQuestion(chatMessages) : null),
+    [chatMessages, editingAnchorId, isTurnOver, readOnly],
+  );
+  const isQuestionCardShown = openQuestion !== null && openQuestion.id !== dismissedQuestionId
+    && !terminalDialog && pendingPermissionRequests.length === 0;
+  // The question closes Claude's last message: the end of the chat, ready to answer.
+  const showOpenQuestion = useCallback(() => {
+    scrollToBottomAndReset();
+    textareaRef.current?.focus();
+  }, [scrollToBottomAndReset, textareaRef]);
   const taskProgress = useMemo(() => findTaskProgress(chatMessages), [chatMessages]);
   const sendToBackground = useCallback(() => {
     const bridge = terminalInput?.bridge;
@@ -882,10 +907,12 @@ function ChatInterface({
               setInput={setInput}
               isLoadingMoreMessages={isLoadingMoreMessages}
               hasMoreMessages={hasMoreMessages}
+              onShowEarlierConversation={showEarlierConversation}
               totalMessages={totalMessages}
               sessionMessagesCount={chatMessages.length}
               visibleMessageCount={visibleMessageCount}
               visibleMessages={visibleMessages}
+              liveText={liveText}
               loadEarlierMessages={loadEarlierMessages}
               revealMessage={revealMessage}
               backgroundTasks={sessionActivity?.tasks}
@@ -953,10 +980,26 @@ function ChatInterface({
               />
             </div>
           )}
-          {!readOnly && !terminalDialog && shouldShowTerminalAttention(terminalAttention, pendingPermissionRequests) && terminalAttention && (
+          {isQuestionCardShown && (
+            <div className="chat-content-width mx-auto px-2 sm:px-4">
+              <OpenQuestionCard
+                key={openQuestion.id}
+                question={openQuestion}
+                onAnswer={sendAnswer}
+                onDismiss={() => {
+                  setDismissedQuestionId(openQuestion.id);
+                  // The same question must not come back as the notice.
+                  clearTerminalAttention();
+                }}
+              />
+            </div>
+          )}
+          {!readOnly && !terminalDialog && attentionTarget && terminalAttention
+            && !(attentionTarget === 'chat' && openQuestion) && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}
+                onShowQuestion={attentionTarget === 'chat' ? showOpenQuestion : undefined}
                 onShowShell={onShowShell}
                 onDismiss={clearTerminalAttention}
               />

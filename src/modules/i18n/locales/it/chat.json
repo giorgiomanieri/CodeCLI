@@ -716,7 +716,7 @@
     "compacted": "Conversazione compattata",
     "contextCleared": "Contesto svuotato",
     "clearContext": "Svuota contesto",
-    "clearContextConfirm": "Svuotare il contesto di questa sessione? La conversazione resta qui, ma il prossimo messaggio ricomincia da zero.",
+    "clearContextConfirm": "Svuotare il contesto di questa sessione? La chat si svuota e il prossimo messaggio ricomincia da zero. La conversazione di prima resta salvata.",
     "clearContextEmpty": "Il contesto è già vuoto.",
     "clearContextFailed": "Impossibile svuotare il contesto: {{message}}",
     "clearContextUnsupported": "Lo svuotamento del contesto non è disponibile per questo provider.",
@@ -728,7 +728,8 @@
     "close": "Chiudi",
     "requestFailed": "Richiesta non riuscita",
     "agentReport": "Resoconto dell'agente",
-    "openReport": "mostra il resoconto"
+    "openReport": "mostra il resoconto",
+    "showEarlierConversation": "Mostra la conversazione precedente"
   },
   "modelLibrary": {
     "effortLevels": "Livelli di ragionamento",
@@ -792,7 +793,8 @@
     "attention": {
       "waitingForInput": "Il terminale aspetta un input",
       "questionExpired": "Domanda scaduta: rispondi nel terminale",
-      "questionClosed": "La domanda è stata chiusa senza una risposta dalla chat"
+      "questionClosed": "La domanda è stata chiusa senza una risposta dalla chat",
+      "questionInChat": "Claude aspetta una tua risposta"
     },
     "showTerminal": "Apri terminale",
     "dismiss": "Chiudi",
@@ -801,7 +803,8 @@
     "alwaysAllow": "Consenti sempre",
     "deny": "Nega",
     "answerInTerminal": "Rispondi nel terminale",
-    "viewInput": "Mostra l'input dello strumento"
+    "viewInput": "Mostra l'input dello strumento",
+    "showQuestion": "Vai alla domanda"
   },
   "planApproval": {
     "title": "Il piano di Claude è pronto",
@@ -977,5 +980,11 @@
     "allDone": "Tutte le attività completate",
     "showList": "Mostra l'elenco",
     "hideList": "Nascondi l'elenco"
+  },
+  "openQuestion": {
+    "title": "Claude ti chiede",
+    "yes": "Sì",
+    "no": "No",
+    "orWrite": "Oppure scrivi la tua risposta qui sotto."
   }
 }

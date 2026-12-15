@@ -1,4 +1,4 @@
-import { Archive, ArrowDownAZ, Bug, ChevronLeft, Clock, FolderPlus, MoreHorizontal, PanelLeftClose, Plus, RefreshCw, Search, Settings, X } from 'lucide-react';
+import { Archive, ArrowDownAZ, Bug, ChevronLeft, Clock, FolderPlus, PanelLeftClose, Plus, RefreshCw, Search, Settings, X } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 
@@ -68,7 +68,7 @@ export default function SidebarHeader({
       <ActionMenu
         label={t('header.more')}
         ariaLabel={t('header.more')}
-        icon={isRefreshing ? RefreshCw : MoreHorizontal}
+        icon={isRefreshing ? RefreshCw : Settings}
         iconOnly
         portal
         variant="ghost"

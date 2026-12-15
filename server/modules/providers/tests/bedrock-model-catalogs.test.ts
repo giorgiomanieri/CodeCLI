@@ -260,8 +260,34 @@ const MANTLE_ANSWERS: BedrockAnswers = {
   ],
 };
 
-test('Codex off Bedrock answers with the built-in catalog', async () => {
-  const models = new CodexProviderModels({ readBedrockTarget: async () => null });
+test('Codex off Bedrock lists what the account\'s own Codex offers, so new models need no update', async () => {
+  const models = new CodexProviderModels({
+    readBedrockTarget: async () => null,
+    readConfiguredModel: async () => undefined,
+    readAccountCatalog: async () => ({
+      models: [
+        cliModel('gpt-6.3-astra', 'GPT-6.3-Astra', { efforts: ['medium', 'ultra', 'persistent'] }),
+        cliModel('gpt-6.2-sol', 'GPT-6.2-Sol'),
+        cliModel('gpt-reserve', 'GPT-Reserve', { visibility: 'hide' }),
+        cliModel('gpt-5.6-sol', 'GPT-5.6-Sol', { visibility: 'hide' }),
+      ],
+    }),
+  });
+
+  const catalog = await models.getSupportedModels();
+
+  assert.deepEqual(catalog.OPTIONS.map((option) => [option.value, option.label]), [
+    ['gpt-6.3-astra', 'GPT-6.3 Astra'], ['gpt-6.2-sol', 'GPT-6.2 Sol'], ['gpt-5.6-sol', 'GPT-5.6 Sol'],
+  ]);
+  assert.deepEqual(catalog.OPTIONS[0].effort, { default: 'medium', values: [{ value: 'medium' }, { value: 'ultra' }] });
+  assert.equal(catalog.DEFAULT, 'gpt-6.3-astra');
+});
+
+test('Codex off Bedrock answers with the built-in catalog when Codex has none of its own', async () => {
+  const models = new CodexProviderModels({
+    readBedrockTarget: async () => null,
+    readAccountCatalog: async () => { throw new Error('ENOENT'); },
+  });
 
   assert.equal(await models.getSupportedModels(), CODEX_PREDEFINED_MODELS);
   assert.equal(await models.refreshSupportedModels(), CODEX_PREDEFINED_MODELS);

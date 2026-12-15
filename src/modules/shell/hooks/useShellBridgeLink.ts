@@ -111,7 +111,11 @@ function linkScreen(inputBridge: ShellInputBridge, socket: WebSocket | null): ()
   const onMessage = (event: MessageEvent) => {
     const frame = readFrame(event);
     if (frame?.type === 'tui_state') {
-      screen.update({ ready: frame.ready === true, dialog: (frame.dialog as TuiState['dialog']) ?? null });
+      screen.update({
+        ready: frame.ready === true,
+        dialog: (frame.dialog as TuiState['dialog']) ?? null,
+        ...(typeof frame.liveText === 'string' ? { liveText: frame.liveText } : {}),
+      });
     } else if (frame?.type === 'tui_mods' && frame.mods) {
       screen.updateMods(frame.mods as TuiMods);
     }

@@ -716,7 +716,7 @@
     "compacted": "Komprimiert",
     "contextCleared": "Kontext geleert",
     "clearContext": "Kontext leeren",
-    "clearContextConfirm": "Kontext dieser Sitzung leeren? Die Unterhaltung bleibt hier erhalten, aber die nächste Nachricht beginnt von vorn.",
+    "clearContextConfirm": "Kontext dieser Sitzung leeren? Der Chat wird geleert und die nächste Nachricht beginnt von vorn. Die bisherige Unterhaltung bleibt gespeichert.",
     "clearContextEmpty": "Der Kontext ist bereits leer.",
     "clearContextFailed": "Der Kontext konnte nicht geleert werden: {{message}}",
     "clearContextUnsupported": "Das Leeren des Kontexts ist für diesen Anbieter nicht verfügbar.",
@@ -728,7 +728,8 @@
     "close": "Schließen",
     "requestFailed": "Anfrage fehlgeschlagen",
     "agentReport": "Bericht des Agenten",
-    "openReport": "Bericht anzeigen"
+    "openReport": "Bericht anzeigen",
+    "showEarlierConversation": "Frühere Unterhaltung anzeigen"
   },
   "modelLibrary": {
     "effortLevels": "Stufen des Denkaufwands",
@@ -792,7 +793,8 @@
     "attention": {
       "waitingForInput": "Das Terminal wartet auf eine Eingabe",
       "questionExpired": "Frage abgelaufen: Antworte im Terminal",
-      "questionClosed": "Die Frage wurde ohne Antwort aus dem Chat geschlossen"
+      "questionClosed": "Die Frage wurde ohne Antwort aus dem Chat geschlossen",
+      "questionInChat": "Claude wartet auf deine Antwort"
     },
     "showTerminal": "Terminal öffnen",
     "dismiss": "Schließen",
@@ -801,7 +803,8 @@
     "alwaysAllow": "Immer erlauben",
     "deny": "Ablehnen",
     "answerInTerminal": "Im Terminal antworten",
-    "viewInput": "Eingabe des Werkzeugs ansehen"
+    "viewInput": "Eingabe des Werkzeugs ansehen",
+    "showQuestion": "Zur Frage"
   },
   "planApproval": {
     "title": "Claudes Plan ist fertig",
@@ -977,5 +980,11 @@
     "allDone": "Alle Aufgaben erledigt",
     "showList": "Liste anzeigen",
     "hideList": "Liste ausblenden"
+  },
+  "openQuestion": {
+    "title": "Claude fragt dich",
+    "yes": "Ja",
+    "no": "Nein",
+    "orWrite": "Oder schreibe deine Antwort unten."
   }
 }

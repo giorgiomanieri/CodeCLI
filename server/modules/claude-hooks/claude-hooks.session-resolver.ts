@@ -6,7 +6,8 @@ type SessionRowLike = { session_id: string; provider?: string | null; provider_s
 export type AppSessionLookup = {
   getSessionByProviderSessionId(providerSessionId: string): SessionRowLike | null | undefined;
   getSessionById(sessionId: string): SessionRowLike | null | undefined;
-  replaceProviderSession(sessionId: string, providerSessionId: string): void;
+  /** `context_cleared`: the conversation left behind stays readable as the session's earlier part. */
+  replaceProviderSession(sessionId: string, providerSessionId: string, reason?: 'edit' | 'context_cleared'): void;
 };
 
 /**
@@ -50,7 +51,11 @@ export type AppSessionResolver = {
  */
 export function createAppSessionResolver(
   db: AppSessionLookup,
-  options: { now?: () => number } = {},
+  options: {
+    now?: () => number;
+    /** The terminal's /clear gave the session a new conversation: the open chats read it again. */
+    onCleared?: (appSessionId: string) => void;
+  } = {},
 ): AppSessionResolver {
   const now = options.now ?? Date.now;
   const expected = new Map<string, Expectation>();
@@ -63,14 +68,16 @@ export function createAppSessionResolver(
     return expectation?.kind === 'fallback' && expectation.claudeSessionId === claudeSessionId;
   };
 
-  const record = (appSessionId: string, claudeSessionId: string) => {
+  const record = (appSessionId: string, claudeSessionId: string, isClear = false) => {
     expected.delete(appSessionId);
     earlyStarts.delete(appSessionId);
     try {
-      db.replaceProviderSession(appSessionId, claudeSessionId);
+      db.replaceProviderSession(appSessionId, claudeSessionId, isClear ? 'context_cleared' : 'edit');
     } catch (error) {
       console.error('[claude-hooks] could not record the new Claude session id:', error instanceof Error ? error.message : error);
+      return;
     }
+    if (isClear) options.onCleared?.(appSessionId);
   };
 
   /** The app session `appSessionId` names, when it is a Claude session. */
@@ -112,7 +119,7 @@ export function createAppSessionResolver(
     const early = earlyStarts.get(known.session_id);
     earlyStarts.delete(known.session_id);
     if (early && now() - early.at <= CLEAR_HOOK_ORDER_SLACK_MS && early.claudeSessionId !== claudeSessionId) {
-      record(known.session_id, early.claudeSessionId);
+      record(known.session_id, early.claudeSessionId, true);
       return;
     }
     expected.set(known.session_id, { kind: 'clear' });
@@ -125,7 +132,7 @@ export function createAppSessionResolver(
     const appSession = claudeAppSession(appSessionId);
     if (!appSession) return null;
     if (expected.get(appSession.session_id)?.kind === 'clear') {
-      record(appSession.session_id, claudeSessionId);
+      record(appSession.session_id, claudeSessionId, true);
       return appSession.session_id;
     }
     // Maybe ahead of its SessionEnd(clear); a nested claude's own /clear never gets one.

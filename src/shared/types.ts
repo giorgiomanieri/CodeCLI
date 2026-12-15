@@ -2113,6 +2113,8 @@ export type TuiDialog = {
 export type TuiState = {
   ready: boolean;
   dialog: TuiDialog | null;
+  /** What Claude wrote last, as Markdown, while its turn goes on: the transcript may get it a minute later. */
+  liveText?: string;
 };
 
 /** Text of one look on a terminal row. A colour is `#rrggbb`, or `ansi0` to `ansi15` for one of the theme's own. */

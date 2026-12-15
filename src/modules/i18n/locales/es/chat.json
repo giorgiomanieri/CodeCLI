@@ -731,7 +731,7 @@
     "compacted": "Compactado",
     "contextCleared": "Contexto borrado",
     "clearContext": "Borrar contexto",
-    "clearContextConfirm": "¿Borrar el contexto de esta sesión? La conversación se queda aquí, pero el próximo mensaje empezará de cero.",
+    "clearContextConfirm": "¿Borrar el contexto de esta sesión? El chat se vacía y el próximo mensaje empezará de cero. La conversación anterior queda guardada.",
     "clearContextEmpty": "El contexto ya está vacío.",
     "clearContextFailed": "No se pudo borrar el contexto: {{message}}",
     "clearContextUnsupported": "Borrar el contexto no está disponible para este proveedor.",
@@ -745,7 +745,8 @@
     "tokensUsed_many": "{{count}} tokens usados",
     "tokensLabel_many": "tokens",
     "agentReport": "Informe del agente",
-    "openReport": "mostrar el informe"
+    "openReport": "mostrar el informe",
+    "showEarlierConversation": "Mostrar la conversación anterior"
   },
   "modelLibrary": {
     "effortLevels": "Niveles de razonamiento",
@@ -809,7 +810,8 @@
     "attention": {
       "waitingForInput": "El terminal está esperando una respuesta",
       "questionExpired": "La pregunta ha caducado: responde en el terminal",
-      "questionClosed": "La pregunta se cerró sin respuesta desde el chat"
+      "questionClosed": "La pregunta se cerró sin respuesta desde el chat",
+      "questionInChat": "Claude espera tu respuesta"
     },
     "showTerminal": "Abrir terminal",
     "dismiss": "Descartar",
@@ -818,7 +820,8 @@
     "alwaysAllow": "Permitir siempre",
     "deny": "Denegar",
     "answerInTerminal": "Responder en el terminal",
-    "viewInput": "Ver la entrada de la herramienta"
+    "viewInput": "Ver la entrada de la herramienta",
+    "showQuestion": "Ir a la pregunta"
   },
   "planApproval": {
     "title": "El plan de Claude está listo",
@@ -994,5 +997,11 @@
     "allDone": "Todas las actividades completadas",
     "showList": "Mostrar la lista",
     "hideList": "Ocultar la lista"
+  },
+  "openQuestion": {
+    "title": "Claude te pregunta",
+    "yes": "Sí",
+    "no": "No",
+    "orWrite": "O escribe tu respuesta abajo."
   }
 }

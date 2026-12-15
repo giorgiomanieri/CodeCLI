@@ -127,7 +127,7 @@ export default function WorkspaceHeader({
             />
           )}
           <WorkspaceConnectionStatus />
-          <ModelBadge model={sessionModel} data-session-model="" />
+          {!hasSessionTabs && <ModelBadge model={sessionModel} data-session-model="" />}
           {sideQuestionThreadCount > 0 && (
             <button
               type="button"

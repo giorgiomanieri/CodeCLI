@@ -8,12 +8,23 @@ export type TerminalAttention = {
   timestamp?: number;
 };
 
-/** The banner is for a prompt that stays in the terminal: with a permission card pending in the chat, the card is the place to answer. */
-export function shouldShowTerminalAttention(
+/** Notifications that tell something and wait for nobody. */
+const INFORMATIVE_TYPES = new Set(['auth_success', 'elicitation_complete', 'elicitation_response', 'agent_completed']);
+
+/**
+ * Where the alert sends the person, or null for no alert. A card pending in
+ * the chat is itself the place to answer. `idle_prompt` only says that
+ * Claude's turn is over: it counts when Claude ended it with a question, which
+ * is in the chat. Anything else waits in the terminal.
+ */
+export function terminalAttentionTarget(
   attention: TerminalAttention | null,
   pendingPermissionRequests: ReadonlyArray<unknown>,
-): boolean {
-  return attention !== null && pendingPermissionRequests.length === 0;
+  hasQuestionInChat: boolean,
+): 'chat' | 'terminal' | null {
+  if (!attention || pendingPermissionRequests.length > 0 || INFORMATIVE_TYPES.has(attention.notificationType)) return null;
+  if (attention.notificationType === 'idle_prompt') return hasQuestionInChat ? 'chat' : null;
+  return 'terminal';
 }
 
 /**

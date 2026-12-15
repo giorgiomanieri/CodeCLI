@@ -100,6 +100,20 @@ afterEach(() => {
 
 const flushEnter = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
 
+test('an answer pressed on a question goes to the terminal and leaves the draft alone', async () => {
+  const bridge = createFakeBridge(true);
+  const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true } });
+  await act(async () => { view.result.current.setInput('una bozza'); });
+
+  await act(async () => { await view.result.current.sendAnswer('Sì'); });
+  await flushEnter();
+
+  assert.ok(bridge.written.join('').includes('Sì'));
+  assert.ok(!bridge.written.join('').includes('bozza'));
+  assert.equal(view.result.current.input, 'una bozza');
+  assert.deepEqual(sent.filter((message) => message.type === 'chat.send'), []);
+});
+
 test('submit sends text to the terminal bridge and not through chat.send', async () => {
   const bridge = createFakeBridge(true);
   const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true } });

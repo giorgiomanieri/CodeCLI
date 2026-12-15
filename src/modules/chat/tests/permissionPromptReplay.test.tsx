@@ -34,7 +34,6 @@ const renderHandlers = () => {
       pending = typeof next === 'function' ? next(pending) : next;
     },
     streamTimerRef: { current: null },
-    accumulatedStreamRef: { current: '' },
     lastSeqRef: { current: new Map() },
     statusCheckSentAtRef: { current: new Map() },
     requestLatestMessages: async () => {},

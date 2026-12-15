@@ -38,7 +38,6 @@ type UseChatRealtimeHandlersArgs = {
   pendingPermissionRequests: PendingPermissionRequest[];
   setPendingPermissionRequests: Dispatch<SetStateAction<PendingPermissionRequest[]>>;
   streamTimerRef: MutableRefObject<number | null>;
-  accumulatedStreamRef: MutableRefObject<string>;
   /**
    * Highest live `seq` observed per session. Essential for reconnect catch-up:
    * `chat.subscribe` sends this value as `lastSeq` so the server replays only
@@ -89,7 +88,6 @@ export function useChatRealtimeHandlers({
   pendingPermissionRequests,
   setPendingPermissionRequests,
   streamTimerRef,
-  accumulatedStreamRef,
   lastSeqRef,
   statusCheckSentAtRef,
   onSessionProcessing,
@@ -108,6 +106,9 @@ export function useChatRealtimeHandlers({
   // the previous render's closed-over selection.
   const activeViewSessionIdRef = useRef<string | null>(selectedSession?.id || currentSessionId || null);
   activeViewSessionIdRef.current = selectedSession?.id || currentSessionId || null;
+  // The text being written in each session, also in those not on screen: one
+  // text for all would mix them, and leaving a chat would lose its beginning.
+  const streamedTextsRef = useRef(new Map<string, string>());
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
 
@@ -315,38 +316,33 @@ export function useChatRealtimeHandlers({
       /*  Provider NormalizedMessage handling                            */
       /* -------------------------------------------------------------- */
 
+      // The whole streamed text becomes a message. The timer stays: another session may be streaming.
+      const endStream = (endedSid: string) => {
+        const streamed = streamedTextsRef.current.get(endedSid);
+        streamedTextsRef.current.delete(endedSid);
+        if (streamed) sessionStore.updateStreaming(endedSid, streamed, provider);
+        sessionStore.finalizeStreaming(endedSid);
+      };
+
       // --- Streaming: buffer for performance ---
       if (msg.kind === 'stream_delta') {
         const text = (msg.content as string) || '';
         if (!text) return;
-        accumulatedStreamRef.current += text;
+        if (!sid) return;
+        streamedTextsRef.current.set(sid, (streamedTextsRef.current.get(sid) ?? '') + text);
         if (!streamTimerRef.current) {
           streamTimerRef.current = window.setTimeout(() => {
             streamTimerRef.current = null;
-            if (sid) {
-              sessionStore.updateStreaming(sid, accumulatedStreamRef.current, provider);
-            }
+            streamedTextsRef.current.forEach((streamed, streamedSid) => {
+              sessionStore.updateStreaming(streamedSid, streamed, provider);
+            });
           }, 100);
-        }
-        // Also route to store for non-active sessions
-        if (sid && sid !== activeViewSessionId) {
-          sessionStore.appendRealtime(sid, msg as unknown as NormalizedMessage);
         }
         return;
       }
 
       if (msg.kind === 'stream_end') {
-        if (streamTimerRef.current) {
-          clearTimeout(streamTimerRef.current);
-          streamTimerRef.current = null;
-        }
-        if (sid) {
-          if (accumulatedStreamRef.current) {
-            sessionStore.updateStreaming(sid, accumulatedStreamRef.current, provider);
-          }
-          sessionStore.finalizeStreaming(sid);
-        }
-        accumulatedStreamRef.current = '';
+        if (sid) endStream(sid);
         return;
       }
 
@@ -373,15 +369,7 @@ export function useChatRealtimeHandlers({
       switch (msg.kind) {
         case 'complete': {
           // Flush any remaining streaming state
-          if (streamTimerRef.current) {
-            clearTimeout(streamTimerRef.current);
-            streamTimerRef.current = null;
-          }
-          if (sid && accumulatedStreamRef.current) {
-            sessionStore.updateStreaming(sid, accumulatedStreamRef.current, provider);
-            sessionStore.finalizeStreaming(sid);
-          }
-          accumulatedStreamRef.current = '';
+          if (sid && streamedTextsRef.current.has(sid)) endStream(sid);
 
           // `complete` is the unified terminal event — every provider run ends
           // with exactly one, regardless of success, failure, or abort. The
@@ -546,7 +534,6 @@ export function useChatRealtimeHandlers({
     pendingPermissionRequests,
     setPendingPermissionRequests,
     streamTimerRef,
-    accumulatedStreamRef,
     lastSeqRef,
     statusCheckSentAtRef,
     onSessionProcessing,

@@ -45,6 +45,16 @@ const assistantRow = (uuid: string, model: string | undefined, content: unknown)
   message: { role: 'assistant', ...(model === undefined ? {} : { model }), content },
 });
 
+test('a progress line in a thinking block is text, as in the terminal; other thinking stays thinking', () => {
+  const read = (thinking: string, extra: object) => new ClaudeSessionsProvider()
+    .normalizeMessage({ ...assistantRow('asst-u', 'claude-opus-5-5', [{ type: 'thinking', thinking }]), ...extra }, SESSION_ID)
+    .map((message) => [message.kind, message.content]);
+  assert.deepEqual(read('Creo un solo repository.\n\n', { thinkingDisplay: 'updates' }), [['text', 'Creo un solo repository.']]);
+  assert.deepEqual(read('', { thinkingDisplay: 'updates' }), []);
+  assert.deepEqual(read('valuto', { thinkingDisplay: 'summarized' }), [['thinking', 'valuto']]);
+  assert.deepEqual(read('valuto', {}), [['thinking', 'valuto']]);
+});
+
 test('an assistant reply carries the model that answered it', () => {
   const messages = new ClaudeSessionsProvider().normalizeMessage(
     assistantRow('asst-1', 'claude-opus-5', [

@@ -5,6 +5,8 @@ import type { TerminalAttention } from '@/modules/chat/hooks/useTerminalAttentio
 
 type TerminalAttentionNoticeProps = {
   attention: TerminalAttention;
+  /** Takes the person to the question in the chat; absent when it waits in the terminal. */
+  onShowQuestion?: () => void;
   /** Opens the terminal panel; absent when there is no terminal to open. */
   onShowShell?: () => void;
   onDismiss: () => void;
@@ -12,15 +14,17 @@ type TerminalAttentionNoticeProps = {
 
 /**
  * Rendered by ChatInterface above the composer when Claude Code in the
- * terminal waits for the person and no permission card is pending in the chat
- * (the prompt stays in the terminal): "Il terminale aspetta un input" and a
- * button that opens the terminal panel.
+ * terminal waits for the person and no permission card is pending in the
+ * chat: "Il terminale aspetta un input" and a button that opens the terminal
+ * panel, or, for a question written in the chat, one that goes there.
  */
-export default function TerminalAttentionNotice({ attention, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
+export default function TerminalAttentionNotice({ attention, onShowQuestion, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
   const { t } = useTranslation('chat');
   // A question held for the chat that ended without its answer (expired, or
   // closed in the terminal) says so; any other alert says the terminal waits.
-  const text = attention.notificationType === 'permission_expired'
+  const text = onShowQuestion
+    ? t('terminalHooks.attention.questionInChat')
+    : attention.notificationType === 'permission_expired'
     ? t('terminalHooks.attention.questionExpired')
     : attention.notificationType === 'permission_cancelled'
       ? t('terminalHooks.attention.questionClosed')
@@ -36,12 +40,12 @@ export default function TerminalAttentionNotice({ attention, onShowShell, onDism
       <button
         type="button"
         onClick={() => {
-          onShowShell?.();
+          (onShowQuestion ?? onShowShell)?.();
           onDismiss();
         }}
         className="border-current/30 shrink-0 rounded-md border px-2 py-1 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/50"
       >
-        {t('terminalHooks.showTerminal')}
+        {t(onShowQuestion ? 'terminalHooks.showQuestion' : 'terminalHooks.showTerminal')}
       </button>
       <button
         type="button"

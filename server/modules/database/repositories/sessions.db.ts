@@ -382,7 +382,7 @@ export const sessionsDb = {
    * Used by the chat run registry when an edit of the first prompt announces
    * its new provider session.
    */
-  replaceProviderSession(sessionId: string, providerSessionId: string): void {
+  replaceProviderSession(sessionId: string, providerSessionId: string, reason: 'edit' | 'context_cleared' = 'edit'): void {
     const db = getConnection();
 
     db.transaction(() => {
@@ -396,6 +396,7 @@ export const sessionsDb = {
           provider: session.provider,
           sessionId,
           jsonlPath: session.jsonl_path,
+          reason,
         });
         sessionsDb.detachProviderSession(sessionId);
       }

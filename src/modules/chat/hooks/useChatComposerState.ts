@@ -125,6 +125,8 @@ type CommandExecutionResult = {
 
 
 type SubmitOptions = {
+  /** Sends this text, with no attachments, in place of the draft: the answer pressed on a question's card. */
+  answer?: string;
   /**
    * Send the text as a chat message even when it starts with "/" (or is
    * "help"). Set only for the re-submit of a custom command's expanded body:
@@ -1362,8 +1364,8 @@ export function useChatComposerState({
     ) => {
       event.preventDefault();
       const sendNewSessionTrigger = newSessionTriggerRef.current;
-      const currentInput = queuedSubmission?.content ?? inputValueRef.current;
-      const currentAttachments = queuedSubmission?.attachments ?? attachedFiles;
+      const currentInput = queuedSubmission?.content ?? submitOptions?.answer ?? inputValueRef.current;
+      const currentAttachments = queuedSubmission?.attachments ?? (submitOptions?.answer === undefined ? attachedFiles : []);
       const previouslyUploadedAttachments = queuedSubmission?.uploadedAttachments ?? [];
       if (
         (
@@ -2002,6 +2004,17 @@ export function useChatComposerState({
     [askSideQuestionAndClear, handleSubmit, sessionKey],
   );
 
+  /** Sends an answer as a message and puts back the draft that the send cleared. */
+  const sendAnswer = useCallback(async (answer: string): Promise<void> => {
+    const scope = draftScopeRef.current;
+    const draft = inputValueRef.current;
+    const files = attachedFiles;
+    await handleSubmit(createFakeSubmitEvent(), undefined, { answer, skipCommandInterception: true });
+    if (draftScopeRef.current !== scope) return;
+    if (draft && !inputValueRef.current) setInput(draft);
+    if (files.length > 0) setAttachedFiles((current) => (current.length > 0 ? current : files));
+  }, [attachedFiles, handleSubmit, setInput]);
+
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
@@ -2419,6 +2432,7 @@ export function useChatComposerState({
     openAttachmentPicker: open,
     handleSubmit,
     handleSendMenuChoice,
+    sendAnswer,
     backgroundSendPrompt,
     resolveBackgroundSendPrompt,
     queuedDraft,

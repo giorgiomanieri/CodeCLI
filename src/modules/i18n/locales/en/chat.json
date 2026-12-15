@@ -716,7 +716,7 @@
     "compacted": "Compacted",
     "contextCleared": "Context cleared",
     "clearContext": "Clear context",
-    "clearContextConfirm": "Clear this session's context? The conversation stays here, but the next message starts fresh.",
+    "clearContextConfirm": "Clear this session's context? The chat empties and the next message starts fresh. The earlier conversation stays saved.",
     "clearContextEmpty": "The context is already clear.",
     "clearContextFailed": "Could not clear the context: {{message}}",
     "clearContextUnsupported": "Clearing context is not available for this provider.",
@@ -728,7 +728,8 @@
     "close": "Close",
     "requestFailed": "Request failed",
     "agentReport": "Agent report",
-    "openReport": "show the report"
+    "openReport": "show the report",
+    "showEarlierConversation": "Show the earlier conversation"
   },
   "modelLibrary": {
     "effortLevels": "Reasoning levels",
@@ -792,7 +793,8 @@
     "attention": {
       "waitingForInput": "The terminal is waiting for input",
       "questionExpired": "Question expired: answer in the terminal",
-      "questionClosed": "The question was closed without an answer from the chat"
+      "questionClosed": "The question was closed without an answer from the chat",
+      "questionInChat": "Claude is waiting for your answer"
     },
     "showTerminal": "Open terminal",
     "dismiss": "Dismiss",
@@ -801,7 +803,8 @@
     "alwaysAllow": "Always allow",
     "deny": "Deny",
     "answerInTerminal": "Answer in terminal",
-    "viewInput": "View tool input"
+    "viewInput": "View tool input",
+    "showQuestion": "Go to the question"
   },
   "planApproval": {
     "title": "Claude's plan is ready",
@@ -977,5 +980,11 @@
     "allDone": "All activities completed",
     "showList": "Show the list",
     "hideList": "Hide the list"
+  },
+  "openQuestion": {
+    "title": "Claude asks you",
+    "yes": "Yes",
+    "no": "No",
+    "orWrite": "Or write your answer below."
   }
 }

@@ -6,6 +6,8 @@
 
 > [English](README.md) · **Italiano**
 
+![CodeCLI: progetti e sessioni a sinistra, sessioni aperte come schede e una chat con il suo sfondo, dove si risponde alla domanda di Claude con un pulsante](docs/screenshots/codecli.png)
+
 > Versione modificata di CloudCLI UI (https://github.com/siteboon/claudecodeui), licenza AGPL-3.0-or-later con i termini aggiuntivi della Sezione 7 (vedi [LICENSE](LICENSE)). CodeCLI è un progetto indipendente: non è il progetto originale e non è affiliato a Siteboon.
 
 ## Che cos'è

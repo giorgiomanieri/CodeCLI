@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
-import { shouldShowTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
+import type { ChatMessage } from '@/shared/types';
+import { terminalAttentionTarget } from '@/modules/chat/hooks/useTerminalAttention';
+import { endsWithQuestion } from '@/modules/chat/utils/openQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 
 /**
@@ -31,21 +33,37 @@ test('attentionWithoutCardShowsOpenTerminal: the banner says the terminal waits 
   screen.getByRole('button', { name: 'Apri terminale' });
 });
 
-test('the same banner text for an idle prompt or any other notification', () => {
-  for (const notificationType of ['idle_prompt', 'auth_success', '']) {
-    const { unmount } = render(
-      <TerminalAttentionNotice attention={{ sessionId: 's', notificationType, message: 'x' }} onShowShell={() => {}} onDismiss={() => {}} />,
-    );
-    screen.getByText('Il terminale aspetta un input');
-    unmount();
-  }
+const alert = (notificationType: string) => ({ sessionId: 's', notificationType, message: '' });
+
+test('the alert points to a question in the chat, else to the terminal, and a finished turn raises none', () => {
+  assert.equal(terminalAttentionTarget(alert('permission_prompt'), [], false), 'terminal');
+  assert.equal(terminalAttentionTarget(alert(''), [], false), 'terminal');
+  assert.equal(terminalAttentionTarget(alert('idle_prompt'), [], false), null);
+  assert.equal(terminalAttentionTarget(alert('idle_prompt'), [], true), 'chat');
+  assert.equal(terminalAttentionTarget(alert('auth_success'), [], true), null);
+  assert.equal(terminalAttentionTarget(alert('permission_prompt'), [{ requestId: 'r1' }], false), null);
+  assert.equal(terminalAttentionTarget(null, [], true), null);
 });
 
-test('the banner is hidden while a permission card is pending in the chat', () => {
-  const attention = { sessionId: 's', notificationType: 'permission_prompt', message: '' };
-  assert.equal(shouldShowTerminalAttention(attention, []), true);
-  assert.equal(shouldShowTerminalAttention(attention, [{ requestId: 'r1' }]), false);
-  assert.equal(shouldShowTerminalAttention(null, []), false);
+test('a question in the chat offers to go there, not to open the terminal', () => {
+  const onShowQuestion = vi.fn();
+  const onShowShell = vi.fn();
+  render(<TerminalAttentionNotice attention={alert('idle_prompt')} onShowQuestion={onShowQuestion} onShowShell={onShowShell} onDismiss={() => {}} />);
+  screen.getByText('Claude aspetta una tua risposta');
+  fireEvent.click(screen.getByRole('button', { name: 'Vai alla domanda' }));
+  assert.deepEqual([onShowQuestion.mock.calls.length, onShowShell.mock.calls.length], [1, 0]);
+});
+
+test('only a question that closes the last message counts', () => {
+  const says = (content: string, extra = {}) => ({ type: 'assistant', content, timestamp: 1, ...extra }) as ChatMessage;
+  const user = { type: 'user', content: 'ok?', timestamp: 2 } as ChatMessage;
+  assert.equal(endsWithQuestion([says('Vuoi che pubblichi?\n\n- sì\n- no')]), true);
+  assert.equal(endsWithQuestion([says('Vuoi?'), says('penso', { isThinking: true })]), true);
+  assert.equal(endsWithQuestion([says('Fatto.')]), false);
+  assert.equal(endsWithQuestion([says('Vedi `a ? b : c` e https://x.it/?q=1')]), false);
+  assert.equal(endsWithQuestion([says(`Perché? ${'x'.repeat(700)}`)]), false);
+  assert.equal(endsWithQuestion([says('Vuoi?'), user]), false);
+  assert.equal(endsWithQuestion([]), false);
 });
 
 test('clicking Apri terminale opens the terminal panel and dismisses the banner', () => {

@@ -7,6 +7,7 @@ import { reloadSessionTabs } from '@/modules/project-workspace/utils/sessionTabs
 
 const state = vi.hoisted(() => ({
   selected: null as string | null,
+  models: {} as Record<string, string>,
   busy: new Set<string>(),
   activity: new Map<string, { activity: string }>(),
   onSessionSelect: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@/modules/project-workspace/context/ProjectsStateContext', () => ({
 vi.mock('@/shared/context/SessionProtectionContext', () => ({
   useBusySessionIdSet: () => state.busy, useBackgroundSessionIdSet: () => new Set(),
 }));
+vi.mock('@/modules/chat', () => ({ useSessionModel: (id: string | null) => (id && state.models[id]) || null }));
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => state.activity }));
 vi.mock('@/modules/project-workspace/WorkspaceTitle', () => ({ default: () => <span>titolo</span> }));
 
@@ -40,7 +42,7 @@ const close = (id: string) => fireEvent.click(screen.getByRole('button', { name:
 beforeEach(async () => {
   localStorage.clear();
   reloadSessionTabs();
-  Object.assign(state, { selected: null, busy: new Set(), activity: new Map() });
+  Object.assign(state, { selected: null, models: {}, busy: new Set(), activity: new Map() });
   state.onSessionSelect.mockClear();
   state.onProjectSelect.mockClear();
   Element.prototype.scrollIntoView = () => {};
@@ -66,6 +68,17 @@ test('opened sessions and those at work get a tab, and a click opens the chat', 
   state.activity = new Map();
   render(<SessionTabs />);
   expect(ids()).toEqual(['due', 'tre']);
+});
+
+test('a tab names the model of its session, also after another one is opened', () => {
+  state.models = { uno: 'claude-opus-5-5' };
+  state.selected = 'uno';
+  const view = render(<SessionTabs />);
+  expect(tab('uno').textContent).toContain('Opus 5.5');
+  Object.assign(state, { selected: 'due', models: { due: 'claude-sonnet-5-5' } });
+  view.rerender(<SessionTabs />);
+  expect(tab('uno').textContent).toContain('Opus 5.5');
+  expect(tab('due').textContent).toContain('Sonnet 5.5');
 });
 
 test('a tab closed while its session works stays closed until the session starts anew', () => {

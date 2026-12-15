@@ -118,7 +118,13 @@ const queryCodex = providerRuntimeService.getRunner('codex');
 const queryOpenCode = providerRuntimeService.getRunner('opencode');
 // Maps the Claude ids in hook input to app sessions; the shell tells it which
 // new ids to expect (a resume's fallback), the hooks which /clear happened.
-const appSessionResolver = createAppSessionResolver(sessionsDb);
+const appSessionResolver = createAppSessionResolver(sessionsDb, {
+    onCleared: (appSessionId) => {
+        broadcastSessionUpserted(appSessionId).catch((error: unknown) => {
+            console.error('[claude-hooks] could not announce a cleared session:', error instanceof Error ? error.message : error);
+        });
+    },
+});
 // Whether a session's Claude is at work (a turn open, a subagent running or
 // writing): its terminal is then never ended on its own.
 const CLAUDE_PROJECTS_ROOT = path.join(resolveClaudeConfigDir(), 'projects');

@@ -716,7 +716,7 @@
     "compacted": "Compacté",
     "contextCleared": "Contexte vidé",
     "clearContext": "Vider le contexte",
-    "clearContextConfirm": "Vider le contexte de cette session ? La conversation reste ici, mais le prochain message repartira de zéro.",
+    "clearContextConfirm": "Vider le contexte de cette session ? Le chat se vide et le prochain message repartira de zéro. La conversation précédente reste enregistrée.",
     "clearContextEmpty": "Le contexte est déjà vide.",
     "clearContextFailed": "Impossible de vider le contexte : {{message}}",
     "clearContextUnsupported": "Le vidage du contexte n’est pas disponible pour ce fournisseur.",
@@ -728,7 +728,8 @@
     "close": "Fermer",
     "requestFailed": "Échec de la requête",
     "agentReport": "Rapport de l’agent",
-    "openReport": "afficher le rapport"
+    "openReport": "afficher le rapport",
+    "showEarlierConversation": "Afficher la conversation précédente"
   },
   "modelLibrary": {
     "effortLevels": "Niveaux de réflexion",
@@ -792,7 +793,8 @@
     "attention": {
       "waitingForInput": "Le terminal attend une saisie",
       "questionExpired": "Question expirée : répondez dans le terminal",
-      "questionClosed": "La question a été fermée sans réponse depuis le chat"
+      "questionClosed": "La question a été fermée sans réponse depuis le chat",
+      "questionInChat": "Claude attend votre réponse"
     },
     "showTerminal": "Ouvrir le terminal",
     "dismiss": "Ignorer",
@@ -801,7 +803,8 @@
     "alwaysAllow": "Toujours autoriser",
     "deny": "Refuser",
     "answerInTerminal": "Répondre dans le terminal",
-    "viewInput": "Voir l’entrée de l’outil"
+    "viewInput": "Voir l’entrée de l’outil",
+    "showQuestion": "Aller à la question"
   },
   "planApproval": {
     "title": "Le plan de Claude est prêt",
@@ -977,5 +980,11 @@
     "allDone": "Toutes les activités sont terminées",
     "showList": "Afficher la liste",
     "hideList": "Masquer la liste"
+  },
+  "openQuestion": {
+    "title": "Claude vous demande",
+    "yes": "Oui",
+    "no": "Non",
+    "orWrite": "Ou écrivez votre réponse ci-dessous."
   }
 }

@@ -42,6 +42,14 @@ import {
 
 const PROVIDER = 'claude';
 
+/**
+ * A line Claude writes for the person while it works ("I'll make one repository"), which
+ * Claude Code stores in a thinking block with this mark and its terminal shows as text.
+ */
+const isProgressUpdate = (row: AnyRecord, part: AnyRecord): boolean => (
+  part.type === 'thinking' && row.thinkingDisplay === 'updates' && typeof part.thinking === 'string' && part.thinking.trim() !== ''
+);
+
 /** Tokens in few characters, as the chat writes them: 725K rather than 724,871. */
 const formatTokenCount = (tokens: number): string => {
   if (tokens < 1_000) return `${tokens}`;
@@ -160,7 +168,7 @@ export async function readClaudeSubagentTranscript(filePath: string): Promise<Cl
               continue;
             }
             if (part.type === 'thinking' && typeof part.thinking === 'string' && part.thinking.trim()) {
-              activity.push({ kind: 'thinking', content: part.thinking, timestamp });
+              activity.push({ kind: isProgressUpdate(entry, part) ? 'text' : 'thinking', content: part.thinking, timestamp });
             }
           }
         }
@@ -1810,6 +1818,17 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               toolName: part.name,
               toolInput: part.input,
               toolId: part.id,
+            }));
+          } else if (isProgressUpdate(raw, part)) {
+            messages.push(createNormalizedMessage({
+              id: `${baseId}_${partIndex}`,
+              sessionId,
+              timestamp: ts,
+              provider: PROVIDER,
+              kind: 'text',
+              role: 'assistant',
+              content: part.thinking.trim(),
+              model: answeredByModel,
             }));
           } else if (part.type === 'thinking' && part.thinking) {
             messages.push(createNormalizedMessage({

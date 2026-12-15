@@ -6,6 +6,8 @@
 
 > **English** · [Italiano](README.it.md)
 
+![CodeCLI: projects and sessions on the left, open sessions as tabs, and a chat with its own background where Claude's question is answered with a button](docs/screenshots/codecli.png)
+
 > CodeCLI is a modified version of **CloudCLI UI (https://github.com/siteboon/claudecodeui)**, forked in December 2026 and licensed under AGPL-3.0-or-later with the additional terms of Section 7 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). It is an independent project: it is not the original software and it is not affiliated with or endorsed by Siteboon.
 
 ## Built for Code Mode
@@ -48,6 +50,8 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - New Claude sessions run as the interactive `claude` in a terminal, so your settings, MCP servers, hooks and mods apply as they do there. The chat mirrors it.
 - Permission requests, questions, plan approvals and security prompts show up in the chat as cards you can answer.
+- When Claude ends its reply with a question, the choices it lists (or yes and no) become buttons above the text field.
+- `/clear` empties the context and the chat together; the earlier conversation stays one click away.
 - Writing in a closed session resumes it. Stop, "send to background" and other terminal keys are buttons.
 - One terminal per session is shared by all your devices, and each device keeps its own layout.
 
@@ -55,7 +59,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - Subagents are listed under their session, with their model and a read-only transcript.
 - Sessions started by another session are nested under it.
-- Open sessions are tabs in the header; those at work get one on their own, and a dot marks the projects they belong to.
+- Open sessions are tabs in the header; each shows the model it runs on, those at work get one on their own, and a dot marks the projects they belong to.
 - Drag a Claude session onto another project to continue it in that folder.
 - A path in the chat opens the file manager with that file selected.
 - In the chat you can ask Claude to add, rename, archive or restore projects. It has no tool to delete them.
@@ -83,7 +87,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 ## Install and run
 
-There are no published releases yet, so build it from source:
+On Windows, download `CodeCLI-Setup-<version>.exe` from the [latest release](https://github.com/giorgiomanieri/CodeCLI/releases/latest) and run it. To build from source instead:
 
 ```bash
 git clone https://github.com/giorgiomanieri/CodeCLI.git

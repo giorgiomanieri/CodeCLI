@@ -4,10 +4,12 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
+import ModelBadge from '@/shared/components/ModelBadge';
 import { useAllSessionActivity } from '@/shared/hooks/useSessionActivity';
 import type { Project, ProjectSession } from '@/shared/types';
 import { LLMProviderLogo } from '@/shared/ui';
 import { cn, getSessionTitle } from '@/shared/utils';
+import { useSessionModel } from '@/modules/chat';
 import { useProjectMainState, useProjectSidebarState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
 import {
@@ -26,6 +28,7 @@ const toTab = (session: ProjectSession, project: Project): SessionTab => ({
   provider: session.__provider ?? 'claude',
   projectId: project.projectId,
   projectName: project.displayName,
+  model: typeof session.model === 'string' ? session.model : undefined,
 });
 
 /** The ids in one string, so that effects run when the set changes and not at every render. */
@@ -53,6 +56,8 @@ export default function SessionTabs() {
   const known = useMemo(() => new Map(projects.flatMap((project) =>
     (project.sessions ?? []).map((session) => [session.id, { session, tab: toTab(session, project) }] as const))), [projects]);
 
+  const selectedModel = useSessionModel(selectedId) ?? undefined;
+
   // The session on screen always has a tab. Closing it opens another one, so this runs on a change of session only.
   const selectedTab = selectedSession && selectedProject ? toTab(selectedSession, selectedProject) : null;
   const latestSelected = useRef(selectedTab);
@@ -60,6 +65,12 @@ export default function SessionTabs() {
   useEffect(() => {
     if (latestSelected.current) openSessionTabs([latestSelected.current], { isByPerson: true });
   }, [selectedId]);
+
+  // Kept with the tab, so it still shows when another session is opened.
+  useEffect(() => {
+    const tab = getSessionTabs().find((candidate) => candidate.id === selectedId);
+    if (tab && selectedModel) openSessionTabs([{ ...tab, model: selectedModel }]);
+  }, [selectedId, selectedModel]);
 
   const activeKey = toKey([...busyIds, ...activity.keys()]);
   const previousActive = useRef<string[]>([]);
@@ -168,8 +179,8 @@ export default function SessionTabs() {
             className={cn(
               'group flex h-8 cursor-pointer items-center gap-1.5 rounded-md border pl-2 pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
               isSelected
-                ? 'min-w-[11rem] max-w-[22rem] shrink-0 border-border bg-card text-foreground shadow-sm'
-                : 'min-w-[9rem] max-w-[13rem] shrink-0 border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                ? 'min-w-[13rem] max-w-[26rem] shrink-0 border-border bg-card text-foreground shadow-sm'
+                : 'min-w-[9rem] max-w-[16rem] shrink-0 border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
             )}
           >
             {isSelected && activeTab === 'chat' ? title : (
@@ -178,6 +189,7 @@ export default function SessionTabs() {
                 <span className="min-w-0 flex-1 truncate">{tab.title}</span>
               </>
             )}
+            <ModelBadge model={(isSelected && selectedModel) || tab.model} data-session-model="" />
             {status && <span role="status" aria-label={status.label} title={status.label} className={cn('h-2 w-2 shrink-0 rounded-full', status.color)} />}
             <button
               type="button"
