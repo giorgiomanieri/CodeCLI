@@ -54,13 +54,17 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 - Writing in a closed session resumes it. Stop, "send to background" and other terminal keys are buttons.
 - One terminal per session is shared by all your devices, and each device keeps its own layout.
 
+| On the PC, light theme | On the phone |
+|---|---|
+| <img src="docs/screenshots/light.png" alt="Light theme: a session with the preview of an image Claude made, its question with Yes and No buttons, and the button that checks for updates at the bottom left" width="640"> | <img src="docs/screenshots/phone.png" alt="The same chat on a phone, with Claude's question answered by a button" width="184"> |
+
 ### More visibility on what Claude is doing
 
 - Subagents are listed under their session, with their model and a read-only transcript.
 - Sessions started by another session are nested under it.
 - Open sessions are tabs in the header; each shows the model it runs on, those at work get one on their own, and a dot marks the projects they belong to.
 - Drag a Claude session onto another project to continue it in that folder.
-- A path in the chat opens the file manager with that file selected.
+- A path in the chat opens the file manager with that file selected; the path of an image opens its preview.
 - In the chat you can ask Claude to add, rename, archive or restore projects. It has no tool to delete them.
 - Side questions open in their own panel, as threads you can continue.
 - The composer shows the operation in progress, token usage and when the prompt cache expires.
@@ -74,7 +78,9 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - Crop, draw and write on images before sending them; preview, zoom and copy images in the chat; play audio and video files.
 - Palettes, accent colour, fonts, chat width. Right-click in a chat to put your own picture behind it, for that session, its project or all chats.
-- A Windows installer that uses the Claude Code already on the PC, with that user's own configuration.
+- A Windows installer, in five languages and with a choice of folder, that uses the Claude Code already on the PC, with that user's own configuration.
+
+![The preview of an image named in the chat, with zoom, copy and a link to show it in the file manager](docs/screenshots/image-preview.png)
 
 ## Requirements
 
@@ -98,7 +104,7 @@ npm run build
 - **Windows installer:** `npm run desktop:exe` creates `release/desktop/CodeCLI-Setup-<version>.exe`. It is not signed, so Windows may show a warning.
 - **Server only:** `npm start`, then open `http://localhost:3011`. Change the port with `SERVER_PORT`.
 
-The installed Windows app looks for a new [release](https://github.com/giorgiomanieri/CodeCLI/releases) each time it starts, and asks before it downloads and installs one. **Check for updates…** in the tray menu does the same at any time.
+The installed Windows app looks for a new [release](https://github.com/giorgiomanieri/CodeCLI/releases) each time it starts and every few hours while it runs, and asks before it downloads and installs one. **Check for updates** at the bottom left of the sidebar, or in the tray menu, does the same at any time.
 
 To update a copy built from source, run `git pull`, `npm ci` and `npm run build` again.
 

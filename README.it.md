@@ -14,6 +14,14 @@
 
 CodeCLI mette un'interfaccia sopra Claude Code installato sul tuo PC. Ogni messaggio della chat passa dal `claude` interattivo in un terminale (PTY): le sessioni, le impostazioni, i server MCP e i permessi sono gli stessi di Claude Code (`~/.claude`). Funziona solo in locale, senza account cloud.
 
+| Sul PC, tema chiaro | Sul telefono |
+|---|---|
+| <img src="docs/screenshots/light.png" alt="Tema chiaro: una sessione con l'anteprima di un'immagine creata da Claude, la domanda con i pulsanti Sì e No e, in basso a sinistra, la ricerca degli aggiornamenti" width="640"> | <img src="docs/screenshots/phone.png" alt="La stessa chat sul telefono, con la domanda di Claude a cui si risponde con un pulsante" width="184"> |
+
+Il percorso di un'immagine scritto nella chat apre la sua anteprima:
+
+![Anteprima di un'immagine citata nella chat, con zoom, copia e collegamento per mostrarla in Esplora file](docs/screenshots/image-preview.png)
+
 ## Pensata per la Code Mode
 
 La Code Mode è una funzione sperimentale di Claude Code: invece di chiamare gli strumenti uno alla volta e leggere ogni risultato, Claude scrive piccoli programmi JavaScript che li chiamano. Uno script può eseguire comandi in parallelo, usare un risultato nel passo successivo e restituire a Claude solo la parte che deve leggere. È adatta ai lavori con molti passaggi collegati: modifiche ripetute su tanti file, ricerche da filtrare, comandi indipendenti.
@@ -77,7 +85,7 @@ Se trova `~/.cloudcli`, l'app desktop chiede se importare login e impostazioni f
 
 ## Aggiornamenti
 
-L'app installata su Windows cerca una nuova [versione](https://github.com/giorgiomanieri/CodeCLI/releases) a ogni avvio e chiede conferma prima di scaricarla e installarla. **Cerca aggiornamenti…**, nel menu dell'icona vicino all'orologio, fa lo stesso in qualsiasi momento.
+L'app installata su Windows cerca una nuova [versione](https://github.com/giorgiomanieri/CodeCLI/releases) a ogni avvio e ogni poche ore mentre è aperta, e chiede conferma prima di scaricarla e installarla. **Cerca aggiornamenti**, in basso a sinistra nella barra laterale o nel menu dell'icona vicino all'orologio, fa lo stesso in qualsiasi momento.
 
 Per una copia compilata dai sorgenti, nella cartella del progetto:
 
