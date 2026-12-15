@@ -12,6 +12,20 @@ export function decideWindowClose({ quitRequested }) {
 }
 
 /**
+ * Mostra la finestra davanti alle altre. Windows nega il primo piano a un'app che si apre qualche
+ * secondo dopo il clic (resterebbe dietro, o solo nella barra): passare un attimo da "sempre in
+ * primo piano" la porta sopra lo stesso. Chi l'avvia può anche aver chiesto di ridurla a icona.
+ */
+export function bringToFront(window) {
+  if (!window || window.isDestroyed()) return;
+  window.show();
+  if (window.isMinimized()) window.restore();
+  window.setAlwaysOnTop(true);
+  window.setAlwaysOnTop(false);
+  window.focus();
+}
+
+/**
  * Cosa fare quando si chiede la finestra (nuovo avvio dell'app, clic sull'icona nel tray).
  * Dopo un avvio nascosto ("Avvia con Windows") la finestra non esiste ancora: va creata.
  */

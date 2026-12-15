@@ -11,7 +11,7 @@ import { DesktopNotificationsController } from './desktopNotifications.js';
 import { getNodeRuntime, LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
-import { decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
+import { bringToFront, decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
 import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, offerLegacyImport } from './startup/legacyImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -352,10 +352,7 @@ async function showMainWindow() {
   if (!desktopWindow.getMainWindow()) {
     await desktopWindow.createWindow();
   }
-  const window = desktopWindow.getMainWindow();
-  if (window?.isMinimized()) window.restore();
-  window?.show();
-  window?.focus();
+  bringToFront(desktopWindow.getMainWindow());
   void updater?.offerWhenVisible().catch((error) => showError(t('updateFailed'), error));
 }
 
@@ -569,10 +566,7 @@ function registerAppEvents() {
       return;
     }
     const window = desktopWindow?.getMainWindow();
-    if (window) {
-      window.show();
-      window.focus();
-    }
+    if (window) bringToFront(window);
   });
 
   // Senza questo Electron esce alla chiusura dell'ultima finestra: dopo un avvio nascosto
@@ -662,9 +656,7 @@ function registerSingleInstance() {
         .catch((error) => showError(t('openFailed'), error));
       return;
     }
-    if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
+    bringToFront(window);
   });
 
   return true;

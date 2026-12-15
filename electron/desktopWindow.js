@@ -1,7 +1,7 @@
 import { BrowserWindow, Menu, Tray, clipboard, nativeImage, session, webContents as electronWebContents } from 'electron';
 
 import { t } from './i18n.js';
-import { decideReveal } from './startup/flow.js';
+import { bringToFront, decideReveal } from './startup/flow.js';
 import { buildAppHideMenuItem, buildTrayMenuTemplate } from './trayMenu.js';
 import { ViewHost } from './viewHost.js';
 
@@ -292,10 +292,8 @@ export class DesktopWindowManager {
       if (reveal === 'create') {
         // Dopo un avvio nascosto non c'è ancora una finestra: la si apre come "Apri".
         void this.actions.tray.open();
-      } else if (reveal === 'focus') {
-        this.mainWindow.focus();
       } else {
-        this.mainWindow.show();
+        bringToFront(this.mainWindow);
       }
     });
     this.buildTrayMenu();
@@ -317,10 +315,6 @@ export class DesktopWindowManager {
         sandbox: true,
         preload: this.getPreloadPath(),
       },
-    });
-
-    this.mainWindow.once('ready-to-show', () => {
-      this.mainWindow?.show();
     });
 
     this.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -350,5 +344,8 @@ export class DesktopWindowManager {
     });
 
     this.buildAppMenu();
+    // Subito, non a 'ready-to-show': la finestra non carica una pagina sua (l'interfaccia sta nella
+    // vista di ViewHost), quindi quell'evento non arriva e resterebbe nascosta.
+    bringToFront(this.mainWindow);
   }
 }

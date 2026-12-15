@@ -7,6 +7,7 @@ import test from 'node:test';
 import Database from 'better-sqlite3';
 
 import {
+  bringToFront,
   decideAllWindowsClosed,
   decideQuitAsksAboutAgents,
   decideReveal,
@@ -35,6 +36,22 @@ function makeHarness({ ensure, logs = [] } = {}) {
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('bringToFrontOpensAMinimizedWindowAboveTheOthersWithoutPinningIt', () => {
+  const calls = [];
+  let minimized = true;
+  const window = {
+    isDestroyed: () => false,
+    isMinimized: () => minimized,
+    restore: () => { minimized = false; calls.push('restore'); },
+    show: () => calls.push('show'),
+    focus: () => calls.push('focus'),
+    setAlwaysOnTop: (value) => calls.push(`top:${value}`),
+  };
+  bringToFront(window);
+  assert.deepEqual(calls, ['show', 'restore', 'top:true', 'top:false', 'focus']);
+  bringToFront(null);
+});
 
 test('prepareDataRunsBeforeTheServerAndItsErrorDoesNotStopStartup', async () => {
   const order = [];
