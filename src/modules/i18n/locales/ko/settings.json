@@ -913,11 +913,6 @@
     "configCwd": "작업 디렉터리",
     "configEnvVars": "환경 변수"
   },
-  "mcpTeamCard": {
-    "title": "팀 MCP 설정",
-    "description": "팀 전체에서 MCP 서버 설정을 공유하고 자동으로 동기화합니다.",
-    "proLink": "CloudCLI Pro에서 이용 가능"
-  },
   "mcpServersAddErrors": {
     "loadFailedProvider": "{{provider}} MCP 서버를 불러오지 못했습니다.",
     "deleteFailed": "MCP 서버를 삭제하지 못했습니다.",
@@ -931,17 +926,6 @@
   },
   "about": {
     "tagline": "오픈 소스 AI 코딩 어시스턴트 인터페이스",
-    "starOnGitHub": "GitHub에서 스타 누르기",
-    "docs": "문서",
-    "hostedTitle": "CloudCLI Hosted 써 보기",
-    "hostedDescription": "팀 협업, MCP 설정 공유, 환경 간 설정 동기화, 관리형 인프라를 이용하세요.",
-    "learnMore": "자세히 보기",
-    "proFeaturesTitle": "CloudCLI Pro 기능",
-    "syncSettingsTitle": "설정 동기화",
-    "syncSettingsDescription": "모든 환경에서 사용자 설정, MCP 설정, 테마를 동기화합니다.",
-    "teamManagementTitle": "팀 관리",
-    "teamManagementDescription": "여러 사용자, 역할별 접근 권한, 팀 프로젝트 공유를 지원합니다.",
-    "licensed": "AGPL-3.0 라이선스 적용",
-    "proCta": "CloudCLI Pro에서 이용 가능"
+    "licensed": "AGPL-3.0 라이선스 적용"
   }
 }

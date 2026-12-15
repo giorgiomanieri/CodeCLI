@@ -3,7 +3,6 @@
 
 # Sandboxed coding agents with a web & mobile IDE (CloudCLI)
 
-[Docker Sandbox](https://docs.docker.com/ai/sandboxes/) templates that add [CloudCLI](https://cloudcli.ai) on top of Claude Code and Codex. You get a full web and mobile IDE accessible from any browser on any device.
 
 ## Get started
 
@@ -145,8 +144,6 @@ The web UI itself doesn't need a policy — access it via `sbx ports`.
 
 ## Links
 
-- [CloudCLI Cloud](https://cloudcli.ai) — fully managed, no setup required
-- [Documentation](https://cloudcli.ai/docs) — full configuration guide
 - [Discord](https://discord.gg/buxwujPNRE) — community support
 - [GitHub](https://github.com/siteboon/claudecodeui) — source code and issues
 

@@ -663,5 +663,11 @@
     "installAriaLabel": "URL repository git del plugin",
     "tab": "scheda",
     "runningStatus": "in esecuzione"
+  },
+  "about": {
+    "updates": "Aggiornamenti: git pull nella cartella del progetto",
+    "basedOn": "Basato su CloudCLI (siteboon/claudecodeui)",
+    "tagline": "Interfaccia per assistenti di programmazione AI, open source",
+    "licensed": "Licenza AGPL-3.0"
   }
 }

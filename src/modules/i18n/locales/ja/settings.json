@@ -920,11 +920,6 @@
     "configCwd": "Cwd",
     "configEnvVars": "環境変数"
   },
-  "mcpTeamCard": {
-    "title": "チームの MCP 設定",
-    "description": "MCP サーバーの設定をチーム全体で共有します。全員が自動的に同期されます。",
-    "proLink": "CloudCLI Pro で利用できます"
-  },
   "mcpServersAddErrors": {
     "loadFailedProvider": "{{provider}} の MCP サーバーを読み込めませんでした",
     "deleteFailed": "MCP サーバーを削除できませんでした",
@@ -938,17 +933,6 @@
   },
   "about": {
     "tagline": "オープンソースの AI コーディングアシスタントのインターフェース",
-    "starOnGitHub": "GitHub でスター",
-    "docs": "ドキュメント",
-    "hostedTitle": "CloudCLI ホスト版を試す",
-    "hostedDescription": "チームでの共同作業、共有 MCP 設定、環境間の設定同期、マネージドインフラを利用できます。",
-    "learnMore": "詳しく見る",
-    "proFeaturesTitle": "CloudCLI Pro の機能",
-    "syncSettingsTitle": "設定の同期",
-    "syncSettingsDescription": "設定、MCP 構成、テーマをすべての環境で同期します。",
-    "teamManagementTitle": "チーム管理",
-    "teamManagementDescription": "複数のユーザー、ロールベースのアクセス、チームで共有するプロジェクトを利用できます。",
-    "licensed": "AGPL-3.0 ライセンスで提供",
-    "proCta": "CloudCLI Pro で利用できます"
+    "licensed": "AGPL-3.0 ライセンスで提供"
   }
 }

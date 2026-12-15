@@ -19,7 +19,6 @@
     "scripts/",
     "README.md"
   ],
-  "homepage": "https://cloudcli.ai",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/siteboon/claudecodeui.git"
