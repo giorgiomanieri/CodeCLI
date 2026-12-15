@@ -72,6 +72,7 @@
           "server/shared/frontmatter.ts",
           "server/shared/claude-cli-path.ts",
           "server/shared/image-attachments.ts",
+          "server/shared/jsonl-tail.ts",
           "server/shared/message-unification.ts",
           "server/shared/nested-sessions-mcp.ts",
           "server/shared/claude-code-mode.ts"

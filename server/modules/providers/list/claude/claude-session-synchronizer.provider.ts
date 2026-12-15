@@ -1,5 +1,5 @@
-import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { sessionsDb } from '@/modules/database/index.js';
 import {
@@ -11,7 +11,10 @@ import {
   resolveClaudeConfigDir,
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
-import { assignLaunchParents, extractLaunchFacts } from '@/modules/providers/list/claude/claude-launched-sessions.js';
+import { readJsonlTail, type JsonlTail } from '@/shared/jsonl-tail.js';
+import { assignLaunchParents, extractLaunchFacts, mayChangeLaunchFacts } from '@/modules/providers/list/claude/claude-launched-sessions.js';
+
+const MAX_LAUNCH_SCANS = 50;
 
 type ParsedSession = {
   sessionId: string;
@@ -25,6 +28,8 @@ type ParsedSession = {
 export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly provider = 'claude' as const;
   private readonly claudeHome = resolveClaudeConfigDir();
+  /** How far each transcript was searched for launches: a later write is searched from there. Oldest first. */
+  private readonly launchScans = new Map<string, JsonlTail['state']>();
 
   /**
    * Returns true when a JSONL file is a subagent transcript or tool result
@@ -120,13 +125,29 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
    * session row. An unreadable file keeps the facts already on record.
    */
   private async recordLaunchFacts(sessionId: string, filePath: string): Promise<void> {
-    let content: string;
+    const previous = this.launchScans.get(filePath);
+    let tail;
     try {
-      content = await readFile(filePath, 'utf8');
+      tail = await readJsonlTail(filePath, previous);
+      if (tail.appended && tail.lines.some(mayChangeLaunchFacts)) {
+        tail = await readJsonlTail(filePath);
+      }
     } catch {
       return;
     }
-    sessionsDb.setSessionLaunchFacts(sessionId, extractLaunchFacts(content.split(/\r?\n/)));
+    if (!tail.appended) {
+      sessionsDb.setSessionLaunchFacts(sessionId, extractLaunchFacts([...tail.lines, tail.partial]));
+      // Until the first prompt is there, each line can still be it.
+      if (!tail.lines.some((line) => line.includes('"type":"assistant"'))) {
+        this.launchScans.delete(filePath);
+        return;
+      }
+    }
+    this.launchScans.delete(filePath);
+    this.launchScans.set(filePath, tail.state);
+    if (this.launchScans.size > MAX_LAUNCH_SCANS) {
+      this.launchScans.delete(this.launchScans.keys().next().value!);
+    }
   }
 
   /**

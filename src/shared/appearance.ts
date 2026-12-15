@@ -131,6 +131,14 @@ const scheme = (s: SchemeInput): Record<CssToken, string> => ({
 const LIGHT_DESTRUCTIVE = { destructive: '0 84.2% 60.2%', destructiveForeground: '210 40% 98%', warning: '32 95% 40%' };
 const DARK_DESTRUCTIVE = { destructive: '0 62.8% 30.6%', destructiveForeground: '40 8% 93%', warning: '38 92% 55%' };
 
+/** The widths the chat column can have on this device; `adaptive` takes all the room the window gives it. */
+export const CHAT_WIDTHS = { narrow: '40rem', normal: '47.5rem', wide: '70rem', adaptive: '100%' } as const;
+
+export type ChatWidth = keyof typeof CHAT_WIDTHS;
+
+export const normalizeChatWidth = (value: unknown): ChatWidth =>
+  (typeof value === 'string' && Object.keys(CHAT_WIDTHS).includes(value) ? value as ChatWidth : 'normal');
+
 export const PALETTES: Record<PaletteId, { light: Record<CssToken, string>; dark: Record<CssToken, string> }> = {
   // The original cream and blue.
   avorio: {

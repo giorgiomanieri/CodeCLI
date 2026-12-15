@@ -754,10 +754,11 @@
   }
 
   /* Transcript, composer, and status banners share this width cap: one reading
-     column of about 760px, centred by mx-auto where it is used. */
+     column, 760px unless the person set another width for this device
+     (AppearanceContext), centred by mx-auto where it is used. */
   .chat-content-width {
     min-width: 0;
-    max-width: 47.5rem;
+    max-width: var(--chat-width, 47.5rem);
   }
 
   /* On narrow screens, let chat content use the full width instead of leaving large side margins. */

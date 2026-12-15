@@ -80,16 +80,19 @@ test('a background agent output link resolves to its transcript under the Claude
   }
 });
 
-test('the temp directory stays read-only: it is still not a valid workspace location', async () => {
-  const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'read-only-root-'));
-
+test('a project can be anywhere, unless a configured root confines it', async () => {
+  const previousRoot = process.env.WORKSPACES_ROOT;
   try {
-    // Being browsable must not make it writable — the write policy is
-    // `validateWorkspacePath` and it does not consult the read-only roots.
-    const validation = await validateWorkspacePath(temporaryDirectory);
-    assert.equal(validation.valid, false);
+    delete process.env.WORKSPACES_ROOT;
+    assert.equal((await validateWorkspacePath(outsideDirectory)).valid, true);
+
+    // The root is read when the module loads: here it is the fixture home.
+    process.env.WORKSPACES_ROOT = fixtureHome;
+    assert.equal((await validateWorkspacePath(outsideDirectory)).valid, false);
+    assert.equal((await validateWorkspacePath(path.join(fixtureHome, 'site'))).valid, true);
   } finally {
-    await rm(temporaryDirectory, { recursive: true, force: true });
+    if (previousRoot === undefined) delete process.env.WORKSPACES_ROOT;
+    else process.env.WORKSPACES_ROOT = previousRoot;
   }
 });
 

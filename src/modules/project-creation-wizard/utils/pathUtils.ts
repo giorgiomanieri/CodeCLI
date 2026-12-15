@@ -1,6 +1,9 @@
 const SSH_PREFIXES = ['git@', 'ssh://'];
 const WINDOWS_DRIVE_PATTERN = /^[A-Za-z]:\\?$/;
 
+/** The list of the drives of a Windows computer, the level above `C:\\`. The server has its own copy, in file-tree.service. */
+export const DRIVES_PATH = 'drives:';
+
 export const isSshGitUrl = (url: string): boolean => {
   const trimmedUrl = url.trim();
   return SSH_PREFIXES.some((prefix) => trimmedUrl.startsWith(prefix));
@@ -24,8 +27,11 @@ export const getSuggestionRootPath = (inputPath: string): string => {
 
 // Handles root edge cases for Unix-like and Windows paths.
 export const getParentPath = (currentPath: string): string | null => {
-  if (currentPath === '~' || currentPath === '/' || WINDOWS_DRIVE_PATTERN.test(currentPath)) {
+  if (currentPath === '~' || currentPath === '/' || currentPath === DRIVES_PATH) {
     return null;
+  }
+  if (WINDOWS_DRIVE_PATTERN.test(currentPath)) {
+    return DRIVES_PATH;
   }
 
   const lastSeparatorIndex = Math.max(currentPath.lastIndexOf('/'), currentPath.lastIndexOf('\\'));

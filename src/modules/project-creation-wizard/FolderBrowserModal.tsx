@@ -4,7 +4,7 @@ import { Eye, EyeOff, FolderOpen, FolderPlus, Loader2, Plus, X } from 'lucide-re
 
 import { Button, Input } from '@/shared/ui';
 import { browseFilesystemFolders, createFolderInFilesystem } from '@/modules/project-creation-wizard/utils/workspaceApi';
-import { getParentPath, joinFolderPath } from '@/modules/project-creation-wizard/utils/pathUtils';
+import { DRIVES_PATH, getParentPath, joinFolderPath } from '@/modules/project-creation-wizard/utils/pathUtils';
 import type { FolderSuggestion } from '@/shared/types';
 
 type FolderBrowserModalProps = {
@@ -104,6 +104,7 @@ export default function FolderBrowserModal({
   }, [currentPath, loadFolders, newFolderName, t]);
 
   const parentPath = getParentPath(currentPath);
+  const isDriveList = currentPath === DRIVES_PATH;
 
   if (!isOpen) {
     return null;
@@ -139,6 +140,7 @@ export default function FolderBrowserModal({
                   ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
                   : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300'
               }`}
+              disabled={isDriveList}
               title={t('folderBrowser.createNew')}
             >
               <Plus className="h-5 w-5" />
@@ -243,7 +245,7 @@ export default function FolderBrowserModal({
           <div className="flex items-center gap-2 bg-gray-50 px-4 py-3 dark:bg-gray-900/50">
             <span className="text-sm text-gray-600 dark:text-gray-400">{t('folderBrowser.pathLabel')}</span>
             <code className="flex-1 truncate font-mono text-sm text-gray-900 dark:text-white">
-              {currentPath}
+              {isDriveList ? '' : currentPath}
             </code>
           </div>
           <div className="flex items-center justify-end gap-2 p-4">
@@ -252,6 +254,7 @@ export default function FolderBrowserModal({
             </Button>
             <Button
               variant="outline"
+              disabled={isDriveList}
               onClick={() => onFolderSelected(currentPath, autoAdvanceOnSelect)}
             >
               {t('folderBrowser.useThisFolder')}

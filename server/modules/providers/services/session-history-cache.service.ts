@@ -61,7 +61,7 @@ export function createSessionHistoryCache(
   maxEntries = MAX_CACHE_ENTRIES,
 ) {
   const entries = new Map<string, CacheEntry>();
-  const pendingLoads = new Map<string, Promise<FetchHistoryResult>>();
+  const pendingLoads = new Map<string, { mtimeMs: number; size: number; load: Promise<FetchHistoryResult> }>();
 
   function evictOverBudget(): void {
     let totalBytes = 0;
@@ -83,7 +83,8 @@ export function createSessionHistoryCache(
      * the session is not cacheable (no transcript path, or the file cannot be
      * stat'ed) — the caller then falls back to a plain provider read.
      */
-    async getFullHistory({ sessionId, transcriptPath, loadFull }: GetFullHistoryArgs): Promise<FetchHistoryResult | null> {
+    async getFullHistory(args: GetFullHistoryArgs): Promise<FetchHistoryResult | null> {
+      const { sessionId, transcriptPath, loadFull } = args;
       if (!transcriptPath) {
         return null;
       }
@@ -113,12 +114,14 @@ export function createSessionHistoryCache(
         return cached.full;
       }
 
-      // Concurrent requests for the same session share one parse. The file may
-      // gain rows while the load runs; the pre-load stat is what the entry is
-      // keyed by, so the next request would see a changed stat and re-read.
+      // Concurrent requests for the same session share one parse, as long as it
+      // began after the last write. One that began before would leave out the
+      // rows this request was made for, with no later request to bring them.
       const pending = pendingLoads.get(sessionId);
       if (pending) {
-        return pending;
+        if (pending.mtimeMs === stat.mtimeMs && pending.size === stat.size) return pending.load;
+        await pending.load.catch(() => undefined);
+        return this.getFullHistory(args);
       }
 
       const load = loadFull().then((full) => {
@@ -132,7 +135,7 @@ export function createSessionHistoryCache(
         evictOverBudget();
         return full;
       });
-      pendingLoads.set(sessionId, load);
+      pendingLoads.set(sessionId, { mtimeMs: stat.mtimeMs, size: stat.size, load });
       try {
         return await load;
       } finally {

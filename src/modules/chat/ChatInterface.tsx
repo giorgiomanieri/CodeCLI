@@ -1009,7 +1009,7 @@ function ChatInterface({
           activity={sessionActivity}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
-          canAbortSession={canAbortSession}
+          canAbortSession={canAbortSession || (isProcessing && Boolean(terminalInput))}
           permissionMode={permissionMode}
           availablePermissionModes={availablePermissionModes}
           onSelectPermissionMode={selectPermissionMode}

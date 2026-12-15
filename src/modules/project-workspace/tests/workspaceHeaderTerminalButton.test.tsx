@@ -7,13 +7,13 @@ import { i18n } from '@/modules/i18n';
 import type { Project } from '@/shared/types';
 
 /**
- * The header's terminal button belongs to the chat of a Claude session only:
+ * The terminal button stands beside the tabs and belongs to Claude sessions only:
  * without a toggle handler it is not rendered at all, never shown inert.
  */
 
 vi.mock('@/modules/project-workspace/WorkspaceConnectionStatus', () => ({ default: () => null }));
 vi.mock('@/modules/project-workspace/WorkspaceTitle', () => ({ default: () => null }));
-vi.mock('@/modules/project-workspace/WorkspaceTabs', () => ({ default: () => null }));
+vi.mock('@/modules/plugins', () => ({ PluginIcon: () => null, usePlugins: () => ({ plugins: [] }) }));
 
 const { default: WorkspaceHeader } = await import('@/modules/project-workspace/WorkspaceHeader');
 

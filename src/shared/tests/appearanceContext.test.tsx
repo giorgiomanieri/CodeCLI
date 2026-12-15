@@ -110,3 +110,17 @@ test('the device scale is read from this device on start and clamped', () => {
 
   assert.equal(result.current.deviceFontScale, 1.3);
 });
+
+test('the chat width stays on this device, next to the text size', () => {
+  const { result } = renderHook(() => useAppearance(), { wrapper });
+  assert.equal(rootVar('--chat-width'), '47.5rem');
+
+  act(() => result.current.setDeviceFontScale(1.2));
+  act(() => result.current.setChatWidth('wide'));
+  assert.equal(rootVar('--chat-width'), '70rem');
+  assert.deepEqual(JSON.parse(localStorage.getItem('appearance-device') ?? '{}'), { fontScale: 1.2, chatWidth: 'wide' });
+
+  act(() => result.current.setChatWidth('adaptive'));
+  assert.equal(result.current.chatWidth, 'adaptive');
+  assert.equal(rootVar('--chat-width'), '100%');
+});

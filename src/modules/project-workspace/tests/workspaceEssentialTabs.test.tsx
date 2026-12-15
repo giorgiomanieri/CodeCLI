@@ -191,3 +191,20 @@ test('clipboardFailureShowsThePath', async () => {
 
   assert.equal(screen.getByRole('status').textContent, 'Percorso: /repo/src/a.ts');
 });
+
+test('opening a session brings the chat back from any other tab', async () => {
+  for (const saved of ['mods', 'browser', 'plugin:demo']) {
+    localStorage.setItem('activeTab', saved);
+    const { result, unmount } = renderHook(() => useProjectsState({
+      sessionId: undefined,
+      navigate: vi.fn(),
+      subscribe: () => () => undefined,
+      isMobile: false,
+      isSessionProcessing: () => false,
+    }));
+    await waitFor(() => assert.equal(result.current.isLoadingProjects, false));
+    act(() => result.current.handleSessionSelect(SESSION));
+    assert.equal(result.current.activeTab, 'chat', `from ${saved}`);
+    unmount();
+  }
+});

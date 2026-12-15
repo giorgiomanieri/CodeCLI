@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 
 import { useTheme } from '@/shared/context/ThemeContext';
 import {
+  CHAT_WIDTHS,
   buildCssVariables,
   clampDeviceFontScale,
   normalizeAppearance,
+  normalizeChatWidth,
 } from '@/shared/appearance';
-import type { AppearancePreferences, FontKind, FontSetting } from '@/shared/appearance';
+import type { AppearancePreferences, ChatWidth, FontKind, FontSetting } from '@/shared/appearance';
 import {
   readUserPreference,
   subscribeToUserPreferences,
@@ -24,9 +26,11 @@ type AppearanceContextValue = {
   setPrefs: (patch: AppearancePatch) => void;
   deviceFontScale: number;
   setDeviceFontScale: (scale: number) => void;
+  chatWidth: ChatWidth;
+  setChatWidth: (width: ChatWidth) => void;
 };
 
-/** Per-device override, kept out of the server preferences on purpose: a phone and a PC want different sizes. */
+/** Per-device overrides, kept out of the server preferences on purpose: a phone and a PC want different sizes. */
 const DEVICE_STORAGE_KEY = 'appearance-device';
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
@@ -34,15 +38,22 @@ const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 const readStoredPrefs = (): AppearancePreferences =>
   normalizeAppearance(readUserPreference<unknown>('appearance', null));
 
-const readDeviceFontScale = (): number => {
+type DeviceAppearance = { fontScale?: unknown; chatWidth?: unknown };
+
+const readDeviceAppearance = (): DeviceAppearance => {
   try {
-    const raw = localStorage.getItem(DEVICE_STORAGE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return clampDeviceFontScale(
-      parsed && typeof parsed === 'object' ? (parsed as { fontScale?: unknown }).fontScale : undefined,
-    );
+    const parsed: unknown = JSON.parse(localStorage.getItem(DEVICE_STORAGE_KEY) ?? 'null');
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
-    return 1;
+    return {};
+  }
+};
+
+const storeDeviceAppearance = (patch: DeviceAppearance): void => {
+  try {
+    localStorage.setItem(DEVICE_STORAGE_KEY, JSON.stringify({ ...readDeviceAppearance(), ...patch }));
+  } catch {
+    // The change still applies for this session; only its persistence is lost.
   }
 };
 
@@ -62,7 +73,8 @@ export const useAppearance = (): AppearanceContextValue => {
 export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
   const { isDarkMode } = useTheme();
   const [prefs, setPrefsState] = useState<AppearancePreferences>(readStoredPrefs);
-  const [deviceFontScale, setDeviceFontScaleState] = useState(readDeviceFontScale);
+  const [deviceFontScale, setDeviceFontScaleState] = useState(() => clampDeviceFontScale(readDeviceAppearance().fontScale));
+  const [chatWidth, setChatWidthState] = useState(() => normalizeChatWidth(readDeviceAppearance().chatWidth));
 
   // A change made on another device arrives through the preference store.
   useEffect(() => subscribeToUserPreferences(() => {
@@ -75,6 +87,10 @@ export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
       style.setProperty(name, value);
     }
   }, [prefs, isDarkMode, deviceFontScale]);
+
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--chat-width', CHAT_WIDTHS[chatWidth]);
+  }, [chatWidth]);
 
   const setPrefs = useCallback((patch: AppearancePatch) => {
     const current = readStoredPrefs();
@@ -89,17 +105,18 @@ export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
 
   const setDeviceFontScale = useCallback((scale: number) => {
     const next = clampDeviceFontScale(scale);
-    try {
-      localStorage.setItem(DEVICE_STORAGE_KEY, JSON.stringify({ fontScale: next }));
-    } catch {
-      // The scale still applies for this session; only its persistence is lost.
-    }
+    storeDeviceAppearance({ fontScale: next });
     setDeviceFontScaleState(next);
   }, []);
 
+  const setChatWidth = useCallback((width: ChatWidth) => {
+    storeDeviceAppearance({ chatWidth: width });
+    setChatWidthState(width);
+  }, []);
+
   const value = useMemo<AppearanceContextValue>(
-    () => ({ prefs, setPrefs, deviceFontScale, setDeviceFontScale }),
-    [prefs, setPrefs, deviceFontScale, setDeviceFontScale],
+    () => ({ prefs, setPrefs, deviceFontScale, setDeviceFontScale, chatWidth, setChatWidth }),
+    [prefs, setPrefs, deviceFontScale, setDeviceFontScale, chatWidth, setChatWidth],
   );
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;

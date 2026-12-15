@@ -174,7 +174,7 @@ const MessageCopyControl = ({
     : 'relative flex items-center gap-0.5';
 
   return (
-    <div ref={dropdownRef} className={rootClassName}>
+    <div ref={dropdownRef} className={`${rootClassName} transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 [@media(hover:none)]:opacity-100 ${copied || isDropdownOpen ? '' : 'opacity-0'}`}>
       <button
         type="button"
         onClick={handleCopyClick}

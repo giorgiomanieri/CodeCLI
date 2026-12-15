@@ -32,6 +32,7 @@ import {
   truncateSubagentActivity,
 } from '@/shared/utils.js';
 import { sessionsDb } from '@/modules/database/index.js';
+import { readJsonlTail, type JsonlTail } from '@/shared/jsonl-tail.js';
 import { deriveCacheTimer } from '@/modules/providers/list/claude/claude-cache-timer.js';
 import { getClaudeSDKSessionStartTime } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import {
@@ -472,6 +473,54 @@ function replaceLaunchToolResultContent(message: AnyRecord, replacement: string)
   }
 }
 
+type CachedTranscript = { rows: AnyRecord[]; state: JsonlTail['state'] };
+
+/** The transcripts read last, so a new line costs the reading of that line alone. Oldest first. */
+const cachedTranscripts = new Map<string, CachedTranscript>();
+const MAX_CACHED_TRANSCRIPTS = 4;
+const MAX_CACHED_TRANSCRIPT_BYTES = 256 * 1024 * 1024;
+/** Reads of one transcript wait for each other: they extend the same rows. */
+const transcriptReads = new Map<string, Promise<unknown>>();
+
+/** A copy deep enough for what the history reader changes on a row: its own fields and its content parts. */
+function copyTranscriptRow(row: AnyRecord): AnyRecord {
+  const { message } = row;
+  if (!message || typeof message !== 'object') return { ...row };
+  const content = Array.isArray(message.content)
+    ? message.content.map((part: unknown) => (part && typeof part === 'object' ? { ...part } : part))
+    : message.content;
+  return { ...row, message: { ...message, content } };
+}
+
+async function extendCachedTranscript(key: string, jsonlPath: string, providerSessionId: string): Promise<AnyRecord[]> {
+  const parse = (line: string): AnyRecord[] => {
+    if (!line.trim()) return [];
+    try {
+      const entry = JSON.parse(line) as AnyRecord;
+      return entry.sessionId === providerSessionId && !isClaudeNonTurnMessageRow(entry) ? [entry] : [];
+    } catch {
+      // A row can be half-written while the CLI is streaming into the file.
+      return [];
+    }
+  };
+
+  const cached = cachedTranscripts.get(key);
+  const tail = await readJsonlTail(jsonlPath, cached?.state);
+  const rows = tail.appended && cached ? cached.rows : [];
+  for (const line of tail.lines) rows.push(...parse(line));
+
+  cachedTranscripts.delete(key);
+  cachedTranscripts.set(key, { rows, state: tail.state });
+  let bytes = 0;
+  for (const entry of cachedTranscripts.values()) bytes += entry.state.offset;
+  for (const [oldest, entry] of cachedTranscripts) {
+    if (cachedTranscripts.size <= 1 || (cachedTranscripts.size <= MAX_CACHED_TRANSCRIPTS && bytes <= MAX_CACHED_TRANSCRIPT_BYTES)) break;
+    cachedTranscripts.delete(oldest);
+    bytes -= entry.state.offset;
+  }
+  return [...rows, ...parse(tail.partial)].map(copyTranscriptRow);
+}
+
 /**
  * Reads a Claude transcript's rows as a graph keyed by `uuid`.
  *
@@ -480,25 +529,16 @@ function replaceLaunchToolResultContent(message: AnyRecord, replacement: string)
  * sent message makes a second path appear alongside the first.
  */
 async function readTranscriptRows(jsonlPath: string, providerSessionId: string): Promise<AnyRecord[]> {
-  const rows: AnyRecord[] = [];
-  const fileStream = fs.createReadStream(jsonlPath);
-  const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
-
-  for await (const line of rl) {
-    if (!line.trim()) {
-      continue;
-    }
-    try {
-      const entry = JSON.parse(line) as AnyRecord;
-      if (entry.sessionId === providerSessionId && !isClaudeNonTurnMessageRow(entry)) {
-        rows.push(entry);
-      }
-    } catch {
-      // A row can be half-written while the CLI is streaming into the file.
-    }
+  const key = `${providerSessionId}|${jsonlPath}`;
+  const read = (transcriptReads.get(key) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => extendCachedTranscript(key, jsonlPath, providerSessionId));
+  transcriptReads.set(key, read);
+  try {
+    return await read;
+  } finally {
+    if (transcriptReads.get(key) === read) transcriptReads.delete(key);
   }
-
-  return rows;
 }
 
 /** True for a row the user typed, as opposed to a tool result or an injected note. */
@@ -695,6 +735,43 @@ function dropSupersededPromptBranches(rows: AnyRecord[]): AnyRecord[] {
   return rows.filter((row) => typeof row.uuid !== 'string' || !abandoned.has(row.uuid));
 }
 
+type SubagentSummary = { activity: SubagentActivity[]; info: Omit<SubagentInfo, 'status'> };
+
+/** What a parent's history shows of each subagent, until its transcript changes. Oldest first. */
+const cachedSubagents = new Map<string, { version: string; summary: SubagentSummary }>();
+const MAX_CACHED_SUBAGENTS = 500;
+
+async function summarizeSubagent(agentId: string, located: { transcriptPath: string; metaPath: string }): Promise<SubagentSummary> {
+  const version = (await Promise.all([located.transcriptPath, located.metaPath].map(async (file) => {
+    const stats = await fsp.stat(file).catch(() => null);
+    return stats ? `${stats.mtimeMs}:${stats.size}` : '';
+  }))).join('|');
+  const cached = cachedSubagents.get(located.transcriptPath);
+  if (cached?.version === version) return cached.summary;
+
+  const [transcript, meta] = await Promise.all([
+    readClaudeSubagentTranscript(located.transcriptPath),
+    readClaudeSubagentMeta(located.metaPath),
+  ]);
+  const summary: SubagentSummary = {
+    activity: transcript.activity
+      .slice(-MAX_TRANSMITTED_SUBAGENT_ACTIVITIES)
+      .map(truncateSubagentActivity),
+    info: {
+      id: agentId,
+      name: meta.agentType,
+      type: meta.agentType,
+      description: meta.description,
+      model: transcript.model,
+      activityCount: transcript.activity.length,
+    },
+  };
+  cachedSubagents.delete(located.transcriptPath);
+  cachedSubagents.set(located.transcriptPath, { version, summary });
+  if (cachedSubagents.size > MAX_CACHED_SUBAGENTS) cachedSubagents.delete(cachedSubagents.keys().next().value!);
+  return summary;
+}
+
 /** When the CLI run behind a session started (epoch ms), or null when none is up. */
 type LiveRunStartTimeProbe = (sessionId: string) => number | null;
 
@@ -734,34 +811,14 @@ async function getSessionMessages(
     // Read each spawned agent's own transcript once, then hang it off every
     // row that references it. Status is not part of this: the transcript
     // cannot say whether the agent finished (see the loop below).
-    const subagentsById = new Map<string, {
-      activity: SubagentActivity[];
-      info: Omit<SubagentInfo, 'status'>;
-    }>();
+    const subagentsById = new Map<string, SubagentSummary>();
     for (const agentId of agentIds) {
       const located = await findClaudeSubagentTranscript(projectDir, providerSessionId, agentId);
       if (!located) {
         continue;
       }
 
-      const [transcript, meta] = await Promise.all([
-        readClaudeSubagentTranscript(located.transcriptPath),
-        readClaudeSubagentMeta(located.metaPath),
-      ]);
-
-      subagentsById.set(agentId, {
-        activity: transcript.activity
-          .slice(-MAX_TRANSMITTED_SUBAGENT_ACTIVITIES)
-          .map(truncateSubagentActivity),
-        info: {
-          id: agentId,
-          name: meta.agentType,
-          type: meta.agentType,
-          description: meta.description,
-          model: transcript.model,
-          activityCount: transcript.activity.length,
-        },
-      });
+      subagentsById.set(agentId, await summarizeSubagent(agentId, located));
     }
 
     // Read each workflow run's journal once, keyed by the directory the launch

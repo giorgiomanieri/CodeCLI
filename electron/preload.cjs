@@ -31,4 +31,7 @@ if (isLocalAppOrigin(window.location)) {
     update: (settings) => ipcRenderer.invoke('cloudcli-desktop:update-desktop-notifications', settings),
     onStateUpdated: onDesktopStateUpdated,
   });
+  contextBridge.exposeInMainWorld('codecliDesktopFolders', {
+    choose: (defaultPath) => ipcRenderer.invoke('cloudcli-desktop:choose-folder', defaultPath),
+  });
 }

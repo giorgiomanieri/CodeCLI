@@ -167,6 +167,8 @@ const createSteerMessageId = (): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
+/** Esc, which ends Claude Code's turn in the terminal. */
+const TERMINAL_STOP_KEY = '\x1b';
 // Pause between the message and its Enter in split view; see the terminal branch of `submitMessage`.
 const TERMINAL_ENTER_DELAY_MS = 80;
 
@@ -2278,6 +2280,9 @@ export function useChatComposerState({
 
   const handleAbortSession = useCallback(() => {
     if (!canAbortSession) {
+      // A turn of the terminal is no run of the server's: Claude Code stops it on Esc.
+      // Only during a turn: at the prompt the same key would clear what is typed there.
+      if (isLoading) terminalInput?.bridge.send(TERMINAL_STOP_KEY);
       return;
     }
 
@@ -2293,7 +2298,7 @@ export function useChatComposerState({
       type: 'chat.abort',
       sessionId: targetSessionId,
     });
-  }, [canAbortSession, currentSessionId, selectedSession?.id, sendMessage]);
+  }, [canAbortSession, currentSessionId, isLoading, selectedSession?.id, sendMessage, terminalInput]);
 
   const handleGrantToolPermission = useCallback(
     (suggestion: { entry: string; toolName: string }) => {

@@ -326,6 +326,11 @@
       "textSize": {
         "label": "Text size",
         "description": "Scales the text on this device only, such as this phone or this PC."
+      },
+      "chatWidth": {
+        "label": "Chat text width",
+        "description": "The column of the messages and the text bar, on this device only. Adaptive follows the width of the window; a phone always does.",
+        "options": { "narrow": "Narrow", "normal": "Normal", "wide": "Wide", "adaptive": "Adaptive" }
       }
     }
   },

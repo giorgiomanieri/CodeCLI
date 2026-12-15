@@ -449,7 +449,29 @@ function isStartupErrorSender(event) {
   return url.startsWith('file:') && url.endsWith('/startup/error.html');
 }
 
+function isLocalAppSender(event) {
+  try {
+    const url = new URL(event.senderFrame?.url || '');
+    return url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
+  } catch {
+    return false;
+  }
+}
+
+/** The system's own folder window, for the "new project" dialog. Null when it is cancelled. */
+async function chooseFolder(event, defaultPath) {
+  if (!isLocalAppSender(event)) return null;
+  const options = {
+    properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
+    ...(typeof defaultPath === 'string' && defaultPath ? { defaultPath } : {}),
+  };
+  const parent = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? null : result.filePaths[0] || null;
+}
+
 function registerIpcHandlers() {
+  ipcMain.handle('cloudcli-desktop:choose-folder', chooseFolder);
   ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {
     if (!isStartupErrorSender(event)) return null;
     return startupError || { message: '', logs: [] };

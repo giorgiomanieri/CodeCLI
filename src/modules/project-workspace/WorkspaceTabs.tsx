@@ -1,17 +1,20 @@
-import { Blocks, MessageSquare, MonitorPlay, type LucideIcon } from 'lucide-react';
+import { Blocks, MessageSquare, MonitorPlay, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Tooltip, PillBar, Pill } from '@/shared/ui';
 import type { AppTab } from '@/shared/types';
-import { getLocalizedPluginText } from '@/shared/utils';
+import { cn, getLocalizedPluginText } from '@/shared/utils';
 import { usePlugins, PluginIcon } from '@/modules/plugins';
 
 type WorkspaceTabsProps = {
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
   shouldShowBrowserTab: boolean;
+  isTerminalPanelOpen?: boolean;
+  /** Shows or hides the session's terminal beside the chat; absent where the session has none. */
+  onToggleTerminalPanel?: () => void;
 };
 
 type BuiltInTab = {
@@ -49,6 +52,8 @@ export default function WorkspaceTabs({
   activeTab,
   setActiveTab,
   shouldShowBrowserTab,
+  isTerminalPanelOpen = false,
+  onToggleTerminalPanel,
 }: WorkspaceTabsProps) {
   const { t, i18n } = useTranslation(['common', 'settings']);
   const { plugins } = usePlugins();
@@ -91,6 +96,7 @@ export default function WorkspaceTabs({
   };
 
   return (
+    <div className="flex min-w-max items-center gap-1.5">
     <PillBar
       role="tablist"
       aria-label={t('tabs.views', { defaultValue: 'Workspace views' })}
@@ -134,5 +140,24 @@ export default function WorkspaceTabs({
         );
       })}
     </PillBar>
+    {/* Beside the tabs, not one of them: it adds the terminal to the chat instead of replacing it. */}
+    {onToggleTerminalPanel && (
+      <Tooltip content={t('terminalPanel.toggleHint')} position="bottom">
+        <button
+          type="button"
+          onClick={onToggleTerminalPanel}
+          aria-pressed={isTerminalPanelOpen}
+          aria-label={t('terminalPanel.toggle')}
+          className={cn(
+            'flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm transition-colors',
+            isTerminalPanelOpen ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border/40 text-muted-foreground hover:bg-accent hover:text-foreground',
+          )}
+        >
+          <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden lg:inline">{t('terminalPanel.toggle')}</span>
+        </button>
+      </Tooltip>
+    )}
+    </div>
   );
 }

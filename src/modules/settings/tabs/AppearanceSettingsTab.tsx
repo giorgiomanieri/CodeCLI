@@ -4,13 +4,14 @@ import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPrefere
 import { useTheme } from '@/shared/context/ThemeContext';
 import { useAppearance } from '@/shared/context/AppearanceContext';
 import {
+  CHAT_WIDTHS,
   DEVICE_FONT_SCALE_RANGE,
   FONT_CHOICES,
   PALETTES,
   PALETTE_IDS,
   fontStack,
 } from '@/shared/appearance';
-import type { FontKind } from '@/shared/appearance';
+import type { ChatWidth, FontKind } from '@/shared/appearance';
 import type { ProjectSortOrder, ThemeMode } from '@/shared/types';
 import { cn } from '@/shared/utils';
 import { LanguageSelector } from '@/modules/i18n';
@@ -39,14 +40,14 @@ const FONT_SIZE_OPTIONS = Array.from({ length: 12 }, (_, index) => 11 + index);
 
 const SELECT_CLASS = 'touch-manipulation rounded-lg border border-input bg-card p-2.5 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary';
 
-/** Rendered by Settings for the "appearance" tab: theme, palette, accent, fonts, this device's text size, language and project sorting. */
+/** Rendered by Settings for the "appearance" tab: theme, palette, accent, fonts, this device's text size and chat width, language and project sorting. */
 export default function AppearanceSettingsTab({
   projectSortOrder,
   onProjectSortOrderChange,
 }: AppearanceSettingsTabProps) {
   const { t } = useTranslation('settings');
   const { themeMode, setThemeMode, isDarkMode } = useTheme();
-  const { prefs, setPrefs, deviceFontScale, setDeviceFontScale } = useAppearance();
+  const { prefs, setPrefs, deviceFontScale, setDeviceFontScale, chatWidth, setChatWidth } = useAppearance();
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
 
@@ -230,6 +231,21 @@ export default function AppearanceSettingsTab({
                 {Math.round(deviceFontScale * 100)}%
               </span>
             </div>
+          </SettingsRow>
+          <SettingsRow
+            label={t('appearanceSettings.device.chatWidth.label')}
+            description={t('appearanceSettings.device.chatWidth.description')}
+          >
+            <select
+              value={chatWidth}
+              onChange={(event) => setChatWidth(event.target.value as ChatWidth)}
+              aria-label={t('appearanceSettings.device.chatWidth.label')}
+              className={cn(SELECT_CLASS, 'w-full sm:w-36')}
+            >
+              {(Object.keys(CHAT_WIDTHS) as ChatWidth[]).map((width) => (
+                <option key={width} value={width}>{t(`appearanceSettings.device.chatWidth.options.${width}`)}</option>
+              ))}
+            </select>
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>

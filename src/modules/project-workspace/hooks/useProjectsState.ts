@@ -1073,9 +1073,8 @@ export function useProjectsState({
       clearSessionAttention(session.id);
       setSelectedSession(session);
 
-      if (activeTab === 'browser') {
-        setActiveTab('chat');
-      }
+      // A session is opened to be read, whatever tab was in front.
+      setActiveTab('chat');
 
       if (isMobile) {
         // Sessions are tagged with the owning project's DB `projectId` when
@@ -1092,7 +1091,7 @@ export function useProjectsState({
 
       navigate(`/session/${session.id}`);
     },
-    [activeTab, clearSessionAttention, isMobile, navigate, selectedProject?.projectId],
+    [clearSessionAttention, isMobile, navigate, selectedProject?.projectId],
   );
 
   const handleNewSession = useCallback(

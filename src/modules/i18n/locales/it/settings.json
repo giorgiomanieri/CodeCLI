@@ -292,6 +292,11 @@
       "textSize": {
         "label": "Dimensione testo",
         "description": "Ingrandisce o riduce il testo solo su questo dispositivo, ad esempio questo telefono o questo PC."
+      },
+      "chatWidth": {
+        "label": "Larghezza del testo in chat",
+        "description": "La colonna dei messaggi e della barra di testo, solo su questo dispositivo. Adattiva segue la larghezza della finestra; sul telefono è sempre così.",
+        "options": { "narrow": "Stretta", "normal": "Normale", "wide": "Larga", "adaptive": "Adattiva" }
       }
     }
   },

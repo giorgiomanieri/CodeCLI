@@ -237,6 +237,8 @@ export function scanPlugins() {
       plugins.push({
         name: manifest.name,
         displayName: manifest.displayName,
+        // "Terminal" is the session's own, beside the chat: this one opens the computer's shell.
+        ...(manifest.name === 'web-terminal' ? { shellName: process.platform === 'win32' ? 'PowerShell' : 'Shell' } : {}),
         version: manifest.version || '0.0.0',
         description: manifest.description || '',
         author: manifest.author || '',

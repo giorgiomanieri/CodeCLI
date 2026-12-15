@@ -72,6 +72,10 @@ function promptText(message: unknown): string | null {
   return contentText(blocks);
 }
 
+/** Whether a line added after the first reply can change `extractLaunchFacts`'s answer. Used by the session synchronizer to skip the rest. */
+export const mayChangeLaunchFacts = (line: string): boolean =>
+  line.includes('start_session') || line.includes('Started session') || line.includes('agentName');
+
 /**
  * Reads one transcript's launch facts in a single pass.
  *

@@ -1,5 +1,6 @@
 // cross-spawn: drop-in spawn with Windows .cmd/PATHEXT resolution.
 import os from 'node:os';
+import readline from 'node:readline';
 
 import spawn from 'cross-spawn';
 
@@ -15,9 +16,9 @@ import { createCodeModeComparisonService } from './code-mode-comparison.service.
 const COMMAND_TIMEOUT_MS = 60_000;
 const COMPARISON_TIMEOUT_MS = 60 * 60_000;
 
-type RunOptions = { cwd?: string; input?: string; timeout?: number; signal?: AbortSignal; anyExitCode?: boolean };
+type RunOptions = { cwd?: string; input?: string; timeout?: number; signal?: AbortSignal; anyExitCode?: boolean; onLine?: (line: string) => void };
 
-function runClaude(args: string[], { cwd = os.homedir(), input, timeout = COMMAND_TIMEOUT_MS, signal, anyExitCode }: RunOptions = {}): Promise<string> {
+function runClaude(args: string[], { cwd = os.homedir(), input, timeout = COMMAND_TIMEOUT_MS, signal, anyExitCode, onLine }: RunOptions = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     const fail = (message: string) => reject(new AppError(message, { code: 'CLAUDE_MODS_COMMAND_FAILED', statusCode: 502 }));
     // From the home folder: a project's own plugins must not depend on where the server was started.
@@ -40,6 +41,7 @@ function runClaude(args: string[], { cwd = os.homedir(), input, timeout = COMMAN
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout?.on('data', (chunk: Buffer) => out.push(chunk));
+    if (onLine && child.stdout) readline.createInterface({ input: child.stdout }).on('line', onLine);
     child.stderr?.on('data', (chunk: Buffer) => err.push(chunk));
     child.on('error', (error) => fail(`Claude Code could not be started: ${error.message}`));
     child.on('close', (code) => {
@@ -54,10 +56,11 @@ function runClaude(args: string[], { cwd = os.homedir(), input, timeout = COMMAN
 /** Mounted by the server at /api/claude-mods. */
 export const claudeModsRoutes = createClaudeModsRouter(createClaudeModsService({ runClaude }), createCodeModeComparisonService({
   // Not saved as a session, and in auto mode: nobody is there to answer a permission request.
-  runTask: ({ cwd, codeMode, model, task, signal }) => runClaude([
-    '-p', '--output-format', 'json', '--no-session-persistence', '--permission-mode', 'auto',
+  runTask: ({ cwd, codeMode, model, task, note, signal, onLine }) => runClaude([
+    '-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--permission-mode', 'auto',
     '--settings', JSON.stringify({ env: codeModeEnv(codeMode) }),
+    '--append-system-prompt', note,
     ...(model ? ['--model', model] : []),
-  ], { cwd, input: task, signal, timeout: COMPARISON_TIMEOUT_MS, anyExitCode: true }),
+  ], { cwd, input: task, signal, timeout: COMPARISON_TIMEOUT_MS, anyExitCode: true, onLine }),
   getProjectPath: (projectId) => projectsDb.getProjectPathById(projectId),
 }));

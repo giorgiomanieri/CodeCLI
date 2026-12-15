@@ -42,6 +42,23 @@
     "start": "Confronta",
     "stop": "Interrompi",
     "running": "In corso: {{done}} prove finite su 2",
+    "waitTool": "Attesa più lunga: {{time}} su {{tools}}.",
+    "waitAnswer": "Attesa più lunga: {{time}}, per una risposta di Claude.",
+    "copying": "Preparo le due copie del progetto…",
+    "emptyFolder": "La cartella di questo progetto è vuota: va bene solo per un compito che crea da sé i file che gli servono.",
+    "leftOut_one": "Progetto grande: {{count}} file oltre 1 MB non è nelle copie ({{size}} GB). Vale per entrambe le prove.",
+    "leftOut_other": "Progetto grande: {{count}} file oltre 1 MB non sono nelle copie ({{size}} GB). Vale per entrambe le prove.",
+    "verdict": {
+      "cheaper": "Con Code Mode è costato il {{percent}}% in meno.",
+      "dearer": "Con Code Mode è costato il {{percent}}% in più.",
+      "even": "Alla pari: il costo cambia del {{percent}}%, meno di quanto può variare da una prova all'altra.",
+      "noCost": "Claude non ha comunicato il costo: confronta i token e la durata.",
+      "sideFailed": "Prova non valida: una delle due parti non è arrivata alla fine.",
+      "denied": "Prova non valida: i permessi hanno bloccato delle azioni, quindi il lavoro può essere diverso.",
+      "differentWork": "Prova non valida: solo una delle due parti ha modificato dei file.",
+      "check": "Vale solo se le due risposte qui sotto sono equivalenti. Ripeti la prova: conta se il risultato va due volte nella stessa direzione.",
+      "repeat": "Non usare questi numeri per decidere: correggi il compito e ripeti."
+    },
     "cancelled": "Confronto interrotto.",
     "failed": "Confronto non riuscito: {{message}}",
     "error": "La richiesta non è riuscita.",
@@ -340,5 +357,19 @@
     "enable": "Abilita",
     "notNow": "Non ora",
     "installFailed": "Impossibile abilitare gli avvisi: {{error}}"
+  },
+  "folderBrowser": {
+    "title": "Scegli una cartella",
+    "hideHidden": "Nascondi le cartelle nascoste",
+    "showHidden": "Mostra le cartelle nascoste",
+    "createNew": "Crea una nuova cartella",
+    "newFolderPlaceholder": "Nome della nuova cartella",
+    "create": "Crea",
+    "loadFailed": "Impossibile leggere le cartelle",
+    "createFailed": "Impossibile creare la cartella",
+    "noSubfolders": "Nessuna sottocartella",
+    "select": "Seleziona",
+    "pathLabel": "Percorso:",
+    "useThisFolder": "Usa questa cartella"
   }
 }

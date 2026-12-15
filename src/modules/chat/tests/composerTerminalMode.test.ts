@@ -275,3 +275,13 @@ test('a message sent to a busy terminal shows in the chat at once; a command doe
   await flushEnter();
   assert.equal(messages.length, 1);
 });
+
+test('Stop ends a turn of the terminal with Esc, and writes nothing when no turn runs', () => {
+  for (const isLoading of [true, false]) {
+    const bridge = createFakeBridge(true);
+    const { view, sent } = renderComposer({ terminalInput: { bridge, enabled: true }, isLoading });
+    act(() => { view.result.current.handleAbortSession(); });
+    assert.deepEqual(bridge.written, isLoading ? ['\x1b'] : []);
+    assert.deepEqual(sent, [], 'there is no run of the server to abort');
+  }
+});

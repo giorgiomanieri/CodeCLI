@@ -106,6 +106,10 @@ function resolvePathInsideProject(projectRoot: string, targetPath: string): stri
   return resolvedPath;
 }
 
+/** What the folder browser asks for to list the drives of a Windows computer, the level above `C:\\`. The client has its own copy, in pathUtils. */
+const DRIVES_PATH = 'drives:';
+const DRIVE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
 function expandWorkspacePath(workspaceRoot: string, inputPath: string): string {
   if (inputPath === '~') {
     return workspaceRoot;
@@ -383,6 +387,19 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
 
   return {
     async browseWorkspace(inputPath) {
+      if (inputPath === DRIVES_PATH) {
+        const drives = await Promise.all(DRIVE_LETTERS.map(async (letter) => {
+          const drivePath = `${letter}:\\`;
+          try {
+            await fileSystem.access(drivePath);
+            return { path: drivePath, name: drivePath, type: 'directory' as const };
+          } catch {
+            return null;
+          }
+        }));
+        return { path: DRIVES_PATH, suggestions: drives.filter((drive) => drive !== null) };
+      }
+
       const requestedPath = inputPath
         ? expandWorkspacePath(dependencies.workspace.rootPath, inputPath)
         : dependencies.workspace.rootPath;

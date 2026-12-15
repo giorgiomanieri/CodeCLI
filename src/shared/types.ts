@@ -1392,6 +1392,8 @@ export type Plugin = {
   permissions: string[];
   /** Tool names, or prefixes ending in `*`, whose chat rows this plugin renders via its module's `renderTool`. */
   toolRenderers?: string[];
+  /** For the plugin that opens the computer's own shell, what that shell is called there. */
+  shellName?: string;
   enabled: boolean;
   serverRunning: boolean;
   dirName: string;
@@ -2212,6 +2214,8 @@ export type CodeModeMeasure = {
   answer: string | null;
   files: Array<{ path: string; added: number | null; removed: number | null }>;
   deniedCalls: number;
+  /** The longest time without a step, and the tools waited for; none when it was Claude's answer. */
+  longestWait?: { ms: number; tools: string[] };
   error: string | null;
 };
 
@@ -2221,6 +2225,8 @@ export type CodeModeComparison = {
   startedAt: string;
   task: string;
   error: string | null;
+  /** What the two copies hold; null until they are ready, and from servers older than this field. */
+  copy?: { files: number; leftOut: number; leftOutBytes: number } | null;
   /** Without Code Mode, then with it. */
   sides: [CodeModeMeasure | null, CodeModeMeasure | null];
 };

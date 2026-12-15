@@ -161,8 +161,10 @@ function WorkspaceMain({
   useOnSideQuestionThreadStarted(sideQuestionSessionId, sideQuestionsPanel.inPanel, openSideQuestionsPanel);
 
   const toggleTerminalPanel = useCallback(() => {
-    setPreference('terminalPanelOpen', !terminalPanelOpen);
-  }, [setPreference, terminalPanelOpen]);
+    // The panel stands beside the chat: from another tab the button brings both.
+    setActiveTab('chat');
+    setPreference('terminalPanelOpen', !isTerminalPanelOpen);
+  }, [setActiveTab, setPreference, isTerminalPanelOpen]);
 
   const openTerminalPanel = useCallback(() => {
     setPreference('terminalPanelOpen', true);
@@ -243,7 +245,7 @@ function WorkspaceMain({
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
         isTerminalPanelOpen={isTerminalPanelOpen}
-        onToggleTerminalPanel={isClaude && activeTab === 'chat' ? toggleTerminalPanel : undefined}
+        onToggleTerminalPanel={isClaude ? toggleTerminalPanel : undefined}
         sideQuestionThreadCount={sideQuestionsPanel.inPanel && activeTab === 'chat' ? sideQuestionThreadCount : 0}
         isSideQuestionsPanelOpen={sideQuestionsPanel.visible}
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}

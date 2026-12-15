@@ -102,7 +102,7 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
         aria-expanded={isOpen}
         aria-label={triggerLabel}
         title={triggerLabel}
-        className="h-10 w-10 shrink-0 rounded-lg"
+        className="h-8 w-8 shrink-0 rounded-lg"
       >
         <ChevronUpIcon className="h-5 w-5" />
       </Button>

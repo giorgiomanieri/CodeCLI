@@ -104,8 +104,9 @@ export function createSessionsWatchOptions(rootPath: string): ChokidarOptions {
   };
 }
 
-const PROJECTS_UPDATE_DEBOUNCE_MS = 500;
-const PROJECTS_UPDATE_MAX_WAIT_MS = 2_000;
+// Only enough to gather the lines written together: the chat shows a reply after this wait.
+const PROJECTS_UPDATE_DEBOUNCE_MS = 50;
+const PROJECTS_UPDATE_MAX_WAIT_MS = 200;
 
 const watchers: FSWatcher[] = [];
 

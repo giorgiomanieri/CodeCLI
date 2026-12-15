@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createCodeModeComparisonService } from '../code-mode-comparison.service.js';
+import { createCodeModeComparisonService, createWaitTracker } from '../code-mode-comparison.service.js';
 
 const result = (tokens: number) => JSON.stringify({
   total_cost_usd: tokens / 1000, duration_ms: 5, num_turns: 2, result: 'done', is_error: false, permission_denials: [],
@@ -39,6 +39,8 @@ test('a task runs once each way on copies that hold uncommitted work, and the pr
   await fs.writeFile(path.join(folder, 'a.txt'), 'one\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'first');
+  // A filter that would fail if the copies used it.
+  await fs.writeFile(path.join(folder, '.gitattributes'), '*.txt text eol=crlf\n*.txt working-tree-encoding=UTF-16\n');
   await fs.writeFile(path.join(folder, 'a.txt'), 'two\n');
   await fs.writeFile(path.join(folder, 'ignored.txt'), 'x');
 
@@ -92,3 +94,39 @@ test('a task that names the original folder is refused', () => withFolder(async 
   assert.throws(() => service.startTask({ projectId: 'p', task: `fix ${folder.toUpperCase()}/a.txt` }), { code: 'COMPARISON_ABSOLUTE_PATH' });
   assert.throws(() => service.startTask({ projectId: 'other', task: 'x' }), { code: 'PROJECT_NOT_FOUND' });
 }));
+
+test('a project over the limit is copied without its large files, and says so', () => withFolder(async (folder) => {
+  await fs.writeFile(path.join(folder, 'code.ts'), 'one');
+  await fs.writeFile(path.join(folder, 'film.mp4'), Buffer.alloc(2 * 1024 * 1024));
+  const notes: string[] = [];
+  const service = createCodeModeComparisonService({
+    maxCopyBytes: 1024 * 1024,
+    getProjectPath: () => folder,
+    runTask: async ({ cwd, note }) => {
+      notes.push(note);
+      assert.deepEqual((await fs.readdir(cwd)).sort(), ['.git', 'code.ts']);
+      return result(1);
+    },
+  });
+  service.startTask({ projectId: 'p', task: 'do it' });
+  const comparison = await finished(service);
+  assert.equal(comparison?.status, 'done', comparison?.error ?? '');
+  assert.deepEqual(comparison?.copy, { files: 1, leftOut: 1, leftOutBytes: 2 * 1024 * 1024 });
+  assert.equal(notes.length, 2);
+  assert.match(notes[0], /over 1 MB/);
+}));
+
+test('the longest wait names the tool that was waited for', () => {
+  let time = 0;
+  const tracker = createWaitTracker(() => time);
+  const at = (ms: number, event: object) => {
+    time = ms;
+    tracker.onLine(JSON.stringify(event));
+  };
+  at(2000, { type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'Poll' }] } });
+  at(100_000, { type: 'system' });
+  at(242_000, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: '1' }] } });
+  tracker.onLine('not json');
+  at(250_000, { type: 'result' });
+  assert.deepEqual(tracker.longest(), { ms: 240_000, tools: ['Poll'] });
+});

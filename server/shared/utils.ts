@@ -220,10 +220,9 @@ export function errorMessage(error: unknown): string {
 // ---------------------------
 //----------------- WORKSPACE PATH VALIDATION UTILITIES ------------
 /**
- * Root directory that all workspace/project paths must stay under.
- *
- * This is resolved from `WORKSPACES_ROOT` when configured; otherwise it falls
- * back to the current user's home directory.
+ * Where the folder browser starts: `WORKSPACES_ROOT` when configured, else the
+ * user's home directory. Only a configured root also confines the projects; by
+ * default they can be anywhere on the computer, on any drive.
  */
 export const WORKSPACES_ROOT = process.env.WORKSPACES_ROOT || os.homedir();
 
@@ -253,9 +252,6 @@ export const FORBIDDEN_WORKSPACE_PATHS = [
   '/run',
   // Windows
   'C:\\Windows',
-  'C:\\Program Files',
-  'C:\\Program Files (x86)',
-  'C:\\ProgramData',
   'C:\\System Volume Information',
   'C:\\$Recycle.Bin',
 ];
@@ -399,7 +395,7 @@ export function normalizeProjectPath(inputPath: string): string {
  * Validates that a user-supplied workspace path is safe to use.
  *
  * Call this before any filesystem mutation that creates or registers projects.
- * The function resolves symlinks, enforces `WORKSPACES_ROOT` containment, and
+ * The function resolves symlinks, enforces containment in a configured `WORKSPACES_ROOT`, and
  * blocks known system directories.
  */
 export async function validateWorkspacePath(requestedPath: string): Promise<WorkspacePathValidationResult> {
@@ -463,6 +459,10 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Work
           throw parentFileError;
         }
       }
+    }
+
+    if (!process.env.WORKSPACES_ROOT) {
+      return { valid: true, resolvedPath };
     }
 
     const resolvedWorkspaceRoot = normalizeProjectPath(await realpath(WORKSPACES_ROOT));

@@ -8,6 +8,12 @@ import { getSuggestionRootPath } from '@/modules/project-creation-wizard/utils/p
 import type { FolderSuggestion } from '@/shared/types';
 import FolderBrowserModal from '@/modules/project-creation-wizard/FolderBrowserModal';
 
+/** Set by the desktop app's preload: opens the system's own folder window; null when it is cancelled. */
+type DesktopFolders = { choose: (defaultPath: string) => Promise<string | null> };
+
+const readDesktopFolders = (): DesktopFolders | undefined =>
+  (window as Window & { codecliDesktopFolders?: DesktopFolders }).codecliDesktopFolders;
+
 type WorkspacePathFieldProps = {
   value: string;
   disabled?: boolean;
@@ -82,6 +88,20 @@ export default function WorkspacePathField({
     [onAdvanceToConfirm, onChange],
   );
 
+  const browse = async () => {
+    const desktopFolders = readDesktopFolders();
+    if (!desktopFolders) {
+      setShowFolderBrowser(true);
+      return;
+    }
+    try {
+      const chosen = await desktopFolders.choose(value.trim());
+      if (chosen) handleFolderSelected(chosen, false);
+    } catch {
+      setShowFolderBrowser(true);
+    }
+  };
+
   return (
     <>
       <div className="relative flex gap-2">
@@ -90,7 +110,7 @@ export default function WorkspacePathField({
             type="text"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder="/path/to/project/workspace"
+            placeholder={navigator.userAgent.includes('Windows') ? 'C:\\Progetti\\sito' : '/path/to/project/workspace'}
             className="w-full"
             disabled={disabled}
           />
@@ -114,7 +134,7 @@ export default function WorkspacePathField({
         <Button
           type="button"
           variant="outline"
-          onClick={() => setShowFolderBrowser(true)}
+          onClick={() => void browse()}
           className="px-3"
           title={t('common:misc.browseFolders')}
           disabled={disabled}

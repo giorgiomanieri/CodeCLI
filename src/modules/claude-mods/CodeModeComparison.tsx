@@ -19,15 +19,24 @@ type CodeModeComparisonProps = {
 
 const totalTokens = (side: CodeModeMeasure) => side.inputTokens + side.outputTokens + side.cacheReadTokens + side.cacheWriteTokens;
 
-/** The numbers compared, less being better for each. */
+/** A wait shorter than this is ordinary work. */
+const LONG_WAIT_MS = 30_000;
+/** A difference in cost under this share is within what two runs of the same task differ by. */
+const EVEN_PERCENT = 20;
+/** A percentage over fewer tokens than these says nothing: 8 tokens that become 400 are +4900%. */
+const MIN_COMPARED_TOKENS = 1000;
+
+const changeOf = (first: number | null, second: number | null) => (first && second !== null ? Math.round(((second - first) / first) * 100) : null);
+
+/** The numbers compared, less being better for each; the ones that matter first. */
 const ROWS: Array<{ key: string; value: (side: CodeModeMeasure) => number | null; kind: ValueKind }> = [
+  { key: 'cost', value: (side) => side.costUsd, kind: 'cost' },
+  { key: 'duration', value: (side) => side.durationMs, kind: 'time' },
   { key: 'total', value: totalTokens, kind: 'tokens' },
   { key: 'input', value: (side) => side.inputTokens, kind: 'tokens' },
   { key: 'output', value: (side) => side.outputTokens, kind: 'tokens' },
   { key: 'cacheRead', value: (side) => side.cacheReadTokens, kind: 'tokens' },
   { key: 'cacheWrite', value: (side) => side.cacheWriteTokens, kind: 'tokens' },
-  { key: 'cost', value: (side) => side.costUsd, kind: 'cost' },
-  { key: 'duration', value: (side) => side.durationMs, kind: 'time' },
   { key: 'steps', value: (side) => side.steps, kind: 'count' },
 ];
 
@@ -39,6 +48,24 @@ function formatValue(value: number | null, kind: ValueKind, language: string): s
   const seconds = Math.round(value / 1000);
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
+
+/** Why the two runs cannot be compared, or which of the two was better. */
+function readVerdict(sides: [CodeModeMeasure, CodeModeMeasure]): { key: string; tone: 'good' | 'bad' | 'neutral' | 'invalid'; percent?: number } {
+  if (sides.some((side) => side.error)) return { key: 'sideFailed', tone: 'invalid' };
+  if (sides.some((side) => side.deniedCalls > 0)) return { key: 'denied', tone: 'invalid' };
+  if ((sides[0].files.length === 0) !== (sides[1].files.length === 0)) return { key: 'differentWork', tone: 'invalid' };
+  const change = changeOf(sides[0].costUsd, sides[1].costUsd);
+  if (change === null) return { key: 'noCost', tone: 'neutral' };
+  if (Math.abs(change) < EVEN_PERCENT) return { key: 'even', tone: 'neutral', percent: Math.abs(change) };
+  return change < 0 ? { key: 'cheaper', tone: 'good', percent: -change } : { key: 'dearer', tone: 'bad', percent: change };
+}
+
+const VERDICT_TONES = {
+  good: 'border-emerald-500/40 bg-emerald-500/10',
+  bad: 'border-amber-500/40 bg-amber-500/10',
+  neutral: 'border-border bg-muted/40',
+  invalid: 'border-red-500/40 bg-red-500/10',
+};
 
 /** Rendered by ClaudeModsPanel: what a task costs with and without Code Mode. */
 export default function CodeModeComparison({ project }: CodeModeComparisonProps) {
@@ -96,6 +123,8 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
   const sides = comparison?.status === 'done' && comparison.sides[0] && comparison.sides[1]
     ? comparison.sides as [CodeModeMeasure, CodeModeMeasure]
     : null;
+  const verdict = sides ? readVerdict(sides) : null;
+  const copy = comparison?.status === 'running' || sides ? comparison?.copy : null;
   const sideTitle = (index: number) => t(index === 0 ? 'codeModeComparison.without' : 'codeModeComparison.with');
 
   return (
@@ -149,13 +178,19 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
             </button>
             <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              {t('codeModeComparison.running', { done: comparison.sides.filter(Boolean).length })}
+              {comparison.copy === null ? t('codeModeComparison.copying') : t('codeModeComparison.running', { done: comparison.sides.filter(Boolean).length })}
             </span>
           </>
         )}
       </div>
 
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      {copy?.files === 0 && <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">{t('codeModeComparison.emptyFolder')}</p>}
+      {copy && copy.leftOut > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('codeModeComparison.leftOut', { count: copy.leftOut, size: (copy.leftOutBytes / 1e9).toLocaleString(i18n.language, { maximumFractionDigits: 1 }) })}
+        </p>
+      )}
       {comparison?.status === 'cancelled' && <p className="text-sm text-muted-foreground">{t('codeModeComparison.cancelled')}</p>}
       {comparison?.status === 'failed' && (
         <p role="alert" className="whitespace-pre-wrap text-sm text-red-500">{t('codeModeComparison.failed', { message: comparison.error })}</p>
@@ -169,6 +204,14 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
 
       {sides && !sides.every((side) => side.error) && (
         <div className="space-y-3">
+          {verdict && (
+            <div role="status" className={`rounded-md border p-3 text-sm text-foreground ${VERDICT_TONES[verdict.tone]}`}>
+              <p className="font-medium">{t(`codeModeComparison.verdict.${verdict.key}`, { percent: verdict.percent })}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t(verdict.tone === 'invalid' ? 'codeModeComparison.verdict.repeat' : 'codeModeComparison.verdict.check')}
+              </p>
+            </div>
+          )}
           {comparison?.task && <p className="line-clamp-3 text-sm text-muted-foreground">{comparison.task}</p>}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -182,9 +225,9 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
               <tbody className="divide-y divide-border tabular-nums">
                 {ROWS.map(({ key, value, kind }) => {
                   const [first, second] = sides.map(value);
-                  const change = first && second !== null ? Math.round(((second - first) / first) * 100) : null;
+                  const change = kind === 'tokens' && (first ?? 0) < MIN_COMPARED_TOKENS ? null : changeOf(first, second);
                   return (
-                    <tr key={key} className={key === 'total' ? 'font-medium text-foreground' : 'text-foreground'}>
+                    <tr key={key} className={key === 'cost' ? 'font-medium text-foreground' : 'text-foreground'}>
                       <th scope="row" className="py-1.5 pr-2 text-left font-normal text-muted-foreground">{t(`codeModeComparison.rows.${key}`)}</th>
                       {[first, second].map((number, index) => <td key={index} className="px-2 py-1.5 text-right" title={number?.toLocaleString(i18n.language)}>{formatValue(number, kind, i18n.language)}</td>)}
                       <td className={`py-1.5 pl-2 text-right ${!change ? 'text-muted-foreground' : change < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
@@ -206,6 +249,13 @@ export default function CodeModeComparison({ project }: CodeModeComparisonProps)
             {sides.map((side, index) => (
               <div key={index} className="min-w-0 space-y-2 rounded-md border border-border p-3 text-xs text-foreground">
                 <p className="font-medium">{sideTitle(index)}</p>
+                {side.longestWait && side.longestWait.ms >= LONG_WAIT_MS && (
+                  <p className="text-amber-600 dark:text-amber-400">
+                    {t(side.longestWait.tools.length ? 'codeModeComparison.waitTool' : 'codeModeComparison.waitAnswer', {
+                      time: formatValue(side.longestWait.ms, 'time', i18n.language), tools: side.longestWait.tools.join(', '),
+                    })}
+                  </p>
+                )}
                 {side.deniedCalls > 0 && <p className="text-amber-600 dark:text-amber-400">{t('codeModeComparison.denied', { count: side.deniedCalls })}</p>}
                 <ul className="space-y-0.5">
                   {side.files.length ? side.files.map((file) => (
