@@ -110,7 +110,11 @@ export default function ProviderAccounts({ provider, name, textClass, subtextCla
           isOpen
           provider={provider}
           customCommand={LOGIN_COMMANDS[provider]}
-          onComplete={() => void finishLogin()}
+          onComplete={(exitCode) => {
+            // Signed in: nothing more to read there. After a failure the terminal stays, to say why.
+            if (exitCode === 0) setIsSigningIn(false);
+            void finishLogin();
+          }}
           onClose={() => {
             setIsSigningIn(false);
             // Also here: it may have been given up, or have ended without its exit code arriving.

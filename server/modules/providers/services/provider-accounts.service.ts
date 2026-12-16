@@ -283,20 +283,25 @@ export function createProviderAccountsService(
   };
 }
 
-const services: Partial<Record<LLMProvider, ReturnType<typeof createProviderAccountsService>>> = {
-  claude: createProviderAccountsService(createClaudeAccountsAdapter()),
-  codex: createProviderAccountsService(createCodexAccountsAdapter()),
+// Made at the first request, not while modules load: the adapters reach back to the module's index, which exports this file.
+const adapterFactories: Partial<Record<LLMProvider, () => ProviderAccountsAdapter>> = {
+  claude: () => createClaudeAccountsAdapter(),
+  codex: () => createCodexAccountsAdapter(),
 };
+// One service for each agent: its queue keeps two changes apart.
+const services = new Map<LLMProvider, ReturnType<typeof createProviderAccountsService>>();
 
-/** Used by the provider routes for the accounts in the settings and in the sidebar. Only Claude and Codex have them. */
+/** Used by the provider routes for the accounts in the settings and in the sidebar, and by the plugins module to know the account in use. Only Claude and Codex have them. */
 export function getProviderAccountsService(provider: LLMProvider): ReturnType<typeof createProviderAccountsService> {
-  const service = services[provider];
-  if (!service) {
+  const createAdapter = adapterFactories[provider];
+  if (!createAdapter) {
     throw new AppError(`${provider} accounts cannot be switched on this server.`, {
       code: 'PROVIDER_ACCOUNTS_UNSUPPORTED',
       statusCode: 400,
       params: { provider },
     });
   }
+  const service = services.get(provider) ?? createProviderAccountsService(createAdapter());
+  services.set(provider, service);
   return service;
 }

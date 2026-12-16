@@ -3,10 +3,14 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
+import { PROVIDER_ACCOUNTS_CHANGED_EVENT } from '@/shared/constants';
 import { i18n } from '@/modules/i18n';
 import { usePlugins } from '@/modules/plugins/context/PluginsContext';
 import { usePluginProjectActions, usePluginSessionActions } from '@/modules/plugins/usePluginProjectActions';
 import type { Project, ProjectSession } from '@/shared/types';
+
+/** Plugins that show the limits of the account in use: they load again when it changes. The others would lose what they show. */
+const ACCOUNT_USAGE_PLUGINS = new Set(['claude-usage', 'codex-usage']);
 
 type PluginTabContentProps = {
   pluginName: string;
@@ -54,6 +58,8 @@ export default function PluginTabContent({
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Grows with every change of account, to load a usage plugin again at once instead of at its next poll.
+  const [accountChanges, setAccountChanges] = useState(0);
   const { isDarkMode } = useTheme();
   const { plugins } = usePlugins();
 
@@ -70,6 +76,13 @@ export default function PluginTabContent({
   const sessionActions = usePluginSessionActions();
   const sessionActionsRef = useRef(sessionActions);
   sessionActionsRef.current = sessionActions;
+
+  useEffect(() => {
+    if (!ACCOUNT_USAGE_PLUGINS.has(pluginName)) return undefined;
+    const reload = () => setAccountChanges((count) => count + 1);
+    window.addEventListener(PROVIDER_ACCOUNTS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(PROVIDER_ACCOUNTS_CHANGED_EVENT, reload);
+  }, [pluginName]);
 
   // Keep contextRef current and notify the mounted plugin on every context change
   useEffect(() => {
@@ -161,7 +174,7 @@ export default function PluginTabContent({
       contextCallbacks.clear();
       moduleRef.current = null;
     };
-  }, [pluginName, plugin?.entry, plugin?.enabled]); // re-mount when plugin or enabled state changes
+  }, [pluginName, plugin?.entry, plugin?.enabled, accountChanges]); // re-mount when plugin, enabled state or account changes
 
   return (
     <div className="relative h-full w-full overflow-auto">

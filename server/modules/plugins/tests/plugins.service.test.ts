@@ -15,7 +15,7 @@ function dependencies(overrides: Partial<Dependencies> = {}): Dependencies {
     uninstall: async () => undefined, startServer: async () => 4000,
     stopServer: async () => undefined, getServerPort: () => undefined,
     isServerRunning: () => false, joinPath: (...parts) => parts.join('/'),
-    logError: () => undefined, ...overrides,
+    logError: () => undefined, getAccountInUse: async () => null, ...overrides,
   };
 }
 
@@ -44,6 +44,42 @@ test('a failed update does not start a plugin server that was not running', asyn
   }));
   await assert.rejects(service.update('demo'), /git pull failed/);
   assert.deepEqual(operations, ['pull']);
+});
+
+test('a plugin server starts over once when the account it reports on changes', async () => {
+  const operations: string[] = [];
+  let port: number | undefined = 4000;
+  let account: string | null = 'ada';
+  const service = createPluginsService(dependencies({
+    scanPlugins: () => [{ name: 'demo', dirName: 'demo', enabled: true, server: 'server.js' }],
+    getServerPort: () => port,
+    isServerRunning: () => port !== undefined,
+    getAccountInUse: async () => account,
+    stopServer: async () => { operations.push('stop'); await Promise.resolve(); port = undefined; },
+    startServer: async () => { operations.push('start'); port = 4001; return 4001; },
+  }));
+
+  assert.equal((await service.prepareRpc('demo')).port, 4000);
+  // A sign-in under way: no account for a moment, and then the same one.
+  account = null;
+  await service.prepareRpc('demo');
+  account = 'ada';
+  await service.prepareRpc('demo');
+  assert.deepEqual(operations, []);
+
+  // The page asks for two things at once: both answers come from the new server.
+  account = 'bob';
+  const answers = await Promise.all([service.prepareRpc('demo'), service.prepareRpc('demo')]);
+  assert.deepEqual(answers.map((answer) => answer.port), [4001, 4001]);
+  assert.equal(operations.filter((operation) => operation === 'stop').length, 1);
+});
+
+test('a plugin keeps answering when the account in use cannot be read', async () => {
+  const service = createPluginsService(dependencies({
+    getServerPort: () => 4000,
+    getAccountInUse: async () => { throw new Error('locked'); },
+  }));
+  assert.equal((await service.prepareRpc('demo')).port, 4000);
 });
 
 test('setEnabled persists configuration and starts an enabled plugin server', async () => {

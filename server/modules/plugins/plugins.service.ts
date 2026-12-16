@@ -27,6 +27,8 @@ type PluginDependencies = {
   isServerRunning(pluginName: string): boolean;
   joinPath(...parts: string[]): string;
   logError(message: string, error: unknown): void;
+  /** The account the plugin reports on; null when it reports on none, or none is in use now. */
+  getAccountInUse(pluginName: string): Promise<string | null>;
 };
 
 function validatePluginName(pluginName: string): void {
@@ -54,6 +56,32 @@ function normalizePluginManifest(value: unknown): PluginManifest {
 
 /** Creates plugin-management workflows around loader and process adapters. */
 export function createPluginsService(dependencies: PluginDependencies) {
+  // The account each plugin server last answered for, and the servers now stopping because it changed.
+  const answeredFor = new Map<string, string>();
+  const stopping = new Map<string, Promise<void>>();
+
+  /**
+   * A usage plugin keeps its last reading for minutes, whoever it belongs to. Its server is stopped when the
+   * account changes, so the next request starts one that remembers nothing of the previous account.
+   */
+  async function dropReadingsOfPreviousAccount(pluginName: string): Promise<void> {
+    let account: string | null = null;
+    try {
+      account = await dependencies.getAccountInUse(pluginName);
+    } catch (error) {
+      dependencies.logError(`Could not read the account in use for ${pluginName}`, error);
+    }
+    if (account !== null) {
+      const previous = answeredFor.get(pluginName);
+      // Set before the stop: requests come in pairs, and only the first may stop the server.
+      answeredFor.set(pluginName, account);
+      if (previous !== undefined && previous !== account && dependencies.isServerRunning(pluginName)) {
+        stopping.set(pluginName, dependencies.stopServer(pluginName).finally(() => stopping.delete(pluginName)));
+      }
+    }
+    await stopping.get(pluginName);
+  }
+
   async function startServerIfAvailable(plugin: PluginManifest): Promise<void> {
     if (!plugin.server || dependencies.isServerRunning(plugin.name)) return;
     const pluginDirectory = dependencies.getPluginDirectory(plugin.name);
@@ -137,6 +165,7 @@ export function createPluginsService(dependencies: PluginDependencies) {
     },
     async prepareRpc(pluginName: string) {
       validatePluginName(pluginName);
+      await dropReadingsOfPreviousAccount(pluginName);
       let port = dependencies.getServerPort(pluginName);
       if (!port) {
         const plugin = this.getManifest(pluginName);

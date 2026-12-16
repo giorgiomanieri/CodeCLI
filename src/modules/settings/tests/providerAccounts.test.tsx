@@ -18,8 +18,12 @@ vi.mock('@/shared/api', async (importOriginal) => ({
   api: { providers: mocks },
 }));
 vi.mock('@/modules/provider-auth', () => ({
-  ProviderLoginModal: ({ customCommand, onClose }: { customCommand: string; onClose: () => void }) => (
-    <button type="button" onClick={onClose}>{customCommand}</button>
+  ProviderLoginModal: ({ customCommand, onClose, onComplete }: { customCommand: string; onClose: () => void; onComplete: (exitCode: number) => void }) => (
+    <>
+      <button type="button" onClick={onClose}>{customCommand}</button>
+      <button type="button" onClick={() => onComplete(0)}>signed in</button>
+      <button type="button" onClick={() => onComplete(1)}>failed</button>
+    </>
   ),
 }));
 
@@ -83,6 +87,21 @@ test.each([
 
   await waitFor(() => expect(mocks.finishLogin).toHaveBeenCalledExactlyOnceWith(provider));
   expect(screen.queryByRole('button', { name: command })).toBeNull();
+});
+
+test('the sign-in window closes by itself once signed in, and stays to show what went wrong', async () => {
+  mocks.prepareLogin.mockImplementation(() => answer([account('ada', false)]));
+  mocks.finishLogin.mockImplementation(() => answer([account('ada', false), account('eve', true)]));
+  renderAccounts();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Add account' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'failed' }));
+  await waitFor(() => expect(mocks.finishLogin).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('button', { name: 'claude auth login' }) === null).toBe(false);
+
+  fireEvent.click(screen.getByRole('button', { name: 'signed in' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'claude auth login' }) === null).toBe(true));
+  expect(mocks.finishLogin).toHaveBeenCalledTimes(2);
 });
 
 test('no sign-in opens while Claude works', async () => {
