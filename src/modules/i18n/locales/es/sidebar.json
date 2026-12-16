@@ -319,7 +319,7 @@
     "pinned": "Fijadas",
     "running": "En curso",
     "pinnedSession": "Fijada",
-    "nonePinned": "No hay sesiones fijadas. Puedes fijar una desde su menú «…».",
+    "nonePinned": "No hay sesiones fijadas. Puedes fijar una con el clic derecho (en el móvil, mantén pulsado).",
     "noneRunning": "No hay sesiones en curso."
   },
   "moveSession": {

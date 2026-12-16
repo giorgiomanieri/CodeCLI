@@ -18,7 +18,6 @@ vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => socket
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => false }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude']) }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
 
 // Resolves keys against the Italian sidebar locale, with i18next-style plurals.
 const t = ((key: string, options?: Record<string, unknown>) => {

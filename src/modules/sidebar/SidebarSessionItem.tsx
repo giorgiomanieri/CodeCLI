@@ -15,7 +15,7 @@ import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabiliti
 import { PROVIDER_LABELS, createSessionViewModel, formatDateTime } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
-import SessionOptions from '@/modules/sidebar/SessionOptions';
+import SessionRename from '@/modules/sidebar/SessionRename';
 import { createNestedSession } from '@/modules/sidebar/utils/createNestedSession';
 import { canDragSession, endSessionDrag, startSessionDrag } from '@/modules/sidebar/utils/sessionDrag';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
@@ -129,14 +129,11 @@ function SidebarSessionItem({
   );
   const providerLabel = PROVIDER_LABELS[session.__provider];
 
-  // The desktop controls live in SessionOptions, which owns the rename panel and
-  // its outside-click dismissal. The mobile rename sits inside the bottom sheet,
-  // which owns its own.
+  // Copies the provider's session id, from the context menu and the mobile sheet.
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
     useProviderSessionIdCopy(session.id, providerLabel, t);
 
-  // The mobile sheet follows the same capability and running-session rules as
-  // the desktop SessionOptions menu. The capability request is shared by rows.
+  // For the context menu and the mobile sheet alike. The capability request is shared by rows.
   const forkableProviders = useSessionForkingProviders();
   const canFork = Boolean(onForkSession) && forkableProviders.has(session.__provider) && !isProcessing;
 
@@ -231,6 +228,7 @@ function SidebarSessionItem({
       label: copyLabel,
       icon: CopyStateIcon,
       loading: isCopyPending,
+      description: copyState === 'error' ? t('sessionOptions.clickToRetry') : undefined,
       closeOnSelect: false,
       onSelect: handleCopyAction,
     },
@@ -244,12 +242,31 @@ function SidebarSessionItem({
         setUiPreference?.('terminalPanelOpen', true);
       },
     }] : []),
+    ...(session.__provider === 'claude' ? [{
+      key: 'nested',
+      label: t('sessions.newNestedSession'),
+      description: t('sessions.newNestedSessionHint'),
+      icon: CornerDownRight,
+      onSelect: () => void createNestedSession(session.id, t),
+    }] : []),
+    ...(canFork ? [{
+      key: 'fork',
+      label: t('sessionOptions.fork'),
+      description: t('sessionOptions.forkHint'),
+      icon: GitBranch,
+      onSelect: () => onForkSession?.(session),
+    }] : []),
     ...(!isProcessing ? [{
+      key: 'archive',
+      label: t('sessionOptions.archive'),
+      icon: Archive,
+      showDividerBefore: true,
+      onSelect: () => onArchiveSession(session.id),
+    }, {
       key: 'delete',
       label: t('contextMenu.delete', { defaultValue: 'Delete' }),
       icon: Trash2,
       isDanger: true,
-      showDividerBefore: true,
       onSelect: requestDeleteSession,
     }] : []),
   ];
@@ -290,6 +307,12 @@ function SidebarSessionItem({
   return (
     <ContextMenu
       menuLabel={t('contextMenu.sessionLabel', { defaultValue: 'Session actions' })}
+      header={(
+        <div className="mb-1 max-w-[280px] border-b border-border px-3 py-2">
+          <p className="truncate text-xs font-medium text-foreground" title={sessionView.sessionName}>{sessionView.sessionName}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{sessionDetails}</p>
+        </div>
+      )}
       items={contextMenuItems}
       onOpenChange={setOptionsOpen}
       disabled={isSelecting}
@@ -545,7 +568,7 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
             'flex min-h-[30px] w-full items-center rounded-md px-1 py-1 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11',
-            isSelecting ? 'pr-2' : 'pr-[60px]',
+            isSelecting ? 'pr-2' : 'pr-8',
             isSelected ? 'bg-primary/[0.13]' : 'hover:bg-accent/60',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
             isAwaitingAnswer && !isSelecting && 'awaiting-answer',
@@ -573,7 +596,7 @@ function SidebarSessionItem({
           </div>
         </a>
 
-        {/* Always in sight, unlike the menu beside it. The rename panel takes its place. */}
+        {/* Always in sight. The rename panel takes its place. */}
         {!isSelecting && !isEditing && (
           <button
             type="button"
@@ -593,24 +616,12 @@ function SidebarSessionItem({
           </button>
         )}
 
-        {!isSelecting && (
-          <SessionOptions
-            className={cn('absolute top-0.5', isEditing ? 'right-1' : 'right-7')}
-            sessionId={session.id}
-            sessionName={sessionView.sessionName}
-            provider={session.__provider}
-            details={sessionDetails}
-            projectId={project.projectId}
-            isProcessing={isProcessing}
-            isEditing={isEditing}
+        {!isSelecting && isEditing && (
+          <SessionRename
             renameDraft={renameDraft}
             onRenameDraftChange={onRenameDraftChange}
-            onStartEditingSession={onStartEditingSession}
-            onCancelEditingSession={onCancelEditingSession}
-            onSaveEditingSession={onSaveEditingSession}
-            onArchiveSession={onArchiveSession}
-            onDeleteSession={onDeleteSession}
-            onFork={onForkSession ? () => onForkSession(session) : undefined}
+            onCancel={onCancelEditingSession}
+            onSave={saveEditedSession}
             t={t}
           />
         )}

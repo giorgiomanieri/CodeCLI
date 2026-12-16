@@ -138,6 +138,30 @@ test('Rinomina and Elimina call the row actions', async () => {
   assert.deepEqual(onDeleteSession.mock.calls, [['regia', 'Regia']]);
 });
 
+test('the menu has every action of the row, and the rows have no other menu', async () => {
+  const onArchiveSession = vi.fn();
+  const onForkSession = vi.fn();
+  renderSessions({ onArchiveSession, onForkSession });
+  assert.equal(screen.queryAllByRole('button').some((button) => button.hasAttribute('aria-haspopup')), false);
+
+  fireEvent.contextMenu(sessionRow());
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archivia sessione' }));
+  assert.deepEqual(onArchiveSession.mock.calls, [['regia']]);
+
+  fireEvent.contextMenu(sessionRow());
+  assert.ok(screen.getByRole('menuitem', { name: new RegExp(itSidebar.sessions.newNestedSession) }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Duplica sessione/ }));
+  assert.equal(onForkSession.mock.calls[0][0].id, 'regia');
+});
+
+test('a running session can be neither archived, duplicated nor deleted', async () => {
+  renderSessions({ activeSessions: new Set(['regia']) });
+  fireEvent.contextMenu(sessionRow());
+  await screen.findByRole('menu');
+  const items = menuItems().join('|');
+  assert.ok(!/Archivia|Duplica|Elimina/.test(items), items);
+});
+
 test('Escape, a click outside and a scroll close the menu', async () => {
   renderSessions();
   for (const close of [

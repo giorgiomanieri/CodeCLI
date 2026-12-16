@@ -239,8 +239,8 @@ test('renaming a pinned project row opens one editor in its project', async () =
   render(<RenameHarness />);
   await waitFor(() => assert.equal(isPinned('a'), true));
   const pinned = screen.getByTestId('project-session-tree');
-  fireEvent.click(within(pinned).getByRole('button', { name: 'sessionOptions.titleFor Title a' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'sessionOptions.rename' }));
+  fireEvent.contextMenu(within(pinned).getByText('Title a'));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
   assert.equal(screen.getAllByRole('textbox').length, 1);
   assert.ok(within(pinned).getByRole('textbox'));
 });

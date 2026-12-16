@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
@@ -34,17 +34,8 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const recordedOptionsProps: Record<string, unknown>[] = [];
-
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set(),
-}));
-
-vi.mock('@/modules/sidebar/SessionOptions', () => ({
-  default: (props: Record<string, unknown>) => {
-    recordedOptionsProps.push(props);
-    return null;
-  },
 }));
 
 // The breakpoint hook caches one MediaQueryList for the whole module, so the
@@ -145,7 +136,6 @@ const jsonResponse = (data: unknown) => Promise.resolve({ ok: true, json: async 
 beforeEach(() => {
   localStorage.clear();
   isCompactLayout = false;
-  recordedOptionsProps.length = 0;
   deleteSession.mockReset();
   deleteSession.mockResolvedValue({ ok: true, text: async () => '' });
   getArchivedSessions.mockReset();
@@ -164,7 +154,8 @@ test('no row acts as a checkbox before selecting', () => {
   const { container } = renderSessions();
 
   assert.equal(checkboxes(container).length, 0);
-  assert.equal(recordedOptionsProps.length, SESSIONS.length, 'every row still has its options menu');
+  fireEvent.contextMenu(screen.getByText('session s1'));
+  assert.ok(screen.queryByRole('menu') !== null, 'a row still has its menu');
 });
 
 test('a list whose every session is running has nothing to offer Select for', () => {
@@ -173,7 +164,7 @@ test('a list whose every session is running has nothing to offer Select for', ()
   assert.equal(buttonWithText(container, 'sessions.select'), null);
 });
 
-test('selection mode replaces the row options with a checkbox on every row', () => {
+test('selection mode replaces the row menu with a checkbox on every row', () => {
   const { container } = renderSessions({ selectedSessionIds: NO_IDS });
 
   assert.equal(checkboxes(container).length, SESSIONS.length);
@@ -181,7 +172,8 @@ test('selection mode replaces the row options with a checkbox on every row', () 
     checkboxes(container).map((row) => row.getAttribute('aria-checked')),
     ['false', 'false', 'false'],
   );
-  assert.equal(recordedOptionsProps.length, 0, 'the per-row options menu is hidden while selecting');
+  fireEvent.contextMenu(screen.getByText('session s1'));
+  assert.equal(screen.queryByRole('menu') === null, true, 'a row has no menu while selecting');
   assert.equal(buttonWithText(container, 'sessions.select'), null);
   assert.ok(buttonWithText(container, 'sessions.selectAll'));
   assert.ok(buttonWithText(container, 'actions.cancel'));

@@ -16,7 +16,6 @@ vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => socket
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => compact.value }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude', 'codex']) }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
 
 const t = ((key: string, options?: { session?: string }) => options?.session ? `${key} ${options.session}` : key) as TFunction;
 const noop = () => {};

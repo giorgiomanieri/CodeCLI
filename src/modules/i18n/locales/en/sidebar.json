@@ -304,7 +304,7 @@
     "pinned": "Pinned",
     "running": "Running",
     "pinnedSession": "Pinned",
-    "nonePinned": "No pinned sessions. Pin one from its “…” menu.",
+    "nonePinned": "No pinned sessions. Pin one with a right click (on a phone, press and hold).",
     "noneRunning": "No sessions running."
   },
   "moveSession": {

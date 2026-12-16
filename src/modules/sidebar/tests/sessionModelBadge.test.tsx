@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { test, vi } from 'vitest';
 
@@ -8,11 +8,6 @@ import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/sh
 
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set(),
-}));
-
-const shown = vi.hoisted(() => ({ details: '' }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({
-  default: ({ details }: { details: string }) => { shown.details = details; return null; },
 }));
 
 const { default: SidebarSessionItem } = await import('@/modules/sidebar/SidebarSessionItem');
@@ -47,13 +42,18 @@ const renderRow = (session: Record<string, unknown>) => render(
   }),
 );
 
+const menuHeader = () => {
+  fireEvent.contextMenu(screen.getByText('session one'));
+  return screen.getByRole('menu').querySelectorAll('p')[1]?.textContent;
+};
+
 test('the model of a session is told by its menu, not by every row', () => {
   const { container } = renderRow({ launchedBySessionId: 'parent', model: 'claude-sonnet-5-5', messageCount: 3 });
-  assert.equal(shown.details, 'sessionOptions.providerSession · claude-sonnet-5-5 · sessions.messageCount');
+  assert.equal(menuHeader(), 'sessionOptions.providerSession · claude-sonnet-5-5 · sessions.messageCount');
   assert.ok(!container.textContent?.includes('sonnet'));
 });
 
 test('a session whose model is not known names only its provider', () => {
   renderRow({ model: null });
-  assert.equal(shown.details, 'sessionOptions.providerSession');
+  assert.equal(menuHeader(), 'sessionOptions.providerSession');
 });

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { beforeEach, test, vi } from 'vitest';
+import { test, vi } from 'vitest';
 
 import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/shared/types';
 
@@ -12,17 +12,8 @@ import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/sh
  * background, green when it is free and on screen, pinned or with news to read.
  */
 
-const recordedOptionsProps: Record<string, unknown>[] = [];
-
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set(),
-}));
-
-vi.mock('@/modules/sidebar/SessionOptions', () => ({
-  default: (props: Record<string, unknown>) => {
-    recordedOptionsProps.push(props);
-    return null;
-  },
 }));
 
 const { default: SidebarSessionItem } = await import('@/modules/sidebar/SidebarSessionItem');
@@ -60,9 +51,10 @@ const renderRow = (state: { isProcessing: boolean; hasBackgroundWork: boolean; n
   }),
 );
 
-beforeEach(() => {
-  recordedOptionsProps.length = 0;
-});
+const canDelete = () => {
+  fireEvent.contextMenu(screen.getByText('session one'));
+  return screen.queryByRole('menuitem', { name: 'contextMenu.delete' }) !== null;
+};
 
 test('background work shows as an orange dot, an idle session as none', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
@@ -75,7 +67,7 @@ test('background work shows as an orange dot, an idle session as none', () => {
   assert.ok(dot);
   assert.ok(dot.className.includes('bg-orange-500'));
   assert.equal(dot.getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
-  assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');
+  assert.equal(canDelete(), true, 'the row is not locked the way a responding one is');
 });
 
 test('a response in flight shows an orange dot, also when there is news to read', () => {
@@ -84,7 +76,7 @@ test('a response in flight shows an orange dot, also when there is news to read'
   const dot = container.querySelector('[role="status"]');
   assert.ok(dot?.className.includes('bg-orange-500'));
   assert.equal(dot?.getAttribute('aria-label'), 'tooltips.processingSessionIndicator');
-  assert.equal(recordedOptionsProps[0].isProcessing, true);
+  assert.equal(canDelete(), false);
 });
 
 test('a free session with news to read shows a green dot', () => {

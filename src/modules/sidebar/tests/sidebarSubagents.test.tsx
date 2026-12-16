@@ -30,7 +30,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => mocks.compact }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude']) }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => mocks.activity }));
 vi.mock('@/shared/context/WebSocketContext', () => {
   const subscribe = (listener: (event: unknown) => void) => {

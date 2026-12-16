@@ -304,7 +304,7 @@
     "pinned": "Fissate",
     "running": "In corso",
     "pinnedSession": "Fissata",
-    "nonePinned": "Nessuna sessione fissata. Puoi fissarne una dal suo menu “…”.",
+    "nonePinned": "Nessuna sessione fissata. Puoi fissarne una con il clic destro (dal telefono, tieni premuto).",
     "noneRunning": "Nessuna sessione in corso."
   },
   "moveSession": {

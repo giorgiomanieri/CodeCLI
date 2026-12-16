@@ -321,18 +321,21 @@ function SidebarProjectItem({
                   <Plus className="h-4 w-4" />
                 </button>
               )}
-              <ActionMenu
-                label={menuLabel}
-                ariaLabel={`${menuLabel}: ${project.displayName}`}
-                icon={MoreHorizontal}
-                iconOnly
-                portal
-                variant="ghost"
-                size="icon"
-                triggerClassName={hoverAction}
-                menuClassName="w-[230px] rounded-xl p-1.5 shadow-xl"
-                items={menuItems}
-              />
+              {/* On a computer the same entries are on the right click. */}
+              {isCompact && (
+                <ActionMenu
+                  label={menuLabel}
+                  ariaLabel={`${menuLabel}: ${project.displayName}`}
+                  icon={MoreHorizontal}
+                  iconOnly
+                  portal
+                  variant="ghost"
+                  size="icon"
+                  triggerClassName={hoverAction}
+                  menuClassName="w-[230px] rounded-xl p-1.5 shadow-xl"
+                  items={menuItems}
+                />
+              )}
             </div>
           )}
         </div>

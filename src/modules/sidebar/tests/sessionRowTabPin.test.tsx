@@ -8,7 +8,6 @@ import { getSessionTabs, reloadSessionTabs } from '@/shared/sessionTabs';
 import type { Project, SessionActivityState, SessionWithProvider } from '@/shared/types';
 
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => false }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
 
 const project = { projectId: 'p', displayName: 'Negozio', fullPath: '/p', sessions: [] } as unknown as Project;
 const session = { id: 'uno', summary: 'Regia', __provider: 'codex' } as unknown as SessionWithProvider;

@@ -11,6 +11,8 @@ type ContextMenuProps = {
   /** The row (or rows) the menu belongs to. */
   children: React.ReactNode;
   items: ContextMenuItem[];
+  /** Shown above the items, e.g. what the row is about. */
+  header?: React.ReactNode;
   /** Accessible name of the menu, already translated. */
   menuLabel: string;
   /** Called when the menu opens or closes, e.g. to load what an item needs. */
@@ -36,7 +38,7 @@ const isEditableTarget = (target: EventTarget | null) =>
  * Menu key / Shift+F10. It adds no box of its own (display: contents). The menu
  * closes on Escape, an outside press, scroll or resize and stays inside the window.
  */
-export default function ContextMenu({ children, items, menuLabel, onOpenChange, disabled = false, shouldOpen, opensOnLongPress = true }: ContextMenuProps) {
+export default function ContextMenu({ children, items, header, menuLabel, onOpenChange, disabled = false, shouldOpen, opensOnLongPress = true }: ContextMenuProps) {
   const [position, setPosition] = React.useState<{ x: number; y: number } | null>(null);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const pressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -204,6 +206,7 @@ export default function ContextMenu({ children, items, menuLabel, onOpenChange, 
       className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 fixed z-[9999] min-w-[200px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg focus:outline-none"
       style={{ left: position.x, top: position.y }}
     >
+      {header}
       {items.map((item) => {
         const Icon = item.icon;
         const isBlocked = item.disabled || item.loading;
@@ -230,7 +233,10 @@ export default function ContextMenu({ children, items, menuLabel, onOpenChange, 
               ) : (
                 Icon && <Icon className="h-[18px] w-[18px] flex-shrink-0" strokeWidth={2.25} aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{item.label}</span>
+                {item.description && <span className="block max-w-[230px] text-xs text-muted-foreground">{item.description}</span>}
+              </span>
             </button>
           </React.Fragment>
         );
