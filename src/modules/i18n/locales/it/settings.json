@@ -589,6 +589,19 @@
         "settings_file": "Per usare l'abbonamento, rimuovi {{variable}} dal blocco \"env\" di ~/.claude/settings.json."
       }
     },
+    "accounts": {
+      "title": "Account Claude",
+      "description": "Claude Code usa un account alla volta, qui e in ogni terminale. Conversazioni e impostazioni restano le stesse.",
+      "active": "In uso",
+      "use": "Usa",
+      "switchTo": "Usa {{email}}",
+      "signInTo": "Accedi di nuovo a {{email}}",
+      "add": "Aggiungi account",
+      "remove": "Rimuovi",
+      "removeNamed": "Rimuovi {{email}}",
+      "confirmRemove": "Rimuovere da questo computer l'accesso salvato di {{email}}? Per usarlo ancora dovrai accedere di nuovo.",
+      "expired": "L'accesso salvato è scaduto: accedi di nuovo."
+    },
     "login": {
       "title": "Accedi",
       "reAuthenticate": "Autenticati di nuovo",

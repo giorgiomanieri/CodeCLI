@@ -255,6 +255,13 @@ export const ESCAPE_LAYER_SELECTOR = '[data-escape-layer], [aria-modal="true"], 
 
 // ---------------------------
 
+//----------------- CLAUDE ACCOUNTS ------------
+
+/** Sent on `window` when the Claude login in use or the saved ones may have changed, so the settings and the sidebar ask the server again. */
+export const CLAUDE_ACCOUNTS_CHANGED_EVENT = 'codecli:claude-accounts-changed';
+
+// ---------------------------
+
 //----------------- PLUGIN LOCALIZATION ------------
 
 /** Links installed manifest IDs to the settings resource shared by recommendation cards and tab labels. */

@@ -1,6 +1,7 @@
 import { ArrowUpCircle, AlertTriangle } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
+import SidebarAccountMenu from '@/modules/sidebar/SidebarAccountMenu';
 import SidebarUpdateButton from '@/modules/sidebar/SidebarUpdateButton';
 import type { ReleaseInfo } from '@/shared/types';
 
@@ -10,16 +11,18 @@ type SidebarFooterProps = {
   releaseInfo: ReleaseInfo | null;
   latestVersion: string | null;
   onShowVersionModal: () => void;
+  onShowSettings: () => void;
   t: TFunction;
 };
 
-/** Rendered by SidebarContent at the bottom of the panel : a due restart, and in the installed desktop app its updates. */
+/** Rendered by SidebarContent at the bottom of the panel : a due restart, the Claude account in use, and in the installed desktop app its updates. */
 export default function SidebarFooter({
   updateAvailable,
   restartRequired,
   releaseInfo,
   latestVersion,
   onShowVersionModal,
+  onShowSettings,
   t,
 }: SidebarFooterProps) {
   return (
@@ -89,6 +92,7 @@ export default function SidebarFooter({
       )}
 
       <div className="px-2 py-1 empty:hidden">
+        <SidebarAccountMenu onShowSettings={onShowSettings} t={t} />
         <SidebarUpdateButton t={t} />
       </div>
     </div>

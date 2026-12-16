@@ -322,5 +322,11 @@
     "working_other": "{{count}} sessioni al lavoro",
     "background_one": "{{count}} sessione con attività in background",
     "background_other": "{{count}} sessioni con attività in background"
+  },
+  "accounts": {
+    "menu": "Account Claude: {{email}}",
+    "none": "Nessun account Claude",
+    "expired": "Scaduto: accedi di nuovo dalle impostazioni",
+    "manage": "Gestisci account"
   }
 }

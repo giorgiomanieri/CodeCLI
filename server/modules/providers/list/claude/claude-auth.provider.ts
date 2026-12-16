@@ -9,7 +9,7 @@ import type {
   ProviderAuthStatus,
   ProviderAuthSubscriptionOverride,
 } from '@/shared/types.js';
-import { probeCliVersion, readObjectRecord, readOptionalString, resolveClaudeConfigDir, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
+import { probeCliVersion, readObjectRecord, readOptionalString, resolveClaudeConfigDir, resolveClaudeGlobalConfigPath, resolveClaudeUserSettingsPath } from '@/shared/utils.js';
 
 type ClaudeCredentialsStatus = {
   authenticated: boolean;
@@ -193,6 +193,16 @@ export class ClaudeProviderAuth implements IProviderAuth {
   }
 
   /**
+   * Used by the Claude accounts service: whether an API key, a fixed token or
+   * Bedrock takes the place of the login `claude /login` stores, so that
+   * changing that login would change nothing.
+   */
+  async isStoredLoginBypassed(): Promise<boolean> {
+    const { method } = await this.checkCredentials();
+    return method !== null && method !== 'credentials_file';
+  }
+
+  /**
    * Checks Claude credentials in the same priority order used by Claude Code.
    */
   private async checkCredentials(): Promise<ClaudeCredentialsStatus> {
@@ -238,6 +248,18 @@ export class ClaudeProviderAuth implements IProviderAuth {
     return this.readCredentialsFile();
   }
 
+  /** Claude Code keeps the email in its global configuration, beside the id of the account it belongs to. */
+  private async readProfileEmail(login: Record<string, unknown> | null): Promise<string | null> {
+    try {
+      const configuration = readObjectRecord(JSON.parse(await readFile(resolveClaudeGlobalConfigPath(), 'utf8')));
+      const profile = readObjectRecord(configuration?.oauthAccount);
+      const isSameAccount = !login?.accountUuid || login.accountUuid === profile?.accountUuid;
+      return isSameAccount ? readOptionalString(profile?.emailAddress) ?? null : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Reads the `claude /login` OAuth session from ~/.claude/.credentials.json and
    * reports whether it is still usable. Shared by the fallback path (when no
@@ -255,7 +277,7 @@ export class ClaudeProviderAuth implements IProviderAuth {
 
       if (accessToken) {
         const expiresAt = typeof oauth?.expiresAt === 'number' ? oauth.expiresAt : undefined;
-        const email = readOptionalString(creds.email) ?? readOptionalString(creds.user) ?? null;
+        const email = readOptionalString(creds.email) ?? readOptionalString(creds.user) ?? await this.readProfileEmail(oauth);
         if (!expiresAt || Date.now() < expiresAt) {
           return {
             authenticated: true,

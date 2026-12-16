@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
+import { CLAUDE_ACCOUNTS_CHANGED_EVENT } from '@/shared/constants';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {
   readUserPreference,
@@ -265,6 +266,16 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     void loadSettings();
     void refreshProviderAuthStatuses();
   }, [initialTab, isOpen, loadSettings, refreshProviderAuthStatuses]);
+
+  // The account panel's status line names the login in use.
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const recheck = () => { void checkProviderAuthStatus('claude'); };
+    window.addEventListener(CLAUDE_ACCOUNTS_CHANGED_EVENT, recheck);
+    return () => window.removeEventListener(CLAUDE_ACCOUNTS_CHANGED_EVENT, recheck);
+  }, [checkProviderAuthStatus, isOpen]);
 
   useEffect(() => {
     setNotificationSoundEnabled(notificationPreferences.channels.sound);

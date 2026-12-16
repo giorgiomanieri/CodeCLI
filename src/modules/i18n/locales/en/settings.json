@@ -589,6 +589,19 @@
         "settings_file": "To use the subscription, remove {{variable}} from the \"env\" block of ~/.claude/settings.json."
       }
     },
+    "accounts": {
+      "title": "Claude accounts",
+      "description": "Claude Code uses one account at a time, here and in every terminal. Conversations and settings stay the same.",
+      "active": "In use",
+      "use": "Use",
+      "switchTo": "Use {{email}}",
+      "signInTo": "Sign in again to {{email}}",
+      "add": "Add account",
+      "remove": "Remove",
+      "removeNamed": "Remove {{email}}",
+      "confirmRemove": "Remove the saved login of {{email}} from this computer? To use it again you will have to sign in.",
+      "expired": "The saved login has expired: sign in again."
+    },
     "login": {
       "title": "Login",
       "reAuthenticate": "Re-authenticate",

@@ -612,6 +612,19 @@
         "settings_file": "Para usar la suscripción, quita {{variable}} del bloque \"env\" de ~/.claude/settings.json."
       }
     },
+    "accounts": {
+      "title": "Cuentas de Claude",
+      "description": "Claude Code usa una sola cuenta a la vez, aquí y en todas las terminales. Las conversaciones y los ajustes no cambian.",
+      "active": "En uso",
+      "use": "Usar",
+      "switchTo": "Usar {{email}}",
+      "signInTo": "Iniciar sesión de nuevo en {{email}}",
+      "add": "Añadir cuenta",
+      "remove": "Quitar",
+      "removeNamed": "Quitar {{email}}",
+      "confirmRemove": "¿Quitar de este ordenador el acceso guardado de {{email}}? Para volver a usarlo tendrás que iniciar sesión.",
+      "expired": "El acceso guardado ha caducado: inicia sesión de nuevo."
+    },
     "login": {
       "title": "Iniciar sesión",
       "reAuthenticate": "Volver a autenticar",

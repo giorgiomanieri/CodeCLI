@@ -490,6 +490,7 @@ export default function SidebarContent({
           releaseInfo={releaseInfo}
           latestVersion={latestVersion}
           onShowVersionModal={onShowVersionModal}
+          onShowSettings={onShowSettings}
           t={t}
         />
       )}

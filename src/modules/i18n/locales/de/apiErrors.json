@@ -125,5 +125,11 @@
   "SESSION_MOVE_BUSY": "Claude arbeitet gerade in dieser Sitzung. Verschiebe sie, wenn die Arbeit beendet ist.",
   "SESSION_MOVE_UNSUPPORTED": "Nur Claude-Sitzungen können in ein anderes Projekt verschoben werden.",
   "SESSION_MOVE_FOLDER_MISSING": "Der Ordner dieses Projekts existiert nicht mehr.",
-  "PATH_NOT_FOUND": "Dieser Pfad existiert auf diesem Computer nicht."
+  "PATH_NOT_FOUND": "Dieser Pfad existiert auf diesem Computer nicht.",
+  "CLAUDE_ACCOUNT_BUSY": "Claude arbeitet in: {{sessions}}. Wechsle das Konto, wenn es fertig ist, oder stoppe es.",
+  "CLAUDE_ACCOUNT_LOCKED": "Claude Code speichert gerade die Anmeldung. Versuche es gleich noch einmal.",
+  "CLAUDE_ACCOUNT_NOT_FOUND": "Dieses Claude-Konto ist nicht mehr gespeichert.",
+  "CLAUDE_ACCOUNT_EXPIRED": "Die gespeicherte Anmeldung dieses Kontos ist abgelaufen. Melde dich erneut an.",
+  "CLAUDE_ACCOUNT_IN_USE": "Dieses Konto wird verwendet. Wechsle zu einem anderen, bevor du es entfernst.",
+  "CLAUDE_ACCOUNTS_UNSUPPORTED": "Auf diesem Server lassen sich Claude-Konten nicht wechseln."
 }

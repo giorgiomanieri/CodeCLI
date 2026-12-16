@@ -612,6 +612,19 @@
         "settings_file": "Pour utiliser l’abonnement, supprimez {{variable}} du bloc « env » de ~/.claude/settings.json."
       }
     },
+    "accounts": {
+      "title": "Comptes Claude",
+      "description": "Claude Code utilise un seul compte à la fois, ici et dans tous les terminaux. Les conversations et les paramètres restent les mêmes.",
+      "active": "Utilisé",
+      "use": "Utiliser",
+      "switchTo": "Utiliser {{email}}",
+      "signInTo": "Se reconnecter à {{email}}",
+      "add": "Ajouter un compte",
+      "remove": "Retirer",
+      "removeNamed": "Retirer {{email}}",
+      "confirmRemove": "Retirer de cet ordinateur la connexion enregistrée de {{email}} ? Pour l’utiliser à nouveau, vous devrez vous reconnecter.",
+      "expired": "La connexion enregistrée a expiré : reconnectez-vous."
+    },
     "login": {
       "title": "Connexion",
       "reAuthenticate": "Se réauthentifier",

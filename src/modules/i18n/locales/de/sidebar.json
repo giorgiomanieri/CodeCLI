@@ -322,5 +322,11 @@
     "working_other": "{{count}} Sitzungen arbeiten",
     "background_one": "{{count}} Sitzung mit Hintergrundarbeit",
     "background_other": "{{count}} Sitzungen mit Hintergrundarbeit"
+  },
+  "accounts": {
+    "menu": "Claude-Konto: {{email}}",
+    "none": "Kein Claude-Konto",
+    "expired": "Abgelaufen: in den Einstellungen erneut anmelden",
+    "manage": "Konten verwalten"
   }
 }

@@ -1,6 +1,7 @@
 import { AlertTriangle, LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import ClaudeAccounts from '@/modules/settings/tabs/agents-settings/sections/content/ClaudeAccounts';
 import ProviderCliVersion from '@/modules/settings/tabs/agents-settings/sections/content/ProviderCliVersion';
 import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
 import { translateServerText } from '@/shared/utils';
@@ -102,6 +103,31 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
   // the provider and its credential source. A CLI login changes nothing there.
   const usesBedrock = authStatus.method === 'bedrock';
 
+  const loginRow = (
+    <div className="border-t border-border/50 pt-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className={`font-medium ${config.textClass}`}>
+            {authStatus.authenticated ? t('agents.login.reAuthenticate') : t('agents.login.title')}
+          </div>
+          <div className={`text-sm ${config.subtextClass}`}>
+            {authStatus.authenticated
+              ? t('agents.login.reAuthDescription')
+              : t('agents.login.description', { agent: config.name })}
+          </div>
+        </div>
+        <Button
+          onClick={onLogin}
+          className={`${config.buttonClass} text-white`}
+          size="sm"
+        >
+          <LogIn className="mr-2 h-4 w-4" />
+          {authStatus.authenticated ? t('agents.login.reLoginButton') : t('agents.login.button')}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div className="mb-4 flex items-center gap-3">
@@ -163,30 +189,14 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
             subtextClass={config.subtextClass}
           />
 
-          {authStatus.method !== 'api_key' && !usesBedrock && (
-            <div className="border-t border-border/50 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className={`font-medium ${config.textClass}`}>
-                    {authStatus.authenticated ? t('agents.login.reAuthenticate') : t('agents.login.title')}
-                  </div>
-                  <div className={`text-sm ${config.subtextClass}`}>
-                    {authStatus.authenticated
-                      ? t('agents.login.reAuthDescription')
-                      : t('agents.login.description', { agent: config.name })}
-                  </div>
-                </div>
-                <Button
-                  onClick={onLogin}
-                  className={`${config.buttonClass} text-white`}
-                  size="sm"
-                >
-                  <LogIn className="mr-2 h-4 w-4" />
-                  {authStatus.authenticated ? t('agents.login.reLoginButton') : t('agents.login.button')}
-                </Button>
-              </div>
-            </div>
-          )}
+          {authStatus.method !== 'api_key' && !usesBedrock && (agent === 'claude' ? (
+            <ClaudeAccounts
+              textClass={config.textClass}
+              subtextClass={config.subtextClass}
+              buttonClass={config.buttonClass}
+              fallback={loginRow}
+            />
+          ) : loginRow)}
 
           {authStatus.error && (
             <div className="border-t border-border/50 pt-4">

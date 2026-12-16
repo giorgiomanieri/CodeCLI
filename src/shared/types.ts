@@ -1505,6 +1505,27 @@ export type ProviderAuthStatusMap = Record<LLMProvider, ProviderAuthStatus>;
 
 // ---------------------------
 
+//----------------- CLAUDE ACCOUNTS ------------
+
+/** One Claude login saved on the server's computer, without its tokens. The same email appears once per organization. Rendered by the settings' account list and the sidebar's account menu. */
+export type ClaudeAccount = {
+  id: string;
+  email: string;
+  organization: string | null;
+  plan: string | null;
+  isActive: boolean;
+  /** The saved login can no longer be renewed: it takes a new sign-in. */
+  isExpired: boolean;
+};
+
+/** What every `/api/providers/claude/accounts` request answers. `supported` is false where the server cannot change the login Claude Code uses (macOS, an API key in its place), and then no account is offered. */
+export type ClaudeAccountList = {
+  supported: boolean;
+  accounts: ClaudeAccount[];
+};
+
+// ---------------------------
+
 //----------------- PROVIDER CLI VERSION ------------
 
 /** One provider CLI's version state from `GET /api/providers/:provider/cli`: the installed version, the newest npm release (null when the CLI is not on npm or the registry did not answer), the command the update action runs, or why there is none ('bundled': it ships with CodeCLI; 'platform': the hosting platform manages it), whether an update run is going on, and the most recent finished run since the server started. A page that sees `updateInProgress` polls until it turns false and then shows `lastUpdate` as that run's result. Loaded by useProviderCliVersion and rendered by the settings account view. */

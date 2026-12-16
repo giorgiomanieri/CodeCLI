@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from 'express';
 
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
+import { claudeAccountsService } from '@/modules/providers/services/claude-accounts.service.js';
 import { claudeSettingsPermissionsService } from '@/modules/providers/services/claude-settings-permissions.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { providerCliService } from '@/modules/providers/services/provider-cli.service.js';
@@ -660,6 +661,45 @@ router.get(
     const provider = parseProvider(req.params.provider);
     const status = await providerAuthService.getProviderAuthStatus(provider);
     res.json(createApiSuccessResponse(status));
+  }),
+);
+
+const parseClaudeAccountId = (value: unknown): string => {
+  if (typeof value !== 'string' || !value.trim() || value.length > 300) {
+    throw new AppError('The account id is missing or invalid.', { code: 'CLAUDE_ACCOUNT_NOT_FOUND', statusCode: 404 });
+  }
+  return value;
+};
+
+/** The Claude logins saved on this computer, without their tokens. */
+router.get(
+  '/claude/accounts',
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.json(createApiSuccessResponse(await claudeAccountsService.list()));
+  }),
+);
+
+/** Saves the login in use before the page opens a new sign-in, which replaces it. */
+router.post(
+  '/claude/accounts/prepare-login',
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.json(createApiSuccessResponse(await claudeAccountsService.prepareLogin()));
+  }),
+);
+
+router.post(
+  '/claude/accounts/switch',
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = parseClaudeAccountId((req.body as { id?: unknown } | undefined)?.id);
+    res.json(createApiSuccessResponse(await claudeAccountsService.switchTo(id)));
+  }),
+);
+
+router.delete(
+  '/claude/accounts/:accountId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = parseClaudeAccountId(readPathParam(req.params.accountId, 'accountId'));
+    res.json(createApiSuccessResponse(await claudeAccountsService.remove(id)));
   }),
 );
 
