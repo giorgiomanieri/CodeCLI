@@ -62,7 +62,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 - Subagents are listed under their session, with their model and a read-only transcript.
 - Sessions started by another session are nested under it.
-- Open sessions are tabs in the header; each shows the model it runs on, those at work get one on their own, and a dot marks the projects they belong to.
+- The sessions you pin are tabs in the header; each shows the model it runs on. A dot tells the state of a session, the same on its tab, on its sidebar row and on its project: green when free, orange at work, red when it waits for your answer.
 - Drag a Claude session onto another project to continue it in that folder.
 - A path in the chat opens the file manager with that file selected; the path of an image opens its preview.
 - In the chat you can ask Claude to add, rename, archive, restore or delete projects, and to list, archive, restore or delete sessions. Claude can also turn on a session that is off and hand it a message, so sessions that work together do not wait for you to open them. It cannot remove a session at work or the one it runs in, and deleting a project never touches its folder.

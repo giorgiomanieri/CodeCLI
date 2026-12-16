@@ -7,9 +7,9 @@ import { beforeEach, test, vi } from 'vitest';
 import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/shared/types';
 
 /**
- * One dot at the end of the row says a session's state: amber when it needs the
- * user, green while it responds, purple when its turn has ended while the tasks
- * it launched still run. An idle session has none.
+ * One dot at the end of the row says a session's state, in the colours of its
+ * tab: red when it waits for an answer, orange while it works, also only in the
+ * background, green when it is free and on screen, pinned or with news to read.
  */
 
 const recordedOptionsProps: Record<string, unknown>[] = [];
@@ -35,7 +35,7 @@ const PROJECT = { projectId: 'project-1', name: 'project-1', displayName: 'proje
 // Touched a minute ago, so the green "recently active" dot would apply.
 const SESSION = { id: 's1', summary: 'session one', lastActivity: '2026-08-21T09:59:00.000Z', __provider: 'claude' } as unknown as SessionWithProvider;
 
-const renderRow = (state: { isProcessing: boolean; hasBackgroundWork: boolean }) => render(
+const renderRow = (state: { isProcessing: boolean; hasBackgroundWork: boolean; needsAttention?: boolean }) => render(
   React.createElement(SidebarSessionItem, {
     project: PROJECT,
     session: SESSION,
@@ -64,7 +64,7 @@ beforeEach(() => {
   recordedOptionsProps.length = 0;
 });
 
-test('background work shows as a purple dot, an idle session as none', () => {
+test('background work shows as an orange dot, an idle session as none', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
   assert.equal(idle.container.querySelector('[role="status"]'), null);
   idle.unmount();
@@ -73,18 +73,25 @@ test('background work shows as a purple dot, an idle session as none', () => {
 
   const dot = container.querySelector('[role="status"]');
   assert.ok(dot);
-  assert.ok(dot.className.includes('bg-purple-500'));
+  assert.ok(dot.className.includes('bg-orange-500'));
   assert.equal(dot.getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
   assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');
 });
 
-test('a response in flight shows a green dot', () => {
-  const { container } = renderRow({ isProcessing: true, hasBackgroundWork: false });
+test('a response in flight shows an orange dot, also when there is news to read', () => {
+  const { container } = renderRow({ isProcessing: true, hasBackgroundWork: false, needsAttention: true });
 
   const dot = container.querySelector('[role="status"]');
-  assert.ok(dot?.className.includes('bg-emerald-600'));
+  assert.ok(dot?.className.includes('bg-orange-500'));
   assert.equal(dot?.getAttribute('aria-label'), 'tooltips.processingSessionIndicator');
   assert.equal(recordedOptionsProps[0].isProcessing, true);
+});
+
+test('a free session with news to read shows a green dot', () => {
+  const { container } = renderRow({ isProcessing: false, hasBackgroundWork: false, needsAttention: true });
+  const dot = container.querySelector('[role="status"]');
+  assert.ok(dot?.className.includes('bg-green-500'));
+  assert.equal(dot?.getAttribute('aria-label'), 'sessionTabs.free');
 });
 
 test('the time under the name is when the session last ran, or its start when nothing ran yet', () => {

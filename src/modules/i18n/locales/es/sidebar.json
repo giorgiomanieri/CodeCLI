@@ -85,7 +85,6 @@
     "cancel": "Cancelar",
     "clearSearch": "Limpiar búsqueda",
     "openCommandPalette": "Abrir paleta de comandos",
-    "attentionRequiredIndicator": "La sesión requiere atención",
     "backgroundWorkIndicator": "Trabajo en segundo plano en curso",
     "processingSessionIndicator": "Procesando sesión"
   },
@@ -336,7 +335,9 @@
     "working_one": "{{count}} sesión trabajando",
     "working_other": "{{count}} sesiones trabajando",
     "background_one": "{{count}} sesión con tareas en segundo plano",
-    "background_other": "{{count}} sesiones con tareas en segundo plano"
+    "background_other": "{{count}} sesiones con tareas en segundo plano",
+    "news_one": "{{count}} sesión con novedades por leer",
+    "news_other": "{{count}} sesiones con novedades por leer"
   },
   "accounts": {
     "menu": "Cuenta de {{agent}}: {{email}}",

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Pin, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
+import { SESSION_STATUS_COLORS } from '@/shared/constants';
 import ModelBadge from '@/shared/components/ModelBadge';
 import { useAllSessionActivity } from '@/shared/hooks/useSessionActivity';
 import {
@@ -149,14 +150,14 @@ export default function SessionTabs() {
     const isAtWork = Boolean(label) || busyIds.has(id);
     // A question is a card that holds the turn, or the one Claude's reply ended with.
     if (doing === 'waiting' || (!isAtWork && known.get(id)?.session.asksUser)) {
-      return { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-red-500', isAwaitingAnswer: true };
+      return { label: t('agentActivity.waiting', { ns: 'chat' }), color: SESSION_STATUS_COLORS.waiting, isAwaitingAnswer: true };
     }
     if (isAtWork && !backgroundIds.has(id)) {
-      return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: 'bg-orange-500' };
+      return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: SESSION_STATUS_COLORS.working };
     }
     return backgroundIds.has(id)
-      ? { label: label || t('tooltips.backgroundWorkIndicator', { ns: 'sidebar' }), color: 'bg-orange-500' }
-      : { label: t('sessionTabs.free'), color: 'bg-green-500' };
+      ? { label: label || t('tooltips.backgroundWorkIndicator', { ns: 'sidebar' }), color: SESSION_STATUS_COLORS.working }
+      : { label: t('sessionTabs.free'), color: SESSION_STATUS_COLORS.free };
   };
 
   const title = selectedProject && (

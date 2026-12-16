@@ -84,7 +84,6 @@
     "cancel": "Annuler",
     "clearSearch": "Effacer la recherche",
     "openCommandPalette": "Ouvrir la palette de commandes",
-    "attentionRequiredIndicator": "La session nécessite votre attention",
     "backgroundWorkIndicator": "Travail en arrière-plan en cours",
     "processingSessionIndicator": "Session en cours de traitement"
   },
@@ -321,7 +320,9 @@
     "working_one": "{{count}} session au travail",
     "working_other": "{{count}} sessions au travail",
     "background_one": "{{count}} session avec du travail en arrière-plan",
-    "background_other": "{{count}} sessions avec du travail en arrière-plan"
+    "background_other": "{{count}} sessions avec du travail en arrière-plan",
+    "news_one": "{{count}} session avec du nouveau à lire",
+    "news_other": "{{count}} sessions avec du nouveau à lire"
   },
   "accounts": {
     "menu": "Compte {{agent}} : {{email}}",

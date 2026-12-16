@@ -65,7 +65,6 @@
     "cancel": "キャンセル",
     "clearSearch": "検索をクリア",
     "openCommandPalette": "コマンドパレットを開く",
-    "attentionRequiredIndicator": "セッションが対応を必要としています",
     "backgroundWorkIndicator": "バックグラウンドで作業中",
     "processingSessionIndicator": "セッションを処理中"
   },

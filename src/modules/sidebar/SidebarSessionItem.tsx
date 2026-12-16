@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import { Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
+import { SESSION_STATUS_COLORS } from '@/shared/constants';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
 import { getSessionTabs, pinSessionTab, subscribeToSessionTabs, toSessionTab, unpinSessionTab } from '@/shared/sessionTabs';
 import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
@@ -102,23 +103,23 @@ function SidebarSessionItem({
   ) : null;
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
   const setUiPreference = useOptionalSetUiPreference();
-  const showAttentionIndicator = needsAttention && !isSelected;
-  // One dot says the session's state: it waits for an answer, works, or only its background work runs.
+  // One dot says the session's state, as its tab does: it waits for an answer, works (in the background too) or is free.
   const doing = activity?.activity === 'tool' && !activity.toolName ? 'toolUnknown' : activity?.activity;
   const activityLabel = activity && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: activity.toolName }) : '';
   const isWorking = isProcessing || activityLabel !== '';
   // A question is a card that holds the turn, or the one the last reply ended with. The second kind never
   // expires, so it counts only for sessions on the tabs: every old chat that ended asking would blink.
-  const isAwaitingAnswer = doing === 'waiting' || (!isWorking && hasTab && Boolean(session.asksUser));
+  const isAwaitingAnswer = doing === 'waiting' || (!isWorking && !hasBackgroundWork && hasTab && Boolean(session.asksUser));
   const status = isAwaitingAnswer
-    ? { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-amber-500' }
-    : showAttentionIndicator
-    ? { label: t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' }), color: 'bg-amber-500' }
+    ? { label: t('agentActivity.waiting', { ns: 'chat' }), color: SESSION_STATUS_COLORS.waiting }
     : isWorking
-      ? { label: activityLabel || t('tooltips.processingSessionIndicator', 'Processing session'), color: 'bg-emerald-600 dark:bg-emerald-400' }
+      ? { label: activityLabel || t('tooltips.processingSessionIndicator', 'Processing session'), color: SESSION_STATUS_COLORS.working }
       : hasBackgroundWork
-        ? { label: t('tooltips.backgroundWorkIndicator', { defaultValue: 'Background work running' }), color: 'bg-purple-500 dark:bg-purple-400' }
-        : null;
+        ? { label: t('tooltips.backgroundWorkIndicator', { defaultValue: 'Background work running' }), color: SESSION_STATUS_COLORS.working }
+        // Free: told for the sessions among the tabs and for those with news to read, not for the whole archive.
+        : hasTab || isSelected || needsAttention
+          ? { label: t('sessionTabs.free', { ns: 'common' }), color: SESSION_STATUS_COLORS.free }
+          : null;
   const statusDot = status && (
     <span className="flex h-5 flex-shrink-0 items-center self-start">
       <Tooltip content={status.label} position="top">
@@ -314,7 +315,7 @@ function SidebarSessionItem({
             'relative rounded-md px-1 py-1 transition-colors duration-150 active:bg-accent/60',
             isSelected && 'bg-primary/[0.13]',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
-            isAwaitingAnswer && !isSelecting && 'awaiting-answer awaiting-answer-row',
+            isAwaitingAnswer && !isSelecting && 'awaiting-answer',
           )}
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
@@ -547,7 +548,7 @@ function SidebarSessionItem({
             isSelecting ? 'pr-2' : 'pr-[60px]',
             isSelected ? 'bg-primary/[0.13]' : 'hover:bg-accent/60',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
-            isAwaitingAnswer && !isSelecting && 'awaiting-answer awaiting-answer-row',
+            isAwaitingAnswer && !isSelecting && 'awaiting-answer',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
           // native right-click menu use the href to open a new tab/window.

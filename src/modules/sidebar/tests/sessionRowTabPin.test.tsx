@@ -47,6 +47,22 @@ test('the pin of a session row puts the session on the tabs and takes it off, wi
   expect(onSessionSelect).not.toHaveBeenCalled();
 });
 
+test('a pinned row has the dot of its tab: green when free, red for a question, orange at work', () => {
+  const dot = () => screen.queryByRole('status')?.className ?? '';
+  const first = renderRow();
+  expect(dot()).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Fissa Regia nelle schede' }));
+  expect(dot()).toContain('bg-green-500');
+  first.unmount();
+
+  const asking = { ...session, asksUser: true };
+  const second = renderRow({ session: asking });
+  expect(dot()).toContain('bg-red-500');
+  second.unmount();
+  renderRow({ session: asking, hasBackgroundWork: true });
+  expect(dot()).toContain('bg-orange-500');
+});
+
 test('a row blinks for an open question, and for one left in the last reply only when the session has a tab', () => {
   const view = renderRow({ activity: { activity: 'waiting' } as SessionActivityState });
   expect(isBlinking()).toBe(true);

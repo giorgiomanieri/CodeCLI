@@ -84,7 +84,6 @@
     "cancel": "Abbrechen",
     "clearSearch": "Suche leeren",
     "openCommandPalette": "Befehlspalette öffnen",
-    "attentionRequiredIndicator": "Sitzung erfordert Aufmerksamkeit",
     "backgroundWorkIndicator": "Hintergrundarbeit läuft",
     "processingSessionIndicator": "Sitzung wird verarbeitet"
   },
@@ -321,7 +320,9 @@
     "working_one": "{{count}} Sitzung arbeitet",
     "working_other": "{{count}} Sitzungen arbeiten",
     "background_one": "{{count}} Sitzung mit Hintergrundarbeit",
-    "background_other": "{{count}} Sitzungen mit Hintergrundarbeit"
+    "background_other": "{{count}} Sitzungen mit Hintergrundarbeit",
+    "news_one": "{{count}} Sitzung mit Neuigkeiten",
+    "news_other": "{{count}} Sitzungen mit Neuigkeiten"
   },
   "accounts": {
     "menu": "{{agent}}-Konto: {{email}}",

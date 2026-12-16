@@ -255,6 +255,17 @@ export const ESCAPE_LAYER_SELECTOR = '[data-escape-layer], [aria-modal="true"], 
 
 // ---------------------------
 
+//----------------- SESSION STATUS ------------
+
+/** The colour of a session's dot for each state: free, at work (in the background too), waiting for an answer. The same on the tabs, on the sidebar rows and on the projects. */
+export const SESSION_STATUS_COLORS = {
+  free: 'bg-green-500',
+  working: 'bg-orange-500',
+  waiting: 'bg-red-500',
+} as const;
+
+// ---------------------------
+
 //----------------- PROVIDER ACCOUNTS ------------
 
 /** Sent on `window` when the Claude or Codex login in use, or the saved ones, may have changed, so the settings and the sidebar ask the server again. */

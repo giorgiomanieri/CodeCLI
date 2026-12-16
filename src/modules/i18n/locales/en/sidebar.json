@@ -84,7 +84,6 @@
     "cancel": "Cancel",
     "clearSearch": "Clear search",
     "openCommandPalette": "Open command palette",
-    "attentionRequiredIndicator": "Session needs attention",
     "backgroundWorkIndicator": "Background work running",
     "processingSessionIndicator": "Processing session"
   },
@@ -321,7 +320,9 @@
     "working_one": "{{count}} session working",
     "working_other": "{{count}} sessions working",
     "background_one": "{{count}} session with background work",
-    "background_other": "{{count}} sessions with background work"
+    "background_other": "{{count}} sessions with background work",
+    "news_one": "{{count}} session with news to read",
+    "news_other": "{{count}} sessions with news to read"
   },
   "accounts": {
     "menu": "{{agent}} account: {{email}}",

@@ -1,7 +1,10 @@
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
+import { SESSION_STATUS_COLORS } from '@/shared/constants';
+import { getSessionTabs, subscribeToSessionTabs } from '@/shared/sessionTabs';
 import { useAllSessionActivity } from '@/shared/hooks/useSessionActivity';
 import type { Project } from '@/shared/types';
 
@@ -16,24 +19,31 @@ type ProjectStatusDotProps = {
 
 /**
  * Says, also with the project closed, that some of its sessions wait for an
- * answer, work or still have background work. It shows the most pressing of
- * the three, in the colours of the session rows. Its own component so that the
+ * answer, work, still have background work or have news to read. It shows the
+ * most pressing of these, in the colours of the session rows. Its own component so that the
  * frequent activity updates redraw the dot and not the project. Rendered by
  * SidebarProjectItem.
  */
 export default function ProjectStatusDot({ project, selectedSessionId, activeSessions, backgroundSessionIds, attentionSessionIds }: ProjectStatusDotProps) {
   const { t } = useTranslation('sidebar');
   const activity = useAllSessionActivity();
-  const ids = (project.sessions ?? []).map((session) => session.id);
+  const tabs = useSyncExternalStore(subscribeToSessionTabs, getSessionTabs);
+  const sessions = project.sessions ?? [];
+  const ids = sessions.map((session) => session.id);
   const doing = (id: string) => activity.get(id)?.activity ?? 'idle';
 
-  const waiting = ids.filter((id) => doing(id) === 'waiting' || (attentionSessionIds.has(id) && id !== selectedSessionId));
+  // As on the rows: a question left in the last reply counts only for sessions among the tabs.
+  const asksUser = new Set(sessions.filter((session) => session.asksUser && tabs.some((tab) => tab.id === session.id)).map((session) => session.id));
+  const waiting = ids.filter((id) => doing(id) === 'waiting'
+    || (asksUser.has(id) && doing(id) === 'idle' && !activeSessions.has(id) && !backgroundSessionIds.has(id)));
   const working = ids.filter((id) => doing(id) !== 'idle' || (activeSessions.has(id) && !backgroundSessionIds.has(id)));
   const background = ids.filter((id) => backgroundSessionIds.has(id));
+  const news = ids.filter((id) => attentionSessionIds.has(id) && id !== selectedSessionId);
 
-  const status = waiting.length > 0 ? { key: 'waiting', count: waiting.length, color: 'bg-amber-500' }
-    : working.length > 0 ? { key: 'working', count: working.length, color: 'bg-emerald-600 dark:bg-emerald-400' }
-    : background.length > 0 ? { key: 'background', count: background.length, color: 'bg-purple-500 dark:bg-purple-400' }
+  const status = waiting.length > 0 ? { key: 'waiting', count: waiting.length, color: SESSION_STATUS_COLORS.waiting }
+    : working.length > 0 ? { key: 'working', count: working.length, color: SESSION_STATUS_COLORS.working }
+    : background.length > 0 ? { key: 'background', count: background.length, color: SESSION_STATUS_COLORS.working }
+    : news.length > 0 ? { key: 'news', count: news.length, color: SESSION_STATUS_COLORS.free }
     : null;
   if (!status) return null;
 
