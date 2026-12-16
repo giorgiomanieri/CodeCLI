@@ -12,6 +12,8 @@ type WorkspaceTitleProps = {
   selectedSession: ProjectSession | null;
   /** Persists a new title for a session; resolves false when the backend refuses it. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
+  /** In a session tab, which has no room for it: the name of the session alone, with the project in its tooltip. */
+  isProjectHidden?: boolean;
 };
 
 function getTabTitle(activeTab: AppTab, t: (key: string) => string, pluginDisplayName?: string) {
@@ -40,6 +42,7 @@ export default function WorkspaceTitle({
   selectedProject,
   selectedSession,
   onRenameSession,
+  isProjectHidden = false,
 }: WorkspaceTitleProps) {
   const { t, i18n } = useTranslation();
   const { plugins } = usePlugins();
@@ -77,8 +80,12 @@ export default function WorkspaceTitle({
       <div className="min-w-0 flex-1">
         {activeTab === 'chat' && selectedSession ? (
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="max-w-[45%] flex-shrink truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
-            <span aria-hidden="true" className="flex-shrink-0 text-xs text-muted-foreground/50">›</span>
+            {!isProjectHidden && (
+              <>
+                <span className="max-w-[45%] flex-shrink truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
+                <span aria-hidden="true" className="flex-shrink-0 text-xs text-muted-foreground/50">›</span>
+              </>
+            )}
             {isRenaming ? (
               <input
                 ref={renameInputRef}
@@ -97,7 +104,7 @@ export default function WorkspaceTitle({
               />
             ) : (
               <h2
-                title={t('mainContent.renameSessionHint', { title: sessionTitle })}
+                title={t('mainContent.renameSessionHint', { title: isProjectHidden ? `${selectedProject.displayName} › ${sessionTitle}` : sessionTitle })}
                 onDoubleClick={startRenaming}
                 className="min-w-0 cursor-text truncate text-sm font-medium leading-tight text-foreground"
               >

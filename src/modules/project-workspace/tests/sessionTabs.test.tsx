@@ -46,6 +46,7 @@ beforeEach(async () => {
   state.onSessionSelect.mockClear();
   state.onProjectSelect.mockClear();
   Element.prototype.scrollIntoView = () => {};
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   await i18n.changeLanguage('it');
 });
 afterEach(cleanup);
@@ -154,4 +155,27 @@ test('tabs move by dragging past the middle of another one, and with the keyboar
 
   fireEvent.keyDown(tab(before[0]!), { key: 'ArrowLeft', ctrlKey: true, shiftKey: true });
   expect(ids()).toEqual([before[1], before[0], before[2]]);
+});
+
+test('arrows scroll the tabs only when they do not fit, and the one with nothing more to show is off', () => {
+  const sizes = { scrollWidth: 400, clientWidth: 500, scrollLeft: 0 };
+  const spies = (['scrollWidth', 'clientWidth'] as const).map((key) => vi.spyOn(Element.prototype, key, 'get').mockImplementation(() => sizes[key]));
+  const scrollBy = vi.fn();
+  Element.prototype.scrollBy = scrollBy;
+  state.busy = new Set(['uno', 'due', 'tre']);
+  const view = render(<SessionTabs />);
+  expect(screen.queryByRole('button', { name: 'Scorri le schede a destra' }) === null).toBe(true);
+
+  sizes.scrollWidth = 1200;
+  view.rerender(<SessionTabs />);
+  const arrow = (side: string) => screen.getByRole('button', { name: `Scorri le schede a ${side}` }) as HTMLButtonElement;
+  expect([arrow('sinistra').disabled, arrow('destra').disabled]).toEqual([true, false]);
+  fireEvent.click(arrow('destra'));
+  expect(scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+
+  const strip = screen.getByRole('tablist');
+  strip.scrollLeft = 700;
+  fireEvent.scroll(strip);
+  expect([arrow('sinistra').disabled, arrow('destra').disabled]).toEqual([false, true]);
+  spies.forEach((spy) => spy.mockRestore());
 });
