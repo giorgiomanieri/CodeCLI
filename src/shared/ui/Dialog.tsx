@@ -96,13 +96,15 @@ type DialogContentProps = {
   onPointerDownOutside?: () => void;
   wrapperClassName?: string;
   animationClassName?: string;
+  /** Keeps the content mounted, but hidden, while the dialog is closed. */
+  forceMount?: boolean;
 } & React.HTMLAttributes<HTMLDivElement>;
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Focus-trapped panel of Dialog, used by the chat, command-palette, sidebar and skills modules. */
 export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
-  ({ className, children, onEscapeKeyDown, onPointerDownOutside, wrapperClassName, animationClassName, ...props }, ref) => {
+  ({ className, children, onEscapeKeyDown, onPointerDownOutside, wrapperClassName, animationClassName, forceMount = false, ...props }, ref) => {
     const { open, onOpenChange, triggerRef } = useDialog();
     const contentRef = React.useRef<HTMLDivElement | null>(null);
     const previousFocusRef = React.useRef<HTMLElement | null>(null);
@@ -173,10 +175,10 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
       }
     }, [open]);
 
-    if (!open) return null;
+    if (!open && !forceMount) return null;
 
     return createPortal(
-      <div className={cn('fixed inset-0 z-50', wrapperClassName)}>
+      <div className={cn('fixed inset-0 z-50', wrapperClassName)} hidden={!open}>
         {/* Overlay */}
         <div
           className="fixed inset-0 animate-dialog-overlay-show bg-black/50 backdrop-blur-sm"
@@ -194,7 +196,8 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
             else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
           }}
           role="dialog"
-          aria-modal="true"
+          // A closed one must not count as a layer that takes Escape.
+          aria-modal={open || undefined}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2',
             'rounded-xl border bg-popover text-popover-foreground shadow-lg',

@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useMemo } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useProjectSlashCommands } from '@/shared/hooks/useProjectSlashCommands';
 import { useSelectedProvider } from '@/shared/hooks/useSelectedProvider';
@@ -28,8 +30,9 @@ type QuickSettingsPanelViewProps = {
   onInsertCommand?: (command: SlashCommand) => void;
 };
 
-/** Exported as QuickSettingsPanel and rendered by the project-workspace module as its quick settings drawer — an overlay by default, docked into the workspace row when pinned. */
+/** Exported as QuickSettingsPanel and rendered by the project-workspace module as its quick settings drawer — an overlay by default, docked into the workspace row when pinned, a sheet from the bottom on a phone. */
 function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSettingsPanelViewProps) {
+  const { t } = useTranslation('settings');
   const { isMobile } = useDeviceSettings({ trackPWA: false });
   const canPin = !isMobile;
   const {
@@ -41,6 +44,8 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
     selectTab,
     togglePin,
   } = useQuickSettingsPanelState({ canPin });
+  // On a phone there is no edge handle, which covered the messages: the header's menu opens the panel.
+  usePaletteOpsRegister({ openQuickSettings: toggle });
   const { isDarkMode } = useTheme();
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
@@ -137,6 +142,7 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
       <QuickSettingsPanelHeader
         isPinned={isPinned}
         canPin={canPin}
+        isMobile={isMobile}
         onTogglePin={togglePin}
         onClose={close}
       />
@@ -166,6 +172,25 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
     </div>
   );
 
+  if (isMobile) {
+    if (!isOpen) return null;
+    return (
+      <>
+        <div className="fixed inset-0 z-[9998] bg-background/80 backdrop-blur-sm" onClick={close} />
+        {/* From the bottom, above the keyboard that the command search opens. */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('quickSettings.title')}
+          className="fixed inset-x-0 z-[9999] animate-bottom-sheet-content-show overflow-hidden rounded-t-2xl border-t border-border bg-background pb-safe-area-inset-bottom shadow-xl motion-reduce:animate-none"
+          style={{ bottom: 'var(--keyboard-height, 0px)', height: 'calc((100dvh - var(--keyboard-height, 0px)) * 0.85)' }}
+        >
+          {panelBody}
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <QuickSettingsHandle
@@ -186,7 +211,7 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
         )
       ) : (
         <div
-          className={`fixed right-0 top-0 z-[9999] h-full w-64 transform border-l border-border bg-background shadow-xl transition-transform duration-150 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'} ${isMobile ? 'h-screen' : ''}`}
+          className={`fixed right-0 top-0 z-[9999] h-full w-64 transform border-l border-border bg-background shadow-xl transition-transform duration-150 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
         >
           {panelBody}
         </div>

@@ -353,6 +353,7 @@
     "note": "The context is what Claude holds in mind for its latest request. The session total adds up every request, and each one reads the context again from the cache, so it is much higher."
   },
   "composer": {
+    "tools": "Tools",
     "contextLabel": "context",
     "contextTokens": "Context in use: {{count}} tokens.",
     "sessionTokens": "Whole session: {{input}} new input, {{output}} output, {{cacheRead}} read from cache, {{cacheWrite}} written to cache.",

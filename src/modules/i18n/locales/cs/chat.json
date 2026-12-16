@@ -189,6 +189,7 @@
     "routeSessionUnresolved": "Tato konverzace se ještě načítá. Chvíli počkejte, nebo ji znovu otevřete v postranním panelu a odešlete znovu."
   },
   "composer": {
+    "tools": "Nástroje",
     "reasoning": "Uvažování",
     "model": "Model",
     "effortDefault": "Výchozí",

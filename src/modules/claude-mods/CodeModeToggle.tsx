@@ -136,7 +136,7 @@ export default function CodeModeToggle({ sessionId }: { sessionId?: string }) {
             {confirmation && <div className="fixed inset-0 z-[90]" aria-hidden onClick={() => setAsked(null)} />}
             <div
               style={anchor}
-              className={`fixed ${confirmation ? 'z-[91]' : 'z-30'} w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-border bg-card p-4 text-sm shadow-2xl`}
+              className={`fixed ${confirmation ? 'z-[91]' : 'z-30 max-md:z-[91]'} w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-border bg-card p-4 text-sm shadow-2xl`}
             >
               {confirmation || (
                 <p role={error ? 'alert' : 'status'} className={error ? 'text-red-500' : 'text-muted-foreground'}>

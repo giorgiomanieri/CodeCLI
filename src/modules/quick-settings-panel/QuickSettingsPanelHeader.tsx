@@ -5,6 +5,7 @@ type QuickSettingsPanelHeaderProps = {
   isPinned: boolean;
   // False on mobile, where the panel is always an overlay and the pin is hidden.
   canPin: boolean;
+  isMobile: boolean;
   onTogglePin: () => void;
   onClose: () => void;
 };
@@ -13,6 +14,7 @@ type QuickSettingsPanelHeaderProps = {
 export default function QuickSettingsPanelHeader({
   isPinned,
   canPin,
+  isMobile,
   onTogglePin,
   onClose,
 }: QuickSettingsPanelHeaderProps) {
@@ -20,7 +22,7 @@ export default function QuickSettingsPanelHeader({
   const pinLabel = isPinned ? t('quickSettings.unpin') : t('quickSettings.pin');
 
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 p-4">
+    <div className={`flex items-center justify-between gap-2 border-b border-border bg-muted/40 ${isMobile ? 'py-1 pl-4 pr-1' : 'p-4'}`}>
       <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
         <Settings2 className="h-5 w-5 text-muted-foreground" />
         {t('quickSettings.title')}
@@ -45,7 +47,7 @@ export default function QuickSettingsPanelHeader({
             onClick={onClose}
             aria-label={t('quickSettings.close')}
             title={t('quickSettings.close')}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className={`rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${isMobile ? 'flex h-11 w-11 items-center justify-center' : 'p-1.5'}`}
           >
             <X className="h-4 w-4" />
           </button>

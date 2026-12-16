@@ -15,6 +15,8 @@ import { Markdown } from '@/modules/chat/transcript/Markdown';
 import { readUserMessage } from '@/modules/chat/utils/storedImages';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
+import MobileMessageActions from '@/modules/chat/transcript/MobileMessageActions';
+import { useIsMobileChat } from '@/modules/chat/context/MobileChatContext';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
@@ -125,6 +127,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   // also pull in browser-only voice state that a document render has no
   // provider for.
   const isExporting = useIsExportingTranscript();
+  const isMobile = useIsMobileChat() && !isExporting;
   // Stable across stream ticks, since it is part of what the memoized markdown
   // render is keyed on. An exported document has no transcript to scroll.
   const handleQuoteClick = useMemo(
@@ -232,34 +235,44 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     {userCopyContent}
                   </Markdown>
                 </div>
-                <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                  {onEditMessage && message.transcriptAnchorId && (
-                    <button
-                      type="button"
-                      onClick={() => onEditMessage(message)}
-                      title={t('message.editAndResend')}
-                      aria-label={t('message.editAndResend')}
-                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
-                    >
-                      <PencilIcon className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  {onForkFromMessage && message.transcriptAnchorId && (
-                    <button
-                      type="button"
-                      onClick={() => onForkFromMessage(message)}
-                      title={t('message.forkFromHere')}
-                      aria-label={t('message.forkFromHere')}
-                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
-                    >
-                      <GitBranchIcon className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  {shouldShowUserCopyControl && (
-                    <MessageCopyControl content={userCopyContent} messageType="user" />
-                  )}
-                  <span>{formattedTime}</span>
-                </div>
+                {isMobile && shouldShowUserCopyControl ? (
+                  <MobileMessageActions
+                    content={userCopyContent}
+                    messageType="user"
+                    time={formattedTime}
+                    onEdit={onEditMessage && message.transcriptAnchorId ? () => onEditMessage(message) : undefined}
+                    onFork={onForkFromMessage && message.transcriptAnchorId ? () => onForkFromMessage(message) : undefined}
+                  />
+                ) : (
+                  <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                    {onEditMessage && message.transcriptAnchorId && (
+                      <button
+                        type="button"
+                        onClick={() => onEditMessage(message)}
+                        title={t('message.editAndResend')}
+                        aria-label={t('message.editAndResend')}
+                        className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {onForkFromMessage && message.transcriptAnchorId && (
+                      <button
+                        type="button"
+                        onClick={() => onForkFromMessage(message)}
+                        title={t('message.forkFromHere')}
+                        aria-label={t('message.forkFromHere')}
+                        className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <GitBranchIcon className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {shouldShowUserCopyControl && (
+                      <MessageCopyControl content={userCopyContent} messageType="user" />
+                    )}
+                    <span>{formattedTime}</span>
+                  </div>
+                )}
               </div>
             ) : (
               /* Attachment-only turn: no text bubble, but the timestamp still shows */
@@ -542,7 +555,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <MemoryCitations citations={message.memoryCitations} />
             )}
 
-            {(shouldShowAssistantCopyControl || !isGrouped) && (
+            {/* The rows of tool calls keep their small line: a tall one under each would push the replies apart. */}
+            {isMobile && shouldShowAssistantCopyControl && !message.isToolUse ? (
+              <MobileMessageActions content={assistantCopyContent} messageType="assistant" time={isGrouped ? '' : formattedTime} />
+            ) : (shouldShowAssistantCopyControl || !isGrouped) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-muted-foreground/70">
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />

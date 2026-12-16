@@ -41,6 +41,7 @@ import { subagentStoreKey } from '@/modules/chat/utils/subagentStoreKey';
 import BypassPermissionsNotice from '@/modules/chat/composer/BypassPermissionsNotice';
 import { readSessionTurn } from '@/modules/chat/utils/sessionTurn';
 import { messageTokenCounts, publishSessionTokens, sumSessionTokens } from '@/modules/chat/utils/tokenUsage';
+import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useRunningSubagents } from '@/shared/hooks/useRunningSubagents';
 import { useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
 import { terminalAttentionTarget, useTerminalAttention } from '@/modules/chat/hooks/useTerminalAttention';
@@ -51,10 +52,12 @@ import {
   useProcessingSessions,
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
+import { MobileChatContext } from '@/modules/chat/context/MobileChatContext';
 import { RunningToolContext } from '@/modules/chat/context/RunningToolContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
+import MobileOpenQuestion from '@/modules/chat/composer/MobileOpenQuestion';
 import OpenQuestionCard from '@/modules/chat/composer/OpenQuestionCard';
 import { endsWithQuestion, readOpenQuestion } from '@/modules/chat/utils/openQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
@@ -147,6 +150,7 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
+  const { isMobile } = useDeviceSettings({ trackPWA: false });
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -849,7 +853,14 @@ function ChatInterface({
   }
 
 
+  const dismissOpenQuestion = () => {
+    setDismissedQuestionId(openQuestion?.id ?? null);
+    // The same question must not come back as the notice.
+    clearTerminalAttention();
+  };
+
   return (
+    <MobileChatContext.Provider value={isMobile}>
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="flex h-full min-h-0">
       <ChatProperties sessionId={chatSessionId} projectId={selectedProject?.projectId ?? null}>
@@ -947,7 +958,20 @@ function ChatInterface({
         </MarkdownWorkspaceContext.Provider>
 
         <div className="relative flex-shrink-0">
-          {isUserScrolledUp && chatMessages.length > 0 && (
+          {isMobile && isUserScrolledUp && chatMessages.length > 0 && !isQuestionCardShown && (
+            // A row of its own, where it covers no text, and above the activity tab while there is one.
+            <div className={cn('flex justify-center border-t border-border/50', (sessionActivity || runningSubagents.length > 0) && 'mb-8')}>
+              <button
+                type="button"
+                onClick={scrollToBottomAndReset}
+                className="flex h-11 w-full items-center justify-center gap-2 text-sm text-muted-foreground active:bg-accent"
+              >
+                <ArrowDownIcon className="h-4 w-4" aria-hidden />
+                {t('input.scrollToBottom')}
+              </button>
+            </div>
+          )}
+          {!isMobile && isUserScrolledUp && chatMessages.length > 0 && (
             <div className="pointer-events-none absolute -top-11 left-0 right-0 z-20 flex justify-center">
               <button
                 type="button"
@@ -984,16 +1008,19 @@ function ChatInterface({
           )}
           {isQuestionCardShown && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
-              <OpenQuestionCard
-                key={openQuestion.id}
-                question={openQuestion}
-                onAnswer={sendAnswer}
-                onDismiss={() => {
-                  setDismissedQuestionId(openQuestion.id);
-                  // The same question must not come back as the notice.
-                  clearTerminalAttention();
-                }}
-              />
+              {isMobile ? (
+                <MobileOpenQuestion
+                  key={openQuestion.id}
+                  question={openQuestion}
+                  onAnswer={sendAnswer}
+                  onDismiss={dismissOpenQuestion}
+                  scrollContainerRef={scrollContainerRef}
+                  isInputFocused={isInputFocused}
+                  onScrollToBottom={scrollToBottomAndReset}
+                />
+              ) : (
+                <OpenQuestionCard key={openQuestion.id} question={openQuestion} onAnswer={sendAnswer} onDismiss={dismissOpenQuestion} />
+              )}
             </div>
           )}
           {!readOnly && !shownTerminalDialog && attentionTarget && terminalAttention
@@ -1193,6 +1220,7 @@ function ChatInterface({
         onSelectProviderModel={selectProviderModel}
       />
     </PermissionContext.Provider>
+    </MobileChatContext.Provider>
   );
 }
 

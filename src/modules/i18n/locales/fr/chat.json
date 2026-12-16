@@ -353,6 +353,7 @@
     "note": "Le contexte est ce que Claude garde en tête pour sa dernière requête. Le total de la session additionne toutes les requêtes, et chacune relit le contexte depuis le cache : il est donc bien plus élevé."
   },
   "composer": {
+    "tools": "Outils",
     "contextLabel": "contexte",
     "contextTokens": "Contexte utilisé : {{count}} tokens.",
     "sessionTokens": "Session entière : {{input}} en nouvelle entrée, {{output}} en sortie, {{cacheRead}} lus dans le cache, {{cacheWrite}} écrits dans le cache.",

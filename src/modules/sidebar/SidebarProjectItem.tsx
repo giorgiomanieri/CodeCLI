@@ -226,7 +226,7 @@ function SidebarProjectItem({
   // Always there on a touch screen; with a mouse they come up on the row.
   const hoverAction = cn(
     'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:opacity-100 aria-expanded:opacity-100 touch:opacity-100',
-    isCompact ? 'h-9 w-9' : 'opacity-0 group-hover:opacity-100',
+    isCompact ? 'h-11 w-11' : 'opacity-0 group-hover:opacity-100',
   );
 
   return (
@@ -279,10 +279,10 @@ function SidebarProjectItem({
                   }
                 }}
               />
-              <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md text-green-600 hover:bg-accent dark:text-green-400" onClick={saveProjectName} title={t('tooltips.save')} aria-label={t('tooltips.save')}>
+              <button type="button" className={cn('flex h-8 w-8 items-center justify-center rounded-md text-green-600 hover:bg-accent dark:text-green-400', isCompact && 'h-11 w-11')} onClick={saveProjectName} title={t('tooltips.save')} aria-label={t('tooltips.save')}>
                 <Check className="h-4 w-4" />
               </button>
-              <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={onCancelEditingProject} title={t('tooltips.cancel')} aria-label={t('tooltips.cancel')}>
+              <button type="button" className={cn('flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent', isCompact && 'h-11 w-11')} onClick={onCancelEditingProject} title={t('tooltips.cancel')} aria-label={t('tooltips.cancel')}>
                 <X className="h-4 w-4" />
               </button>
             </div>

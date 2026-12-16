@@ -46,6 +46,9 @@ import { ScheduledMessageList } from '@/modules/chat/composer/ScheduledMessageLi
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import ComposerPermissionMenu from '@/modules/chat/composer/ComposerPermissionMenu';
 import ComposerSendMenu from '@/modules/chat/composer/ComposerSendMenu';
+import MobileComposerTools from '@/modules/chat/composer/MobileComposerTools';
+import { useIsMobileChat } from '@/modules/chat/context/MobileChatContext';
+import { useIsViewportShort } from '@/modules/chat/hooks/useIsViewportShort';
 
 type MentionableFile = {
   name: string;
@@ -254,6 +257,8 @@ export default function ChatComposer({
   onShowShell,
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
+  const isMobile = useIsMobileChat();
+  const isViewportShort = useIsViewportShort();
   const fileDropdownRef = useRef<HTMLDivElement | null>(null);
   const selectedFileRef = useRef<HTMLDivElement | null>(null);
   const commandMenuPosition = useMemo(() => {
@@ -527,76 +532,89 @@ export default function ChatComposer({
               onBlur={() => onInputFocusChange?.(false)}
               onInput={onTextareaInput}
               placeholder={placeholder}
+              // Three lines on a phone, two while its keyboard is open: the rest of the screen is for the chat.
+              className={isMobile ? (isViewportShort ? 'max-h-16 sm:max-h-16' : 'max-h-[88px] sm:max-h-[88px]') : undefined}
             />
         </PromptInputBody>
 
-        <PromptInputFooter className="flex-wrap gap-y-1">
+        {isMobile && voiceError && <p role="alert" className="px-4 pb-1 text-xs text-red-500">{voiceError}</p>}
+
+        {/* One row of 44px buttons on a phone; the tools that do not fit are in MobileComposerTools. */}
+        <PromptInputFooter className={isMobile ? 'gap-1.5 [&_button]:h-11 [&_button]:min-w-11' : 'flex-wrap gap-y-1'}>
           <PromptInputTools className="min-w-0">
-            <PromptInputButton
-              tooltip={{ content: t('input.attachFiles') }}
-              onClick={openAttachmentPicker}
-              aria-label={t('input.attachFiles')}
-            >
-              <PaperclipIcon />
-            </PromptInputButton>
-
-            {onVoiceTranscript && voiceAvailable && (
-              <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />
-            )}
-
-            <TokenUsageSummary usage={tokenBudget} sessionId={sessionId} onClick={onShowTokenUsage} />
-
-            {sessionId && <ComposerSessionStatus sessionId={sessionId} turn={turn} />}
-
-            {onClearContext && (
+            {/* On a phone the one that stops the recording takes its place meanwhile: there is room for five buttons. */}
+            {!(isMobile && voiceState !== 'idle') && (
               <PromptInputButton
-                tooltip={{ content: t('misc.clearContext') }}
-                onClick={onClearContext}
-                // A running turn is still writing to the context being cleared.
-                disabled={isLoading}
-                aria-label={t('misc.clearContext')}
+                tooltip={{ content: t('input.attachFiles') }}
+                onClick={openAttachmentPicker}
+                aria-label={t('input.attachFiles')}
               >
-                <EraserIcon />
+                <PaperclipIcon />
               </PromptInputButton>
             )}
 
-            <PromptInputButton
-              tooltip={{ content: t('input.showAllCommands') }}
-              onClick={onToggleCommandMenu}
-              aria-label={t('input.showAllCommands')}
-            >
-              <SquareSlashIcon />
-            </PromptInputButton>
-
-            {supportsSideQuestions && onToggleSideChat && (
-              <PromptInputButton
-                tooltip={{ content: t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat') }}
-                onClick={onToggleSideChat}
-                aria-label={t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat')}
-                aria-pressed={isSideChatOpen}
-                className={isSideChatOpen ? 'text-purple-500 dark:text-purple-400' : undefined}
-              >
-                <MessageCircleQuestion />
-              </PromptInputButton>
+            {onVoiceTranscript && voiceAvailable && (!isMobile || voiceState !== 'idle') && (
+              <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={isMobile ? null : voiceError} />
             )}
 
-            {hasInput && (
-              <PromptInputButton
-                tooltip={{ content: t('input.clearInput', { defaultValue: 'Clear input' }) }}
-                onClick={onClearInput}
-                className="composer-wide-only hidden sm:flex"
-              >
-                <XIcon />
-              </PromptInputButton>
-            )}
+            {!isMobile && (
+              <>
+                <TokenUsageSummary usage={tokenBudget} sessionId={sessionId} onClick={onShowTokenUsage} />
 
+                {sessionId && <ComposerSessionStatus sessionId={sessionId} turn={turn} />}
+
+                {onClearContext && (
+                  <PromptInputButton
+                    tooltip={{ content: t('misc.clearContext') }}
+                    onClick={onClearContext}
+                    // A running turn is still writing to the context being cleared.
+                    disabled={isLoading}
+                    aria-label={t('misc.clearContext')}
+                  >
+                    <EraserIcon />
+                  </PromptInputButton>
+                )}
+
+                <PromptInputButton
+                  tooltip={{ content: t('input.showAllCommands') }}
+                  onClick={onToggleCommandMenu}
+                  aria-label={t('input.showAllCommands')}
+                >
+                  <SquareSlashIcon />
+                </PromptInputButton>
+
+                {supportsSideQuestions && onToggleSideChat && (
+                  <PromptInputButton
+                    tooltip={{ content: t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat') }}
+                    onClick={onToggleSideChat}
+                    aria-label={t(isSideChatOpen ? 'sideQuestion.closeSideChat' : 'sideQuestion.openSideChat')}
+                    aria-pressed={isSideChatOpen}
+                    className={isSideChatOpen ? 'text-purple-500 dark:text-purple-400' : undefined}
+                  >
+                    <MessageCircleQuestion />
+                  </PromptInputButton>
+                )}
+
+                {hasInput && (
+                  <PromptInputButton
+                    tooltip={{ content: t('input.clearInput', { defaultValue: 'Clear input' }) }}
+                    onClick={onClearInput}
+                    className="composer-wide-only hidden sm:flex"
+                  >
+                    <XIcon />
+                  </PromptInputButton>
+                )}
+              </>
+            )}
           </PromptInputTools>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <ScheduleMessagePopover
-              disabled={!input.trim()}
-              onSchedule={onScheduleMessage}
-            />
+            {!isMobile && (
+              <ScheduleMessagePopover
+                disabled={!input.trim()}
+                onSchedule={onScheduleMessage}
+              />
+            )}
 
             <ComposerModelMenu
               effort={effort}
@@ -608,7 +626,7 @@ export default function ChatComposer({
               modelsLoading={modelsLoading}
             />
 
-            {codeModeSessionId && <CodeModeToggle key={codeModeSessionId} sessionId={codeModeSessionId} />}
+            {!isMobile && codeModeSessionId && <CodeModeToggle key={codeModeSessionId} sessionId={codeModeSessionId} />}
 
             <ComposerPermissionMenu
               permissionMode={permissionMode}
@@ -616,6 +634,24 @@ export default function ChatComposer({
               onSelectPermissionMode={onSelectPermissionMode}
               providerLabel={providerLabel}
             />
+
+            {isMobile && (
+              <MobileComposerTools
+                tokenBudget={tokenBudget}
+                onShowTokenUsage={onShowTokenUsage}
+                sessionId={sessionId}
+                turn={turn}
+                onStartVoice={onVoiceTranscript && voiceAvailable && voiceState === 'idle' ? voiceToggle : undefined}
+                onClearContext={onClearContext}
+                isLoading={isLoading}
+                onToggleCommandMenu={onToggleCommandMenu}
+                onToggleSideChat={supportsSideQuestions ? onToggleSideChat : undefined}
+                isSideChatOpen={isSideChatOpen}
+                hasText={Boolean(input.trim())}
+                onScheduleMessage={onScheduleMessage}
+                codeModeSessionId={codeModeSessionId}
+              />
+            )}
 
             {(isLoading || activity?.background) && hasAnyInput && !isRecording && !isTranscribing ? (
               // The caret-trigger menu only replaces the plain button when there is

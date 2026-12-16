@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Braces, Download, FileCode2, FileText, Loader2 } from 'lucide-react';
 
+import { useIsMobileChat } from '@/modules/chat/context/MobileChatContext';
+import { MobileSheet, MobileSheetAction } from '@/modules/chat/modals/MobileSheet';
+import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { ActionMenu } from '@/shared/ui';
 import type { ChatMessage, DiffLine, LLMProvider, Project } from '@/shared/types';
 import {
@@ -33,7 +36,8 @@ const FORMATS: Array<{ id: TranscriptExportFormat; icon: typeof FileText; labelK
 
 /**
  * Rendered by chat's ChatMessagesPane header so the open conversation can be
- * downloaded as a self-contained web page, as Markdown, or as JSON.
+ * downloaded as a self-contained web page, as Markdown, or as JSON. On a phone
+ * it has no button over the messages: the header's menu opens it as a sheet.
  */
 export default function ChatExportMenu({
   messages,
@@ -50,6 +54,12 @@ export default function ChatExportMenu({
   // Whether the side-question asides go into the file. Off by default, so a plain export
   // matches what the session itself saw; the operator opts in from this option.
   const [includeSideQuestions, setIncludeSideQuestions] = useState(false);
+
+  const isMobile = useIsMobileChat();
+  // Whether the phone's sheet is on screen.
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const openSheet = useCallback(() => setIsSheetOpen(true), []);
+  usePaletteOpsRegister({ openChatExport: isMobile ? openSheet : undefined });
 
   if (messages.length === 0) {
     return null;
@@ -73,6 +83,33 @@ export default function ChatExportMenu({
       setBusyFormat(null);
     }
   };
+
+  if (isMobile) {
+    return (
+      <MobileSheet isOpen={isSheetOpen} onClose={() => setIsSheetOpen(false)} title={t('export.trigger')}>
+        {FORMATS.map((format) => (
+          <MobileSheetAction
+            key={format.id}
+            icon={busyFormat === format.id ? Loader2 : format.icon}
+            iconClassName={busyFormat === format.id ? 'animate-spin' : undefined}
+            label={t(format.labelKey)}
+            description={t(format.descriptionKey)}
+            disabled={busyFormat !== null}
+            onClick={() => { void runExport(format.id).then(() => setIsSheetOpen(false)); }}
+          />
+        ))}
+        <label className="flex min-h-12 items-center gap-3 px-3 text-sm text-foreground">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-primary"
+            checked={includeSideQuestions}
+            onChange={(event) => setIncludeSideQuestions(event.target.checked)}
+          />
+          {t('export.includeSideQuestions')}
+        </label>
+      </MobileSheet>
+    );
+  }
 
   return (
     <ActionMenu

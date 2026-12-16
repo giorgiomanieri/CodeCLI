@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Loader2, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, Loader2, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import { Button } from '@/shared/ui/Button';
@@ -19,6 +19,8 @@ export type ActionMenuItem = {
   isDanger?: boolean;
   showDividerBefore?: boolean;
   closeOnSelect?: boolean;
+  /** Marks the one in use, such as the view on screen. */
+  isSelected?: boolean;
 };
 
 type ActionMenuProps = {
@@ -32,6 +34,8 @@ type ActionMenuProps = {
   className?: string;
   triggerClassName?: string;
   menuClassName?: string;
+  /** Extra classes for every row, such as a taller one for fingers. */
+  itemClassName?: string;
   disabled?: boolean;
   iconOnly?: boolean;
   portal?: boolean;
@@ -39,7 +43,7 @@ type ActionMenuProps = {
   onOpenChange?: (open: boolean) => void;
 };
 
-/** Used by the mcp and sidebar modules for the "…" overflow menu on a server or session row. */
+/** Used by the mcp and sidebar modules for the "…" overflow menu on a server or session row, by chat for its export menu and by project-workspace for the phone header's menu. */
 export function ActionMenu({
   label,
   items,
@@ -51,6 +55,7 @@ export function ActionMenu({
   className,
   triggerClassName,
   menuClassName,
+  itemClassName,
   disabled,
   iconOnly = false,
   portal = false,
@@ -203,6 +208,7 @@ export function ActionMenu({
             <button
               type="button"
               role="menuitem"
+              aria-current={item.isSelected || undefined}
               disabled={item.disabled || item.loading}
               onClick={() => runItem(item)}
               className={cn(
@@ -213,6 +219,7 @@ export function ActionMenu({
                   : item.isDanger
                     ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950'
                     : 'hover:bg-accent',
+                itemClassName,
               )}
             >
               {item.loading ? (
@@ -228,6 +235,7 @@ export function ActionMenu({
                   </span>
                 )}
               </span>
+              {item.isSelected && <Check className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />}
             </button>
           </React.Fragment>
         );

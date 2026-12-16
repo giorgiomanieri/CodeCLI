@@ -57,7 +57,7 @@ export default function SidebarHeader({
   const placeholder = isArchive ? t('search.archivedPlaceholder') : t('search.placeholder');
   const iconButton = cn(
     'flex-shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground',
-    isMobile ? 'h-10 w-10' : 'h-8 w-8',
+    isMobile ? 'h-11 w-11' : 'h-8 w-8',
   );
 
   const actions = (
@@ -108,7 +108,10 @@ export default function SidebarHeader({
       {isMobile && (
         <div className="mb-1 flex items-center justify-between pl-1.5">
           <h1 className="text-base font-semibold text-foreground">{t('header.title')}</h1>
-          {closeButton}
+          <div className="flex flex-shrink-0 items-center">
+            {actions}
+            {closeButton}
+          </div>
         </div>
       )}
 
@@ -121,20 +124,20 @@ export default function SidebarHeader({
             aria-label={placeholder}
             value={searchFilter}
             onChange={(event) => onSearchFilterChange(event.target.value)}
-            className={cn('rounded-lg border-border bg-card pl-8 pr-8 placeholder:text-muted-foreground/60', isMobile ? 'h-10 text-base' : 'h-8 text-sm')}
+            className={cn('rounded-lg border-border bg-card pl-8 pr-8 placeholder:text-muted-foreground/60', isMobile ? 'h-11 pr-11 text-base' : 'h-8 text-sm')}
           />
           {searchFilter && (
             <button
               type="button"
               onClick={onClearSearchFilter}
               aria-label={t('tooltips.clearSearch')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 hover:bg-accent"
+              className={cn('absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-md hover:bg-accent', isMobile ? 'right-0 h-11 w-11' : 'right-1.5 p-1')}
             >
               <X className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
           )}
         </div>
-        {isMobile ? actions : closeButton}
+        {!isMobile && closeButton}
       </div>
 
       {searchFilter.trim().length >= 2 && !isArchive && (
@@ -153,7 +156,7 @@ export default function SidebarHeader({
         <button
           type="button"
           onClick={() => onSearchModeChange('projects')}
-          className="mt-2 flex min-h-8 items-center gap-1 rounded-md pr-2 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+          className={cn('mt-2 flex items-center gap-1 rounded-md pr-2 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground', isMobile ? 'min-h-11' : 'min-h-8')}
         >
           <ChevronLeft className="h-4 w-4" aria-hidden />
           {t('header.backToSessions')}
@@ -168,7 +171,7 @@ export default function SidebarHeader({
               onClick={() => onSearchModeChange(mode)}
               className={cn(
                 'flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1.5 text-[13px] transition-colors',
-                isMobile ? 'h-10' : 'h-7',
+                isMobile ? 'h-11' : 'h-7',
                 searchMode === mode
                   ? 'bg-card font-semibold text-foreground ring-1 ring-border'
                   : 'text-muted-foreground hover:text-foreground',

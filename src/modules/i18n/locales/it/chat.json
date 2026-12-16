@@ -353,6 +353,7 @@
     "note": "Il contesto è ciò che Claude tiene a mente nell'ultima richiesta. Il totale della sessione somma tutte le richieste, e ognuna rilegge il contesto dalla cache: per questo è molto più alto."
   },
   "composer": {
+    "tools": "Strumenti",
     "contextLabel": "contesto",
     "contextTokens": "Contesto in uso: {{count}} token.",
     "sessionTokens": "Tutta la sessione: {{input}} di input nuovo, {{output}} di output, {{cacheRead}} letti dalla cache, {{cacheWrite}} scritti in cache.",

@@ -199,6 +199,7 @@
     "routeSessionUnresolved": "Bu konuşma hâlâ yükleniyor. Kısa bir süre bekleyin veya kenar çubuğundan yeniden açıp tekrar gönderin."
   },
   "composer": {
+    "tools": "Araçlar",
     "reasoning": "Düşünme",
     "model": "Model",
     "effortDefault": "Varsayılan",

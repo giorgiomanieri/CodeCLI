@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import type { PermissionMode } from '@/shared/types';
+import { useIsMobileChat } from '@/modules/chat/context/MobileChatContext';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { usePermissionNameFit } from '@/modules/chat/hooks/usePermissionNameFit';
 import {
@@ -97,6 +98,7 @@ function ComposerPermissionMenu({
   providerLabel,
 }: ComposerPermissionMenuProps) {
   const { t } = useTranslation('chat');
+  const isMobile = useIsMobileChat();
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
   const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen, close, 22 * 16);
@@ -110,7 +112,8 @@ function ComposerPermissionMenu({
   const isNameShown = usePermissionNameFit(
     triggerRef,
     permissionModes.length > 0 ? activeModeLabel : null,
-    permissionMode === 'plan',
+    // On a phone the controls stay on one row.
+    permissionMode === 'plan' && !isMobile,
   );
 
   if (permissionModes.length === 0) {

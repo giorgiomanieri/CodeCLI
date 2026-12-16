@@ -362,6 +362,7 @@
     "note": "El contexto es lo que Claude tiene presente en su última solicitud. El total de la sesión suma todas las solicitudes, y cada una vuelve a leer el contexto de la caché, por eso es mucho mayor."
   },
   "composer": {
+    "tools": "Herramientas",
     "contextLabel": "contexto",
     "contextTokens": "Contexto en uso: {{count}} tokens.",
     "sessionTokens": "Sesión completa: {{input}} de entrada nueva, {{output}} de salida, {{cacheRead}} leídos de la caché, {{cacheWrite}} escritos en la caché.",

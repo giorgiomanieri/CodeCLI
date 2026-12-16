@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import ModelBadge from '@/shared/components/ModelBadge';
 import type { AppTab, Project, ProjectSession } from '@/shared/types';
 import { cn } from '@/shared/utils';
-import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
+import MobileWorkspaceHeader from '@/modules/project-workspace/MobileWorkspaceHeader';
 import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConnectionStatus';
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
@@ -33,15 +33,18 @@ type WorkspaceHeaderProps = {
   sessionTabs?: ReactNode;
 };
 
-/** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
-export default function WorkspaceHeader({
+/** Rendered by WorkspaceMain at the top of the workspace: a compact bar on a phone, the title or session tabs beside the views elsewhere. */
+export default function WorkspaceHeader({ isMobile, ...props }: WorkspaceHeaderProps) {
+  return isMobile ? <MobileWorkspaceHeader {...props} /> : <DesktopWorkspaceHeader {...props} />;
+}
+
+/** The workspace title and chat connection status alongside the scrollable tab bar. */
+function DesktopWorkspaceHeader({
   activeTab,
   setActiveTab,
   selectedProject,
   selectedSession,
   shouldShowBrowserTab,
-  isMobile,
-  onMenuClick,
   onRenameSession,
   isTerminalPanelOpen = false,
   onToggleTerminalPanel,
@@ -50,12 +53,12 @@ export default function WorkspaceHeader({
   onToggleSideQuestionsPanel,
   sessionModel = null,
   sessionTabs,
-}: WorkspaceHeaderProps) {
+}: Omit<WorkspaceHeaderProps, 'isMobile'>) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const hasSessionTabs = Boolean(sessionTabs) && !isMobile;
+  const hasSessionTabs = Boolean(sessionTabs);
   const hasOverflow = canScrollLeft || canScrollRight;
 
   const updateScrollState = useCallback(() => {
@@ -117,7 +120,6 @@ export default function WorkspaceHeader({
     <header className="pwa-header-safe flex-shrink-0 border-b border-border/50 bg-background px-3 py-1 sm:px-4 sm:py-1.5">
       <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <div className={cn('flex min-w-0 items-center gap-2', hasSessionTabs ? 'flex-1' : 'sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]')}>
-          {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
           {hasSessionTabs ? sessionTabs : (
             <WorkspaceTitle
               activeTab={activeTab}

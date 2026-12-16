@@ -1,9 +1,7 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
-  TouchEvent as ReactTouchEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,13 +14,14 @@ import {
   SIDEBAR_WIDTH_MIN,
   useSidebarWidth,
 } from '@/shared/hooks/useSidebarWidth';
+import { ESCAPE_LAYER_SELECTOR } from '@/shared/constants';
 import type { ProjectWorkspaceShellProps } from '@/shared/types';
 
-/** Rendered by ProjectWorkspaceShell to host the sidebar module, docked on desktop and as a drawer on mobile. */
+/** Rendered by ProjectWorkspaceShell to host the sidebar module, docked on desktop and over the whole screen on mobile. */
 function ProjectSidebarRegion({
   isMobile,
 }: Pick<ProjectWorkspaceShellProps, 'isMobile'>) {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'sidebar']);
   const { sidebarOpen, setSidebarOpen, sidebarSharedProps } = useProjectSidebarState();
   const { width: sidebarWidth, setWidth: setSidebarWidth, resetWidth: resetSidebarWidth } = useSidebarWidth();
   // Hide sidebar leaves a 48px icon rail behind, which sizes itself — the stored
@@ -34,18 +33,36 @@ function ProjectSidebarRegion({
   const resizeFrameRef = useRef<number | null>(null);
   const pendingWidthRef = useRef<number>(sidebarWidth);
 
-  const handleBackdropClick = useCallback((event: ReactMouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    setSidebarOpen(false);
-  }, [setSidebarOpen]);
-
-  const handleBackdropTouch = useCallback((event: ReactTouchEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setSidebarOpen(false);
-  }, [setSidebarOpen]);
-
   const closeSidebar = useCallback(() => setSidebarOpen(false), [setSidebarOpen]);
+
+  const mobileViewRef = useRef<HTMLDivElement>(null);
+  const isMobileViewOpen = isMobile && sidebarOpen;
+  // The whole screen is covered, so nothing outside is left to tap: Escape
+  // closes it, and the focus goes back to the button that opened it.
+  useEffect(() => {
+    if (!isMobileViewOpen) return undefined;
+    const opener = document.activeElement;
+    const view = mobileViewRef.current;
+    // Out of the chat's text field, whose keyboard would stay open over the list.
+    view?.focus({ preventScroll: true });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // A menu, a dialog or a text field in it takes its own Escape.
+      const isInnerLayerOpen = Array.from(document.querySelectorAll(ESCAPE_LAYER_SELECTOR)).some((layer) => layer !== mobileViewRef.current);
+      if (isInnerLayerOpen || event.target instanceof HTMLInputElement) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeSidebar();
+    };
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      const isFocusLost = document.activeElement === document.body || view?.contains(document.activeElement);
+      if (isFocusLost && opener instanceof HTMLElement && !(opener instanceof HTMLTextAreaElement)) opener.focus();
+    };
+  }, [closeSidebar, isMobileViewOpen]);
 
   // Sidebar resizing (desktop only). Pointer capture keeps the drag alive when
   // the cursor leaves the 4px handle, and the width is only written to storage
@@ -148,25 +165,17 @@ function ProjectSidebarRegion({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex transition-all duration-150 ease-out ${
-        sidebarOpen ? 'visible opacity-100' : 'invisible opacity-0'
+      ref={mobileViewRef}
+      role="dialog"
+      tabIndex={-1}
+      aria-label={t('sidebar:header.title')}
+      // Only while open: a closed one must not count as a layer that takes Escape.
+      aria-modal={sidebarOpen || undefined}
+      className={`fixed inset-0 z-50 transform bg-card transition-all duration-150 ease-out outline-none ${
+        sidebarOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
       }`}
     >
-      <button
-        className="fixed inset-0 bg-background/60 backdrop-blur-sm transition-opacity duration-150 ease-out"
-        onClick={handleBackdropClick}
-        onTouchStart={handleBackdropTouch}
-        aria-label={t('versionUpdate.ariaLabels.closeSidebar')}
-      />
-      <div
-        className={`relative h-full w-[85vw] max-w-sm transform border-r border-border/40 bg-card transition-transform duration-150 ease-out sm:w-80 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-        onClick={(event) => event.stopPropagation()}
-        onTouchStart={(event) => event.stopPropagation()}
-      >
-        <Sidebar {...sidebarSharedProps} onClose={closeSidebar} />
-      </div>
+      <Sidebar {...sidebarSharedProps} onClose={closeSidebar} />
     </div>
   );
 }

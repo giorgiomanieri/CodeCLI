@@ -163,6 +163,7 @@
     "routeSessionUnresolved": "Percakapan ini masih dimuat. Tunggu sebentar atau buka lagi dari bilah samping, lalu kirim ulang."
   },
   "composer": {
+    "tools": "Alat",
     "reasoning": "Penalaran",
     "model": "Model",
     "effortDefault": "Default",

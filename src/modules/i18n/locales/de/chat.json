@@ -353,6 +353,7 @@
     "note": "Der Kontext ist das, was Claude bei seiner letzten Anfrage im Kopf hat. Die Sitzungssumme addiert jede Anfrage, und jede liest den Kontext erneut aus dem Cache, daher ist sie viel höher."
   },
   "composer": {
+    "tools": "Werkzeuge",
     "contextLabel": "Kontext",
     "contextTokens": "Genutzter Kontext: {{count}} Token.",
     "sessionTokens": "Ganze Sitzung: {{input}} neue Eingabe, {{output}} Ausgabe, {{cacheRead}} aus Cache gelesen, {{cacheWrite}} in Cache geschrieben.",

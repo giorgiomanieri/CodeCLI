@@ -274,6 +274,7 @@
     "untitledSource": "предыдущий сеанс"
   },
   "composer": {
+    "tools": "Инструменты",
     "permissionHeading": "Как подтверждать действия {{provider}}?",
     "permissionCycleHint": "Нажмите Tab в поле ввода, чтобы переключить режим",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
