@@ -12,6 +12,7 @@ import cors from 'cors';
 import { APP_ID, appDataDir, DEFAULT_SERVER_PORT } from '@/shared/app-identity.js';
 import { ensureClaudeOnPath } from './shared/claude-cli-path.js';
 import { codeModeSettingsEnv } from './shared/claude-code-mode.js';
+import { areTaskToolsEnabled, taskToolsSettingsEnv, writeTaskListPrompt } from '@/shared/claude-task-list.js';
 import { writeNestedSessionsMcpConfig } from '@/shared/nested-sessions-mcp.js';
 import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, isLocalRequest, resolveClaudeConfigDir, terminalTextStyles } from '@/shared/utils.js';
 import {
@@ -163,6 +164,7 @@ const agentRoutes = createAgentModule({
 chatRunRegistry.setRetentionGuard((sessionId) => providerRuntimeService.hasBackgroundWork(sessionId));
 
 const nestedSessionsMcpConfigPath = writeNestedSessionsMcpConfig();
+const taskListPromptPath = writeTaskListPrompt();
 const isSessionRunning = (sessionId: string) => chatRunRegistry.getRun(sessionId)?.status === 'running' || isSessionBusy(sessionId);
 const isSessionOpen = (sessionId: string) => listLivePtySessionIds().includes(sessionId);
 const nestedSessionsService = createNestedSessionsService({
@@ -200,7 +202,8 @@ const shellDependencies: Parameters<typeof openSessionTerminal>[1] = {
     onResumeFallbackPlanned: (appSessionId, fallbackSessionId) =>
         appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
     getMcpConfigPath: () => nestedSessionsMcpConfigPath,
-    getClaudeSettingsEnv: (appSessionId) => codeModeSettingsEnv(appSessionId),
+    getClaudeSettingsEnv: (appSessionId) => ({ ...codeModeSettingsEnv(appSessionId), ...taskToolsSettingsEnv() }),
+    getSystemPromptPath: () => (areTaskToolsEnabled() ? taskListPromptPath : null),
     hasOpenHookRequest: (appSessionId) =>
         Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
     // A terminal that exits mid-tool sends no PostToolUse: clear its status line.

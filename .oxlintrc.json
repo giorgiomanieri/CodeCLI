@@ -75,7 +75,8 @@
           "server/shared/jsonl-tail.ts",
           "server/shared/message-unification.ts",
           "server/shared/nested-sessions-mcp.ts",
-          "server/shared/claude-code-mode.ts"
+          "server/shared/claude-code-mode.ts",
+          "server/shared/claude-task-list.ts"
         ],
         "mode": "file"
       },

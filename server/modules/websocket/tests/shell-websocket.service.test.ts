@@ -1026,6 +1026,17 @@ test('a Claude session gets the nested-sessions tool, a plain shell does not', (
   assert.deepEqual(calls, [`claude --session-id "${providerSessionId}" --mcp-config '/home/me/.codecli/tool.json'`, 'ls']);
 });
 
+test('a Claude session is told to keep the list of activities, a plain shell is not', () => {
+  const providerSessionId = randomUUID();
+  const { calls, dependencies } = preassignedRecorder(providerSessionId, false);
+  const withPrompt = { ...dependencies, getSystemPromptPath: () => '/home/me/.codecli/tasks.md' };
+
+  initPreassigned(withPrompt);
+  initPreassigned(withPrompt, { provider: 'plain-shell', isPlainShell: true, initialCommand: 'ls' });
+
+  assert.deepEqual(calls, [`claude --session-id "${providerSessionId}" --append-system-prompt-file '/home/me/.codecli/tasks.md'`, 'ls']);
+});
+
 test('the trust dialog reaches the chat, refuses typed text and takes its answer', async () => {
   const pty = createFakePty();
   const writes: string[] = [];
