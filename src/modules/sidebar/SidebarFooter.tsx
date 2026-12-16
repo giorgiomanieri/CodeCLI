@@ -15,7 +15,7 @@ type SidebarFooterProps = {
   t: TFunction;
 };
 
-/** Rendered by SidebarContent at the bottom of the panel : a due restart, the Claude and Codex accounts in use, and in the installed desktop app its updates. */
+/** Rendered by SidebarContent at the bottom of the panel : a due restart, then one row with the installed desktop app's updates and the Claude and Codex accounts in use. */
 export default function SidebarFooter({
   updateAvailable,
   restartRequired,
@@ -91,10 +91,11 @@ export default function SidebarFooter({
         </>
       )}
 
-      <div className="px-2 py-1 empty:hidden">
+      {/* Wraps only for an account's error, which takes a line of its own. */}
+      <div className="flex flex-wrap items-center gap-1 px-2 py-1 empty:hidden">
+        <SidebarUpdateButton t={t} />
         <SidebarAccountMenu provider="claude" onShowSettings={onShowSettings} t={t} />
         <SidebarAccountMenu provider="codex" onShowSettings={onShowSettings} t={t} />
-        <SidebarUpdateButton t={t} />
       </div>
     </div>
   );

@@ -32,7 +32,7 @@ export default function SidebarUpdateButton({ isCompact = false, t }: SidebarUpd
       title={isCompact ? label : undefined}
       className={cn(
         'flex items-center rounded-lg text-xs transition-colors enabled:hover:bg-accent/80',
-        isCompact ? 'h-8 w-8 justify-center' : 'w-full gap-2 px-2.5 py-2 text-left',
+        isCompact ? 'h-8 w-8 justify-center' : 'min-w-0 flex-1 gap-2 px-2.5 py-2 text-left',
         isHighlighted ? 'font-medium text-primary' : 'text-muted-foreground enabled:hover:text-foreground',
       )}
     >

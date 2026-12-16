@@ -19,11 +19,22 @@ const t = i18n.getFixedT('en', 'sidebar');
 
 beforeEach(() => vi.resetAllMocks());
 
-test('shows nothing with a single account', async () => {
-  mocks.accounts.mockImplementation(() => answer([account('ada', true)]));
+test('shows nothing before the first sign-in', async () => {
+  mocks.accounts.mockImplementation(() => answer([]));
   const { container } = render(<SidebarAccountMenu provider="codex" onShowSettings={() => {}} t={t} />);
   await waitFor(() => expect(mocks.accounts).toHaveBeenCalled());
   expect(container.childElementCount).toBe(0);
+});
+
+test('names a single account and leads to where others are added', async () => {
+  mocks.accounts.mockImplementation(() => answer([account('ada', true)]));
+  const onShowSettings = vi.fn();
+  render(<SidebarAccountMenu provider="claude" onShowSettings={onShowSettings} t={t} />);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Claude account: ada@example.com' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Manage accounts' }));
+
+  expect(onShowSettings).toHaveBeenCalledOnce();
 });
 
 test('names the account in use and switches from its menu', async () => {
