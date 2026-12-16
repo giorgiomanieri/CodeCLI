@@ -118,9 +118,13 @@ export default function SessionTabs() {
     const live = activity.get(id);
     const doing = live?.activity === 'tool' && !live.toolName ? 'toolUnknown' : live?.activity;
     const label = doing && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: live?.toolName }) : '';
-    if (doing === 'waiting') return { label, color: 'bg-amber-500' };
+    // Red is only for a question: a card that holds the turn, or the one Claude's reply ended with.
+    const isAtWork = Boolean(label) || busyIds.has(id);
+    if (doing === 'waiting' || (!isAtWork && known.get(id)?.session.asksUser)) {
+      return { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-red-500' };
+    }
     if (attentionSessionIds.has(id) && id !== selectedId) return { label: t('tooltips.attentionRequiredIndicator', { ns: 'sidebar' }), color: 'bg-amber-500' };
-    if (label || (busyIds.has(id) && !backgroundIds.has(id))) {
+    if (label || (isAtWork && !backgroundIds.has(id))) {
       return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: 'bg-emerald-600 dark:bg-emerald-400' };
     }
     return backgroundIds.has(id) ? { label: t('tooltips.backgroundWorkIndicator', { ns: 'sidebar' }), color: 'bg-purple-500 dark:bg-purple-400' } : null;

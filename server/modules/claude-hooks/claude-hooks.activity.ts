@@ -31,6 +31,8 @@ export type ActivityEvent =
 export type TrackedActivityState = SessionActivityState & {
   /** Where "waiting" goes back to when the question is answered. */
   before?: SessionActivityState;
+  /** How many permission requests and questions are open: what subagents do meanwhile does not answer them. */
+  openRequests?: number;
   lastWriteAt?: number;
 };
 
@@ -66,16 +68,22 @@ export function reduceActivity(prev: TrackedActivityState, event: ActivityEvent,
       }
       return prev;
     case 'tool-start':
+      if (prev.openRequests) return { ...prev, before: { activity: 'tool', toolName: event.toolName, since: now } };
       return { activity: 'tool', toolName: event.toolName, since: now };
     case 'tool-end':
+      if (prev.openRequests) return { ...prev, before: { activity: 'thinking', since: now } };
       return prev.activity === 'idle' ? prev : { activity: 'thinking', since: now };
     case 'permission-open':
+      if (prev.activity === 'idle') return prev;
+      if (prev.activity === 'waiting') return { ...prev, openRequests: (prev.openRequests ?? 0) + 1 };
+      return { activity: 'waiting', since: now, before: publicState(prev), openRequests: 1 };
     case 'notification':
       // An idle prompt or any notice with no turn open is not the agent waiting mid-turn.
       if (prev.activity === 'idle' || prev.activity === 'waiting') return prev;
       return { activity: 'waiting', since: now, before: publicState(prev) };
     case 'permission-closed':
       if (prev.activity !== 'waiting') return prev;
+      if ((prev.openRequests ?? 0) > 1) return { ...prev, openRequests: (prev.openRequests ?? 0) - 1 };
       return prev.before ? { ...prev.before, since: now } : { activity: 'thinking', since: now };
     case 'stop':
     case 'session-end':

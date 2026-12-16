@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { generateDisplayName } from '@/modules/projects/index.js';
-import { countClaudeSubagents, readSessionCacheFromTranscriptTail } from '@/modules/providers/index.js';
+import { countClaudeSubagents, readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail } from '@/modules/providers/index.js';
 import { broadcastToConnectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type { SessionUpsertedEvent } from '@/shared/types.js';
 
@@ -57,6 +57,7 @@ async function buildSessionUpsertedEvent(
       // Read again on every announcement, so a row that is not open updates its ring when its transcript changes.
       ...(row.provider === 'claude' ? {
         cache: await readSessionCacheFromTranscriptTail(row.jsonl_path),
+        asksUser: await readSessionAsksUserFromTranscriptTail(row.jsonl_path),
         subagentCount: await countClaudeSubagents(row.jsonl_path),
       } : {}),
     },

@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 }));
 const project = {
   projectId: 'p', displayName: 'Negozio', fullPath: '/p',
-  sessions: ['uno', 'due', 'tre'].map((id) => ({ id, summary: id, __provider: 'claude' })),
+  sessions: ['uno', 'due', 'tre'].map((id) => ({ id, summary: id, __provider: 'claude', asksUser: false })),
 };
 const projects = [project];
 const attentionSessionIds = new Set<string>();
@@ -94,6 +94,25 @@ test('a tab closed while its session works stays closed until the session starts
   state.busy = new Set(['due', 'uno']);
   view.rerender(<SessionTabs />);
   expect(ids()).toEqual(['due', 'tre', 'uno']);
+});
+
+test('a red dot marks the sessions with a question to answer, and only those', () => {
+  const dot = (id: string) => tab(id).querySelector('[role="status"]');
+  project.sessions[1]!.asksUser = true;
+  state.busy = new Set(['uno', 'tre']);
+  state.activity = new Map([['uno', { activity: 'waiting' }], ['tre', { activity: 'thinking' }]]);
+  state.selected = 'due';
+  const view = render(<SessionTabs />);
+  expect(dot('uno')?.className).toContain('bg-red-500');
+  expect(dot('due')?.className).toContain('bg-red-500');
+  expect(dot('due')?.getAttribute('aria-label')).toBe('In attesa di una tua risposta');
+  expect(dot('tre')?.className).not.toContain('bg-red-500');
+
+  // Answered: Claude is at work again, though its last words are still the question.
+  state.activity = new Map([['due', { activity: 'thinking' }]]);
+  view.rerender(<SessionTabs />);
+  expect(dot('due')?.className).not.toContain('bg-red-500');
+  project.sessions[1]!.asksUser = false;
 });
 
 test('closing the tab on screen opens the next one, and the last one leaves the project', () => {

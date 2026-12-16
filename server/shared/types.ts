@@ -526,6 +526,8 @@ export type SessionUpsertedEvent = {
     cache?: { lastRequestAt: string; ttlMs: number } | null;
     /** How many subagents the session has launched; Claude sessions only. */
     subagentCount?: number;
+    /** Whether the session stopped at a question to the person (from its transcript); Claude sessions only. */
+    asksUser?: boolean;
   };
   project: SessionUpsertedProject | null;
   timestamp: string;

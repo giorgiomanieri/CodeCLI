@@ -66,9 +66,30 @@ test('one tail read gives the model and when the cache runs out', async () => {
     assert.deepEqual(await readSessionTranscriptTail(file), {
       model: 'claude-opus-5-5',
       cache: { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 },
+      asksUser: false,
     });
     assert.deepEqual(await readSessionCacheFromTranscriptTail(file), { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 });
     assert.equal(await readSessionCacheFromTranscriptTail(null), null);
+  });
+});
+
+test('a session asks the person only when the conversation stops at a question', async () => {
+  const reply = (...content: unknown[]) => ({ type: 'assistant', message: { role: 'assistant', model: 'claude-opus-5-5', content } });
+  const text = (value: string) => ({ type: 'text', text: value });
+  const cases: Array<[boolean, unknown[]]> = [
+    [true, [reply(text('Fatto.\n\nVuoi che pubblichi?')), { type: 'system' }]],
+    [true, [reply(text('Quale preferisci?\n\n1. Rosso\n2. Blu'))]],
+    [false, [reply(text('Vuoi che pubblichi?')), { type: 'user', message: { role: 'user', content: 'sì' } }]],
+    [false, [reply(text('Procedo?')), reply({ type: 'tool_use', id: 't', name: 'Bash', input: {} })]],
+    [false, [reply(text('Perché? Per il colore.\n\nOra funziona: vedi https://x.it/?a=1'))]],
+  ];
+  await withTranscript(async (file) => {
+    for (const [index, [expected, rows]] of cases.entries()) {
+      await writeFile(file, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+      const at = new Date(Date.UTC(2026, 11, 14, 10, index));
+      await utimes(file, at, at);
+      assert.equal((await readSessionTranscriptTail(file)).asksUser, expected, JSON.stringify(rows));
+    }
   });
 });
 

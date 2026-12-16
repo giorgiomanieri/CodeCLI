@@ -119,6 +119,8 @@ export type ProjectSession = {
   cache?: { lastRequestAt: string; ttlMs: number } | null;
   /** How many subagents a Claude session has launched; absent for other providers. */
   subagentCount?: number;
+  /** Whether the session stopped at a question to the person, read by the server from the end of its transcript; its tab shows a red dot. */
+  asksUser?: boolean;
   provider?: LLMProvider;
   __provider?: LLMProvider;
   // Tags the session with the owning project's DB `projectId` so UI handlers

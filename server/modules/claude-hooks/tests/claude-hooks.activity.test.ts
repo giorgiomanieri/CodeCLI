@@ -85,6 +85,18 @@ test('reduceActivity: the permission closing goes back to the state before', () 
   assert.equal(reduceActivity(state('thinking'), { kind: 'permission-closed' }, 900).activity, 'thinking');
 });
 
+test('reduceActivity: an open question waits through the work of subagents, and until the last one is answered', () => {
+  let now = 500;
+  const steps = ['permission-open', 'permission-open', 'tool-start', 'tool-end', 'permission-closed'] as const;
+  let current = state('thinking');
+  for (const kind of steps) {
+    current = reduceActivity(current, kind === 'tool-start' ? { kind, toolName: 'Read' } : { kind }, now += 100);
+    assert.equal(current.activity, 'waiting', kind);
+  }
+  assert.equal(reduceActivity(current, { kind: 'permission-closed' }, 2000).activity, 'thinking');
+  assert.equal(reduceActivity(current, { kind: 'stop' }, 2000).activity, 'idle');
+});
+
 test('reduceActivity: stop and session end are idle', () => {
   for (const kind of ['stop', 'session-end'] as const) {
     assert.equal(reduceActivity(state('waiting'), { kind }, 500).activity, 'idle', kind);
