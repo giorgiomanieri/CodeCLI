@@ -22,6 +22,8 @@ export { reapOrphanedOpenCodeServers } from './list/opencode/opencode-runtime.pr
 // resolveCodexCommandLine: used by the websocket module's Shell tab to start
 // the same Codex install that chats run.
 export { resolveCodexCommandLine } from './list/codex/codex-cli.js';
+// resolveCodexFolder: used by the plugins module to put that install on the PATH of plugins.
+export { resolveCodexFolder } from './list/codex/codex-cli.js';
 
 export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
 export { closeSessionsWatcher } from './services/sessions-watcher.service.js';

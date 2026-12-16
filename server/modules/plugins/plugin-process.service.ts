@@ -4,6 +4,8 @@ import path from 'path';
 // cross-spawn: drop-in spawn with Windows .cmd/PATHEXT resolution.
 import spawn from 'cross-spawn';
 
+import { resolveCodexFolder } from '@/modules/providers/index.js';
+
 import { scanPlugins, getPluginsConfig, getPluginDir } from './plugin-registry.service.js';
 
 // Map<pluginName, { process, port }>
@@ -22,9 +24,17 @@ const startingPlugins = new Map();
  * resolve system DLLs, executable extensions and a temp directory. None of
  * these carry secrets, so the ones that are set get passed straight through.
  */
-function buildPluginEnv(name) {
+function buildPluginEnv(name, findCodexFolder) {
+  // Last on PATH, so it only adds a `codex` where there was none. Looking for
+  // it must never keep a plugin from starting.
+  let codexFolder = null;
+  try {
+    codexFolder = findCodexFolder();
+  } catch (error) {
+    console.warn('[Plugins] Could not look for Codex:', error.message);
+  }
   const env = {
-    PATH: process.env.PATH,
+    PATH: [process.env.PATH, codexFolder].filter(Boolean).join(path.delimiter),
     HOME: process.env.HOME,
     NODE_ENV: process.env.NODE_ENV || 'production',
     PLUGIN_NAME: name,
@@ -51,7 +61,7 @@ function buildPluginEnv(name) {
  * The plugin's server entry must print a JSON line with { ready: true, port: <number> }
  * to stdout within 10 seconds.
  */
-export function startPluginServer(name, pluginDir, serverEntry) {
+export function startPluginServer(name, pluginDir, serverEntry, findCodexFolder = resolveCodexFolder) {
   if (runningPlugins.has(name)) {
     return Promise.resolve(runningPlugins.get(name).port);
   }
@@ -67,7 +77,7 @@ export function startPluginServer(name, pluginDir, serverEntry) {
 
     const pluginProcess = spawn('node', [serverPath], {
       cwd: pluginDir,
-      env: buildPluginEnv(name),
+      env: buildPluginEnv(name, findCodexFolder),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });

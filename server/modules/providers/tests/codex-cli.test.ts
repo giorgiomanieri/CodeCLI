@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -9,6 +10,7 @@ import {
   createCodexProcessEnv,
   findUserCodexCli,
   resolveCodexCli,
+  resolveCodexFolder,
 } from '@/modules/providers/list/codex/codex-cli.js';
 
 /**
@@ -49,6 +51,11 @@ async function withTempDir(run: (dir: string) => Promise<void>): Promise<void> {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+test('the folder given to plugins holds a codex that starts without a shell', () => {
+  const folder = resolveCodexFolder({ PATH: '' });
+  assert.ok(folder && existsSync(path.join(folder, process.platform === 'win32' ? 'codex.exe' : 'codex')));
+});
 
 test('with no Codex on PATH, the bundled @openai/codex runs through its Node launcher', () => {
   const cli = resolveCodexCli({ PATH: '' });

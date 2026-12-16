@@ -356,6 +356,16 @@ export function createCodexProcessEnv(cli: CodexCli, baseEnv: NodeJS.ProcessEnv 
 }
 
 /**
+ * Used by the plugins module, through the providers barrel, so a plugin that
+ * runs `codex` finds the install chats run: the desktop app's is on no PATH.
+ * The folder of its native binary; null when no Codex is installed.
+ */
+export function resolveCodexFolder(env: NodeJS.ProcessEnv = process.env): string | null {
+  const cli = resolveCodexCli(env);
+  return cli ? path.dirname(cli.executablePath) : null;
+}
+
+/**
  * Used by the websocket module's Shell tab, through the providers barrel, to
  * start the Codex that chats run rather than whichever `codex` the shell's
  * PATH finds first. Program and arguments, unquoted; null when no Codex is
