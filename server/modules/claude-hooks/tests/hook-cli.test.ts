@@ -4,6 +4,9 @@ import test from 'node:test';
 
 import { isProcessAlive, runHook, type HookCliDependencies } from '../hook-cli.js';
 
+// Set when the tests run in a session of CodeCLI: the hook would add it to every body.
+delete process.env.CODECLI_APP_SESSION_ID;
+
 const descriptor = { port: 3001, token: 't'.repeat(64) };
 const ALLOW = '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}';
 const DENY = '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"Negato dall\'utente dalla chat"}}}';

@@ -465,10 +465,14 @@ test('the temp directory can be browsed and read, but never written to', async (
       service.saveTextFile('project-1', outputPath, 'overwritten'),
       (error: unknown) => (error as AppError).code === 'PATH_OUTSIDE_PROJECT',
     );
-    await assert.rejects(
-      service.createWorkspaceFolder(path.join(temporaryDirectory, 'new-folder')),
-      (error: unknown) => (error as AppError).code === 'INVALID_WORKSPACE_PATH',
-    );
+    // Only on Linux is the temp directory a system one, where no workspace may go: on Windows it is
+    // in the person's own folder, and on macOS the workspace policy lets it through.
+    if (process.platform === 'linux') {
+      await assert.rejects(
+        service.createWorkspaceFolder(path.join(temporaryDirectory, 'new-folder')),
+        (error: unknown) => (error as AppError).code === 'INVALID_WORKSPACE_PATH',
+      );
+    }
     await assert.rejects(
       service.createEntry({
         projectId: 'project-1',

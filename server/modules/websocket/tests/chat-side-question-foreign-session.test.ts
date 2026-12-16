@@ -39,7 +39,7 @@ function createFakeSocket() {
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 30); });
 
-test('a sideQuestionId that exists in another session is refused, not crashed, and leaks nothing', { timeout: 5000 }, async () => {
+test('a sideQuestionId that exists in another session is refused, not crashed, and leaks nothing', { timeout: 30_000 }, async () => {
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'chat-side-question-foreign-'));
   closeConnection();

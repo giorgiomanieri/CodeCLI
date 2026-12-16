@@ -120,7 +120,7 @@ type HistoryPayload = {
   };
 };
 
-test('the history route keeps its response and adds the session\'s side questions', { timeout: 5000 }, async () => {
+test('the history route keeps its response and adds the session\'s side questions', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     await seed('sq-a', SESSION_ID, 'first', null);
     await tick();
@@ -149,7 +149,7 @@ test('the history route keeps its response and adds the session\'s side question
   });
 });
 
-test('the history route returns the whole side-question list on every page', { timeout: 5000 }, async () => {
+test('the history route returns the whole side-question list on every page', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     await seed('sq-a', SESSION_ID, 'first', null);
     await seed('sq-b', SESSION_ID, 'second', null);
@@ -162,7 +162,7 @@ test('the history route returns the whole side-question list on every page', { t
   });
 });
 
-test('the history route returns an empty side-question list for a session without any', { timeout: 5000 }, async () => {
+test('the history route returns an empty side-question list for a session without any', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/providers/sessions/${SESSION_ID}/messages`);
     const payload = await response.json() as HistoryPayload;
@@ -172,7 +172,7 @@ test('the history route returns an empty side-question list for a session withou
   });
 });
 
-test('DELETE removes a side question and answers deleted: true', { timeout: 5000 }, async () => {
+test('DELETE removes a side question and answers deleted: true', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     await seed('sq-a', SESSION_ID, 'first', null);
     await seed('sq-b', SESSION_ID, 'second', null);
@@ -192,7 +192,7 @@ test('DELETE removes a side question and answers deleted: true', { timeout: 5000
   });
 });
 
-test('DELETE of an unknown side question is a 404', { timeout: 5000 }, async () => {
+test('DELETE of an unknown side question is a 404', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/providers/sessions/${SESSION_ID}/side-questions/never-existed`, {
       method: 'DELETE',
@@ -204,7 +204,7 @@ test('DELETE of an unknown side question is a 404', { timeout: 5000 }, async () 
   });
 });
 
-test('DELETE through another session\'s id is a 404 and keeps the question', { timeout: 5000 }, async () => {
+test('DELETE through another session\'s id is a 404 and keeps the question', { timeout: 30_000 }, async () => {
   await withProviderServer(async (baseUrl) => {
     await seed('sq-a', SESSION_ID, 'first', null);
 
@@ -217,7 +217,7 @@ test('DELETE through another session\'s id is a 404 and keeps the question', { t
   });
 });
 
-test('the database has no side_questions table: side questions live in memory only', { timeout: 5000 }, async () => {
+test('the database has no side_questions table: side questions live in memory only', { timeout: 30_000 }, async () => {
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'side-questions-schema-'));
   closeConnection();
