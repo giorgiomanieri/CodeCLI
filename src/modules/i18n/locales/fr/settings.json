@@ -268,7 +268,7 @@
     "keepProjectsExpanded": {
       "section": "Barre latérale",
       "label": "Garder les projets dépliés",
-      "description": "Ouvrir plusieurs projets ensemble et les retrouver dépliés après rechargement."
+      "description": "Retrouver les projets dépliés après rechargement."
     },
     "palette": {
       "title": "Palette",

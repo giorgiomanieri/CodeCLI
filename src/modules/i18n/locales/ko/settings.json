@@ -270,7 +270,7 @@
     "keepProjectsExpanded": {
       "section": "사이드바",
       "label": "프로젝트 펼침 상태 유지",
-      "description": "여러 프로젝트를 동시에 펼쳐 둘 수 있으며, 새로고침해도 펼침 상태가 유지됩니다."
+      "description": "새로고침해도 프로젝트의 펼침 상태가 유지됩니다."
     }
   },
   "mcpForm": {

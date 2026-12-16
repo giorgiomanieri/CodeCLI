@@ -289,7 +289,7 @@ export default function AppearanceSettingsTab({
         <SettingsCard>
           <SettingsRow
             label={t('appearanceSettings.keepProjectsExpanded.label', { defaultValue: 'Keep projects expanded' })}
-            description={t('appearanceSettings.keepProjectsExpanded.description', { defaultValue: 'Open several projects together and remember them after reloading.' })}
+            description={t('appearanceSettings.keepProjectsExpanded.description', { defaultValue: 'Remember which projects are open after reloading.' })}
           >
             <SettingsToggle
               checked={preferences.keepProjectsExpanded}

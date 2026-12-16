@@ -97,7 +97,7 @@ export function useSidebarController({
   const paletteOps = usePaletteOps();
   // Remember whether a saved set existed before the first persistence effect.
   const restoredExpandedProjects = useRef<Set<string> | null>(null);
-  // Project expansion is browser-local; the opt-in preference follows the user.
+  // Project expansion is browser-local; the preference to remember it follows the user.
   const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => {
     restoredExpandedProjects.current = keepProjectsExpanded ? readExpandedProjects() : null;
     return restoredExpandedProjects.current ?? new Set();
@@ -110,12 +110,6 @@ export function useSidebarController({
     const wasEnabled = previousKeepProjectsExpanded.current;
     previousKeepProjectsExpanded.current = keepProjectsExpanded;
     if (!keepProjectsExpanded) {
-      if (wasEnabled && expandedProjects.size > 1) {
-        const retainedId = selectedProject?.projectId && expandedProjects.has(selectedProject.projectId)
-          ? selectedProject.projectId
-          : [...expandedProjects][0];
-        setExpandedProjects(new Set([retainedId]));
-      }
       return;
     }
     if (!wasEnabled) {
@@ -129,7 +123,7 @@ export function useSidebarController({
     try {
       localStorage.setItem(EXPANDED_PROJECTS_STORAGE_KEY, JSON.stringify([...expandedProjects]));
     } catch { /* Keep navigation working when browser storage is unavailable. */ }
-  }, [expandedProjects, keepProjectsExpanded, selectedProject?.projectId]);
+  }, [expandedProjects, keepProjectsExpanded]);
   // Running groups start expanded and remember manual collapses independently of Projects.
   const [collapsedRunningProjects, setCollapsedRunningProjects] = useState<Set<string>>(new Set());
   // The one rename the sidebar has open, as a single value so a project and a
@@ -507,16 +501,16 @@ export function useSidebarController({
       }
 
       setExpandedProjects((prev) => {
-        const next = keepProjectsExpanded ? new Set(prev) : new Set<string>();
-        if (prev.has(projectId)) {
-          next.delete(projectId);
-        } else {
+        // Opening one leaves the others as they are: the preference only decides
+        // whether the open ones are remembered after a reload.
+        const next = new Set(prev);
+        if (!next.delete(projectId)) {
           next.add(projectId);
         }
         return next;
       });
     },
-    [isFiltered, keepProjectsExpanded],
+    [isFiltered],
   );
 
   const isProjectExpanded = useCallback(

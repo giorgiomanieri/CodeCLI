@@ -268,7 +268,7 @@
     "keepProjectsExpanded": {
       "section": "Barra lateral",
       "label": "Mantener los proyectos expandidos",
-      "description": "Abre varios proyectos a la vez y los recuerda tras recargar."
+      "description": "Recuerda qué proyectos están abiertos tras recargar."
     },
     "palette": {
       "title": "Paleta",

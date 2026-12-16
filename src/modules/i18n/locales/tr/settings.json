@@ -267,7 +267,7 @@
     "keepProjectsExpanded": {
       "section": "Kenar çubuğu",
       "label": "Projeleri açık tut",
-      "description": "Birden fazla projeyi aynı anda açın ve sayfa yenilendikten sonra da hatırlansın."
+      "description": "Açık projeler sayfa yenilendikten sonra da hatırlansın."
     }
   },
   "mcpForm": {

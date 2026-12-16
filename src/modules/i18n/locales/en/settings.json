@@ -268,7 +268,7 @@
     "keepProjectsExpanded": {
       "section": "Sidebar",
       "label": "Keep projects expanded",
-      "description": "Open several projects together and remember them after reloading."
+      "description": "Remember which projects are open after reloading."
     },
     "palette": {
       "title": "Palette",

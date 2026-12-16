@@ -576,15 +576,19 @@ test('an empty selection opens no confirmation', () => {
 });
 
 
-test('project expansion remains an accordion by default', () => {
+test('opening a project leaves the others open, also without remembering them', () => {
   const { result } = renderController();
   act(() => result.current.toggleProject('project-1'));
   act(() => result.current.toggleProject('project-2'));
+  assert.equal(result.current.isProjectExpanded('project-1'), true);
+  assert.equal(result.current.isProjectExpanded('project-2'), true);
+  act(() => result.current.toggleProject('project-1'));
   assert.equal(result.current.isProjectExpanded('project-1'), false);
   assert.equal(result.current.isProjectExpanded('project-2'), true);
+  assert.equal(localStorage.getItem('codecli-expanded-projects'), null);
 });
 
-test('opt-in multi-open groups survive reloads and toggle independently', () => {
+test('with the preference on, open projects survive reloads and toggle independently', () => {
   const first = renderController(vi.fn(), { ...IDLE, keepProjectsExpanded: true });
   act(() => first.result.current.toggleProject('project-1'));
   act(() => first.result.current.toggleProject('project-2'));
@@ -606,7 +610,7 @@ test('hydrating the preference restores groups before writing browser storage', 
   assert.equal(controller.result.current.isProjectExpanded('saved-1'), true);
   assert.equal(controller.result.current.isProjectExpanded('saved-2'), true);
   controller.rerender({ ...IDLE, keepProjectsExpanded: false });
-  assert.equal(controller.result.current.isProjectExpanded('saved-2'), false);
+  assert.equal(controller.result.current.isProjectExpanded('saved-2'), true, 'turning it off closes nothing');
   assert.deepEqual(JSON.parse(localStorage.getItem('codecli-expanded-projects')!), ['saved-1', 'saved-2']);
 });
 

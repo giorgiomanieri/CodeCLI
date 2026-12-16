@@ -268,7 +268,7 @@
     "keepProjectsExpanded": {
       "section": "Seitenleiste",
       "label": "Projekte aufgeklappt lassen",
-      "description": "Mehrere Projekte gleichzeitig geöffnet halten und nach dem Neuladen merken."
+      "description": "Geöffnete Projekte nach dem Neuladen merken."
     },
     "palette": {
       "title": "Palette",

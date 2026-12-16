@@ -267,7 +267,7 @@
     "keepProjectsExpanded": {
       "section": "侧边栏",
       "label": "保持项目展开",
-      "description": "可同时展开多个项目，刷新后仍保留展开状态。"
+      "description": "刷新后仍保留项目的展开状态。"
     }
   },
   "mcpForm": {

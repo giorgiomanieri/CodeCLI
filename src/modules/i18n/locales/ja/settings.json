@@ -270,7 +270,7 @@
     "keepProjectsExpanded": {
       "section": "サイドバー",
       "label": "プロジェクトを展開したままにする",
-      "description": "複数のプロジェクトを同時に開き、再読み込み後も保持します。"
+      "description": "開いているプロジェクトを再読み込み後も保持します。"
     }
   },
   "mcpForm": {
