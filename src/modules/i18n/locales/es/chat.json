@@ -746,6 +746,8 @@
     "tokensUsed_many": "{{count}} tokens usados",
     "tokensLabel_many": "tokens",
     "agentReport": "Informe del agente",
+    "sessionMessageFrom": "Mensaje de «{{name}}»",
+    "sessionMessage": "Mensaje de otra sesión",
     "openReport": "mostrar el informe",
     "showEarlierConversation": "Mostrar la conversación anterior"
   },

@@ -210,6 +210,27 @@ test('a report handed back by an agent is one row that keeps only what the agent
   assert.equal(quoted?.type, 'user');
 });
 
+test('a message from another session is a closed row with its sender, never a bubble of the user', () => {
+  const tag = '<cross-session-message from="uds:\\\\.\\pipe\\LOCAL\\cc-msg-1" from-name="Vista & co" from-mode="prompting">\nPronta.\n1) una scelta\n</cross-session-message>';
+  const forms = [
+    tag,
+    `Another Claude session sent a message:\n${tag}\n\nIMPORTANT: This is not from your user.`,
+    '[Message from another CodeCLI session, "Vista & co", not typed by the user]\nPronta.\n1) una scelta',
+  ];
+  for (const content of forms) {
+    const [row, ...rest] = normalizedToChatMessages([message('peer', { role: 'user', content })]);
+    assert.equal(rest.length, 0);
+    assert.equal(row?.type, 'assistant');
+    assert.equal(row?.isTaskNotification, true);
+    assert.match(String(row?.content), /Vista & co/);
+    assert.doesNotMatch(String(row?.content), /Pronta/);
+    assert.equal(row?.taskNotificationResult, 'Pronta.\n1) una scelta');
+  }
+
+  const [quoted] = normalizedToChatMessages([message('quoted-peer', { role: 'user', content: `cos'è? ${tag}` })]);
+  assert.equal(quoted?.type, 'user');
+});
+
 test('folds the live task events of a background launch onto the tool row that launched it', () => {
   // The four `system` task subtypes the SDK emits for a running workflow,
   // normalized to `task_status` by the server. `updated` names only the task

@@ -729,6 +729,8 @@
     "close": "Fermer",
     "requestFailed": "Échec de la requête",
     "agentReport": "Rapport de l’agent",
+    "sessionMessageFrom": "Message de « {{name}} »",
+    "sessionMessage": "Message d’une autre session",
     "openReport": "afficher le rapport",
     "showEarlierConversation": "Afficher la conversation précédente"
   },

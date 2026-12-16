@@ -729,6 +729,8 @@
     "close": "Close",
     "requestFailed": "Request failed",
     "agentReport": "Agent report",
+    "sessionMessageFrom": "Message from “{{name}}”",
+    "sessionMessage": "Message from another session",
     "openReport": "show the report",
     "showEarlierConversation": "Show the earlier conversation"
   },

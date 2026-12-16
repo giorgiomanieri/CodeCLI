@@ -121,6 +121,25 @@ function parseAgentReport(content: string): ParsedTaskNotification | null {
 }
 
 /**
+ * Parses a message another session sent to this one: Claude Code's own
+ * `<cross-session-message>`, or the one CodeCLI types when an agent opens a
+ * session (server/modules/nested-sessions/session-tools.service.ts). The user
+ * did not write it, so it is a row to open rather than a bubble of theirs.
+ * Null when the text does not start as one, as in a prompt that quotes it.
+ */
+function parseSessionMessage(content: string): ParsedTaskNotification | null {
+  const tagged = /^\s*(?:Another Claude session sent a message[^\n]*\n)?\s*<cross-session-message\b([^>]*)>\n?([\s\S]*?)(?:<\/cross-session-message>|$)/.exec(content);
+  const typed = tagged ? null : /^\s*\[Message from another CodeCLI session, "([^\n]*)", not typed by the user\]\s*([\s\S]*)$/.exec(content);
+  if (!tagged && !typed) return null;
+  const name = (tagged ? /\bfrom-name="([^"]*)"/.exec(tagged[1])?.[1] : typed?.[1])?.trim();
+  return {
+    status: 'completed',
+    summary: name ? i18n.t('chat:misc.sessionMessageFrom', { name }) : i18n.t('chat:misc.sessionMessage'),
+    result: (tagged?.[2] ?? typed?.[2] ?? '').trim(),
+  };
+}
+
+/**
  * Convert NormalizedMessage[] from the session store into ChatMessage[]
  * that the existing UI components expect.
  *
@@ -455,7 +474,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
 
         if (msg.role === 'user') {
           // Parse task notifications
-          const taskNotif = parseTaskNotification(content) ?? parseAgentReport(content);
+          const taskNotif = parseTaskNotification(content) ?? parseAgentReport(content) ?? parseSessionMessage(content);
           if (taskNotif) {
             converted.push({
               type: 'assistant',
