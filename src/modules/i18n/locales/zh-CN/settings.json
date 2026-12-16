@@ -902,7 +902,10 @@
     "loadSettingsFailed": "加载浏览器设置失败",
     "loadStatusFailed": "加载浏览器状态失败",
     "saveFailed": "保存浏览器设置失败",
-    "installFailed": "安装浏览器运行环境失败"
+    "installFailed": "安装浏览器运行环境失败",
+    "chromeLabel": "允许 Claude 使用我的 Chrome",
+    "chromeDescription": "当任务需要您自己的浏览器时，Claude 会将其交给一个辅助会话，在您的 Chrome 中使用您已登录的账户工作。需要安装 Claude in Chrome 扩展。除非您要求，否则它不会购买、发送、发布或删除任何内容，也无法请求权限。关闭后，正在进行的任务会停止。",
+    "chromeFailed": "无法读取或保存此设置。"
   },
   "mcpServersAdd": {
     "menuLabel": "添加 MCP 服务器",

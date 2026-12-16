@@ -336,6 +336,7 @@ export type GatewayEventKind =
   | 'session_upserted'
   | 'loading_progress'
   | 'projects_changed'
+  | 'chrome_tasks_changed'
   | 'protocol_error'
   | 'side_question'
   | 'scheduled_messages_changed'

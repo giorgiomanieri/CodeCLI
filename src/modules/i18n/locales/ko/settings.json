@@ -899,7 +899,10 @@
     "loadSettingsFailed": "브라우저 설정을 불러오지 못했습니다.",
     "loadStatusFailed": "브라우저 상태를 불러오지 못했습니다.",
     "saveFailed": "브라우저 설정을 저장하지 못했습니다.",
-    "installFailed": "브라우저 런타임을 설치하지 못했습니다."
+    "installFailed": "브라우저 런타임을 설치하지 못했습니다.",
+    "chromeLabel": "Claude가 내 Chrome을 사용하도록 허용",
+    "chromeDescription": "작업에 사용자의 브라우저가 필요하면 Claude가 보조 세션에 맡깁니다. 보조 세션은 로그인된 사용자의 Chrome에서 작업합니다. Claude in Chrome 확장 프로그램이 필요합니다. 사용자가 요청하지 않는 한 구매, 전송, 게시, 삭제를 하지 않으며 권한을 요청할 수 없습니다. 끄면 진행 중인 작업이 중지됩니다.",
+    "chromeFailed": "이 설정을 읽거나 저장할 수 없습니다."
   },
   "mcpServersAdd": {
     "menuLabel": "MCP 서버 추가",

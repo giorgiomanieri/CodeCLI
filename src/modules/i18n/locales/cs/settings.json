@@ -855,7 +855,10 @@
     "loadSettingsFailed": "Nepodařilo se načíst nastavení prohlížeče",
     "loadStatusFailed": "Nepodařilo se načíst stav prohlížeče",
     "saveFailed": "Nepodařilo se uložit nastavení prohlížeče",
-    "installFailed": "Nepodařilo se nainstalovat běhové prostředí prohlížeče"
+    "installFailed": "Nepodařilo se nainstalovat běhové prostředí prohlížeče",
+    "chromeLabel": "Povolit Claudovi používat můj Chrome",
+    "chromeDescription": "Když úkol vyžaduje váš vlastní prohlížeč, Claude ho předá pomocné relaci, která pracuje ve vašem Chromu s vašimi přihlášeními. Vyžaduje rozšíření Claude in Chrome. Nic nekupuje, neodesílá, nezveřejňuje ani nemaže, pokud o to nepožádáte, a nemůže žádat o oprávnění. Vypnutím se probíhající úkoly zastaví.",
+    "chromeFailed": "Toto nastavení se nepodařilo načíst nebo uložit."
   },
   "mcpServersAdd": {
     "menuLabel": "Přidat MCP server",

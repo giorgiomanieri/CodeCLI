@@ -984,5 +984,10 @@
     "yes": "Sì",
     "no": "No",
     "orWrite": "Oppure scrivi la tua risposta qui sotto."
+  },
+  "chromeTask": {
+    "running": "Claude sta lavorando nel tuo Chrome",
+    "stop": "Ferma",
+    "stopFailed": "Impossibile fermare il lavoro nel tuo Chrome"
   }
 }

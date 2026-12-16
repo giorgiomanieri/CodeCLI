@@ -510,5 +510,10 @@
     "tokensLabel_other": "个 Token",
     "escClosesModal": "按 Esc 关闭窗口。",
     "close": "关闭"
+  },
+  "chromeTask": {
+    "running": "Claude 正在您的 Chrome 中工作",
+    "stop": "停止",
+    "stopFailed": "无法停止 Chrome 中的工作"
   }
 }

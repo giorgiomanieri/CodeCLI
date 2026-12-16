@@ -994,7 +994,10 @@
     "loadSettingsFailed": "Impossibile caricare le impostazioni del Browser",
     "loadStatusFailed": "Impossibile caricare lo stato del Browser",
     "saveFailed": "Impossibile salvare le impostazioni del Browser",
-    "installFailed": "Impossibile installare il runtime del browser"
+    "installFailed": "Impossibile installare il runtime del browser",
+    "chromeLabel": "Consenti a Claude di usare il mio Chrome",
+    "chromeDescription": "Quando un compito richiede il tuo browser, Claude lo affida a una sessione di supporto che lavora nel tuo Chrome, con i tuoi accessi. Serve l'estensione Claude in Chrome. Non compra, invia, pubblica o elimina nulla se non lo chiedi tu, e non può chiederti permessi. Disattivando, i compiti in corso si fermano.",
+    "chromeFailed": "Impossibile leggere o salvare questa impostazione."
   },
   "mcpServersAdd": {
     "menuLabel": "Aggiungi server MCP",

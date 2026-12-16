@@ -1020,7 +1020,10 @@
     "loadSettingsFailed": "No se pudieron cargar los ajustes del navegador",
     "loadStatusFailed": "No se pudo cargar el estado del navegador",
     "saveFailed": "No se pudieron guardar los ajustes del navegador",
-    "installFailed": "No se pudo instalar el runtime del navegador"
+    "installFailed": "No se pudo instalar el runtime del navegador",
+    "chromeLabel": "Permitir que Claude use mi Chrome",
+    "chromeDescription": "Cuando una tarea necesita tu propio navegador, Claude la encarga a una sesión auxiliar que trabaja en tu Chrome, con tus cuentas. Requiere la extensión Claude in Chrome. No compra, envía, publica ni elimina nada salvo que lo pidas, y no puede solicitar permisos. Al desactivarlo se detienen las tareas en curso.",
+    "chromeFailed": "No se pudo leer o guardar este ajuste."
   },
   "mcpServersAdd": {
     "menuLabel": "Añadir servidor MCP",

@@ -984,5 +984,10 @@
     "yes": "Ja",
     "no": "Nein",
     "orWrite": "Oder schreibe deine Antwort unten."
+  },
+  "chromeTask": {
+    "running": "Claude arbeitet in deinem Chrome",
+    "stop": "Stoppen",
+    "stopFailed": "Die Arbeit in deinem Chrome konnte nicht gestoppt werden"
   }
 }

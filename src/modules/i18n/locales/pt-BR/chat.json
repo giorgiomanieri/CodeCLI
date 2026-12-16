@@ -423,5 +423,10 @@
     "customModelsOnlyHint": "Oculta os modelos integrados do {{provider}} em todos os seletores de modelo e torna o seu primeiro modelo o padrão. Os integrados continuam visíveis até você adicionar um modelo.",
     "builtInModelsHidden": "Ocultos nos seletores de modelo enquanto “Usar apenas meus modelos” estiver ativado.",
     "customModelsOnlyFailed": "Não foi possível alterar esta configuração."
+  },
+  "chromeTask": {
+    "running": "O Claude está trabalhando no seu Chrome",
+    "stop": "Parar",
+    "stopFailed": "Não foi possível parar o trabalho no seu Chrome"
   }
 }

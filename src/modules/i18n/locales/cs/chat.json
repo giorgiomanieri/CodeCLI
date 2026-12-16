@@ -443,5 +443,10 @@
     "customModelsOnlyHint": "Skryje vestavěné modely {{provider}} ve všech výběrech modelu a nastaví váš první model jako výchozí. Vestavěné modely zůstanou v seznamu, dokud nepřidáte model.",
     "builtInModelsHidden": "Skryto ve výběrech modelu, dokud je zapnuto „Používat jen mé modely“.",
     "customModelsOnlyFailed": "Toto nastavení se nepodařilo změnit."
+  },
+  "chromeTask": {
+    "running": "Claude pracuje ve vašem Chromu",
+    "stop": "Zastavit",
+    "stopFailed": "Práci ve vašem Chromu se nepodařilo zastavit"
   }
 }

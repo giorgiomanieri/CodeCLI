@@ -1,3 +1,4 @@
+import { execFile, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import {
@@ -1735,3 +1736,26 @@ export const formatBedrockGeography = (profileId: string, vendor: string): strin
   const geography = profileId.slice(0, vendorIndex);
   return geography === 'global' ? 'Global' : geography.toUpperCase();
 };
+
+// ---------------------------
+//----------------- PROCESSES ------------
+/**
+ * Stops a process together with those it started, and resolves once the order
+ * was given. On Windows ending a process leaves its children alive (a `.cmd`
+ * launcher is one such parent), so `taskkill` ends the whole tree; elsewhere
+ * the process gets SIGTERM and closes its own. Only for processes this server
+ * started. Used by the Cursor runtime and the chrome-tasks module.
+ */
+export function stopProcessTree(child: ChildProcess): Promise<void> {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32' || !child.pid) {
+      child.kill('SIGTERM');
+      resolve();
+      return;
+    }
+    execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, (error) => {
+      if (error) child.kill('SIGTERM');
+      resolve();
+    });
+  });
+}

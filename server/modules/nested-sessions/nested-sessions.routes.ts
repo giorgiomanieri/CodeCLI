@@ -1,5 +1,6 @@
 import express from 'express';
 
+import type { ChromeTasksService } from '@/modules/chrome-tasks/index.js';
 import type { ProjectToolsService } from '@/modules/projects/index.js';
 import { AppError, asyncHandler, createApiSuccessResponse, secretsMatch } from '@/shared/utils.js';
 
@@ -33,12 +34,14 @@ export function createNestedSessionsRouter(service: NestedSessionsService): expr
  * `/api/nested-sessions-mcp`, called by nested-sessions-mcp.ts, the tool server
  * Claude runs inside a session. It answers only this machine and only with the
  * local hook token; the parent is the session the caller runs in. The same
- * tool server offers the sidebar's projects and sessions.
+ * tool server offers the sidebar's projects and sessions, and the tasks in the
+ * person's Chrome.
  */
 export function createNestedSessionsToolRouter(
   service: NestedSessionsService,
   projects: ProjectToolsService,
   sessions: SessionToolsService,
+  chromeTasks: ChromeTasksService,
   access: { getToken: () => string; isLocal: (address: string | undefined) => boolean },
 ): express.Router {
   const router = express.Router();
@@ -108,6 +111,22 @@ export function createNestedSessionsToolRouter(
   router.post('/sessions/delete', asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     res.json(createApiSuccessResponse(await sessions.remove({ sessionIds: strings(body.sessions), callerSessionId: str(body.callerSessionId) })));
+  }));
+  router.post('/chrome/start', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.status(201).json(createApiSuccessResponse(chromeTasks.start({
+      sessionId: str(body.callerSessionId),
+      task: str(body.task),
+      timeoutMinutes: typeof body.timeoutMinutes === 'number' ? body.timeoutMinutes : undefined,
+    })));
+  }));
+  router.post('/chrome/result', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await chromeTasks.result(str(body.taskId).trim(), str(body.callerSessionId))));
+  }));
+  router.post('/chrome/stop', asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(createApiSuccessResponse(await chromeTasks.stopOwn(str(body.taskId).trim(), str(body.callerSessionId))));
   }));
   return router;
 }

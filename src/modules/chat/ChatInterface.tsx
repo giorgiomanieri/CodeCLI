@@ -56,6 +56,7 @@ import { MobileChatContext } from '@/modules/chat/context/MobileChatContext';
 import { RunningToolContext } from '@/modules/chat/context/RunningToolContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
+import ChromeTaskNotice from '@/modules/chat/composer/ChromeTaskNotice';
 import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
 import MobileOpenQuestion from '@/modules/chat/composer/MobileOpenQuestion';
 import OpenQuestionCard from '@/modules/chat/composer/OpenQuestionCard';
@@ -1074,6 +1075,7 @@ function ChatInterface({
             </div>
           )}
           {!readOnly && <MissingCliNotice provider={provider} />}
+          {!readOnly && provider === 'claude' && <ChromeTaskNotice sessionId={selectedSession?.id || currentSessionId || null} />}
           {!readOnly && terminalNotice && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <div

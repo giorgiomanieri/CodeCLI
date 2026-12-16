@@ -510,5 +510,10 @@
     "customModelsOnlyHint": "{{provider}} の組み込みモデルをすべてのモデル選択から非表示にし、最初の自分のモデルをデフォルトにします。モデルを追加するまでは組み込みモデルが表示されます。",
     "builtInModelsHidden": "「自分のモデルのみを使用」がオンの間、モデル選択には表示されません。",
     "customModelsOnlyFailed": "この設定を変更できませんでした。"
+  },
+  "chromeTask": {
+    "running": "Claude があなたの Chrome で作業中です",
+    "stop": "停止",
+    "stopFailed": "Chrome での作業を停止できませんでした"
   }
 }

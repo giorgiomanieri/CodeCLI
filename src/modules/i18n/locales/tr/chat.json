@@ -486,5 +486,10 @@
     "customModelsOnlyHint": "Yerleşik {{provider}} modellerini tüm model seçicilerde gizler ve ilk modelinizi varsayılan yapar. Bir model ekleyene kadar yerleşik modeller listede kalır.",
     "builtInModelsHidden": "“Yalnızca kendi modellerimi kullan” açıkken model seçicilerde gizlenir.",
     "customModelsOnlyFailed": "Bu ayar değiştirilemedi."
+  },
+  "chromeTask": {
+    "running": "Claude, Chrome'unuzda çalışıyor",
+    "stop": "Durdur",
+    "stopFailed": "Chrome'unuzdaki iş durdurulamadı"
   }
 }

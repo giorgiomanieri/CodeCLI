@@ -902,7 +902,10 @@
     "loadSettingsFailed": "Tarayıcı ayarları yüklenemedi",
     "loadStatusFailed": "Tarayıcı durumu yüklenemedi",
     "saveFailed": "Tarayıcı ayarları kaydedilemedi",
-    "installFailed": "Tarayıcı çalışma ortamı kurulamadı"
+    "installFailed": "Tarayıcı çalışma ortamı kurulamadı",
+    "chromeLabel": "Claude'un Chrome'umu kullanmasına izin ver",
+    "chromeDescription": "Bir görev kendi tarayıcınızı gerektirdiğinde Claude onu, Chrome'unuzda açık hesaplarınızla çalışan yardımcı bir oturuma verir. Claude in Chrome uzantısı gerekir. Siz istemedikçe satın almaz, göndermez, paylaşmaz veya silmez; izin de isteyemez. Kapatıldığında süren görevler durur.",
+    "chromeFailed": "Bu ayar okunamadı veya kaydedilemedi."
   },
   "mcpServersAdd": {
     "menuLabel": "MCP Sunucusu Ekle",

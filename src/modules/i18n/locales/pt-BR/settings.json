@@ -892,7 +892,10 @@
     "loadSettingsFailed": "Falha ao carregar configurações do Navegador",
     "loadStatusFailed": "Falha ao carregar status do Navegador",
     "saveFailed": "Falha ao salvar configurações do Navegador",
-    "installFailed": "Falha ao instalar runtime do navegador"
+    "installFailed": "Falha ao instalar runtime do navegador",
+    "chromeLabel": "Permitir que o Claude use meu Chrome",
+    "chromeDescription": "Quando uma tarefa precisa do seu próprio navegador, o Claude a passa para uma sessão auxiliar que trabalha no seu Chrome, com seus logins. É necessária a extensão Claude in Chrome. Ela não compra, envia, publica nem exclui nada a menos que você peça, e não pode solicitar permissões. Ao desativar, as tarefas em andamento são interrompidas.",
+    "chromeFailed": "Não foi possível ler ou salvar esta configuração."
   },
   "mcpServersAdd": {
     "menuLabel": "Adicionar servidor MCP",

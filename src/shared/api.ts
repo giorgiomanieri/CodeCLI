@@ -684,6 +684,13 @@ export const api = {
     installRuntime: () => post('/api/browser-use/runtime/install'),
   },
 
+  // Tasks agents do in the person's own Chrome.
+  chromeTasks: {
+    list: () => get('/api/chrome-tasks'),
+    saveSettings: (settings: { enabled: boolean }) => put('/api/chrome-tasks/settings', settings),
+    stop: (taskId: string) => post(`/api/chrome-tasks/${taskId}/stop`),
+  },
+
   // The CodeCLI hook entries in Claude Code's settings.json (terminal permission alerts).
   claudeHooks: {
     status: () => get('/api/claude-hooks-settings'),

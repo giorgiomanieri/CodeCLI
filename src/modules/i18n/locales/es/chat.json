@@ -1001,5 +1001,10 @@
     "yes": "Sí",
     "no": "No",
     "orWrite": "O escribe tu respuesta abajo."
+  },
+  "chromeTask": {
+    "running": "Claude está trabajando en tu Chrome",
+    "stop": "Detener",
+    "stopFailed": "No se pudo detener el trabajo en tu Chrome"
   }
 }

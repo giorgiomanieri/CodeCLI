@@ -1018,7 +1018,10 @@
     "loadSettingsFailed": "Browser-Einstellungen konnten nicht geladen werden",
     "loadStatusFailed": "Browser-Status konnte nicht geladen werden",
     "saveFailed": "Browser-Einstellungen konnten nicht gespeichert werden",
-    "installFailed": "Browser-Laufzeitumgebung konnte nicht installiert werden"
+    "installFailed": "Browser-Laufzeitumgebung konnte nicht installiert werden",
+    "chromeLabel": "Claude darf mein Chrome verwenden",
+    "chromeDescription": "Wenn eine Aufgabe deinen eigenen Browser braucht, übergibt Claude sie einer Hilfssitzung, die in deinem Chrome mit deinen Anmeldungen arbeitet. Dafür ist die Erweiterung Claude in Chrome nötig. Sie kauft, sendet, veröffentlicht oder löscht nichts, außer du verlangst es, und kann nicht nach Berechtigungen fragen. Beim Ausschalten werden laufende Aufgaben beendet.",
+    "chromeFailed": "Diese Einstellung konnte nicht gelesen oder gespeichert werden."
   },
   "mcpServersAdd": {
     "menuLabel": "MCP-Server hinzufügen",

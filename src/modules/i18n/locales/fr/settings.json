@@ -1017,7 +1017,10 @@
     "loadSettingsFailed": "Impossible de charger les paramètres du navigateur",
     "loadStatusFailed": "Impossible de charger le statut du navigateur",
     "saveFailed": "Impossible d’enregistrer les paramètres du navigateur",
-    "installFailed": "Impossible d’installer l’environnement d’exécution du navigateur"
+    "installFailed": "Impossible d’installer l’environnement d’exécution du navigateur",
+    "chromeLabel": "Autoriser Claude à utiliser mon Chrome",
+    "chromeDescription": "Quand une tâche a besoin de votre propre navigateur, Claude la confie à une session auxiliaire qui travaille dans votre Chrome, avec vos connexions. L'extension Claude in Chrome est nécessaire. Elle n'achète, n'envoie, ne publie et ne supprime rien sauf si vous le demandez, et ne peut pas demander d'autorisations. La désactivation arrête les tâches en cours.",
+    "chromeFailed": "Impossible de lire ou d'enregistrer ce réglage."
   },
   "mcpServersAdd": {
     "menuLabel": "Ajouter un serveur MCP",

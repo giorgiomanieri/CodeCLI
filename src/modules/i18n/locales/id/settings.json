@@ -864,7 +864,10 @@
     "loadSettingsFailed": "Gagal memuat pengaturan Browser",
     "loadStatusFailed": "Gagal memuat status Browser",
     "saveFailed": "Gagal menyimpan pengaturan Browser",
-    "installFailed": "Gagal menginstal runtime browser"
+    "installFailed": "Gagal menginstal runtime browser",
+    "chromeLabel": "Izinkan Claude memakai Chrome saya",
+    "chromeDescription": "Saat tugas memerlukan browser Anda sendiri, Claude menyerahkannya ke sesi pembantu yang bekerja di Chrome Anda, dengan akun Anda yang sudah masuk. Ekstensi Claude in Chrome diperlukan. Sesi itu tidak membeli, mengirim, memposting, atau menghapus apa pun kecuali Anda memintanya, dan tidak dapat meminta izin. Mematikannya menghentikan tugas yang sedang berjalan.",
+    "chromeFailed": "Pengaturan ini tidak dapat dibaca atau disimpan."
   },
   "mcpServersAdd": {
     "menuLabel": "Tambah Server MCP",

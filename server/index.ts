@@ -57,6 +57,7 @@ import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
 import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter, createSessionToolsService } from './modules/nested-sessions/index.js';
+import { createChromeTasks, createChromeTasksRouter } from './modules/chrome-tasks/index.js';
 import { userRoutes } from './modules/user/index.js';
 import { createSessionImagesRouter } from './modules/session-images/index.js';
 import {
@@ -175,6 +176,7 @@ const nestedSessionsService = createNestedSessionsService({
 });
 
 const announceProjectsChanged = () => broadcastToConnectedClients(JSON.stringify({ kind: 'projects_changed' }));
+const chromeTasksService = createChromeTasks(() => broadcastToConnectedClients(JSON.stringify({ kind: 'chrome_tasks_changed' })));
 const projectToolsService = createProjectToolsService({ announce: announceProjectsChanged });
 const sidebarSessionDependencies = {
     announce: announceProjectsChanged,
@@ -319,7 +321,7 @@ app.use('/api/plugins', authenticateToken, parseAuthenticatedBody, pluginsRoutes
 app.use('/api/browser-use-mcp', parsePublicBody, browserUseMcpRoutes);
 
 // The tools Claude creates nested sessions and edits the sidebar's projects and sessions with (loopback + local token protected)
-app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, projectToolsService, sessionToolsService, {
+app.use('/api/nested-sessions-mcp', parsePublicBody, createNestedSessionsToolRouter(nestedSessionsService, projectToolsService, sessionToolsService, chromeTasksService, {
     getToken: getOrCreateClaudeHooksToken,
     isLocal: isLoopbackAddress,
 }));
@@ -380,6 +382,9 @@ app.use('/api/browser-use', authenticateToken, parseAuthenticatedBody, browserUs
 app.use('/api/providers', authenticateToken, parseAuthenticatedBody, providerRoutes);
 // Sessions nested under another one, created from the sidebar (protected)
 app.use('/api/nested-sessions', authenticateToken, parseAuthenticatedBody, createNestedSessionsRouter(nestedSessionsService));
+
+// Tasks in the person's own Chrome: the settings' switch and the chat's Stop (protected)
+app.use('/api/chrome-tasks', authenticateToken, parseAuthenticatedBody, createChromeTasksRouter(chromeTasksService));
 
 // A session dropped on another project in the sidebar (protected)
 app.use('/api/session-moves', authenticateToken, parseAuthenticatedBody, createSessionMovesRouter(sessionMoveService));
@@ -623,6 +628,11 @@ async function startServer() {
                 await browserUseService.stopAllSessions();
             } catch (err) {
                 console.error('[Browser] Error stopping sessions during shutdown:', getErrorMessage(err));
+            }
+            try {
+                await chromeTasksService.stopAll();
+            } catch (err) {
+                console.error('[Chrome tasks] Error stopping tasks during shutdown:', getErrorMessage(err));
             }
             try {
                 await stopAllPlugins();

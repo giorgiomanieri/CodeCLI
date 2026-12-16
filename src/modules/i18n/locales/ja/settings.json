@@ -906,7 +906,10 @@
     "loadSettingsFailed": "Browser の設定を読み込めませんでした",
     "loadStatusFailed": "Browser のステータスを読み込めませんでした",
     "saveFailed": "Browser の設定を保存できませんでした",
-    "installFailed": "ブラウザランタイムをインストールできませんでした"
+    "installFailed": "ブラウザランタイムをインストールできませんでした",
+    "chromeLabel": "Claude に自分の Chrome の使用を許可",
+    "chromeDescription": "タスクに自分のブラウザーが必要なとき、Claude は補助セッションに任せます。補助セッションは、ログイン済みのあなたの Chrome で作業します。Claude in Chrome 拡張機能が必要です。あなたが頼まない限り、購入、送信、投稿、削除は行わず、権限を求めることもできません。オフにすると、実行中のタスクは停止します。",
+    "chromeFailed": "この設定を読み込めないか、保存できませんでした。"
   },
   "mcpServersAdd": {
     "menuLabel": "MCP サーバーを追加",

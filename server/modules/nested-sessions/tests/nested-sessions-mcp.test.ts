@@ -33,3 +33,12 @@ test('the project tools reach the app, also outside a session', async () => {
 test('a notification gets no answer', async () => {
   assert.equal(await handleNestedSessionsMessage({ method: 'notifications/initialized' }, 'parent-1'), undefined);
 });
+
+test('the Chrome tools reach the app with the session they are called from', async () => {
+  const posts: unknown[] = [];
+  await handleNestedSessionsMessage(call('use_my_chrome', { task: 'Read the title' }), 'parent-1', async (action, body) => {
+    posts.push([action, body]);
+    return {};
+  });
+  assert.deepEqual(posts, [['chrome/start', { task: 'Read the title', callerSessionId: 'parent-1' }]]);
+});

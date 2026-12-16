@@ -306,6 +306,8 @@ export function useChatRealtimeHandlers({
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
         case 'scheduled_messages_changed':
+        // Owned by ChromeTaskNotice.
+        case 'chrome_tasks_changed':
           return;
 
         default:
