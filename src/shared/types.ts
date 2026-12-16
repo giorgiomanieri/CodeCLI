@@ -117,7 +117,7 @@ export type ProjectSession = {
   model?: string | null;
   /** When the session's prompt cache runs out, read by the server from the end of its transcript; absent or null when unknown. */
   cache?: { lastRequestAt: string; ttlMs: number } | null;
-  /** Whether the session stopped at a question to the person, read by the server from the end of its transcript; its tab shows a red dot. */
+  /** Whether the session stopped at a question to the person, read by the server from the end of its transcript; its tab, and its sidebar row when it has a tab, blink. */
   asksUser?: boolean;
   provider?: LLMProvider;
   __provider?: LLMProvider;
@@ -1464,6 +1464,17 @@ export type WizardFormState = {
 // ---------------------------
 
 //----------------- PROJECT WORKSPACE ------------
+/** A session pinned to the tabs of the header. All the tab shows is kept with it: its session may be on a page of the sidebar that is not loaded. */
+export type SessionTab = {
+  id: string;
+  title: string;
+  provider: LLMProvider;
+  projectId: string;
+  projectName: string;
+  /** The model the session last ran on; known once its chat was open on this device. */
+  model?: string;
+};
+
 
 /** The shared WebSocket connection and its send function, threaded through the workspace tree so descendants can exchange live session messages. */
 export type RealtimeProps = {

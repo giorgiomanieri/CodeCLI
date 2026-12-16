@@ -9,7 +9,7 @@ import type { ServerEvent,
   LoadingProgress,
   Project,
   ProjectSession,IsSessionProcessing } from '@/shared/types';
-import { closeSessionTab } from '@/modules/project-workspace/utils/sessionTabs';
+import { unpinSessionTab } from '@/shared/sessionTabs';
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { noteServerTime } from '@/shared/sessionCache';
@@ -1124,7 +1124,7 @@ export function useProjectsState({
   const handleSessionDelete = useCallback(
     (sessionIdToDelete: string) => {
       clearSessionAttention(sessionIdToDelete);
-      closeSessionTab(sessionIdToDelete);
+      unpinSessionTab(sessionIdToDelete);
 
       if (selectedSessionRef.current?.id === sessionIdToDelete) {
         setSelectedSession(null);

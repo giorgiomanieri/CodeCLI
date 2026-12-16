@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Archive, Check, CheckSquare, CornerDownRight, Edit2, ExternalLink, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, Square, Star, Terminal, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip } from '@/
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionActivityState, SessionWithProvider } from '@/shared/types';
 import ContextMenu, { type ContextMenuItem } from '@/shared/components/ContextMenu';
+import { getSessionTabs, pinSessionTab, subscribeToSessionTabs, toSessionTab, unpinSessionTab } from '@/shared/sessionTabs';
 import { useOptionalSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatDateTime } from '@/modules/sidebar/utils/sidebarProjectFormatting';
@@ -89,6 +90,9 @@ function SidebarSessionItem({
     <time data-session-last-run="" className="truncate text-[11px] text-muted-foreground" dateTime={lastRunAt}>{lastRunDate}</time>
   );
   const isPinned = pins?.pinnedIds.has(session.id) ?? false;
+  // Read as a yes or no, so a change to another session's tab does not render this row.
+  const hasTab = useSyncExternalStore(subscribeToSessionTabs, () => getSessionTabs().some((tab) => tab.id === session.id));
+  const tabActionLabel = t(hasTab ? 'sessionTabs.unpin' : 'sessionTabs.pin', { ns: 'common', title: sessionView.sessionName });
   // The line under the name, only when there is something to say: an empty one left a gap between rows.
   const details = (lastRunLabel || isPinned) ? (
     <div className="flex items-center gap-1 leading-4">
@@ -103,8 +107,11 @@ function SidebarSessionItem({
   const doing = activity?.activity === 'tool' && !activity.toolName ? 'toolUnknown' : activity?.activity;
   const activityLabel = activity && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: activity.toolName }) : '';
   const isWorking = isProcessing || activityLabel !== '';
-  const status = doing === 'waiting'
-    ? { label: activityLabel, color: 'bg-amber-500' }
+  // A question is a card that holds the turn, or the one the last reply ended with. The second kind never
+  // expires, so it counts only for sessions on the tabs: every old chat that ended asking would blink.
+  const isAwaitingAnswer = doing === 'waiting' || (!isWorking && hasTab && Boolean(session.asksUser));
+  const status = isAwaitingAnswer
+    ? { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-amber-500' }
     : showAttentionIndicator
     ? { label: t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' }), color: 'bg-amber-500' }
     : isWorking
@@ -307,6 +314,7 @@ function SidebarSessionItem({
             'relative rounded-md px-1 py-1 transition-colors duration-150 active:bg-accent/60',
             isSelected && 'bg-primary/[0.13]',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
+            isAwaitingAnswer && !isSelecting && 'awaiting-answer awaiting-answer-row',
           )}
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
@@ -536,9 +544,10 @@ function SidebarSessionItem({
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           className={cn(
             'flex min-h-[30px] w-full items-center rounded-md px-1 py-1 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11',
-            isSelecting ? 'pr-2' : 'pr-9',
+            isSelecting ? 'pr-2' : 'pr-[60px]',
             isSelected ? 'bg-primary/[0.13]' : 'hover:bg-accent/60',
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
+            isAwaitingAnswer && !isSelecting && 'awaiting-answer awaiting-answer-row',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
           // native right-click menu use the href to open a new tab/window.
@@ -563,9 +572,29 @@ function SidebarSessionItem({
           </div>
         </a>
 
+        {/* Always in sight, unlike the menu beside it. The rename panel takes its place. */}
+        {!isSelecting && !isEditing && (
+          <button
+            type="button"
+            aria-label={tabActionLabel}
+            aria-pressed={hasTab}
+            title={tabActionLabel}
+            onClick={() => {
+              if (hasTab) unpinSessionTab(session.id);
+              else pinSessionTab(toSessionTab(session, project));
+            }}
+            className={cn(
+              'absolute right-1 top-0.5 flex h-7 w-6 items-center justify-center rounded-md outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+              hasTab ? 'text-primary' : 'text-muted-foreground/50',
+            )}
+          >
+            <Pin className={cn('h-3.5 w-3.5', hasTab && 'fill-current')} />
+          </button>
+        )}
+
         {!isSelecting && (
           <SessionOptions
-            className="absolute right-1 top-0.5"
+            className={cn('absolute top-0.5', isEditing ? 'right-1' : 'right-7')}
             sessionId={session.id}
             sessionName={sessionView.sessionName}
             provider={session.__provider}

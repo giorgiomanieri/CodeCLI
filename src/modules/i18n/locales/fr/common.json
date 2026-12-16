@@ -515,6 +515,8 @@
   "sessionTabs": {
     "free": "Libre",
     "label": "Sessions ouvertes",
-    "close": "Fermer l'onglet de {{title}}"
+    "close": "Fermer l'onglet de {{title}}",
+    "pin": "Épingler {{title}} dans les onglets",
+    "unpin": "Retirer {{title}} des onglets"
   }
 }

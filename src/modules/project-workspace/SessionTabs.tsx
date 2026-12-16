@@ -1,44 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pin, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
 import ModelBadge from '@/shared/components/ModelBadge';
 import { useAllSessionActivity } from '@/shared/hooks/useSessionActivity';
-import type { Project, ProjectSession } from '@/shared/types';
+import {
+  getSessionTabs,
+  moveSessionTab,
+  pinSessionTab,
+  refreshSessionTabs,
+  subscribeToSessionTabs,
+  toSessionTab,
+  unpinSessionTab,
+} from '@/shared/sessionTabs';
+import type { SessionTab } from '@/shared/types';
 import { LLMProviderLogo } from '@/shared/ui';
-import { cn, getSessionTitle } from '@/shared/utils';
+import { cn } from '@/shared/utils';
 import { useSessionModel } from '@/modules/chat';
 import { useProjectMainState, useProjectSidebarState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
-import {
-  closeSessionTab,
-  forgetDismissedTabs,
-  getSessionTabs,
-  moveSessionTab,
-  openSessionTabs,
-  subscribeToSessionTabs,
-  type SessionTab,
-} from '@/modules/project-workspace/utils/sessionTabs';
-
-const toTab = (session: ProjectSession, project: Project): SessionTab => ({
-  id: session.id,
-  title: getSessionTitle(session),
-  provider: session.__provider ?? 'claude',
-  projectId: project.projectId,
-  projectName: project.displayName,
-  model: typeof session.model === 'string' ? session.model : undefined,
-});
-
-/** The ids in one string, so that effects run when the set changes and not at every render. */
-const toKey = (ids: Iterable<string>): string => [...new Set(ids)].sort().join(' ');
-const fromKey = (key: string): string[] => (key ? key.split(' ') : []);
 
 /**
- * The open sessions as tabs, in the header: the ones the person opened and, on
- * their own, those at work. A tab opens its chat, closes with its × or the
- * middle button, and moves by dragging or with Ctrl+Shift+arrows. Passed by
+ * The sessions the person pinned, as tabs in the header. The session on screen
+ * is there too when it is not pinned, after the others and only while it is
+ * open: the header has to name it. A tab opens its chat, closes with its × or
+ * the middle button, and moves by dragging or with Ctrl+Shift+arrows. Passed by
  * ProjectMainRegion to WorkspaceHeader, which shows it in place of the title.
  * Tabs that do not fit in the row scroll with the arrows at its ends.
  */
@@ -46,7 +34,7 @@ export default function SessionTabs() {
   const { t } = useTranslation();
   const { selectedProject, selectedSession, activeTab, renameSession } = useProjectMainState();
   const { projects, onSessionSelect, onProjectSelect } = useProjectSidebarState().sidebarSharedProps;
-  const tabs = useSyncExternalStore(subscribeToSessionTabs, getSessionTabs);
+  const pinned = useSyncExternalStore(subscribeToSessionTabs, getSessionTabs);
   const activity = useAllSessionActivity();
   const busyIds = useBusySessionIdSet();
   const backgroundIds = useBackgroundSessionIdSet();
@@ -58,34 +46,26 @@ export default function SessionTabs() {
   const selectedId = selectedSession?.id ?? null;
 
   const known = useMemo(() => new Map(projects.flatMap((project) =>
-    (project.sessions ?? []).map((session) => [session.id, { session, tab: toTab(session, project) }] as const))), [projects]);
+    (project.sessions ?? []).map((session) => [session.id, { session, tab: toSessionTab(session, project) }] as const))), [projects]);
 
   const selectedModel = useSessionModel(selectedId) ?? undefined;
 
-  // The session on screen always has a tab. Closing it opens another one, so this runs on a change of session only.
-  const selectedTab = selectedSession && selectedProject ? toTab(selectedSession, selectedProject) : null;
-  const latestSelected = useRef(selectedTab);
-  latestSelected.current = selectedTab;
+  const isPinned = (id: string | null) => pinned.some((tab) => tab.id === id);
+  const isSelectedPinned = isPinned(selectedId);
+  const tabs = selectedSession && selectedProject && !isSelectedPinned
+    ? [...pinned, toSessionTab(selectedSession, selectedProject)]
+    : pinned;
+
+  // New names and projects reach the pinned tabs too.
   useEffect(() => {
-    if (latestSelected.current) openSessionTabs([latestSelected.current], { isByPerson: true });
-  }, [selectedId]);
+    refreshSessionTabs([...known.values()].map(({ tab }) => tab));
+  }, [known]);
 
   // Kept with the tab, so it still shows when another session is opened.
   useEffect(() => {
     const tab = getSessionTabs().find((candidate) => candidate.id === selectedId);
-    if (tab && selectedModel) openSessionTabs([{ ...tab, model: selectedModel }]);
-  }, [selectedId, selectedModel]);
-
-  const activeKey = toKey([...busyIds, ...activity.keys()]);
-  const previousActive = useRef<string[]>([]);
-  useEffect(() => {
-    const active = fromKey(activeKey);
-    forgetDismissedTabs(previousActive.current.filter((id) => !active.includes(id)));
-    previousActive.current = active;
-    // New names and projects reach the open tabs too.
-    const wanted = new Set([...active, ...getSessionTabs().map((tab) => tab.id)]);
-    openSessionTabs([...wanted].flatMap((id) => known.get(id)?.tab ?? []));
-  }, [activeKey, known]);
+    if (tab && selectedModel) refreshSessionTabs([{ ...tab, model: selectedModel }]);
+  }, [selectedId, selectedModel, isSelectedPinned]);
 
   const updateScroll = useCallback(() => {
     const element = strip.current;
@@ -141,7 +121,7 @@ export default function SessionTabs() {
 
   const close = (tab: SessionTab) => {
     const index = tabs.findIndex((candidate) => candidate.id === tab.id);
-    closeSessionTab(tab.id, { isActive: fromKey(activeKey).includes(tab.id) });
+    unpinSessionTab(tab.id);
     if (tab.id !== selectedId) return;
     const next = tabs[index + 1] ?? tabs[index - 1];
     if (next) open(next);
@@ -161,15 +141,15 @@ export default function SessionTabs() {
     event.preventDefault();
   };
 
-  // Green: free. Orange: at work, in the background too. Red: it waits for an answer.
-  const statusOf = (id: string) => {
+  // Green: free. Orange: at work, in the background too. Red, and blinking: it waits for an answer.
+  const statusOf = (id: string): { label: string; color: string; isAwaitingAnswer?: boolean } => {
     const live = activity.get(id);
     const doing = live?.activity === 'tool' && !live.toolName ? 'toolUnknown' : live?.activity;
     const label = doing && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: live?.toolName }) : '';
     const isAtWork = Boolean(label) || busyIds.has(id);
     // A question is a card that holds the turn, or the one Claude's reply ended with.
     if (doing === 'waiting' || (!isAtWork && known.get(id)?.session.asksUser)) {
-      return { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-red-500' };
+      return { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-red-500', isAwaitingAnswer: true };
     }
     if (isAtWork && !backgroundIds.has(id)) {
       return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: 'bg-orange-500' };
@@ -197,6 +177,9 @@ export default function SessionTabs() {
         {tabs.map((tab) => {
           const isSelected = tab.id === selectedId;
           const status = statusOf(tab.id);
+          const isTabPinned = isPinned(tab.id);
+          const actionLabel = t(isTabPinned ? 'sessionTabs.close' : 'sessionTabs.pin', { title: tab.title });
+          const ActionIcon = isTabPinned ? X : Pin;
           return (
             <div
               key={tab.id}
@@ -205,7 +188,7 @@ export default function SessionTabs() {
               aria-selected={isSelected}
               data-session-tab={tab.id}
               title={`${tab.projectName} › ${tab.title}`}
-              draggable
+              draggable={isTabPinned}
               onDragStart={(event) => {
                 // Selecting text in the title being renamed is not a drag of the tab.
                 if (event.currentTarget.querySelector('input')) {
@@ -238,6 +221,7 @@ export default function SessionTabs() {
                 isSelected
                   ? 'border-border bg-card text-foreground shadow-sm'
                   : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                status.isAwaitingAnswer && 'awaiting-answer',
               )}
             >
               {isSelected && activeTab === 'chat' ? title : (
@@ -252,18 +236,19 @@ export default function SessionTabs() {
               <button
                 type="button"
                 tabIndex={-1}
-                aria-label={t('sessionTabs.close', { title: tab.title })}
-                title={t('sessionTabs.close', { title: tab.title })}
+                aria-label={actionLabel}
+                title={actionLabel}
                 onClick={(event) => {
                   event.stopPropagation();
-                  close(tab);
+                  if (isTabPinned) close(tab);
+                  else pinSessionTab({ ...tab, model: selectedModel ?? tab.model });
                 }}
                 className={cn(
                   'flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground',
                   !isSelected && 'opacity-0 focus:opacity-100 group-hover:opacity-100',
                 )}
               >
-                <X className="h-3.5 w-3.5" />
+                <ActionIcon className="h-3.5 w-3.5" />
               </button>
             </div>
           );

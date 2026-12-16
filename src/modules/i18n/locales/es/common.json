@@ -531,6 +531,8 @@
   "sessionTabs": {
     "free": "Libre",
     "label": "Sesiones abiertas",
-    "close": "Cerrar la pestaña de {{title}}"
+    "close": "Cerrar la pestaña de {{title}}",
+    "pin": "Fijar {{title}} en las pestañas",
+    "unpin": "Quitar {{title}} de las pestañas"
   }
 }

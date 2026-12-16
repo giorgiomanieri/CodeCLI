@@ -515,6 +515,8 @@
   "sessionTabs": {
     "free": "Libera",
     "label": "Sessioni aperte",
-    "close": "Chiudi la scheda di {{title}}"
+    "close": "Chiudi la scheda di {{title}}",
+    "pin": "Fissa {{title}} nelle schede",
+    "unpin": "Togli {{title}} dalle schede"
   }
 }

@@ -1007,6 +1007,24 @@
     animation: agent-activity-bell 2s ease-in-out infinite;
   }
 
+  /* A session that waits for an answer: its tab and its sidebar row blink in the colour of their dot.
+     Only the middle of the cycle is given, so each starts from and returns to its own background. */
+  @keyframes awaiting-answer {
+    50% { background-color: var(--awaiting-answer-tint); }
+  }
+
+  .awaiting-answer {
+    --awaiting-answer-tint: rgb(239 68 68 / 0.4);
+    animation: awaiting-answer 1.2s ease-in-out infinite;
+    /* Kept with reduced motion too, against the rule above: nothing moves, and it is how a question gets noticed. */
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .awaiting-answer-row {
+    --awaiting-answer-tint: rgb(245 158 11 / 0.4);
+  }
+
   @keyframes chat-activity-exit {
     0% {
       opacity: 1;

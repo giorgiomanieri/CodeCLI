@@ -515,6 +515,8 @@
   "sessionTabs": {
     "free": "Free",
     "label": "Open sessions",
-    "close": "Close the tab of {{title}}"
+    "close": "Close the tab of {{title}}",
+    "pin": "Pin {{title}} to the tabs",
+    "unpin": "Remove {{title}} from the tabs"
   }
 }

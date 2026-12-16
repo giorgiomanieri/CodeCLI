@@ -1,9 +1,10 @@
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
 import SessionTabs from '@/modules/project-workspace/SessionTabs';
-import { reloadSessionTabs } from '@/modules/project-workspace/utils/sessionTabs';
+import { pinSessionTab, reloadSessionTabs, toSessionTab, unpinSessionTab } from '@/shared/sessionTabs';
+import type { Project, ProjectSession } from '@/shared/types';
 
 const state = vi.hoisted(() => ({
   selected: null as string | null,
@@ -37,6 +38,9 @@ vi.mock('@/modules/project-workspace/WorkspaceTitle', () => ({ default: () => <s
 
 const ids = () => screen.queryAllByRole('tab').map((tab) => tab.getAttribute('data-session-tab'));
 const tab = (id: string) => screen.getAllByRole('tab').find((item) => item.getAttribute('data-session-tab') === id) as HTMLElement;
+const pin = (...wanted: string[]) => wanted.forEach((id) => pinSessionTab(
+  toSessionTab(project.sessions.find((session) => session.id === id) as unknown as ProjectSession, project as unknown as Project),
+));
 const close = (id: string) => fireEvent.click(screen.getByRole('button', { name: `Chiudi la scheda di ${id}` }));
 
 beforeEach(async () => {
@@ -51,27 +55,40 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
-test('opened sessions and those at work get a tab, and a click opens the chat', () => {
-  state.selected = 'due';
-  const view = render(<SessionTabs />);
-  expect(ids()).toEqual(['due']);
-
+test('only pinned sessions have a tab, and they are still there the next time the app opens', () => {
+  state.busy = new Set(['tre']);
   state.activity = new Map([['tre', { activity: 'thinking' }]]);
-  view.rerender(<SessionTabs />);
-  expect(ids()).toEqual(['due', 'tre']);
+  pin('uno', 'due');
+  render(<SessionTabs />);
+  expect(ids()).toEqual(['uno', 'due']);
+  fireEvent.click(tab('due'));
+  expect(state.onSessionSelect.mock.calls[0][0]).toMatchObject({ id: 'due', __projectId: 'p' });
 
-  fireEvent.click(tab('tre'));
-  expect(state.onSessionSelect.mock.calls[0][0]).toMatchObject({ id: 'tre', __projectId: 'p' });
-
-  // They are still there the next time the app opens.
   cleanup();
   reloadSessionTabs();
-  state.activity = new Map();
   render(<SessionTabs />);
-  expect(ids()).toEqual(['due', 'tre']);
+  expect(ids()).toEqual(['uno', 'due']);
+  act(() => unpinSessionTab('uno'));
+  expect(ids()).toEqual(['due']);
+});
+
+test('the session on screen shows while it is open, and stays only if pinned', () => {
+  pin('uno');
+  state.selected = 'due';
+  const view = render(<SessionTabs />);
+  expect(ids()).toEqual(['uno', 'due']);
+  state.selected = 'tre';
+  view.rerender(<SessionTabs />);
+  expect(ids()).toEqual(['uno', 'tre']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Fissa tre nelle schede' }));
+  state.selected = 'uno';
+  view.rerender(<SessionTabs />);
+  expect(ids()).toEqual(['uno', 'tre']);
 });
 
 test('a tab names the model of its session, also after another one is opened', () => {
+  pin('uno');
   state.models = { uno: 'claude-opus-5-5' };
   state.selected = 'uno';
   const view = render(<SessionTabs />);
@@ -82,22 +99,8 @@ test('a tab names the model of its session, also after another one is opened', (
   expect(tab('due').textContent).toContain('Sonnet 5.5');
 });
 
-test('a tab closed while its session works stays closed until the session starts anew', () => {
-  state.busy = new Set(['uno', 'due']);
-  const view = render(<SessionTabs />);
-  close('uno');
-  state.busy = new Set(['uno', 'due', 'tre']);
-  view.rerender(<SessionTabs />);
-  expect(ids()).toEqual(['due', 'tre']);
-
-  state.busy = new Set(['due']);
-  view.rerender(<SessionTabs />);
-  state.busy = new Set(['due', 'uno']);
-  view.rerender(<SessionTabs />);
-  expect(ids()).toEqual(['due', 'tre', 'uno']);
-});
-
 test('the dot of a tab is red for a question to answer, orange at work, green when free', () => {
+  pin('uno', 'due', 'tre');
   const dot = (id: string) => tab(id).querySelector('[role="status"]');
   project.sessions[1]!.asksUser = true;
   state.busy = new Set(['uno', 'tre']);
@@ -108,6 +111,9 @@ test('the dot of a tab is red for a question to answer, orange at work, green wh
   expect(dot('due')?.className).toContain('bg-red-500');
   expect(dot('due')?.getAttribute('aria-label')).toBe('In attesa di una tua risposta');
   expect(dot('tre')?.className).toContain('bg-orange-500');
+  // The whole tab blinks while it waits.
+  const blinking = () => ids().filter((id) => tab(id!).className.includes('awaiting-answer'));
+  expect(blinking()).toEqual(['uno', 'due']);
 
   // Answered: Claude is at work again, though its last words are still the question.
   state.activity = new Map([['due', { activity: 'thinking' }]]);
@@ -118,12 +124,13 @@ test('the dot of a tab is red for a question to answer, orange at work, green wh
   project.sessions[1]!.asksUser = false;
   Object.assign(state, { activity: new Map(), busy: new Set() });
   view.rerender(<SessionTabs />);
+  expect(blinking()).toEqual([]);
   expect(dot('due')?.className).toContain('bg-green-500');
   expect(dot('due')?.getAttribute('aria-label')).toBe('Libera');
 });
 
 test('closing the tab on screen opens the next one, and the last one leaves the project', () => {
-  state.busy = new Set(['uno', 'due']);
+  pin('uno', 'due');
   state.selected = 'uno';
   const view = render(<SessionTabs />);
   close('uno');
@@ -132,11 +139,13 @@ test('closing the tab on screen opens the next one, and the last one leaves the 
   view.rerender(<SessionTabs />);
   close('due');
   expect(state.onProjectSelect).toHaveBeenCalledWith(project);
+  state.selected = null;
+  view.rerender(<SessionTabs />);
   expect(ids()).toEqual([]);
 });
 
 test('tabs move by dragging past the middle of another one, and with the keyboard', () => {
-  state.busy = new Set(['uno', 'due', 'tre']);
+  pin('uno', 'due', 'tre');
   render(<SessionTabs />);
   const before = ids();
   const dataTransfer = { setData: () => {}, effectAllowed: '' };
@@ -162,7 +171,7 @@ test('arrows scroll the tabs only when they do not fit, and the one with nothing
   const spies = (['scrollWidth', 'clientWidth'] as const).map((key) => vi.spyOn(Element.prototype, key, 'get').mockImplementation(() => sizes[key]));
   const scrollBy = vi.fn();
   Element.prototype.scrollBy = scrollBy;
-  state.busy = new Set(['uno', 'due', 'tre']);
+  pin('uno', 'due', 'tre');
   const view = render(<SessionTabs />);
   expect(screen.queryByRole('button', { name: 'Scorri le schede a destra' }) === null).toBe(true);
 
