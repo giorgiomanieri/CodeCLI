@@ -823,7 +823,6 @@ function ChatInterface({
   );
   const viewedSessionId = selectedSession?.id || currentSessionId || null;
   const runningSubagents = useRunningSubagents(provider === 'claude' && !readOnly ? viewedSessionId : null, Boolean(sessionActivity));
-  const hasActivityIndicator = Boolean((sessionActivity || runningSubagents.length > 0) && pendingPermissionRequests.length === 0);
 
   const selectedProviderLabel =
     provider === 'cursor'
@@ -893,7 +892,6 @@ function ChatInterface({
               onTouchMove={handleScroll}
               isLoadingSessionMessages={isLoadingSessionMessages}
               isProcessing={isProcessing}
-              hasActivityIndicator={hasActivityIndicator}
               chatMessages={chatMessages}
               selectedSession={selectedSession}
               currentSessionId={currentSessionId}
