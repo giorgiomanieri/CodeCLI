@@ -6,6 +6,7 @@ import {
   MonitorPlay,
   Palette,
   Plug,
+  Smartphone,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -62,6 +63,7 @@ export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
   { id: 'browser', labelKey: 'settings:mainTabs.browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay },
   { id: 'notifications', labelKey: 'settings:mainTabs.notifications', keywords: 'notifications alerts push', icon: Bell },
   { id: 'plugins', labelKey: 'settings:mainTabs.plugins', keywords: 'plugins extensions integrations', icon: Plug },
+  { id: 'remote', labelKey: 'settings:mainTabs.remote', keywords: 'remote access phone tailscale outside home qr', icon: Smartphone },
   { id: 'about', labelKey: 'settings:mainTabs.about', keywords: 'about version info', icon: Info },
 ];
 

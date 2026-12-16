@@ -22,7 +22,34 @@ type AuthDependencies = {
   hashPassword(password: string): Promise<string>;
   comparePassword(password: string, passwordHash: string): Promise<boolean>;
   generateToken(user: AuthUser): string;
+  /** The clock, for the tests. */
+  now?: () => number;
 };
+
+// Enough for a person who misremembers, far too few to guess a password.
+const MAX_FAILED_LOGINS = 5;
+const LOGIN_PAUSE_MS = 60_000;
+const MAX_TRACKED_ADDRESSES = 1_000;
+
+/** Pauses the sign-in of an address after too many wrong passwords in a row. */
+function createLoginLimiter(now: () => number) {
+  const attempts = new Map<string, { count: number; lastAt: number }>();
+  return {
+    /** Counts the attempt before its password is checked, so that many sent at once count too. */
+    begin(address: string): void {
+      const previous = attempts.get(address);
+      const isPaused = previous !== undefined && previous.count >= MAX_FAILED_LOGINS;
+      if (isPaused && now() - previous.lastAt < LOGIN_PAUSE_MS) {
+        throw new AppError('Too many attempts. Wait a minute and try again.', { code: 'AUTH_TOO_MANY_ATTEMPTS', statusCode: 429 });
+      }
+      attempts.delete(address);
+      if (attempts.size >= MAX_TRACKED_ADDRESSES) attempts.delete(attempts.keys().next().value as string);
+      // After a pause one wrong password is enough for the next one.
+      attempts.set(address, { count: isPaused ? MAX_FAILED_LOGINS : (previous?.count ?? 0) + 1, lastAt: now() });
+    },
+    succeeded: (address: string) => attempts.delete(address),
+  };
+}
 
 function numericUserId(userId: number | bigint): number {
   return Number(userId);
@@ -40,6 +67,7 @@ function isUniqueConstraintError(error: unknown): boolean {
  * transaction, and token dependencies.
  */
 export function createAuthService(dependencies: AuthDependencies) {
+  const loginLimiter = createLoginLimiter(dependencies.now ?? Date.now);
   return {
     getStatus() {
       return {
@@ -97,7 +125,7 @@ export function createAuthService(dependencies: AuthDependencies) {
       }
     },
 
-    async login(usernameInput: unknown, passwordInput: unknown) {
+    async login(usernameInput: unknown, passwordInput: unknown, clientAddress = '') {
       const username = typeof usernameInput === 'string' ? usernameInput : '';
       const password = typeof passwordInput === 'string' ? passwordInput : '';
       if (!username || !password) {
@@ -107,6 +135,7 @@ export function createAuthService(dependencies: AuthDependencies) {
         });
       }
 
+      loginLimiter.begin(clientAddress);
       const user = dependencies.users.getUserByUsername(username);
       const validPassword = user
         ? await dependencies.comparePassword(password, user.password_hash)
@@ -118,6 +147,7 @@ export function createAuthService(dependencies: AuthDependencies) {
         });
       }
 
+      loginLimiter.succeeded(clientAddress);
       dependencies.users.updateLastLogin(numericUserId(user.id));
       return {
         success: true,

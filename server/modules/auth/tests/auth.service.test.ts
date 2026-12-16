@@ -56,6 +56,31 @@ test('register hashes credentials and commits through injected dependencies', as
   assert.deepEqual(operations, ['begin', 'hash:secret12', 'create:alice:hash', 'commit', 'login:1']);
 });
 
+test('login pauses an address after five wrong passwords, and no other one', async () => {
+  let now = 0;
+  const service = createAuthService(createDependencies({
+    users: {
+      hasUsers: () => true,
+      createUser: () => { throw new Error('unused'); },
+      getUserByUsername: () => ({ id: 1, username: 'alice', password_hash: 'hash' }),
+      updateLastLogin: () => undefined,
+    },
+    comparePassword: async (password) => password === 'right',
+    now: () => now,
+  }));
+  const codeOf = (password: string, address = 'phone') =>
+    service.login('alice', password, address).then(() => 'ok', (error: AppError) => error.code);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) assert.equal(await codeOf('wrong'), 'AUTH_INVALID_CREDENTIALS');
+  assert.equal(await codeOf('right'), 'AUTH_TOO_MANY_ATTEMPTS');
+  assert.equal(await codeOf('right', 'desktop'), 'ok');
+  now = 60_000;
+  assert.equal(await codeOf('wrong'), 'AUTH_INVALID_CREDENTIALS');
+  assert.equal(await codeOf('right'), 'AUTH_TOO_MANY_ATTEMPTS');
+  now = 120_000;
+  assert.equal(await codeOf('right'), 'ok');
+});
+
 test('login rejects an invalid password without issuing a token', async () => {
   let tokenIssued = false;
   const service = createAuthService(createDependencies({

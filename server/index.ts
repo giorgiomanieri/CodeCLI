@@ -13,7 +13,7 @@ import { APP_ID, appDataDir, DEFAULT_SERVER_PORT } from '@/shared/app-identity.j
 import { ensureClaudeOnPath } from './shared/claude-cli-path.js';
 import { codeModeSettingsEnv } from './shared/claude-code-mode.js';
 import { writeNestedSessionsMcpConfig } from '@/shared/nested-sessions-mcp.js';
-import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, resolveClaudeConfigDir, terminalTextStyles } from '@/shared/utils.js';
+import { AppError, findApplicationRoot, getModuleDirectory, IS_PLATFORM, isLocalRequest, resolveClaudeConfigDir, terminalTextStyles } from '@/shared/utils.js';
 import {
     closeSessionsWatcher,
     closeSubagentsWatcher,
@@ -50,6 +50,7 @@ import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
 import { settingsRoutes } from './modules/settings/index.js';
 import { createSystemModule } from './modules/system/index.js';
+import { createRemoteAccessRouter, createRemoteAccessService, findTailscaleBinary, runCommand } from './modules/remote-access/index.js';
 import { createAgentModule } from './modules/agent/index.js';
 import { createProjectToolsService, createSessionMoveService, createSessionMovesRouter } from './modules/projects/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
@@ -297,6 +298,15 @@ app.use('/api/settings', authenticateToken, parseAuthenticatedBody, settingsRout
 
 app.use('/api/system', authenticateToken, parseAuthenticatedBody, systemRoutes);
 
+const SERVER_PORT = Number.parseInt(process.env.SERVER_PORT || String(DEFAULT_SERVER_PORT), 10);
+// Access from outside the home network, through Tailscale (protected)
+app.use('/api/remote-access', authenticateToken, createRemoteAccessRouter(createRemoteAccessService({
+    port: SERVER_PORT,
+    platform: process.platform,
+    findTailscale: findTailscaleBinary,
+    run: runCommand,
+})));
+
 app.use('/api/notifications', authenticateToken, parseAuthenticatedBody, notificationRoutes);
 
 // User API Routes (protected)
@@ -322,7 +332,7 @@ app.use('/api/claude-hooks/activity', authenticateToken, createClaudeHooksActivi
 const agentsBusyRouter = createAgentsBusyRouter({ listLiveSessionIds: listLivePtySessionIds, isSessionBusy });
 app.use('/api/agents-busy', authenticateToken, agentsBusyRouter);
 app.use('/api/local/agents-busy', (req, res, next) => {
-    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+    if (!isLocalRequest(req)) {
         res.status(403).json({ error: 'Loopback only' });
         return;
     }
@@ -483,7 +493,6 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-const SERVER_PORT = Number.parseInt(process.env.SERVER_PORT || String(DEFAULT_SERVER_PORT), 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const DISPLAY_HOST = getConnectableHost(HOST);
 const VITE_PORT = process.env.VITE_PORT || 5173;

@@ -406,7 +406,9 @@ export class LocalServerController {
     const interfaces = os.networkInterfaces();
     for (const entries of Object.values(interfaces)) {
       for (const entry of entries || []) {
-        if (entry.family === 'IPv4' && !entry.internal) {
+        // Tailscale's own range (100.64.0.0/10) is not the home network.
+        const isTailscale = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(entry.address);
+        if (entry.family === 'IPv4' && !entry.internal && !isTailscale) {
           return entry.address;
         }
       }

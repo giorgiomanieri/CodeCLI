@@ -12,6 +12,7 @@ import VoiceSettingsTab from '@/modules/settings/tabs/VoiceSettingsTab';
 import BrowserUseSettingsTab from '@/modules/settings/tabs/browser-use-settings/BrowserUseSettingsTab';
 import NotificationsSettingsTab from '@/modules/settings/tabs/NotificationsSettingsTab';
 import { PluginSettingsTab } from '@/modules/plugins';
+import RemoteAccessSettingsTab from '@/modules/settings/tabs/RemoteAccessSettingsTab';
 import AboutTab from '@/modules/settings/tabs/AboutTab';
 import { useSettingsController } from '@/modules/settings/hooks/useSettingsController';
 import { useWebPush } from '@/modules/settings/hooks/useWebPush';
@@ -260,6 +261,8 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
               {activeTab === 'voice' && <VoiceSettingsTab />}
 
               {activeTab === 'plugins' && <PluginSettingsTab />}
+
+              {activeTab === 'remote' && <RemoteAccessSettingsTab />}
 
               {activeTab === 'about' && <AboutTab />}
             </div>

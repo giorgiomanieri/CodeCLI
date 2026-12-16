@@ -1568,7 +1568,20 @@ export type AgentContext = {
 };
 
 /** Identifier of a top-level section in the settings dialog; use it whenever a tab is stored, compared or requested so deep links, the sidebar and the command palette all agree on the same set of names. */
-export type SettingsMainTab = 'agents' | 'appearance' | 'api' | 'voice' | 'browser' | 'notifications' | 'plugins' | 'about';
+export type SettingsMainTab = 'agents' | 'appearance' | 'api' | 'voice' | 'browser' | 'notifications' | 'plugins' | 'remote' | 'about';
+
+/** What `/api/remote-access` answers: how far this computer is from being reachable through Tailscale, and the address once it is. Read by the settings' remote tab and its hook. */
+export type RemoteAccessStatus = {
+  state: 'not-installed' | 'signed-out' | 'needs-approval' | 'stopped' | 'off' | 'on';
+  /** The fixed address for the phone; only while `on`. */
+  url?: string;
+  /** A Tailscale page the person must visit to go on. */
+  actionUrl?: string;
+  /** Whether the server can install Tailscale; elsewhere it is downloaded by hand. */
+  canInstall: boolean;
+  isInstalling: boolean;
+  hasInstallFailed: boolean;
+};
 
 /** The coding-agent CLI a settings screen is configuring, aliasing LLMProvider so agent-scoped settings read as being about an agent rather than a chat model. */
 export type AgentProvider = LLMProvider;

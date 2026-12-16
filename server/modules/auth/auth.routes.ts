@@ -1,6 +1,8 @@
 import express from 'express';
 import type { RequestHandler } from 'express';
 
+import { getClientAddress } from '@/shared/utils.js';
+
 import type { createAuthService } from './auth.service.js';
 
 type AuthenticatedRequest = express.Request & { user?: unknown };
@@ -35,7 +37,7 @@ export function createAuthRouter(
   router.post('/login', async (req, res, next) => {
     try {
       const body = req.body as { username?: unknown; password?: unknown };
-      res.json(await service.login(body.username, body.password));
+      res.json(await service.login(body.username, body.password, getClientAddress(req)));
     } catch (error) {
       next(error);
     }

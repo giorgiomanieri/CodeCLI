@@ -691,6 +691,15 @@ export const api = {
     uninstall: () => post('/api/claude-hooks-settings/uninstall'),
   },
 
+  // This computer's address on the person's own Tailscale network.
+  remoteAccess: {
+    status: () => get('/api/remote-access'),
+    install: () => post('/api/remote-access/install'),
+    connect: () => post('/api/remote-access/connect'),
+    enable: () => post('/api/remote-access/enable'),
+    disable: () => post('/api/remote-access/disable'),
+  },
+
   voice: {
     health: () => get('/api/voice/health'),
     transcribe: (formData: FormData, headers: Record<string, string> = {}) =>

@@ -139,6 +139,7 @@
     "tasks": "Tareas",
     "browser": "Navegador",
     "notifications": "Notificaciones",
+    "remote": "Fuera de casa",
     "plugins": "Plugins",
     "about": "Acerca de"
   },
@@ -1065,5 +1066,42 @@
     "removeOwn": "Quitar esta elección",
     "done": "Listo",
     "hint": "Con el clic derecho dentro de un chat puedes dar un fondo a esa sesión o a todo su proyecto."
+  },
+  "remote": {
+    "title": "Acceso fuera de casa",
+    "description": "Usa CodeCLI desde el teléfono estés donde estés, con Tailscale: una red privada entre tus dispositivos. Nada queda expuesto en internet y la dirección no cambia nunca. El ordenador debe seguir encendido, con CodeCLI en marcha.",
+    "loading": "Comprobando Tailscale…",
+    "openPage": "Abrir la página de Tailscale",
+    "install": {
+      "title": "Instala Tailscale en este ordenador",
+      "hint": "Es un programa aparte, gratuito para uso personal. Windows te pedirá confirmación, en la pantalla de este ordenador.",
+      "running": "Instalando. Acepta la solicitud de Windows si aparece.",
+      "failed": "La instalación no ha funcionado. Vuelve a intentarlo o descarga Tailscale desde su sitio.",
+      "action": "Instalar",
+      "download": "Descargar del sitio de Tailscale"
+    },
+    "connect": {
+      "title": "Inicia sesión en Tailscale",
+      "hint": "Entra con tu cuenta o crea una. Luego vuelve aquí: la página se actualiza sola.",
+      "stopped": "Tailscale está instalado pero desconectado.",
+      "approval": "Tu red exige que se apruebe este ordenador.",
+      "action": "Conectar este ordenador"
+    },
+    "share": {
+      "title": "Activa la dirección",
+      "hint": "Solo los dispositivos de tu red Tailscale podrán llegar a CodeCLI, que seguirá pidiendo usuario y contraseña.",
+      "consent": "Tailscale necesita tu consentimiento para las direcciones HTTPS. El nombre del ordenador aparecerá en un registro público de certificados, pero nadie más podrá conectarse.",
+      "action": "Activar",
+      "retry": "Ya he dado mi consentimiento"
+    },
+    "phone": {
+      "title": "Conecta el teléfono",
+      "hint": "Instala la aplicación Tailscale en el teléfono, entra con la misma cuenta y escanea el código. Solo se hace una vez.",
+      "note": "La primera vez puede tardar unos segundos más en abrirse. Añade la página a la pantalla de inicio para abrirla como una aplicación. El teléfono solo mantiene una VPN activa a la vez: si usas otra, apágala mientras usas Tailscale.",
+      "qr": "Código QR de la dirección de CodeCLI",
+      "copy": "Copiar dirección",
+      "copied": "Copiado",
+      "disable": "Desactivar el acceso fuera de casa"
+    }
   }
 }

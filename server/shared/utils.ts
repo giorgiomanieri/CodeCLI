@@ -104,6 +104,31 @@ type NormalizedMessageInput =
 
 // ---------------------------
 //----------------- HTTP HANDLER UTILITIES ------------
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * The address a request really comes from. A proxy on this computer (Tailscale
+ * Serve, for access from outside the home network) connects from loopback and
+ * names the device in `X-Forwarded-For`; from anywhere else that header is the
+ * caller's own word and is ignored. Used by the Auth routes, to count failed
+ * sign-ins per device, and by `isLocalRequest`.
+ */
+export function getClientAddress(request: Pick<Request, 'socket' | 'headers'>): string {
+  const address = request.socket.remoteAddress ?? '';
+  const forwarded = request.headers['x-forwarded-for'];
+  if (!forwarded || !LOOPBACK_ADDRESSES.has(address)) return address;
+  return String(forwarded).split(',').at(-1)?.trim() || 'unknown';
+}
+
+/**
+ * Whether a request comes from a program on this computer, not through a proxy
+ * that runs on it. Used by the server entrypoint and the System routes for what
+ * must never be done from another device.
+ */
+export function isLocalRequest(request: Pick<Request, 'socket' | 'headers'>): boolean {
+  return !request.headers['x-forwarded-for'] && LOOPBACK_ADDRESSES.has(request.socket.remoteAddress ?? '');
+}
+
 /**
  * Wraps arbitrary data in the standard API success envelope.
  *

@@ -139,6 +139,7 @@
     "tasks": "Aufgaben",
     "browser": "Browser",
     "notifications": "Benachrichtigungen",
+    "remote": "Unterwegs",
     "plugins": "Plugins",
     "about": "Info"
   },
@@ -1063,5 +1064,42 @@
     "removeOwn": "Diese Auswahl entfernen",
     "done": "Fertig",
     "hint": "Mit einem Rechtsklick in einen Chat gibst du dieser Sitzung oder ihrem ganzen Projekt einen eigenen Hintergrund."
+  },
+  "remote": {
+    "title": "Zugriff von unterwegs",
+    "description": "Nutze CodeCLI überall auf dem Handy, mit Tailscale: einem privaten Netz zwischen deinen Geräten. Nichts ist im Internet sichtbar und die Adresse bleibt immer gleich. Der Computer muss eingeschaltet bleiben und CodeCLI laufen.",
+    "loading": "Tailscale wird geprüft…",
+    "openPage": "Tailscale-Seite öffnen",
+    "install": {
+      "title": "Tailscale auf diesem Computer installieren",
+      "hint": "Es ist ein eigenes Programm, für private Nutzung kostenlos. Windows fragt auf dem Bildschirm dieses Computers nach deiner Zustimmung.",
+      "running": "Installation läuft. Bestätige die Windows-Abfrage, falls sie erscheint.",
+      "failed": "Die Installation hat nicht geklappt. Versuche es erneut oder lade Tailscale von der Website herunter.",
+      "action": "Installieren",
+      "download": "Von der Tailscale-Website laden"
+    },
+    "connect": {
+      "title": "Bei Tailscale anmelden",
+      "hint": "Melde dich mit deinem Konto an oder erstelle eines. Komm dann hierher zurück: Die Seite aktualisiert sich von selbst.",
+      "stopped": "Tailscale ist installiert, aber getrennt.",
+      "approval": "In deinem Netz muss dieser Computer erst freigegeben werden.",
+      "action": "Diesen Computer verbinden"
+    },
+    "share": {
+      "title": "Adresse einschalten",
+      "hint": "Nur Geräte in deinem Tailscale-Netz erreichen CodeCLI, und es fragt weiterhin nach Benutzername und Passwort.",
+      "consent": "Tailscale braucht deine Zustimmung für HTTPS-Adressen. Der Name des Computers erscheint in einem öffentlichen Zertifikatsverzeichnis, aber niemand sonst kann sich verbinden.",
+      "action": "Einschalten",
+      "retry": "Ich habe zugestimmt"
+    },
+    "phone": {
+      "title": "Handy verbinden",
+      "hint": "Installiere die Tailscale-App auf dem Handy, melde dich mit demselben Konto an und scanne den Code. Das ist nur einmal nötig.",
+      "note": "Beim ersten Mal kann das Öffnen ein paar Sekunden länger dauern. Lege die Seite auf den Startbildschirm, um sie wie eine App zu öffnen. Ein Handy hält immer nur ein VPN aktiv: Wenn du ein anderes nutzt, schalte es aus, solange du Tailscale verwendest.",
+      "qr": "QR-Code der CodeCLI-Adresse",
+      "copy": "Adresse kopieren",
+      "copied": "Kopiert",
+      "disable": "Zugriff von unterwegs ausschalten"
+    }
   }
 }
