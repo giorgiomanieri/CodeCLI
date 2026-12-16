@@ -360,6 +360,52 @@ test('running sessions report a turn driven by the Claude CLI', { concurrency: f
   });
 });
 
+test('running sessions report the commands a Claude CLI left in the background, not the ones that ended', { concurrency: false }, async () => {
+  await withIsolatedDatabase(async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'claude-shells-'));
+    const transcript = path.join(directory, 'claude-native-shell.jsonl');
+    const at = (seconds: number) => new Date(10_000 + seconds * 1000).toISOString();
+    const launch = (id: string, seconds: number) => [
+      { type: 'assistant', timestamp: at(seconds), message: { content: [{ type: 'tool_use', id: `toolu_${id}`, name: 'Bash', input: { command: `run ${id}` } }] } },
+      { type: 'user', timestamp: at(seconds), toolUseResult: { backgroundTaskId: id }, message: { content: [{ type: 'tool_result', tool_use_id: `toolu_${id}`, content: '' }] } },
+    ];
+    const rows = [
+      ...launch('old-process', -5),
+      ...launch('reported', 1), ...launch('stopped', 2), ...launch('running', 3),
+      { type: 'queue-operation', content: '<task-notification>\n<task-id>reported</task-id>\n</task-notification>' },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'x', name: 'TaskStop', input: { task_id: 'stopped' } }] } },
+    ];
+    await writeFile(transcript, rows.map((row) => JSON.stringify(row)).join('\n'));
+    sessionsDb.createSession('claude-native-shell', 'claude', '/tmp/running-project', 'Shell', undefined, undefined, transcript);
+    const sessionId = sessionsDb.getSessionByProviderSessionId('claude-native-shell')?.session_id;
+
+    try {
+      await withClaudeCliRegistry(
+        [{ pid: process.pid, sessionId: 'claude-native-shell', status: 'shell', startedAt: 10_000 }],
+        async () => await withProviders(
+          { claude: { run: async () => undefined, abort: () => false } },
+          async () => {
+            assert.deepEqual(await sessionsService.listRunningSessions(), [{
+              sessionId,
+              provider: 'claude',
+              startedAt: 13_000,
+              lastSeq: 0,
+              background: true,
+              canInterrupt: false,
+              tasks: [{
+                taskId: 'running', toolUseId: 'toolu_running', taskType: 'local_bash',
+                description: 'run running', startedAt: 13_000, isInTerminal: true,
+              }],
+            }]);
+          },
+        ),
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 test('running sessions ignore registry files a crash left behind', { concurrency: false }, async () => {
   await withIsolatedDatabase(async () => {
     sessionsDb.createAppSession('stale-session', 'claude', '/tmp/running-project');

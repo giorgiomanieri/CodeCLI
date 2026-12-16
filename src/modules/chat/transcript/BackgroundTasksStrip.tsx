@@ -163,6 +163,9 @@ export const BackgroundTasksStrip = memo(({ messages, tasks, sessionId, sendMess
             ? t('workflow.backgroundCommand', 'Command')
             : t('workflow.backgroundAgent', 'Agent');
         const name = task.workflowName ?? task.description;
+        // A command's row says nothing of its task, but once loaded it is where the chip leads.
+        const row = messages.find((message) => message.toolId === task.toolUseId);
+        const title = [kind, name].filter(Boolean).join(' · ');
         const label = (
           <>
             <span className="h-1.5 w-1.5 flex-shrink-0 animate-pulse rounded-full bg-purple-500 dark:bg-purple-400" />
@@ -184,14 +187,14 @@ export const BackgroundTasksStrip = memo(({ messages, tasks, sessionId, sendMess
             ) : (
               <button
                 type="button"
-                onClick={onLoadAll}
-                title={`${[kind, name].filter(Boolean).join(' · ')} · ${t('workflow.taskRowNotLoaded', 'Launched earlier in this conversation; click to load it')}`}
+                onClick={() => (row ? onReveal(row) : onLoadAll())}
+                title={row ? title : `${title} · ${t('workflow.taskRowNotLoaded', 'Launched earlier in this conversation; click to load it')}`}
                 className="flex min-w-0 max-w-xs items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
               >
                 {label}
               </button>
             )}
-            {sessionId && (
+            {sessionId && !task.isInTerminal && (
               <button
                 type="button"
                 onClick={() => sendMessage({ type: 'chat.stop-task', sessionId, taskId: task.taskId })}

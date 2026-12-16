@@ -5,6 +5,7 @@ import path from 'node:path';
 import { projectsDb, sessionPinsDb, sessionsDb } from '@/modules/database/index.js';
 import { broadcastSessionUpserted, chatRunRegistry } from '@/modules/websocket/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { listRunningTerminalShells } from '@/modules/providers/services/claude-background-shells.service.js';
 import { listBusyClaudeCliSessions } from '@/modules/providers/services/claude-cli-liveness.service.js';
 import {
   listClaudeSubagents,
@@ -340,6 +341,8 @@ export const sessionsService = {
           canInterrupt: false,
           tasks,
         });
+        // Its CLI process is in the registry read below too.
+        runningById.set(sessionId, entries[entries.length - 1]);
       }
     }
 
@@ -353,10 +356,14 @@ export const sessionsService = {
         continue;
       }
 
+      // Its turn is over and a command it launched still runs.
+      const tasks = live.work === 'shell' ? await listRunningTerminalShells(session.jsonl_path, live.startedAt) : null;
+
       entries.push({
         sessionId: session.session_id,
         provider: session.provider as LLMProvider,
-        startedAt: live.startedAt,
+        startedAt: tasks?.length ? Math.min(...tasks.map((task) => task.startedAt)) : live.startedAt,
+        ...(tasks ? { background: true as const, tasks } : {}),
         lastSeq: chatRunRegistry.getRun(session.session_id)?.lastSeq ?? 0,
         // There is no run here to abort: the turn belongs to a CLI process
         // CodeCLI does not own, so it can be reported but not interrupted.

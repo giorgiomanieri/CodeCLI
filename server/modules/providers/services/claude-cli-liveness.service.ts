@@ -4,7 +4,8 @@ import path from 'node:path';
 import { resolveClaudeConfigDir } from '@/shared/utils.js';
 
 /**
- * One Claude CLI process that is currently producing a response.
+ * One Claude CLI process at work: producing a response (`turn`), or with its
+ * turn over and a command it left in the background still running (`shell`).
  *
  * `providerSessionId` is Claude's own session id, which is what the registry
  * records; callers map it onto an app session themselves.
@@ -12,7 +13,11 @@ import { resolveClaudeConfigDir } from '@/shared/utils.js';
 type LiveClaudeCliSession = {
   providerSessionId: string;
   startedAt: number;
+  work: 'turn' | 'shell';
 };
+
+/** The registry's word for each kind of work; any other status (`idle`, `waiting`) is no work. */
+const WORK_BY_STATUS: Record<string, LiveClaudeCliSession['work'] | undefined> = { busy: 'turn', shell: 'shell' };
 
 /**
  * Claude Code keeps one file per running session here, named `<pid>.json`.
@@ -82,7 +87,8 @@ async function readLiveBusySession(filePath: string): Promise<LiveClaudeCliSessi
 
   const providerSessionId = typeof record.sessionId === 'string' ? record.sessionId : '';
   const pid = typeof record.pid === 'number' ? record.pid : NaN;
-  if (!providerSessionId || !Number.isInteger(pid) || pid <= 0 || record.status !== 'busy') {
+  const work = WORK_BY_STATUS[String(record.status)];
+  if (!providerSessionId || !Number.isInteger(pid) || pid <= 0 || !work) {
     return null;
   }
 
@@ -91,11 +97,11 @@ async function readLiveBusySession(filePath: string): Promise<LiveClaudeCliSessi
   }
 
   const startedAt = typeof record.startedAt === 'number' ? record.startedAt : Date.now();
-  return { providerSessionId, startedAt };
+  return { providerSessionId, startedAt, work };
 }
 
 /**
- * Lists the Claude CLI sessions that are mid-turn right now.
+ * Lists the Claude CLI sessions at work right now, mid-turn or on a background command.
  *
  * Used by the providers module's sessions service so the running-sessions poll
  * also reports turns driven outside CodeCLI's own chat runs — including the

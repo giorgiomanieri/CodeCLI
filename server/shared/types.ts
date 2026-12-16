@@ -775,6 +775,8 @@ export type BackgroundTaskSummary = {
    * it can still be stopped; not counted as the session's own work.
    */
   nested?: boolean;
+  /** A command of a Claude CLI's own terminal: CodeCLI can show it, not stop it. */
+  isInTerminal?: true;
 };
 
 /**

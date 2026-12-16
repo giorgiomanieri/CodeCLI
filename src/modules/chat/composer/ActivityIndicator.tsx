@@ -34,6 +34,7 @@ const NO_SUBAGENTS: SubagentSummary[] = [];
 /** What the background work is: the one task by kind and name, or how many when there are several. */
 function describeBackgroundTasks(allTasks: BackgroundTaskSummary[], t: TFunction): string {
   const tasks = ownBackgroundTasks(allTasks);
+  if (tasks.length === 0) return '';
   return tasks.length === 1
     ? describeBackgroundTask(tasks[0], t)
     : t('claudeStatus.backgroundTask.count', { count: tasks.length, defaultValue: '{{count}} tasks' });

@@ -115,6 +115,7 @@ const parseBackgroundTasks = (value: unknown): BackgroundTaskSummary[] | undefin
       ...(typeof task.workflowName === 'string' ? { workflowName: task.workflowName } : {}),
       startedAt: task.startedAt,
       ...(task.nested === true ? { nested: true } : {}),
+      ...(task.isInTerminal === true ? { isInTerminal: true as const } : {}),
     });
   }
   return tasks;

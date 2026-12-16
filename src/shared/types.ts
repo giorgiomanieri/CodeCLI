@@ -212,6 +212,8 @@ export type BackgroundTaskSummary = {
    * it can still be stopped; not counted as the session's own work.
    */
   nested?: boolean;
+  /** A command of a Claude CLI's own terminal: CodeCLI can show it, not stop it. */
+  isInTerminal?: true;
 };
 
 /** What a busy session is doing, as shown by the activity indicator: producing a response, or only running background tasks. */

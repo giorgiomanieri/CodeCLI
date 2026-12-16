@@ -17,6 +17,25 @@ const toolRow = (overrides: Partial<ChatMessage>): ChatMessage => ({
 });
 
 describe('the background tasks strip', () => {
+  it('leads to the row of a command the terminal runs, which the chat cannot stop', () => {
+    const onReveal = vi.fn();
+    const row = toolRow({ toolName: 'Bash', toolId: 'toolu_shell' });
+    render(
+      <BackgroundTasksStrip
+        sessionId="session-1"
+        sendMessage={() => {}}
+        onReveal={onReveal}
+        onLoadAll={() => {}}
+        messages={[row]}
+        tasks={[{ taskId: 'b1', toolUseId: 'toolu_shell', taskType: 'local_bash', description: 'npm test', startedAt: 1, isInTerminal: true }]}
+      />,
+    );
+    const chips = screen.getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Commandnpm test']);
+    fireEvent.click(chips[0]);
+    expect(onReveal).toHaveBeenCalledWith(row);
+  });
+
   it('lists a running workflow and a running agent with what each has got to', () => {
     render(
       <BackgroundTasksStrip
