@@ -112,7 +112,7 @@ async function withDesktopListener(
  */
 async function installFakeCli(binDir: string, name: string, firstLine: object, exitCode: number | null): Promise<void> {
   const scriptPath = path.join(binDir, `${name}.cjs`);
-  const ending = exitCode === null ? 'setInterval(() => {}, 1000);' : `process.exitCode = ${exitCode};`;
+  const ending = exitCode === null ? `require('node:fs').writeFileSync(${JSON.stringify(path.join(binDir, `${name}.pid`))}, String(process.pid)); setInterval(() => {}, 1000);` : `process.exitCode = ${exitCode};`;
   await writeFile(scriptPath, `process.stdout.write(${JSON.stringify(`${JSON.stringify(firstLine)}\n`)});\n${ending}\n`, 'utf8');
   if (process.platform === 'win32') {
     await writeFile(path.join(binDir, `${name}.cmd`), `@echo off\r\nnode "%~dp0${name}.cjs" %*\r\n`, 'utf8');
@@ -154,6 +154,15 @@ test('cursor: a cancelled run is reported as stopped/aborted, not as a failure',
     assert.deepEqual(codes, ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
     assert.match(payloads[0].body, /aborted$/);
     assert.equal(payloads[0].data.sessionId, sessionId);
+
+    // On Windows the agent runs under the cmd.exe of its shim: stopping only that left it running.
+    const agentPid = Number(await readFile(path.join(binDir, 'cursor-agent.pid'), 'utf8'));
+    const isRunning = () => { try { process.kill(agentPid, 0); return true; } catch { return false; } };
+    try {
+      await waitFor(() => !isRunning(), 'the agent itself to stop', 3_000);
+    } finally {
+      if (isRunning()) process.kill(agentPid);
+    }
   });
 });
 

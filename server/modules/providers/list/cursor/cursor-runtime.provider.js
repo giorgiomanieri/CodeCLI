@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+
 import crossSpawn from 'cross-spawn';
 
 import {
@@ -372,6 +374,17 @@ async function spawnCursor(command, options = {}, ws, context) {
   });
 }
 
+/** Stops the agent with what it started: on Windows it runs under its shim's cmd.exe, and ending only that would leave it working. */
+function stopCursorProcess(child) {
+  if (globalThis.process.platform !== 'win32' || !child.pid) {
+    child.kill('SIGTERM');
+    return;
+  }
+  execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, (error) => {
+    if (error) child.kill('SIGTERM');
+  });
+}
+
 function abortCursorSession(sessionId) {
   const process = activeCursorProcesses.get(sessionId);
   if (process) {
@@ -379,7 +392,7 @@ function abortCursorSession(sessionId) {
     // The abort handler sends the terminal complete (aborted: true); flag the
     // process so its close handler does not emit a second one.
     process.aborted = true;
-    process.kill('SIGTERM');
+    stopCursorProcess(process);
     activeCursorProcesses.delete(sessionId);
     return true;
   }
