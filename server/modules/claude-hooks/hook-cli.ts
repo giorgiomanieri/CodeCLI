@@ -15,6 +15,7 @@
  * Code shows its usual prompt.
  */
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -43,9 +44,9 @@ export const HOOK_TOKEN_HEADER = 'x-codecli-hook-token';
 export const LEGACY_HOOK_TOKEN_HEADER = 'x-cloudcli-hook-token';
 
 export const NOTIFICATION_TIMEOUT_MS = 2000;
-// Ten seconds under the installed hook timeout (3600 s, claude-hooks.installer.ts), so
+// Ten seconds under the installed hook timeout (a day, claude-hooks.installer.ts), so
 // the hook gives up and prints nothing before Claude Code kills it.
-export const PERMISSION_TIMEOUT_MS = 3590000;
+export const PERMISSION_TIMEOUT_MS = 86_390_000;
 /**
  * Set by the app on the terminal it starts for a session (shell-websocket.service.ts).
  * CloudCLI's CLOUDCLI_APP_SESSION_ID is never read: it names a CloudCLI session.
@@ -154,16 +155,27 @@ export const realDependencies: HookCliDependencies = {
       return null;
     }
   },
+  // Not fetch: it gives up on a server that has not answered after five minutes,
+  // whatever its signal says, and a question waits for the person much longer.
   async post(url, body, token, timeoutMs) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', [HOOK_TOKEN_HEADER]: token },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+    const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const request = http.request(url, {
+        method: 'POST',
+        agent: false,
+        headers: { 'content-type': 'application/json', [HOOK_TOKEN_HEADER]: token },
+        signal: AbortSignal.timeout(timeoutMs),
+      }, (response) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => resolve({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+        response.on('error', reject);
+      });
+      request.on('error', reject);
+      request.end(JSON.stringify(body));
     });
-    if (res.status === 204) return null;
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+    if (status === 204) return null;
+    if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
+    return JSON.parse(text);
   },
   isProcessAlive,
 };

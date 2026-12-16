@@ -50,6 +50,9 @@ const KNOWN_TEXTS: Array<[pattern: RegExp, key: string]> = [
   [/^No(?: \(esc\))?$/, 'no'],
 ];
 
+/** The free answer Claude Code adds to the options of every AskUserQuestion, and to no other dialog: it is typed in the terminal. */
+export const isTypedAnswerOption = (label: string): boolean => /^Type something/.test(label);
+
 /** A text of a terminal dialog in the app's language; unknown texts come back unchanged. */
 export function translateTerminalText(
   text: string,

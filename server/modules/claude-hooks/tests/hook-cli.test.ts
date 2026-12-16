@@ -38,7 +38,7 @@ test('hook-cli: PermissionRequest allow prints the allow decision', async () => 
   const calls: any[] = [];
   assert.equal(await runHook(permission, deps({ decision: { behavior: 'allow' } }, calls)), ALLOW);
   assert.equal(calls[0].url, 'http://127.0.0.1:3001/api/claude-hooks/permission-request');
-  assert.equal(calls[0].timeoutMs, 3590000);
+  assert.equal(calls[0].timeoutMs, 86_390_000);
 });
 
 test('hook-cli: PermissionRequest deny prints the deny decision with its message', async () => {

@@ -164,6 +164,31 @@ test('claude-hooks routes: the real hook stays silent at once for a session of a
   });
 });
 
+test('claude-hooks routes: the real hook waits for the answer without fetch, which gives up after five minutes', async (t) => {
+  const registry = createClaudeHooksRegistry();
+  const client = fakeClient();
+  registry.watchSession(client, 'app-1');
+  await withServer(registry, async (url) => {
+    const port = Number(new URL(url).port);
+    const hookDeps = { ...realDependencies, readDescriptor: async () => ({ port, token: TOKEN }) };
+    t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Headers Timeout Error'); });
+    let hasEnded = false;
+    const printed = runHook(JSON.stringify(permissionBody), hookDeps, {}).finally(() => { hasEnded = true; });
+    await waitFor(() => hasEnded || client.sent.length > 0);
+    assert.equal(client.sent.length, 1, 'the question reached the chat');
+    registry.resolvePermission(client.sent[0].requestId, { behavior: 'allow' });
+    assert.match(await printed, /"behavior":"allow"/);
+  });
+});
+
+test('claude-hooks routes: the real hook stops waiting at its own timeout, and refuses an error answer', async () => {
+  await withServer(undefined, async (url) => {
+    await assert.rejects(realDependencies.post(`${url}/permission-request`, permissionBody, TOKEN, 50));
+    await assert.rejects(realDependencies.post(`${url}/notification`, {}, 'b'.repeat(64), 2000), /HTTP 401/);
+    assert.equal(await realDependencies.post(`${url}/notification`, {}, TOKEN, 2000), null);
+  });
+});
+
 test('claude-hooks routes: unknown Claude session id counts as no watcher', async () => {
   const registry = createClaudeHooksRegistry();
   registry.watchSession(fakeClient(), 'app-1');

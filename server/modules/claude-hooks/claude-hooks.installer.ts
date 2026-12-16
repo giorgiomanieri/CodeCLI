@@ -14,9 +14,9 @@ const LEGACY_HOOK_MARKER = 'cloudcli-claude-hook';
 // hold the tool or the turn (hook-cli also gives up after 1 s).
 const HOOK_EVENTS: ReadonlyArray<{ event: string; timeout: number; async?: true }> = [
   { event: 'Notification', timeout: 10 },
-  // An hour: a question asked while the person is away still waits for the chat
+  // A day: a question asked while the person is away still waits for the chat
   // (hook-cli gives up 10 s earlier and the chat says the question expired).
-  { event: 'PermissionRequest', timeout: 3600 },
+  { event: 'PermissionRequest', timeout: 86_400 },
   { event: 'UserPromptSubmit', timeout: 5, async: true },
   { event: 'PreToolUse', timeout: 5, async: true },
   { event: 'PostToolUse', timeout: 5, async: true },

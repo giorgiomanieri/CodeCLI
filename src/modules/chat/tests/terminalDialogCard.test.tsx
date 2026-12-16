@@ -43,6 +43,17 @@ test('a button answers with its option, once', async () => {
   expect(onAnswer).toHaveBeenCalledWith('dialog-1', 1);
 });
 
+test('the free answer of a question opens the terminal, where it is typed', () => {
+  const onAnswer = vi.fn();
+  const onShowShell = vi.fn();
+  const question: TuiDialog = { id: 'q', body: ['Che cosa facciamo?'], options: [{ label: 'Ovunque', selected: true }, { label: 'Type something.', selected: false }] };
+  render(<TerminalDialogCard dialog={question} onAnswer={onAnswer} onShowShell={onShowShell} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rispondi nel terminale' }));
+  expect(onShowShell).toHaveBeenCalledTimes(1);
+  expect(onAnswer).not.toHaveBeenCalled();
+});
+
 test('an answer that did not arrive says so and can be given again', async () => {
   render(<TerminalDialogCard dialog={{ ...TRUST, options: [] }} onAnswer={() => Promise.resolve(false)} />);
 

@@ -19,15 +19,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test('a question is never shown beside its card: not before it, nor once answered', () => {
+test('a question is not shown beside its card: not before it, nor while the terminal takes the answer', () => {
   const view = show(QUESTION, { hasCard: false, hooksReport: true });
-  wait(10_000);
+  wait(4_000);
   expect(view.result.current).toBeNull();
   view.rerender({ dialog: QUESTION, hasCard: true, hooksReport: true });
-  expect(view.result.current).toBeNull();
-  view.rerender({ dialog: QUESTION, hasCard: false, hooksReport: true });
   wait(10_000);
   expect(view.result.current).toBeNull();
+  view.rerender({ dialog: QUESTION, hasCard: false, hooksReport: true });
+  wait(4_000);
+  expect(view.result.current).toBeNull();
+  view.rerender({ dialog: null, hasCard: false, hooksReport: true });
+  wait(10_000);
+  expect(view.result.current).toBeNull();
+});
+
+test('a question still open in the terminal comes back when its card is gone, or never came', () => {
+  const closed = show(QUESTION, { hasCard: true, hooksReport: true });
+  closed.rerender({ dialog: QUESTION, hasCard: false, hooksReport: true });
+  wait(5_000);
+  expect(closed.result.current).toBe(QUESTION);
+
+  const missing = show(QUESTION, { hasCard: false, hooksReport: true });
+  wait(5_000);
+  expect(missing.result.current).toBe(QUESTION);
 });
 
 test('another dialog waits for its card, and shows when none comes', () => {

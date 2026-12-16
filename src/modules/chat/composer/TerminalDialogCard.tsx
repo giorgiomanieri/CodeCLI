@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldQuestionIcon } from 'lucide-react';
 
-import { translateTerminalText } from '@/modules/chat/utils/terminalDialogText';
+import { isTypedAnswerOption, translateTerminalText } from '@/modules/chat/utils/terminalDialogText';
 import type { TuiDialog } from '@/shared/types';
 
 type TerminalDialogCardProps = {
@@ -63,7 +63,12 @@ export default function TerminalDialogCard({ dialog, onAnswer, onShowShell }: Te
           <button type="button" disabled={answering} onClick={() => { void answer(null); }} className={buttonClass}>
             {t('terminalDialog.continue')}
           </button>
-        ) : dialog.options.map((option, index) => (
+        ) : dialog.options.map((option, index) => (onShowShell && isTypedAnswerOption(option.label) ? (
+          // Choosing it only moves the terminal's cursor there: the answer has to be typed.
+          <button key={`${index}-${option.label}`} type="button" disabled={answering} onClick={onShowShell} className={buttonClass}>
+            <span className="font-medium">{t('terminalHooks.answerInTerminal')}</span>
+          </button>
+        ) : (
           <button
             key={`${index}-${option.label}`}
             type="button"
@@ -74,7 +79,7 @@ export default function TerminalDialogCard({ dialog, onAnswer, onShowShell }: Te
             <span className="font-medium">{translateTerminalText(option.label, t)}</span>
             {option.description && <span className="text-xs text-muted-foreground">{translateTerminalText(option.description, t)}</span>}
           </button>
-        ))}
+        )))}
       </div>
       {failed && <p role="alert" className="mt-2 text-xs text-red-500">{t('terminalDialog.answerFailed')}</p>}
     </div>
