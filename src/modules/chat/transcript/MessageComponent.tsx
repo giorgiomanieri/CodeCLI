@@ -8,10 +8,12 @@ import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHid
 import { Shimmer } from '@/shared/ui';
 import { Reasoning } from '@/modules/chat/transcript/Reasoning';
 import SendToBackgroundButton from '@/modules/chat/transcript/SendToBackgroundButton';
+import MessageHoverTime from '@/modules/chat/transcript/MessageHoverTime';
 import ReplyAuthor from '@/modules/chat/transcript/ReplyAuthor';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
 import { Markdown } from '@/modules/chat/transcript/Markdown';
+import { formatMessageTime } from '@/modules/chat/utils/messageTime';
 import { readUserMessage } from '@/modules/chat/utils/storedImages';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
@@ -144,7 +146,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     !message.isThinking;
 
 
-  const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(i18n?.language), [message.timestamp, i18n?.language]);
+  const formattedTime = useMemo(() => formatMessageTime(message.timestamp, i18n?.language), [message.timestamp, i18n?.language]);
+  // A phone and an exported document have no pointer to ask with, so there the time stays written under the message.
+  const hasFixedTime = isExporting || isMobile;
+  // The end of a tool call's row is taken by its duration and buttons: the time is the row's tooltip instead.
+  const isToolRow = Boolean(message.isToolUse) || message.type === 'tool';
   const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
 
   if (shouldHideThinkingMessage) {
@@ -165,7 +171,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       <div
         ref={messageRef}
         data-message-timestamp={message.timestamp || undefined}
-        className="chat-message side-question w-full px-3 sm:px-0"
+        className="chat-message side-question group/message w-full px-3 sm:px-0"
       >
         {isAnswerRow ? (
           <div className={`${railClassName} rounded-b-lg pb-2 pt-1.5`}>
@@ -178,13 +184,18 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 </Markdown>
               )}
             </div>
-            <div className="mt-1 text-xs text-muted-foreground">{formattedTime}</div>
+            {hasFixedTime ? (
+              <div className="mt-1 text-xs text-muted-foreground">{formattedTime}</div>
+            ) : (
+              <MessageHoverTime time={formattedTime} className="mt-1 block" />
+            )}
           </div>
         ) : (
           <div className={`${railClassName} rounded-t-lg pb-1.5 pt-2`}>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Bot className="h-3.5 w-3.5 flex-shrink-0 text-purple-500 dark:text-purple-400" />
               <span className="min-w-0 flex-1 truncate">{t('sideQuestion.label')}</span>
+              {!hasFixedTime && <MessageHoverTime time={formattedTime} />}
               {!isExporting && (
                 <SideQuestionDismissButton label={t('sideQuestion.dismiss')} onDismiss={handleDismissSideQuestion} />
               )}
@@ -209,8 +220,18 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     <div
       ref={messageRef}
       data-message-timestamp={message.timestamp || undefined}
-      className={`chat-message group/message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
+      title={isToolRow && !hasFixedTime && formattedTime ? formattedTime : undefined}
+      className={`chat-message group/message relative ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
+      {/* Sticky, so that a message taller than the screen shows its time wherever the pointer is on it;
+          low enough to clear the buttons that float over the transcript. */}
+      {!hasFixedTime && !isToolRow && (message.type === 'user' ? (
+        <MessageHoverTime time={formattedTime} className="sticky top-14 mr-2 mt-3 flex-shrink-0 self-start" />
+      ) : (
+        <span className="pointer-events-none absolute inset-y-0 right-0 z-[1]">
+          <MessageHoverTime time={formattedTime} className="sticky top-14 block rounded bg-background px-1.5 py-1" />
+        </span>
+      ))}
       {message.type === 'user' ? (
         /* User turn on the right: claude.ai-style attachment cards above the bubble */
         <div className="flex w-full items-end sm:w-auto sm:max-w-[85%]">
@@ -270,11 +291,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     {shouldShowUserCopyControl && (
                       <MessageCopyControl content={userCopyContent} messageType="user" />
                     )}
-                    <span>{formattedTime}</span>
+                    {hasFixedTime && <span>{formattedTime}</span>}
                   </div>
                 )}
               </div>
-            ) : (
+            ) : hasFixedTime && (
               /* Attachment-only turn: no text bubble, but the timestamp still shows */
               <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
                 <span>{formattedTime}</span>
@@ -558,7 +579,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             {/* The rows of tool calls keep their small line: a tall one under each would push the replies apart. */}
             {isMobile && shouldShowAssistantCopyControl && !message.isToolUse ? (
               <MobileMessageActions content={assistantCopyContent} messageType="assistant" time={isGrouped ? '' : formattedTime} />
-            ) : (shouldShowAssistantCopyControl || !isGrouped) && (
+            ) : (shouldShowAssistantCopyControl || (hasFixedTime && !isGrouped)) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-muted-foreground/70">
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
@@ -566,7 +587,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 {shouldShowAssistantCopyControl && (
                   <MessageSpeakControl content={assistantCopyContent} />
                 )}
-                {!isGrouped && <span>{formattedTime}</span>}
+                {hasFixedTime && !isGrouped && <span>{formattedTime}</span>}
               </div>
             )}
           </div>
