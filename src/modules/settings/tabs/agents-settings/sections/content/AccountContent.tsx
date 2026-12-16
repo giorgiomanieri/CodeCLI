@@ -1,7 +1,7 @@
 import { AlertTriangle, LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import ClaudeAccounts from '@/modules/settings/tabs/agents-settings/sections/content/ClaudeAccounts';
+import ProviderAccounts from '@/modules/settings/tabs/agents-settings/sections/content/ProviderAccounts';
 import ProviderCliVersion from '@/modules/settings/tabs/agents-settings/sections/content/ProviderCliVersion';
 import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
 import { translateServerText } from '@/shared/utils';
@@ -103,7 +103,12 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
   // the provider and its credential source. A CLI login changes nothing there.
   const usesBedrock = authStatus.method === 'bedrock';
 
-  const loginRow = (
+  const usesApiKey = authStatus.method === 'api_key';
+  // Codex keeps an API key in the same file as a login, so it is one more
+  // account. For Claude the key comes from outside and wins over any of them.
+  const hasAccounts = !usesBedrock && (agent === 'codex' || (agent === 'claude' && !usesApiKey));
+
+  const loginRow = usesApiKey || usesBedrock ? null : (
     <div className="border-t border-border/50 pt-4">
       <div className="flex items-center justify-between">
         <div>
@@ -189,14 +194,18 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
             subtextClass={config.subtextClass}
           />
 
-          {authStatus.method !== 'api_key' && !usesBedrock && (agent === 'claude' ? (
-            <ClaudeAccounts
+          {hasAccounts ? (
+            <ProviderAccounts
+              // Not the bare agent: the CLI version row beside it has that key.
+              key={`accounts-${agent}`}
+              provider={agent}
+              name={config.name}
               textClass={config.textClass}
               subtextClass={config.subtextClass}
               buttonClass={config.buttonClass}
               fallback={loginRow}
             />
-          ) : loginRow)}
+          ) : loginRow}
 
           {authStatus.error && (
             <div className="border-t border-border/50 pt-4">

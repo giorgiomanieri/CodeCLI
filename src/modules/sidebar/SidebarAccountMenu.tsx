@@ -1,28 +1,37 @@
-import { Settings, UserRound } from 'lucide-react';
+import { Settings } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 
-import { useClaudeAccounts } from '@/shared/hooks/useClaudeAccounts';
-import { ActionMenu } from '@/shared/ui';
+import { useProviderAccounts } from '@/shared/hooks/useProviderAccounts';
+import { ActionMenu, LLMProviderLogo } from '@/shared/ui';
+import type { AccountProvider } from '@/shared/types';
+
+const AGENTS: Record<AccountProvider, { name: string; Logo: (props: { className?: string }) => ReactNode }> = {
+  claude: { name: 'Claude', Logo: (props) => <LLMProviderLogo provider="claude" {...props} /> },
+  codex: { name: 'Codex', Logo: (props) => <LLMProviderLogo provider="codex" {...props} /> },
+};
 
 type SidebarAccountMenuProps = {
+  provider: AccountProvider;
   onShowSettings: () => void;
   t: TFunction;
 };
 
-/** Rendered by SidebarFooter: the Claude account in use, and the others one click away. Nothing with fewer than two to choose from. */
-export default function SidebarAccountMenu({ onShowSettings, t }: SidebarAccountMenuProps) {
-  const { accounts, error, isBusy, refresh, switchTo } = useClaudeAccounts();
+/** Rendered by SidebarFooter for Claude and for Codex: the account in use, and the others one click away. Nothing with fewer than two to choose from. */
+export default function SidebarAccountMenu({ provider, onShowSettings, t }: SidebarAccountMenuProps) {
+  const { accounts, error, isBusy, refresh, switchTo } = useProviderAccounts(provider);
   if (accounts.length < 2) return null;
 
+  const { name, Logo } = AGENTS[provider];
   const active = accounts.find((account) => account.isActive);
-  const label = active?.email ?? t('accounts.none');
+  const label = active?.email ?? t('accounts.none', { agent: name });
 
   return (
     <div>
       <ActionMenu
         label={label}
-        ariaLabel={t('accounts.menu', { email: label })}
-        icon={UserRound}
+        ariaLabel={t('accounts.menu', { agent: name, email: label })}
+        icon={Logo}
         portal
         variant="ghost"
         size="sm"

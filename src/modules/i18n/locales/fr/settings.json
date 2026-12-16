@@ -613,8 +613,11 @@
       }
     },
     "accounts": {
-      "title": "Comptes Claude",
-      "description": "Claude Code utilise un seul compte à la fois, ici et dans tous les terminaux. Les conversations et les paramètres restent les mêmes.",
+      "title": "Comptes {{agent}}",
+      "description": {
+        "claude": "Claude Code utilise un seul compte à la fois, ici et dans tous les terminaux. Les conversations et les paramètres restent les mêmes.",
+        "codex": "Codex utilise un seul compte à la fois, ici et dans tous les terminaux. Les conversations et les paramètres restent les mêmes. Si Codex est déjà ouvert, y compris l’application, il prend le nouveau compte au redémarrage."
+      },
       "active": "Utilisé",
       "use": "Utiliser",
       "switchTo": "Utiliser {{email}}",

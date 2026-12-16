@@ -613,8 +613,11 @@
       }
     },
     "accounts": {
-      "title": "Claude-Konten",
-      "description": "Claude Code verwendet immer nur ein Konto, hier und in jedem Terminal. Unterhaltungen und Einstellungen bleiben gleich.",
+      "title": "{{agent}}-Konten",
+      "description": {
+        "claude": "Claude Code verwendet immer nur ein Konto, hier und in jedem Terminal. Unterhaltungen und Einstellungen bleiben gleich.",
+        "codex": "Codex verwendet immer nur ein Konto, hier und in jedem Terminal. Unterhaltungen und Einstellungen bleiben gleich. Ein bereits geöffnetes Codex, auch die App, übernimmt das neue Konto nach einem Neustart."
+      },
       "active": "In Verwendung",
       "use": "Verwenden",
       "switchTo": "{{email}} verwenden",

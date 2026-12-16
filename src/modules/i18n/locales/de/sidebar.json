@@ -324,8 +324,8 @@
     "background_other": "{{count}} Sitzungen mit Hintergrundarbeit"
   },
   "accounts": {
-    "menu": "Claude-Konto: {{email}}",
-    "none": "Kein Claude-Konto",
+    "menu": "{{agent}}-Konto: {{email}}",
+    "none": "Kein {{agent}}-Konto",
     "expired": "Abgelaufen: in den Einstellungen erneut anmelden",
     "manage": "Konten verwalten"
   }

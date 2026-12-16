@@ -324,8 +324,8 @@
     "background_other": "{{count}} sessions with background work"
   },
   "accounts": {
-    "menu": "Claude account: {{email}}",
-    "none": "No Claude account",
+    "menu": "{{agent}} account: {{email}}",
+    "none": "No {{agent}} account",
     "expired": "Expired: sign in again in the settings",
     "manage": "Manage accounts"
   }

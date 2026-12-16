@@ -255,10 +255,10 @@ export const ESCAPE_LAYER_SELECTOR = '[data-escape-layer], [aria-modal="true"], 
 
 // ---------------------------
 
-//----------------- CLAUDE ACCOUNTS ------------
+//----------------- PROVIDER ACCOUNTS ------------
 
-/** Sent on `window` when the Claude login in use or the saved ones may have changed, so the settings and the sidebar ask the server again. */
-export const CLAUDE_ACCOUNTS_CHANGED_EVENT = 'codecli:claude-accounts-changed';
+/** Sent on `window` when the Claude or Codex login in use, or the saved ones, may have changed, so the settings and the sidebar ask the server again. */
+export const PROVIDER_ACCOUNTS_CHANGED_EVENT = 'codecli:provider-accounts-changed';
 
 // ---------------------------
 

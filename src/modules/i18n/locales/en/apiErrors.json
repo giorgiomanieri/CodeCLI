@@ -126,10 +126,12 @@
   "SESSION_MOVE_UNSUPPORTED": "Only Claude sessions can be moved to another project.",
   "SESSION_MOVE_FOLDER_MISSING": "The folder of this project no longer exists.",
   "PATH_NOT_FOUND": "This path does not exist on this computer.",
-  "CLAUDE_ACCOUNT_BUSY": "Claude is working in: {{sessions}}. Change account when it is done, or stop it.",
-  "CLAUDE_ACCOUNT_LOCKED": "Claude Code is saving its login right now. Try again in a moment.",
-  "CLAUDE_ACCOUNT_NOT_FOUND": "This Claude account is no longer saved.",
-  "CLAUDE_ACCOUNT_EXPIRED": "The saved login of this account has expired. Sign in to it again.",
-  "CLAUDE_ACCOUNT_IN_USE": "This account is in use. Switch to another one before you remove it.",
-  "CLAUDE_ACCOUNTS_UNSUPPORTED": "Claude accounts cannot be switched on this server."
+  "PROVIDER_ACCOUNT_BUSY": "{{provider}} is working in: {{sessions}}. Change account when it is done, or stop it.",
+  "PROVIDER_ACCOUNT_LOCKED": "{{provider}} is saving its login right now. Try again in a moment.",
+  "PROVIDER_ACCOUNT_NOT_FOUND": "This {{provider}} account is no longer saved.",
+  "PROVIDER_ACCOUNT_EXPIRED": "The saved login of this account has expired. Sign in to it again.",
+  "PROVIDER_ACCOUNT_IN_USE": "This account is in use. Switch to another one before you remove it.",
+  "PROVIDER_ACCOUNT_UNSAVED": "The {{provider}} login in use could not be saved, so it was left as it is. Try again in a moment.",
+  "PROVIDER_ACCOUNTS_UNSUPPORTED": "{{provider}} accounts cannot be switched on this server.",
+  "INVALID_ACCOUNT_ID": "The account id is missing or invalid."
 }

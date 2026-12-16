@@ -613,8 +613,11 @@
       }
     },
     "accounts": {
-      "title": "Cuentas de Claude",
-      "description": "Claude Code usa una sola cuenta a la vez, aquí y en todas las terminales. Las conversaciones y los ajustes no cambian.",
+      "title": "Cuentas de {{agent}}",
+      "description": {
+        "claude": "Claude Code usa una sola cuenta a la vez, aquí y en todas las terminales. Las conversaciones y los ajustes no cambian.",
+        "codex": "Codex usa una sola cuenta a la vez, aquí y en todas las terminales. Las conversaciones y los ajustes no cambian. Si Codex ya está abierto, también como aplicación, toma la nueva cuenta al reiniciarlo."
+      },
       "active": "En uso",
       "use": "Usar",
       "switchTo": "Usar {{email}}",

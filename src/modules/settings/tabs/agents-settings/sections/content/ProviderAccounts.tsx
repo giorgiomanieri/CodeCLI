@@ -4,15 +4,20 @@ import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ProviderLoginModal } from '@/modules/provider-auth';
-import { CLAUDE_ACCOUNTS_CHANGED_EVENT } from '@/shared/constants';
-import { useClaudeAccounts } from '@/shared/hooks/useClaudeAccounts';
+import { useProviderAccounts } from '@/shared/hooks/useProviderAccounts';
 import { Badge, Button } from '@/shared/ui';
-import type { ClaudeAccount } from '@/shared/types';
+import type { AccountProvider, ProviderAccount } from '@/shared/types';
 
-/** Ends by itself once signed in, unlike `claude /login`, which opens a session. */
-const LOGIN_COMMAND = 'claude auth login';
+/** They end by themselves once signed in, unlike `claude /login`, which opens a session. The server finds the `codex` to run. */
+const LOGIN_COMMANDS: Record<AccountProvider, string> = {
+  claude: 'claude auth login',
+  codex: 'codex login',
+};
 
-type ClaudeAccountsProps = {
+type ProviderAccountsProps = {
+  provider: AccountProvider;
+  /** The agent's name. */
+  name: string;
   textClass: string;
   subtextClass: string;
   buttonClass: string;
@@ -20,10 +25,10 @@ type ClaudeAccountsProps = {
   fallback: ReactNode;
 };
 
-/** Rendered by AccountContent for Claude: the saved logins, the one in use, and how to switch, add and remove them. */
-export default function ClaudeAccounts({ textClass, subtextClass, buttonClass, fallback }: ClaudeAccountsProps) {
+/** Rendered by AccountContent for Claude and Codex, keyed by agent: the saved logins, the one in use, and how to switch, add and remove them. */
+export default function ProviderAccounts({ provider, name, textClass, subtextClass, buttonClass, fallback }: ProviderAccountsProps) {
   const { t } = useTranslation('settings');
-  const { supported, accounts, error, isBusy, switchTo, remove, prepareLogin } = useClaudeAccounts();
+  const { supported, accounts, error, isBusy, switchTo, remove, prepareLogin, finishLogin } = useProviderAccounts(provider);
   // Whether the sign-in terminal is open over the settings.
   const [isSigningIn, setIsSigningIn] = useState(false);
 
@@ -35,17 +40,14 @@ export default function ClaudeAccounts({ textClass, subtextClass, buttonClass, f
     if (await prepareLogin()) setIsSigningIn(true);
   };
 
-  // Also on close: the sign-in may have ended without its exit code arriving.
-  const announceChange = () => window.dispatchEvent(new Event(CLAUDE_ACCOUNTS_CHANGED_EVENT));
-
-  const confirmRemove = (account: ClaudeAccount) => {
+  const confirmRemove = (account: ProviderAccount) => {
     if (window.confirm(t('agents.accounts.confirmRemove', { email: account.email }))) void remove(account.id);
   };
 
   return (
-    <div className="border-t border-border/50 pt-4" data-testid="claude-accounts">
-      <div className={`font-medium ${textClass}`}>{t('agents.accounts.title')}</div>
-      <p className={`text-sm ${subtextClass}`}>{t('agents.accounts.description')}</p>
+    <div className="border-t border-border/50 pt-4" data-testid="provider-accounts">
+      <div className={`font-medium ${textClass}`}>{t('agents.accounts.title', { agent: name })}</div>
+      <p className={`text-sm ${subtextClass}`}>{t(`agents.accounts.description.${provider}`)}</p>
 
       {accounts.length > 0 && (
         <ul className="mt-3 divide-y divide-border/60 rounded-lg border border-border/60 bg-background/60">
@@ -106,12 +108,13 @@ export default function ClaudeAccounts({ textClass, subtextClass, buttonClass, f
       {isSigningIn && createPortal(
         <ProviderLoginModal
           isOpen
-          provider="claude"
-          customCommand={LOGIN_COMMAND}
-          onComplete={announceChange}
+          provider={provider}
+          customCommand={LOGIN_COMMANDS[provider]}
+          onComplete={() => void finishLogin()}
           onClose={() => {
             setIsSigningIn(false);
-            announceChange();
+            // Also here: it may have been given up, or have ended without its exit code arriving.
+            void finishLogin();
           }}
         />,
         document.body,

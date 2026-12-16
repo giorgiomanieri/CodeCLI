@@ -339,8 +339,8 @@
     "background_other": "{{count}} sesiones con tareas en segundo plano"
   },
   "accounts": {
-    "menu": "Cuenta de Claude: {{email}}",
-    "none": "Ninguna cuenta de Claude",
+    "menu": "Cuenta de {{agent}}: {{email}}",
+    "none": "Ninguna cuenta de {{agent}}",
     "expired": "Caducada: inicia sesión de nuevo en los ajustes",
     "manage": "Gestionar cuentas"
   }

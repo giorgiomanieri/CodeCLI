@@ -342,8 +342,23 @@ function buildShellCommand(
 
   const otherProgram = (command: string): ShellLaunch => ({ command, claudeFollowsAppTheme: false });
 
+  // The install chats run, by path: `npm run` puts CloudCLI's own
+  // node_modules/.bin first on the PATH this shell inherits, where a bare
+  // `codex` is the bundled CLI even when the user's own is newer. The desktop
+  // app has no such PATH: there a bare `codex` may not be found at all.
+  const codexProgram = (): string => {
+    const commandLine = (dependencies.resolveCodexCommandLine ?? resolveCodexCommandLine)();
+    if (!commandLine) {
+      return 'codex';
+    }
+    const program = commandLine.map(quoteShellArgument).join(' ');
+    // PowerShell runs a quoted program only through the call operator.
+    return os.platform() === 'win32' ? `& ${program}` : program;
+  };
+
   if (isPlainShell) {
-    return otherProgram(initialCommand);
+    // The sign-in the settings and the onboarding open.
+    return otherProgram(initialCommand.replace(/^codex(?= login\b)/, codexProgram));
   }
 
   if (provider === 'cursor') {
@@ -354,15 +369,7 @@ function buildShellCommand(
   }
 
   if (provider === 'codex') {
-    // The install chats run, by path: `npm run` puts CloudCLI's own
-    // node_modules/.bin first on the PATH this shell inherits, where a bare
-    // `codex` is the bundled CLI even when the user's own is newer.
-    const commandLine = (dependencies.resolveCodexCommandLine ?? resolveCodexCommandLine)();
-    let codex = commandLine ? commandLine.map(quoteShellArgument).join(' ') : 'codex';
-    if (os.platform() === 'win32' && commandLine) {
-      // PowerShell runs a quoted program only through the call operator.
-      codex = `& ${codex}`;
-    }
+    const codex = codexProgram();
     if (resumeSessionId) {
       if (os.platform() === 'win32') {
         return otherProgram(`${codex} resume "${resumeSessionId}"; if ($LASTEXITCODE -ne 0) { ${codex} }`);
@@ -940,6 +947,7 @@ export function handleShellConnection(
           !!initialCommand &&
           (initialCommand.includes('setup-token') ||
             initialCommand.includes('cursor-agent login') ||
+            initialCommand.startsWith('codex login') ||
             initialCommand.includes('auth login'));
 
         const commandSuffix =

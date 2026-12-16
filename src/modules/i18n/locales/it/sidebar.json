@@ -324,8 +324,8 @@
     "background_other": "{{count}} sessioni con attività in background"
   },
   "accounts": {
-    "menu": "Account Claude: {{email}}",
-    "none": "Nessun account Claude",
+    "menu": "Account {{agent}}: {{email}}",
+    "none": "Nessun account {{agent}}",
     "expired": "Scaduto: accedi di nuovo dalle impostazioni",
     "manage": "Gestisci account"
   }

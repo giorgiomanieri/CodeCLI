@@ -324,8 +324,8 @@
     "background_other": "{{count}} sessions avec du travail en arrière-plan"
   },
   "accounts": {
-    "menu": "Compte Claude : {{email}}",
-    "none": "Aucun compte Claude",
+    "menu": "Compte {{agent}} : {{email}}",
+    "none": "Aucun compte {{agent}}",
     "expired": "Expiré : reconnectez-vous dans les paramètres",
     "manage": "Gérer les comptes"
   }

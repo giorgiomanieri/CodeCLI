@@ -667,6 +667,24 @@ test('the settings file path is quoted for bash and for PowerShell', (t) => {
 // The Shell starts the Codex install that chats run, by path: under `npm run`
 // a bare `codex` would find the bundled CLI in CloudCLI's node_modules/.bin
 // first, even when the user's own Codex is newer.
+test('the codex sign-in runs the resolved install too, and only that command', (t) => {
+  const commandLine = ["/home/it's $& me/codex"];
+  const { calls, dependencies } = spawnRecorder(null, commandLine);
+  const signIn = (initialCommand: string) => launch(dependencies, { provider: 'codex', isPlainShell: true, initialCommand });
+
+  t.mock.method(os, 'platform', () => 'linux');
+  signIn('codex login');
+  t.mock.method(os, 'platform', () => 'win32');
+  signIn('codex login --device-auth');
+  signIn('codex logintest');
+
+  assert.deepEqual(calls.map((call) => call.command), [
+    "'/home/it'\\''s $& me/codex' login",
+    "& '/home/it''s $& me/codex' login --device-auth",
+    'codex logintest',
+  ]);
+});
+
 test('codex launches the resolved install by path, quoted for bash and for PowerShell', (t) => {
   if (os.platform() === 'win32') {
     t.skip('asserts the bash launch first');

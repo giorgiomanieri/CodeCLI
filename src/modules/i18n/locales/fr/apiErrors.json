@@ -126,10 +126,12 @@
   "SESSION_MOVE_UNSUPPORTED": "Seules les sessions Claude peuvent être déplacées vers un autre projet.",
   "SESSION_MOVE_FOLDER_MISSING": "Le dossier de ce projet n’existe plus.",
   "PATH_NOT_FOUND": "Ce chemin n’existe pas sur cet ordinateur.",
-  "CLAUDE_ACCOUNT_BUSY": "Claude travaille dans : {{sessions}}. Changez de compte quand il aura fini, ou arrêtez-le.",
-  "CLAUDE_ACCOUNT_LOCKED": "Claude Code enregistre la connexion en ce moment. Réessayez dans un instant.",
-  "CLAUDE_ACCOUNT_NOT_FOUND": "Ce compte Claude n’est plus enregistré.",
-  "CLAUDE_ACCOUNT_EXPIRED": "La connexion enregistrée de ce compte a expiré. Reconnectez-vous.",
-  "CLAUDE_ACCOUNT_IN_USE": "Ce compte est utilisé. Passez à un autre avant de le retirer.",
-  "CLAUDE_ACCOUNTS_UNSUPPORTED": "Ce serveur ne permet pas de changer de compte Claude."
+  "PROVIDER_ACCOUNT_BUSY": "{{provider}} travaille dans : {{sessions}}. Changez de compte quand il aura fini, ou arrêtez-le.",
+  "PROVIDER_ACCOUNT_LOCKED": "{{provider}} enregistre la connexion en ce moment. Réessayez dans un instant.",
+  "PROVIDER_ACCOUNT_NOT_FOUND": "Ce compte {{provider}} n’est plus enregistré.",
+  "PROVIDER_ACCOUNT_EXPIRED": "La connexion enregistrée de ce compte a expiré. Reconnectez-vous.",
+  "PROVIDER_ACCOUNT_IN_USE": "Ce compte est utilisé. Passez à un autre avant de le retirer.",
+  "PROVIDER_ACCOUNT_UNSAVED": "La connexion {{provider}} utilisée n’a pas pu être enregistrée et est donc restée telle quelle. Réessayez dans un instant.",
+  "PROVIDER_ACCOUNTS_UNSUPPORTED": "Ce serveur ne permet pas de changer de compte {{provider}}.",
+  "INVALID_ACCOUNT_ID": "L’identifiant du compte est absent ou invalide."
 }

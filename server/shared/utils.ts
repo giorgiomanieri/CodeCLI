@@ -3,13 +3,16 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import {
   access,
+  chmod,
   lstat,
   mkdir,
   readFile,
   readdir,
   readlink,
   realpath,
+  rename,
   stat,
+  unlink,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -880,6 +883,41 @@ export const readJsonConfig = async (filePath: string): Promise<Record<string, u
 export const writeJsonConfig = async (filePath: string, data: Record<string, unknown>): Promise<void> => {
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+};
+
+// ---------------------------
+//----------------- PRIVATE FILE UTILITIES ------------
+/** Windows refuses to replace a file another program is reading; that lasts an instant. */
+async function replaceFile(temporaryPath: string, target: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(temporaryPath, target);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 9 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) {
+        await unlink(temporaryPath).catch(() => undefined);
+        throw error;
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    }
+  }
+}
+
+/**
+ * Writes a JSON file that holds secrets, such as a CLI's login. It replaces the
+ * file in one step, so that a crash or a reader never meets half of it, and
+ * only the user can read it. The folder must exist. Used by the provider
+ * accounts service and its adapters.
+ */
+export const writePrivateJson = async (target: string, content: Record<string, unknown>): Promise<void> => {
+  const temporaryPath = `${target}.codecli-${process.pid}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(content, null, 2)}\n`, { mode: 0o600 });
+  // `mode` only applies to a new file, and one may be left from a crash.
+  await chmod(temporaryPath, 0o600);
+  await replaceFile(temporaryPath, target);
 };
 
 // ---------------------------

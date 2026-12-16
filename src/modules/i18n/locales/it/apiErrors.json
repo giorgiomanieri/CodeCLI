@@ -126,10 +126,12 @@
   "SESSION_MOVE_UNSUPPORTED": "Solo le sessioni di Claude possono essere spostate in un altro progetto.",
   "SESSION_MOVE_FOLDER_MISSING": "La cartella di questo progetto non esiste più.",
   "PATH_NOT_FOUND": "Questo percorso non esiste su questo computer.",
-  "CLAUDE_ACCOUNT_BUSY": "Claude sta lavorando in: {{sessions}}. Cambia account quando ha finito, o interrompilo.",
-  "CLAUDE_ACCOUNT_LOCKED": "Claude Code sta salvando l'accesso in questo momento. Riprova tra poco.",
-  "CLAUDE_ACCOUNT_NOT_FOUND": "Questo account Claude non è più salvato.",
-  "CLAUDE_ACCOUNT_EXPIRED": "L'accesso salvato di questo account è scaduto. Accedi di nuovo.",
-  "CLAUDE_ACCOUNT_IN_USE": "Questo account è in uso. Passa a un altro prima di rimuoverlo.",
-  "CLAUDE_ACCOUNTS_UNSUPPORTED": "Su questo server non si può cambiare account Claude."
+  "PROVIDER_ACCOUNT_BUSY": "{{provider}} sta lavorando in: {{sessions}}. Cambia account quando ha finito, o interrompilo.",
+  "PROVIDER_ACCOUNT_LOCKED": "{{provider}} sta salvando l'accesso in questo momento. Riprova tra poco.",
+  "PROVIDER_ACCOUNT_NOT_FOUND": "Questo account {{provider}} non è più salvato.",
+  "PROVIDER_ACCOUNT_EXPIRED": "L'accesso salvato di questo account è scaduto. Accedi di nuovo.",
+  "PROVIDER_ACCOUNT_IN_USE": "Questo account è in uso. Passa a un altro prima di rimuoverlo.",
+  "PROVIDER_ACCOUNT_UNSAVED": "Non è stato possibile salvare l'accesso a {{provider}} in uso, quindi è rimasto com'era. Riprova tra poco.",
+  "PROVIDER_ACCOUNTS_UNSUPPORTED": "Su questo server non si può cambiare account {{provider}}.",
+  "INVALID_ACCOUNT_ID": "L'identificativo dell'account manca o non è valido."
 }

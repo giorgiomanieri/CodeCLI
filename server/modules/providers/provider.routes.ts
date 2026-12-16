@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from 'express';
 
+import { getProviderAccountsService } from '@/modules/providers/services/provider-accounts.service.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
-import { claudeAccountsService } from '@/modules/providers/services/claude-accounts.service.js';
 import { claudeSettingsPermissionsService } from '@/modules/providers/services/claude-settings-permissions.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { providerCliService } from '@/modules/providers/services/provider-cli.service.js';
@@ -664,42 +664,55 @@ router.get(
   }),
 );
 
-const parseClaudeAccountId = (value: unknown): string => {
+const parseAccountId = (value: unknown): string => {
   if (typeof value !== 'string' || !value.trim() || value.length > 300) {
-    throw new AppError('The account id is missing or invalid.', { code: 'CLAUDE_ACCOUNT_NOT_FOUND', statusCode: 404 });
+    throw new AppError('The account id is missing or invalid.', { code: 'INVALID_ACCOUNT_ID', statusCode: 400 });
   }
   return value;
 };
 
-/** The Claude logins saved on this computer, without their tokens. */
+/** The CLI logins saved on this computer, without their tokens. */
 router.get(
-  '/claude/accounts',
-  asyncHandler(async (_req: Request, res: Response) => {
-    res.json(createApiSuccessResponse(await claudeAccountsService.list()));
+  '/:provider/accounts',
+  asyncHandler(async (req: Request, res: Response) => {
+    const accounts = getProviderAccountsService(parseProvider(req.params.provider));
+    res.json(createApiSuccessResponse(await accounts.list()));
   }),
 );
 
 /** Saves the login in use before the page opens a new sign-in, which replaces it. */
 router.post(
-  '/claude/accounts/prepare-login',
-  asyncHandler(async (_req: Request, res: Response) => {
-    res.json(createApiSuccessResponse(await claudeAccountsService.prepareLogin()));
+  '/:provider/accounts/prepare-login',
+  asyncHandler(async (req: Request, res: Response) => {
+    const accounts = getProviderAccountsService(parseProvider(req.params.provider));
+    res.json(createApiSuccessResponse(await accounts.prepareLogin()));
+  }),
+);
+
+/** The sign-in is over or was given up, and then the previous login comes back. */
+router.post(
+  '/:provider/accounts/finish-login',
+  asyncHandler(async (req: Request, res: Response) => {
+    const accounts = getProviderAccountsService(parseProvider(req.params.provider));
+    res.json(createApiSuccessResponse(await accounts.finishLogin()));
   }),
 );
 
 router.post(
-  '/claude/accounts/switch',
+  '/:provider/accounts/switch',
   asyncHandler(async (req: Request, res: Response) => {
-    const id = parseClaudeAccountId((req.body as { id?: unknown } | undefined)?.id);
-    res.json(createApiSuccessResponse(await claudeAccountsService.switchTo(id)));
+    const accounts = getProviderAccountsService(parseProvider(req.params.provider));
+    const id = parseAccountId((req.body as { id?: unknown } | undefined)?.id);
+    res.json(createApiSuccessResponse(await accounts.switchTo(id)));
   }),
 );
 
 router.delete(
-  '/claude/accounts/:accountId',
+  '/:provider/accounts/:accountId',
   asyncHandler(async (req: Request, res: Response) => {
-    const id = parseClaudeAccountId(readPathParam(req.params.accountId, 'accountId'));
-    res.json(createApiSuccessResponse(await claudeAccountsService.remove(id)));
+    const accounts = getProviderAccountsService(parseProvider(req.params.provider));
+    const id = parseAccountId(readPathParam(req.params.accountId, 'accountId'));
+    res.json(createApiSuccessResponse(await accounts.remove(id)));
   }),
 );
 

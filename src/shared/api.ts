@@ -469,10 +469,12 @@ export const api = {
       get(`/api/providers/${encodeURIComponent(provider)}/cli`),
     updateCli: (provider: string) =>
       post(`/api/providers/${encodeURIComponent(provider)}/cli/update`),
-    claudeAccounts: () => get('/api/providers/claude/accounts'),
-    prepareClaudeLogin: () => post('/api/providers/claude/accounts/prepare-login'),
-    switchClaudeAccount: (id: string) => post('/api/providers/claude/accounts/switch', { id }),
-    removeClaudeAccount: (id: string) => del(`/api/providers/claude/accounts/${encodeURIComponent(id)}`),
+    accounts: (provider: string) => get(`/api/providers/${provider}/accounts`),
+    prepareLogin: (provider: string) => post(`/api/providers/${provider}/accounts/prepare-login`),
+    finishLogin: (provider: string) => post(`/api/providers/${provider}/accounts/finish-login`),
+    switchAccount: (provider: string, id: string) => post(`/api/providers/${provider}/accounts/switch`, { id }),
+    removeAccount: (provider: string, id: string) =>
+      del(`/api/providers/${provider}/accounts/${encodeURIComponent(id)}`),
     claudeSettingsPermissions: () => get('/api/providers/claude/settings-permissions'),
 
     models: (provider: string) => get(`/api/providers/${provider}/models`),

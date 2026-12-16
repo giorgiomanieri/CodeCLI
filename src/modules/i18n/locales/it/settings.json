@@ -590,8 +590,11 @@
       }
     },
     "accounts": {
-      "title": "Account Claude",
-      "description": "Claude Code usa un account alla volta, qui e in ogni terminale. Conversazioni e impostazioni restano le stesse.",
+      "title": "Account {{agent}}",
+      "description": {
+        "claude": "Claude Code usa un account alla volta, qui e in ogni terminale. Conversazioni e impostazioni restano le stesse.",
+        "codex": "Codex usa un account alla volta, qui e in ogni terminale. Conversazioni e impostazioni restano le stesse. Se Codex è già aperto, anche come app, prende il nuovo account quando lo riavvii."
+      },
       "active": "In uso",
       "use": "Usa",
       "switchTo": "Usa {{email}}",

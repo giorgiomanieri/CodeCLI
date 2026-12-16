@@ -1255,6 +1255,47 @@ export type ProviderAuthSubscriptionOverride = {
 };
 
 /**
+ * One saved CLI login. `login` and `profile` are the CLI's own records, kept
+ * whole so that they can be put back as they were. They hold tokens: neither
+ * may leave the server or reach a log.
+ */
+export type SavedProviderAccount = {
+  id: string;
+  login: Record<string, unknown>;
+  /** What the CLI keeps about the account outside the login itself; empty when there is nothing. */
+  profile: Record<string, unknown>;
+  /** The CLI dropped this login while it was in use: its provider no longer accepts it. */
+  isRejected?: true;
+};
+
+/**
+ * How one CLI keeps its login, for the provider accounts service. The Claude
+ * and Codex adapters implement it; the service does the rest (the store, the
+ * order of the steps, the refusals) the same way for both.
+ */
+export type ProviderAccountsAdapter = {
+  /** The name people know the CLI by, used in messages. */
+  label: string;
+  /** Where the copies go: a file beside the CLI's own. */
+  storePath(): string;
+  /** False where the login is not in a file, or something else (an API key, Bedrock) takes its place. */
+  isSupported(): Promise<boolean>;
+  /** Names of the sessions at work, which a change would disturb. */
+  listBusySessions(): Promise<string[]>;
+  /** `isSignedOut` is a missing login, as opposed to one that cannot be named. */
+  readCurrent(): Promise<{ current: SavedProviderAccount | null; isSignedOut: boolean }>;
+  /** Puts a saved login in the CLI's files, and leaves the rest of them alone. */
+  writeCurrent(account: SavedProviderAccount): Promise<void>;
+  /** Takes the saved login out of the CLI's files before a sign-in, for a CLI that would revoke it. */
+  clearCurrent?(): Promise<void>;
+  /** Holds the CLI's own locks while its files change. */
+  withLock<T>(run: () => Promise<T>): Promise<T>;
+  describe(account: SavedProviderAccount): { email: string; organization: string | null; plan: string | null };
+  /** When the login can no longer be renewed, as a timestamp; null when the CLI does not say. */
+  expiresAt(account: SavedProviderAccount): number | null;
+};
+
+/**
  * Authentication status result returned by provider health checks.
  *
  * This shape is consumed by settings/status endpoints to report installation and

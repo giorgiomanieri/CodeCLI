@@ -15,7 +15,7 @@ type SidebarFooterProps = {
   t: TFunction;
 };
 
-/** Rendered by SidebarContent at the bottom of the panel : a due restart, the Claude account in use, and in the installed desktop app its updates. */
+/** Rendered by SidebarContent at the bottom of the panel : a due restart, the Claude and Codex accounts in use, and in the installed desktop app its updates. */
 export default function SidebarFooter({
   updateAvailable,
   restartRequired,
@@ -92,7 +92,8 @@ export default function SidebarFooter({
       )}
 
       <div className="px-2 py-1 empty:hidden">
-        <SidebarAccountMenu onShowSettings={onShowSettings} t={t} />
+        <SidebarAccountMenu provider="claude" onShowSettings={onShowSettings} t={t} />
+        <SidebarAccountMenu provider="codex" onShowSettings={onShowSettings} t={t} />
         <SidebarUpdateButton t={t} />
       </div>
     </div>

@@ -1505,10 +1505,13 @@ export type ProviderAuthStatusMap = Record<LLMProvider, ProviderAuthStatus>;
 
 // ---------------------------
 
-//----------------- CLAUDE ACCOUNTS ------------
+//----------------- PROVIDER ACCOUNTS ------------
 
-/** One Claude login saved on the server's computer, without its tokens. The same email appears once per organization. Rendered by the settings' account list and the sidebar's account menu. */
-export type ClaudeAccount = {
+/** The agents whose accounts can be switched. */
+export type AccountProvider = Extract<LLMProvider, 'claude' | 'codex'>;
+
+/** One Claude or Codex login saved on the server's computer, without its tokens. The same email appears once per organization. Rendered by the settings' account list and the sidebar's account menu. */
+export type ProviderAccount = {
   id: string;
   email: string;
   organization: string | null;
@@ -1518,10 +1521,10 @@ export type ClaudeAccount = {
   isExpired: boolean;
 };
 
-/** What every `/api/providers/claude/accounts` request answers. `supported` is false where the server cannot change the login Claude Code uses (macOS, an API key in its place), and then no account is offered. */
-export type ClaudeAccountList = {
+/** What every `/api/providers/:provider/accounts` request answers. `supported` is false where the server cannot change the login the agent uses (Claude on macOS, an API key in its place), and then no account is offered. */
+export type ProviderAccountList = {
   supported: boolean;
-  accounts: ClaudeAccount[];
+  accounts: ProviderAccount[];
 };
 
 // ---------------------------

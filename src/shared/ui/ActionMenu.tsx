@@ -26,7 +26,7 @@ export type ActionMenuItem = {
 type ActionMenuProps = {
   label: string;
   items: ActionMenuItem[];
-  icon?: LucideIcon;
+  icon?: React.ComponentType<{ className?: string }>;
   ariaLabel?: string;
   align?: 'left' | 'right';
   variant?: ButtonVariant;

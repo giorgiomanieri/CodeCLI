@@ -54,9 +54,9 @@ export class CodexProviderAuth implements IProviderAuth {
   /**
    * The directory the CLI keeps `config.toml` and `auth.json` in: `CODEX_HOME`
    * when it is set, `~/.codex` otherwise. The server passes its environment
-   * to the CLI.
+   * to the CLI. Public for the Codex accounts adapter.
    */
-  private resolveCodexHome(): string {
+  resolveCodexHome(): string {
     return readOptionalString(process.env.CODEX_HOME) ?? path.join(os.homedir(), '.codex');
   }
 
@@ -68,6 +68,16 @@ export class CodexProviderAuth implements IProviderAuth {
     } catch {
       return {};
     }
+  }
+
+  /**
+   * Used by the Codex accounts adapter: whether the login is in `auth.json` and
+   * in use. `cli_auth_credentials_store` can move it to the system's keyring,
+   * and on Bedrock it is unused.
+   */
+  async usesLoginFile(): Promise<boolean> {
+    const store = readOptionalString((await this.loadConfig()).cli_auth_credentials_store) ?? 'file';
+    return store === 'file' && !(await this.readBedrockTarget());
   }
 
   /**

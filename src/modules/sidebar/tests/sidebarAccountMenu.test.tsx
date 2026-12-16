@@ -3,40 +3,40 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
 import SidebarAccountMenu from '@/modules/sidebar/SidebarAccountMenu';
-import type { ClaudeAccount } from '@/shared/types';
+import type { ProviderAccount } from '@/shared/types';
 
-const mocks = vi.hoisted(() => ({ claudeAccounts: vi.fn(), switchClaudeAccount: vi.fn() }));
+const mocks = vi.hoisted(() => ({ accounts: vi.fn(), switchAccount: vi.fn() }));
 vi.mock('@/shared/api', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   api: { providers: mocks },
 }));
 
-const account = (id: string, isActive: boolean): ClaudeAccount =>
+const account = (id: string, isActive: boolean): ProviderAccount =>
   ({ id, email: `${id}@example.com`, organization: null, plan: 'Max', isActive, isExpired: false });
-const answer = (accounts: ClaudeAccount[]) =>
+const answer = (accounts: ProviderAccount[]) =>
   Promise.resolve(new Response(JSON.stringify({ success: true, data: { supported: true, accounts } })));
 const t = i18n.getFixedT('en', 'sidebar');
 
 beforeEach(() => vi.resetAllMocks());
 
 test('shows nothing with a single account', async () => {
-  mocks.claudeAccounts.mockImplementation(() => answer([account('ada', true)]));
-  const { container } = render(<SidebarAccountMenu onShowSettings={() => {}} t={t} />);
-  await waitFor(() => expect(mocks.claudeAccounts).toHaveBeenCalled());
+  mocks.accounts.mockImplementation(() => answer([account('ada', true)]));
+  const { container } = render(<SidebarAccountMenu provider="codex" onShowSettings={() => {}} t={t} />);
+  await waitFor(() => expect(mocks.accounts).toHaveBeenCalled());
   expect(container.childElementCount).toBe(0);
 });
 
 test('names the account in use and switches from its menu', async () => {
-  mocks.claudeAccounts.mockImplementation(() => answer([account('ada', true), account('bob', false)]));
-  mocks.switchClaudeAccount.mockImplementation(() => {
-    mocks.claudeAccounts.mockImplementation(() => answer([account('ada', false), account('bob', true)]));
+  mocks.accounts.mockImplementation(() => answer([account('ada', true), account('bob', false)]));
+  mocks.switchAccount.mockImplementation(() => {
+    mocks.accounts.mockImplementation(() => answer([account('ada', false), account('bob', true)]));
     return answer([account('ada', false), account('bob', true)]);
   });
-  render(<SidebarAccountMenu onShowSettings={() => {}} t={t} />);
+  render(<SidebarAccountMenu provider="codex" onShowSettings={() => {}} t={t} />);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Claude account: ada@example.com' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Codex account: ada@example.com' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: /bob@example.com/ }));
 
-  expect(await screen.findByRole('button', { name: 'Claude account: bob@example.com' })).toBeTruthy();
-  expect(mocks.switchClaudeAccount).toHaveBeenCalledExactlyOnceWith('bob');
+  expect(await screen.findByRole('button', { name: 'Codex account: bob@example.com' })).toBeTruthy();
+  expect(mocks.switchAccount).toHaveBeenCalledExactlyOnceWith('codex', 'bob');
 });
