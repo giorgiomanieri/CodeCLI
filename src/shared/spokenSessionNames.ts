@@ -2,12 +2,8 @@ import i18next from 'i18next';
 
 import type { Project } from '@/shared/types';
 import { readStoredUiPreferences } from '@/shared/uiPreferences';
-import {
-  getSessionOwnName,
-  isNotificationSoundEnabled,
-  playChatCompletionSound,
-  playNotificationSound,
-} from '@/shared/utils';
+import { getNotificationSoundDurationMs, playChatCompletionSound, playNotificationSound } from '@/shared/notificationSounds';
+import { getSessionOwnName, isNotificationSoundEnabled } from '@/shared/utils';
 
 /**
  * Spoken session names. Every session plays the same notification chime, so with
@@ -19,8 +15,8 @@ import {
  * which utils.ts cannot import without an import cycle.
  */
 
-/** Wait before a spoken name, so it follows the two-tone chime (about 0.3 s) instead of overlapping it. */
-const SPOKEN_NAME_DELAY_MS = 350;
+/** Silence between the end of the notification sound and a spoken name. */
+const SPOKEN_NAME_PAUSE_MS = 80;
 
 /** Most words spoken per name: a session name is often the whole first prompt. */
 const SPOKEN_NAME_MAX_WORDS = 6;
@@ -180,7 +176,7 @@ const queueSpeech = (text: string, isDue: () => boolean, isAllowed: () => boolea
     };
     // The browser queues utterances, so the names of sessions that end together never overlap.
     synthesis.speak(utterance);
-  }, SPOKEN_NAME_DELAY_MS);
+  }, getNotificationSoundDurationMs() + SPOKEN_NAME_PAUSE_MS);
 };
 
 /** Says a sample name after the chime, whatever the settings; the notification settings use it to preview the voice. */

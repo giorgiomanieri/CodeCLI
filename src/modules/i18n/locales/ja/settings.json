@@ -162,7 +162,18 @@
       "test": "サウンドをテスト",
       "speech": "プロジェクト名とセッション名を読み上げる",
       "speechHint": "通知音のあと、ブラウザがどのセッションかを読み上げます。多くのセッションを実行していても、確認する場所が分かります。",
-      "speechSample": "my-project、ログインのバグを修正"
+      "speechSample": "my-project、ログインのバグを修正",
+      "choose": "通知音を選択",
+      "names": {
+        "chime": "クラシック",
+        "bell": "ベル",
+        "marimba": "マリンバ",
+        "crystal": "クリスタル",
+        "drop": "しずく",
+        "digital": "デジタル",
+        "fanfare": "ファンファーレ",
+        "soft": "ソフト"
+      }
     },
     "events": {
       "title": "イベント種別",

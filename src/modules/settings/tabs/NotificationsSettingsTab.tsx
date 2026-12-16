@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellOff, BellRing, Loader2, Play, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +8,12 @@ import NotificationWebhookCard from '@/modules/settings/tabs/NotificationWebhook
 import { Button } from '@/shared/ui';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { speakNotificationText } from '@/shared/spokenSessionNames';
-import { playChatCompletionSound } from '@/shared/utils';
+import {
+  NOTIFICATION_SOUND_IDS,
+  playChatCompletionSound,
+  readNotificationSound,
+  writeNotificationSound,
+} from '@/shared/notificationSounds';
 import { readUserPreference, subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import type { NotificationPreferencesState } from '@/shared/types';
 
@@ -54,6 +59,8 @@ export default function NotificationsSettingsTab({
   const readIdleSessionClose = () => (readUserPreference<string>('idleSessionClose', 'never') === '2h' ? '2h' : 'never');
   const [idleSessionClose, setIdleSessionClose] = useState<'never' | '2h'>(readIdleSessionClose);
   useEffect(() => subscribeToUserPreferences(() => setIdleSessionClose(readIdleSessionClose())), []);
+
+  const notificationSound = useSyncExternalStore(subscribeToUserPreferences, readNotificationSound);
 
   const pushSupported = pushPermission !== 'unsupported';
   const pushDenied = pushPermission === 'denied';
@@ -198,6 +205,34 @@ export default function NotificationsSettingsTab({
             {t('notifications.sound.enabled', { defaultValue: 'Enabled' })}
           </label>
         </div>
+
+        <fieldset disabled={!notificationPreferences.channels.sound} className="space-y-2 pl-6 disabled:opacity-60">
+          <legend className="mb-2 text-sm text-foreground">{t('notifications.sound.choose')}</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {NOTIFICATION_SOUND_IDS.map((sound) => (
+              <label
+                key={sound}
+                className={`flex min-h-9 items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm text-foreground max-md:min-h-11 ${
+                  sound === notificationSound ? 'border-primary bg-primary/10' : 'border-border hover:bg-accent/60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="notification-sound"
+                  value={sound}
+                  checked={sound === notificationSound}
+                  onChange={() => {
+                    // Chosen by ear: it plays at once.
+                    writeNotificationSound(sound);
+                    void playChatCompletionSound({ force: true });
+                  }}
+                  className="h-4 w-4"
+                />
+                {t(`notifications.sound.names.${sound}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="space-y-1 pl-6">
           <label

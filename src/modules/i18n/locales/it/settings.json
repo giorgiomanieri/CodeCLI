@@ -169,7 +169,18 @@
       "test": "Prova suono",
       "speech": "Pronuncia il nome di progetto e sessione",
       "speechHint": "Dopo il suono, il browser dice di quale sessione si tratta, così sai dove guardare quando ne sono in corso molte.",
-      "speechSample": "mio-progetto, Correzione login"
+      "speechSample": "mio-progetto, Correzione login",
+      "choose": "Scegli il suono",
+      "names": {
+        "chime": "Classico",
+        "bell": "Campana",
+        "marimba": "Marimba",
+        "crystal": "Cristallo",
+        "drop": "Goccia",
+        "digital": "Digitale",
+        "fanfare": "Fanfara",
+        "soft": "Morbido"
+      }
     },
     "terminalHooks": {
       "title": "Avvisi dei permessi del terminale",

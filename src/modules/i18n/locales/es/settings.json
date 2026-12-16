@@ -169,7 +169,18 @@
       "test": "Probar sonido",
       "speech": "Decir el nombre del proyecto y de la sesión",
       "speechHint": "Después del sonido, el navegador dice de qué sesión se trata, para que sepas dónde mirar cuando hay muchas sesiones en marcha.",
-      "speechSample": "mi-proyecto, Corregir error de inicio de sesión"
+      "speechSample": "mi-proyecto, Corregir error de inicio de sesión",
+      "choose": "Elige el sonido",
+      "names": {
+        "chime": "Clásico",
+        "bell": "Campana",
+        "marimba": "Marimba",
+        "crystal": "Cristal",
+        "drop": "Gota",
+        "digital": "Digital",
+        "fanfare": "Fanfarria",
+        "soft": "Suave"
+      }
     },
     "terminalHooks": {
       "title": "Alertas de permisos del terminal",

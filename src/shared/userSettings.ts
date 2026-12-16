@@ -35,6 +35,8 @@ export type UserPreferences = {
   appearance: AppearancePreferences;
   /** "Chiudi le sessioni inattive dopo": a detached, idle terminal is ended never (the default) or after 2 hours; the server reads it. */
   idleSessionClose: 'never' | '2h';
+  /** The sound of the notifications; notificationSounds.ts knows the names. */
+  notificationSound: string;
   /** The one-time switch-off of a "skip permissions" carried from the old UI has run (see hydrate). */
   skipPermissionsResetDone: boolean;
 };
@@ -80,6 +82,7 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   sideQuestionsPanelWidth: '',
   appearance: '',
   idleSessionClose: '',
+  notificationSound: '',
   skipPermissionsResetDone: '',
 };
 

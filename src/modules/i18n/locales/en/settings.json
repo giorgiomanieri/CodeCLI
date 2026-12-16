@@ -169,7 +169,18 @@
       "test": "Test sound",
       "speech": "Say the project and session name",
       "speechHint": "After the sound, your browser says which session it was, so you know where to look when many sessions run.",
-      "speechSample": "my-project, Fix login bug"
+      "speechSample": "my-project, Fix login bug",
+      "choose": "Choose the sound",
+      "names": {
+        "chime": "Classic",
+        "bell": "Bell",
+        "marimba": "Marimba",
+        "crystal": "Crystal",
+        "drop": "Drop",
+        "digital": "Digital",
+        "fanfare": "Fanfare",
+        "soft": "Soft"
+      }
     },
     "terminalHooks": {
       "title": "Terminal permission alerts",

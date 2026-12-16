@@ -169,7 +169,18 @@
       "test": "Tester le son",
       "speech": "Énoncer le nom du projet et de la session",
       "speechHint": "Après le son, votre navigateur indique de quelle session il s’agit, pour savoir où regarder quand plusieurs sessions tournent.",
-      "speechSample": "mon-projet, Corriger le bug de connexion"
+      "speechSample": "mon-projet, Corriger le bug de connexion",
+      "choose": "Choisir le son",
+      "names": {
+        "chime": "Classique",
+        "bell": "Cloche",
+        "marimba": "Marimba",
+        "crystal": "Cristal",
+        "drop": "Goutte",
+        "digital": "Numérique",
+        "fanfare": "Fanfare",
+        "soft": "Doux"
+      }
     },
     "terminalHooks": {
       "title": "Alertes d’autorisation du terminal",

@@ -169,7 +169,18 @@
       "test": "Ton testen",
       "speech": "Projekt- und Sitzungsnamen ansagen",
       "speechHint": "Nach dem Ton sagt dein Browser, um welche Sitzung es ging, damit du bei vielen laufenden Sitzungen weißt, wohin du schauen musst.",
-      "speechSample": "mein-projekt, Login-Fehler beheben"
+      "speechSample": "mein-projekt, Login-Fehler beheben",
+      "choose": "Ton auswählen",
+      "names": {
+        "chime": "Klassisch",
+        "bell": "Glocke",
+        "marimba": "Marimba",
+        "crystal": "Kristall",
+        "drop": "Tropfen",
+        "digital": "Digital",
+        "fanfare": "Fanfare",
+        "soft": "Sanft"
+      }
     },
     "terminalHooks": {
       "title": "Berechtigungsbenachrichtigungen im Terminal",
