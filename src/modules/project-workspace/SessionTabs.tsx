@@ -233,18 +233,18 @@ export default function SessionTabs() {
               onAuxClick={(event) => { if (event.button === 1) close(tab); }}
               onKeyDown={(event) => onKeyDown(event, tab)}
               className={cn(
-                // One width for all: opening a tab must not move the others.
-                'group flex h-8 w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border pl-2 pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                // As wide as its name, up to a limit. The × keeps its place while hidden: pointing at a tab must not move the others.
+                'group flex h-8 max-w-72 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border pl-2 pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
                 isSelected
                   ? 'border-border bg-card text-foreground shadow-sm'
                   : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
               )}
             >
               {isSelected && activeTab === 'chat' ? title : (
-                // Laid out as the title of the open one, so the name stays put when the tab is clicked.
+                // Laid out as the title of the open one, weight included: a click must not change the width of the tab.
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center"><LLMProviderLogo provider={tab.provider} className="h-4 w-4" /></span>
-                  <span className="min-w-0 flex-1 truncate">{tab.title}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium leading-tight">{tab.title}</span>
                 </span>
               )}
               <ModelBadge model={(isSelected && selectedModel) || tab.model} data-session-model="" />
@@ -269,7 +269,7 @@ export default function SessionTabs() {
           );
         })}
         {/* A project without an open session: the chat about to start. */}
-        {!selectedSession && title && <div className="flex h-8 w-56 shrink-0 items-center rounded-md border border-border bg-card px-2 shadow-sm">{title}</div>}
+        {!selectedSession && title && <div className="flex h-8 max-w-72 shrink-0 items-center rounded-md border border-border bg-card px-2 shadow-sm">{title}</div>}
       </div>
       {hasArrows && renderArrow('right')}
     </div>
