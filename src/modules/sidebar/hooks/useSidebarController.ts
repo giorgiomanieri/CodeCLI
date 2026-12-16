@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 
 import { api, readApiErrorMessage } from '@/shared/api';
@@ -10,6 +10,7 @@ import {
   getAllSessions,
   sortProjects,
 } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { getSidebarOrderTakenAt, subscribeToSidebarOrder } from '@/modules/sidebar/utils/sidebarOrder';
 import {
   clearLegacyStarredProjectIds,
   readLegacyStarredProjectIds,
@@ -138,6 +139,8 @@ export function useSidebarController({
   const [initialSessionsLoaded, setInitialSessionsLoaded] = useState<Set<string>>(new Set());
   const [currentTime, setCurrentTime] = useState(new Date());
   const [projectSortOrder, setProjectSortOrder] = useState<ProjectSortOrder>('name');
+  // Changes when the person sorts again: what was sorted before is then out of date.
+  const orderTakenAt = useSyncExternalStore(subscribeToSidebarOrder, getSidebarOrderTakenAt);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
   const [deletingProjects, setDeletingProjects] = useState<Set<string>>(new Set());
@@ -598,7 +601,9 @@ export function useSidebarController({
     [resolveProjectStarState],
   );
 
-  const getProjectSessions = useCallback((project: Project) => getAllSessions(project), []);
+  // A new function for each order, so the lists that were given the last one read their sessions again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const getProjectSessions = useCallback((project: Project) => getAllSessions(project), [orderTakenAt]);
 
   const loadMoreSessionsForProject = useCallback(async (projectId: string) => {
     if (!onLoadMoreSessions) {
@@ -658,7 +663,8 @@ export function useSidebarController({
 
   const sortedProjects = useMemo(
     () => sortProjects(projectsWithResolvedStarState, projectSortOrder),
-    [projectSortOrder, projectsWithResolvedStarState],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orderTakenAt, projectSortOrder, projectsWithResolvedStarState],
   );
 
   const runningProjects = useMemo(() => {

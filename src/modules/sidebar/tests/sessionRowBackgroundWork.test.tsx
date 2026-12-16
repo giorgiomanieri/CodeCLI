@@ -86,3 +86,21 @@ test('a response in flight shows a green dot', () => {
   assert.equal(dot?.getAttribute('aria-label'), 'tooltips.processingSessionIndicator');
   assert.equal(recordedOptionsProps[0].isProcessing, true);
 });
+
+test('the time under the name is when the session last ran, or its start when nothing ran yet', () => {
+  const row = (session: Record<string, unknown>) => {
+    const view = render(React.createElement(SidebarSessionItem, {
+      project: PROJECT, session: { ...SESSION, ...session } as unknown as SessionWithProvider, selectedSession: null,
+      needsAttention: false, currentTime: NOW, isEditing: false, renameDraft: '', onRenameDraftChange: noop,
+      onStartEditingSession: noop, onCancelEditingSession: noop, onSaveEditingSession: noop, onProjectSelect: noop,
+      onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop, isSelecting: false, isChecked: false,
+      onToggleSessionSelected: noop, isProcessing: false, hasBackgroundWork: false, t,
+    }));
+    const shown = view.container.querySelector('time')?.getAttribute('datetime');
+    view.unmount();
+    return shown;
+  };
+  const createdAt = '2026-08-01T08:00:00.000Z';
+  assert.equal(row({ createdAt }), '2026-08-21T09:59:00.000Z');
+  assert.equal(row({ createdAt, lastActivity: undefined }), createdAt);
+});

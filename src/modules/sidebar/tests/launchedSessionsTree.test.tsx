@@ -8,6 +8,7 @@ import { beforeEach, test, vi } from 'vitest';
 import itSidebar from '@/modules/i18n/locales/it/sidebar.json';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionTree';
+import { takeNewSidebarOrder } from '@/modules/sidebar/utils/sidebarOrder';
 import type { SessionWithProvider } from '@/shared/types';
 
 // The sidebar reads every session's activity; the websocket behind it is not under test here.
@@ -51,6 +52,7 @@ const treeIds = (sessions: SessionWithProvider[]) => buildProjectSessionTree(ses
 
 beforeEach(() => {
   sessionStorage.clear();
+  takeNewSidebarOrder();
 });
 
 const branchArrow = () => screen.getByRole('button', { name: /sotto Regia$/ });

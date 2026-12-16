@@ -163,10 +163,11 @@ test('an off-page source is shown once, and a newly selected fork opens its coll
 
 test('live activity and title updates preserve a user collapse around the selected fork', () => {
   compact.value = false;
-  const initial = props({ selectedSession: leaf });
+  const dated = sessions.map((session) => ({ ...session, lastActivity: '2026-10-17T00:00:00Z' }));
+  const initial = props({ sessions: dated, selectedSession: leaf });
   const { container, rerender } = render(<SidebarProjectSessions {...initial} />);
   fireEvent.click(screen.getByRole('button', { name: 'sessions.collapseBranch Original' }));
-  rerender(<SidebarProjectSessions {...initial} sessions={sessions.map((session) => session.id === 'leaf'
+  rerender(<SidebarProjectSessions {...initial} sessions={dated.map((session) => session.id === 'leaf'
     ? { ...session, summary: 'Updated experiment', lastActivity: new Date().toISOString() }
     : session)} />);
   assert.deepEqual(rowIds(container), ['root', 'unrelated']);

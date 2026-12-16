@@ -1,4 +1,5 @@
 import type { SessionWithProvider } from '@/shared/types';
+import { getSortTime, isNewInOrder } from '@/modules/sidebar/utils/sidebarOrder';
 
 type TreeNode = {
   session: SessionWithProvider;
@@ -24,16 +25,15 @@ export type ProjectSessionTreeRow = {
   isLastSibling: boolean;
 };
 
-const activityTime = (session: SessionWithProvider): number => {
-  const time = Date.parse(String(session.lastActivity ?? session.updated_at ?? session.createdAt ?? ''));
-  return Number.isNaN(time) ? -Infinity : time;
-};
+const sortTime = (session: SessionWithProvider): number =>
+  getSortTime(session.id, Date.parse(String(session.lastActivity ?? session.updated_at ?? session.createdAt ?? '')));
 
 /**
  * SidebarProjectSessions alone uses this projection. Keep the shared session
  * list flat so Conversations, search and pagination retain their own ordering.
  * The input is newest first; a family's newest descendant determines its
- * position, and parents always precede children. Ancestor hints fill page gaps,
+ * position, unless it appeared after the order was taken: a session that starts
+ * others must not move its family. Parents always precede children. Ancestor hints fill page gaps,
  * while actual page rows take precedence over their older context snapshots.
  * A pin lifts its entire family; only root ordering changes, never ancestry.
  *
@@ -133,11 +133,13 @@ export function buildProjectSessionTree(sessions: SessionWithProvider[], project
     const node = traversal[index];
     if (node.parentId) {
       const parent = nodes.get(node.parentId)!;
-      parent.rank = Math.min(parent.rank, node.rank);
+      if (parent.rank === Infinity || !isNewInOrder(sortTime(node.session))) {
+        parent.rank = Math.min(parent.rank, node.rank);
+      }
       parent.pinRank = Math.min(parent.pinRank, node.pinRank);
     }
     node.children.sort((a, b) => a.rank - b.rank);
-    node.launchedChildren.sort((a, b) => (activityTime(b.session) - activityTime(a.session)) || a.rank - b.rank);
+    node.launchedChildren.sort((a, b) => (sortTime(b.session) - sortTime(a.session)) || a.rank - b.rank);
   }
   roots.sort((a, b) => {
     if (a.pinRank !== b.pinRank) return a.pinRank - b.pinRank;

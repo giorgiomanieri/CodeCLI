@@ -82,16 +82,17 @@ function SidebarSessionItem({
   const sessionView = createSessionViewModel(session, currentTime, t);
   const isSelected = selectedSession?.id === session.id;
   const { i18n } = useTranslation();
-  const startedAt = session.createdAt ?? session.created_at;
-  const startDate = formatDateTime(startedAt, i18n.language);
-  const startDateLabel = startDate && (
-    <time data-session-start="" className="truncate text-[11px] text-muted-foreground" dateTime={startedAt}>{startDate}</time>
+  // When something last ran in the session, the time the list is sorted by; its start until then.
+  const lastRunAt = session.lastActivity || session.createdAt || session.created_at;
+  const lastRunDate = formatDateTime(lastRunAt, i18n.language);
+  const lastRunLabel = lastRunDate && (
+    <time data-session-last-run="" className="truncate text-[11px] text-muted-foreground" dateTime={lastRunAt}>{lastRunDate}</time>
   );
   const isPinned = pins?.pinnedIds.has(session.id) ?? false;
   // The line under the name, only when there is something to say: an empty one left a gap between rows.
-  const details = (startDateLabel || isPinned) ? (
+  const details = (lastRunLabel || isPinned) ? (
     <div className="flex items-center gap-1 leading-4">
-      {startDateLabel}
+      {lastRunLabel}
       {isPinned && <Star data-session-pinned="" className="h-3 w-3 flex-shrink-0 fill-current text-amber-500" role="img" aria-label={t('filters.pinnedSession')} />}
     </div>
   ) : null;

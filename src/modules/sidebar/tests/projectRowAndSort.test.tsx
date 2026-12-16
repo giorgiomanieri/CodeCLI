@@ -15,7 +15,7 @@ const project = (displayName: string, ...activity: string[]) => ({
 
 afterEach(() => { cleanup(); resetUserPreferences(); });
 
-test('the order is chosen in the menu above the list, which offers the other one', () => {
+test('the order is chosen in the menu above the list, which always offers both', () => {
   const noop = () => {};
   render(<SidebarHeader
     isPWA={false} isMobile={false} runningSessionsCount={0} searchFilter="" onSearchFilterChange={noop} onClearSearchFilter={noop}
@@ -27,6 +27,7 @@ test('the order is chosen in the menu above the list, which offers the other one
   expect(readUserPreference('projectSortOrder', 'name')).toBe('date');
   fireEvent.click(screen.getByRole('button', { name: 'header.more' }));
   expect(screen.getByRole('menuitem', { name: 'header.sortByName' })).toBeTruthy();
+  expect(screen.getByRole('menuitem', { name: 'header.sortByDate' })).toBeTruthy();
 });
 
 test('a search keeps whole the projects it names and only the matching sessions of the others', () => {

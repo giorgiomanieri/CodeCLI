@@ -9,6 +9,7 @@ import type {
   SessionWithProvider,
   SettingsProject,
 } from '@/shared/types';
+import { getSidebarOrderTakenAt, getSortTime } from '@/modules/sidebar/utils/sidebarOrder';
 
 // Presentation data the sidebar derives from a session before rendering its row.
 type SessionViewModel = {
@@ -37,7 +38,7 @@ export const formatCompactAge = (
     : t('time.compact.days', { count: Math.floor(hours / 24) });
 };
 
-/** A short date and time in the app's language. Used by the sidebar's session rows (when one was started) and project rows. */
+/** A short date and time in the app's language. Used by the sidebar's session rows (when one last ran) and project rows. */
 export const formatDateTime = (dateString: string | null | undefined, language: string): string => {
   const date = new Date(dateString ?? '');
   return Number.isNaN(date.getTime())
@@ -91,34 +92,43 @@ export const createSessionViewModel = (
  * reference each time, which is enough on its own to defeat the memo boundary
  * on every project and session row. `useProjectsState` always replaces a
  * project rather than mutating it, so a stale entry is unreachable: a changed
- * project is a different key.
+ * project is a different key. Asking for a new order is the one other thing
+ * that outdates a list, so each entry remembers the order it was sorted under.
  */
-const sortedSessionsByProject = new WeakMap<Project, SessionWithProvider[]>();
+const sortedSessionsByProject = new WeakMap<Project, { takenAt: number; sessions: SessionWithProvider[] }>();
 
+/** A project's sessions, newest first as of the last order the person asked for (see sidebarOrder). */
 export const getAllSessions = (project: Project): SessionWithProvider[] => {
   const cached = sortedSessionsByProject.get(project);
-  if (cached) {
-    return cached;
+  if (cached && cached.takenAt === getSidebarOrderTakenAt()) {
+    return cached.sessions;
   }
 
   const sessions = (project.sessions || []).map((session) => ({
     ...session,
     __provider: getSessionProvider(session),
   })).sort(
-    (a, b) => getSessionDate(b).getTime() - getSessionDate(a).getTime(),
+    (a, b) => {
+      const timeA = getSortTime(a.id, getSessionDate(a).getTime());
+      const timeB = getSortTime(b.id, getSessionDate(b).getTime());
+      // Two of the same moment need an order of their own: the server's changes as they work.
+      return timeB - timeA || (timeA > 0 ? a.id.localeCompare(b.id) : 0);
+    },
   );
 
-  sortedSessionsByProject.set(project, sessions);
+  sortedSessionsByProject.set(project, { takenAt: getSidebarOrderTakenAt(), sessions });
   return sessions;
 };
 
 /** When a project's latest session last changed, null for one without sessions. Used by the sort and by the project rows. */
 export const getProjectLastActivity = (project: Project): Date | null => {
-  // Sorted from the latest.
-  const latest = getAllSessions(project)[0];
-  const date = latest && getSessionDate(latest);
-  return date && date.getTime() > 0 ? date : null;
+  // The list keeps its order while sessions work, so its first row need not be the latest.
+  const latest = getAllSessions(project).reduce((time, session) => Math.max(time, getSessionDate(session).getTime() || 0), 0);
+  return latest > 0 ? new Date(latest) : null;
 };
+
+const getProjectSortTime = (project: Project): number =>
+  getSortTime(`project:${project.projectId}`, getProjectLastActivity(project)?.getTime() ?? 0);
 
 export const sortProjects = (
   projects: Project[],
@@ -139,11 +149,8 @@ export const sortProjects = (
       return 1;
     }
 
-    if (projectSortOrder === 'date') {
-      return (getProjectLastActivity(projectB)?.getTime() ?? 0) - (getProjectLastActivity(projectA)?.getTime() ?? 0);
-    }
-
-    return (projectA.displayName || projectA.projectId).localeCompare(projectB.displayName || projectB.projectId);
+    const byTime = projectSortOrder === 'date' ? getProjectSortTime(projectB) - getProjectSortTime(projectA) : 0;
+    return byTime || (projectA.displayName || projectA.projectId).localeCompare(projectB.displayName || projectB.projectId);
   });
 
   return byName;

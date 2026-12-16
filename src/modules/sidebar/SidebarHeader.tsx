@@ -1,13 +1,12 @@
 import { Archive, ArrowDownAZ, Bug, ChevronLeft, Clock, FolderPlus, PanelLeftClose, Plus, RefreshCw, Search, Settings, X } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 
 import { ActionMenu, Button, Input } from '@/shared/ui';
 import { REPOSITORY_URL } from '@/shared/constants';
 import { cn } from '@/shared/utils';
-import type { SidebarSearchMode } from '@/shared/types';
-import { subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
-import { readProjectSortOrder } from '@/modules/sidebar/utils/sidebarStoredPreferences';
+import type { ProjectSortOrder, SidebarSearchMode } from '@/shared/types';
+import { writeUserPreference } from '@/shared/userSettings';
+import { takeNewSidebarOrder } from '@/modules/sidebar/utils/sidebarOrder';
 
 const GITHUB_ISSUES_URL = `${REPOSITORY_URL}/issues/new`;
 
@@ -52,7 +51,11 @@ export default function SidebarHeader({
   onShowSettings,
   t,
 }: SidebarHeaderProps) {
-  const sortOrder = useSyncExternalStore(subscribeToUserPreferences, readProjectSortOrder);
+  // The lists move only here, so both entries stay: the one in use sorts again by what is there now.
+  const sortBy = (sortOrder: ProjectSortOrder) => {
+    takeNewSidebarOrder();
+    writeUserPreference('projectSortOrder', sortOrder);
+  };
   const isArchive = searchMode === 'archived';
   const placeholder = isArchive ? t('search.archivedPlaceholder') : t('search.placeholder');
   const iconButton = cn(
@@ -78,9 +81,8 @@ export default function SidebarHeader({
         items={[
           { key: 'newProject', label: t('header.newProject'), icon: FolderPlus, onSelect: onCreateProject },
           { key: 'refresh', label: t('header.refresh'), icon: RefreshCw, disabled: isRefreshing, onSelect: onRefresh },
-          sortOrder === 'date'
-            ? { key: 'sort', label: t('header.sortByName'), icon: ArrowDownAZ, onSelect: () => writeUserPreference('projectSortOrder', 'name') }
-            : { key: 'sort', label: t('header.sortByDate'), icon: Clock, onSelect: () => writeUserPreference('projectSortOrder', 'date') },
+          { key: 'sortByDate', label: t('header.sortByDate'), icon: Clock, onSelect: () => sortBy('date') },
+          { key: 'sortByName', label: t('header.sortByName'), icon: ArrowDownAZ, onSelect: () => sortBy('name') },
           { key: 'archive', label: t('archived.title'), icon: Archive, onSelect: () => onSearchModeChange('archived') },
           { key: 'settings', label: t('actions.settings'), icon: Settings, showDividerBefore: true, onSelect: onShowSettings },
           { key: 'report', label: t('actions.reportIssue'), icon: Bug, onSelect: () => { window.open(GITHUB_ISSUES_URL, '_blank', 'noopener,noreferrer'); } },
