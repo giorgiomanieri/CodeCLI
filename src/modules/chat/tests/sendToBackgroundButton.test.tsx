@@ -34,7 +34,7 @@ test('a press on a row of several calls is sent once and does not open the row; 
   fireEvent.click(button()!);
   fireEvent.click(button()!);
   expect(sendToBackground).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('button', { name: /npm test/ }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: /Bash/ }).getAttribute('aria-expanded')).toBe('false');
   act(() => { vi.advanceTimersByTime(4000); });
   expect(button()!.disabled).toBe(false);
 });

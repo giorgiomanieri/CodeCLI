@@ -112,44 +112,15 @@ describe('the row under a response', () => {
     assert.equal(reply?.responseUsageId, 'msg_1');
   });
 
-  it('showsPerResponseRow', () => {
+  it('carries neither the model nor the tokens', () => {
     const { container } = renderMessage({
       type: 'assistant',
       content: 'Here is the plan.',
       timestamp: '2026-08-19T12:00:00.000Z',
+      model: 'claude-opus-5-5',
       responseUsage: usage(1234, 340, 5000, 70),
     });
-
-    const row = container.querySelector('[data-token-usage]');
-    assert.ok(row, 'the footer must carry the token row');
-    assert.equal(row?.textContent, '↑ 1,2K · ↓ 340 · cache 5,1K');
-    const title = row?.getAttribute('title') ?? '';
-    for (const exact of ['1234', '340', '5000', '70']) {
-      assert.ok(title.includes(exact), `the tooltip must carry ${exact}: ${title}`);
-    }
-  });
-
-  it('leaves the cache out when it is zero', () => {
-    const { container } = renderMessage({
-      type: 'assistant',
-      content: 'Here is the plan.',
-      timestamp: '2026-08-19T12:00:00.000Z',
-      responseUsage: usage(120, 340),
-    });
-
-    assert.equal(container.querySelector('[data-token-usage]')?.textContent, '↑ 120 · ↓ 340');
-  });
-
-  it('hidesWithoutUsage', () => {
-    const reply = renderMessage({
-      type: 'assistant',
-      content: 'Claude usage limit reached.',
-      timestamp: '2026-08-19T12:00:00.000Z',
-    });
-    assert.equal(reply.container.querySelector('[data-token-usage]'), null);
-    reply.unmount();
-
-    const turn = renderMessage({ type: 'user', content: 'Plan the refactor.', timestamp: '2026-08-19T12:00:00.000Z' });
-    assert.equal(turn.container.querySelector('[data-token-usage]'), null);
+    assert.ok(container.textContent?.includes('Here is the plan.'));
+    assert.ok(!/Opus|↑|cache/.test(container.textContent ?? ''), container.textContent ?? '');
   });
 });

@@ -513,6 +513,7 @@
     "installFailed": "Could not enable the alerts: {{error}}"
   },
   "sessionTabs": {
+    "free": "Free",
     "label": "Open sessions",
     "close": "Close the tab of {{title}}"
   }

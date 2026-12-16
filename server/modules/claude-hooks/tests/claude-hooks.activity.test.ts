@@ -97,6 +97,13 @@ test('reduceActivity: an open question waits through the work of subagents, and 
   assert.equal(reduceActivity(current, { kind: 'stop' }, 2000).activity, 'idle');
 });
 
+test('reduceActivity: a question left to the terminal waits until the next tool event', () => {
+  const open = reduceActivity(state('thinking'), { kind: 'permission-open' }, 600);
+  const deferred = reduceActivity(open, { kind: 'permission-deferred' }, 700);
+  assert.equal(deferred.activity, 'waiting');
+  assert.equal(reduceActivity(deferred, { kind: 'tool-end' }, 800).activity, 'thinking');
+});
+
 test('reduceActivity: stop and session end are idle', () => {
   for (const kind of ['stop', 'session-end'] as const) {
     assert.equal(reduceActivity(state('waiting'), { kind }, 500).activity, 'idle', kind);

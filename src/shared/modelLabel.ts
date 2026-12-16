@@ -36,7 +36,7 @@ function readVersion(parts: string[], familyIndex: number): string {
 
 /**
  * Shortens a reported model id to the label shown for it ("Opus 5.5"), or
- * `null` when there is nothing to show. Used by chat's MessageModelLabel and by
+ * `null` when there is nothing to show. Used by
  * the model badges of subagent rows, delegated sub-sessions and the headers.
  *
  * An id from no known family is shown verbatim rather than dropped, so an

@@ -21,6 +21,8 @@ export type ActivityEvent =
   | { kind: 'tool-end' }
   | { kind: 'permission-open' }
   | { kind: 'permission-closed' }
+  /** The person left the answer to the terminal: it still waits, and the next tool event tells that it was given. */
+  | { kind: 'permission-deferred' }
   | { kind: 'notification' }
   | { kind: 'stop' }
   | { kind: 'session-end' }
@@ -85,6 +87,8 @@ export function reduceActivity(prev: TrackedActivityState, event: ActivityEvent,
       if (prev.activity !== 'waiting') return prev;
       if ((prev.openRequests ?? 0) > 1) return { ...prev, openRequests: (prev.openRequests ?? 0) - 1 };
       return prev.before ? { ...prev.before, since: now } : { activity: 'thinking', since: now };
+    case 'permission-deferred':
+      return prev.openRequests ? { ...prev, openRequests: prev.openRequests - 1 } : prev;
     case 'stop':
     case 'session-end':
       return { activity: 'idle', since: now };
@@ -214,6 +218,7 @@ export function createActivityTracker(deps: {
     },
     permissionOpened: (sessionId: string) => apply(sessionId, { kind: 'permission-open' }),
     permissionClosed: (sessionId: string) => apply(sessionId, { kind: 'permission-closed' }),
+    permissionDeferred: (sessionId: string) => apply(sessionId, { kind: 'permission-deferred' }),
     notified: (sessionId: string) => apply(sessionId, { kind: 'notification' }),
     stopped: (sessionId: string) => apply(sessionId, { kind: 'stop' }),
     sessionEnded: (sessionId: string) => {

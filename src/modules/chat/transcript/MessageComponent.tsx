@@ -15,8 +15,6 @@ import { Markdown } from '@/modules/chat/transcript/Markdown';
 import { readUserMessage } from '@/modules/chat/utils/storedImages';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
-import MessageModelLabel from '@/modules/chat/transcript/MessageModelLabel';
-import MessageTokenUsage from '@/modules/chat/transcript/MessageTokenUsage';
 import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
@@ -53,6 +51,8 @@ type MessageComponentProps = {
    * along because the source is looked for among the replies before it.
    */
   onOpenQuoteSource?: (reference: QuoteReference, message: ChatMessage) => void;
+  /** Drawn inside an opened group of tool calls, whose rows tell which command each one ran. */
+  isInToolGroup?: boolean;
 };
 
 const COPY_HIDDEN_TOOL_NAMES = new Set(['Bash', 'Edit', 'Write', 'ApplyPatch']);
@@ -76,7 +76,7 @@ function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDism
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onOpenQuoteSource }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage, onOpenQuoteSource, isInToolGroup = false }: MessageComponentProps) => {
   const { t, i18n } = useTranslation('chat');
   // A side question never groups with its neighbours: it is drawn as its own
   // tinted aside regardless of what came before or after it.
@@ -422,6 +422,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       rawToolInput={typeof message.toolInput === 'string' ? message.toolInput : undefined}
                       toolStatus={message.toolStatus}
                       startedAt={message.timestamp}
+                      hideCommand={!isInToolGroup}
                     />
                     </div>
                     <SendToBackgroundButton messages={[message]} />
@@ -549,12 +550,6 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 {shouldShowAssistantCopyControl && (
                   <MessageSpeakControl content={assistantCopyContent} />
                 )}
-                {/* Which model actually answered, as the provider recorded it
-                    on this row. Provenance rather than an affordance, so unlike
-                    copy and speak it is not gated on the copy control, and an
-                    exported transcript keeps it wherever the footer renders. */}
-                <MessageModelLabel model={message.model} />
-                <MessageTokenUsage message={message} />
                 {!isGrouped && <span>{formattedTime}</span>}
               </div>
             )}

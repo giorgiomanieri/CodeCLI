@@ -592,13 +592,7 @@
   },
   "message": {
     "editAndResend": "Modifica e reinvia",
-    "forkFromHere": "Duplica da qui",
-    "answeredBy": "Risposto da {{model}}",
-    "tokenUsage": {
-      "cache": "cache {{value}}",
-      "exact": "Input: {{input}} · Output: {{output}} · Cache letta: {{cacheRead}} · Cache scritta: {{cacheWrite}}",
-      "session": "Sessione"
-    }
+    "forkFromHere": "Duplica da qui"
   },
   "quote": {
     "reply": "Cita nella risposta",

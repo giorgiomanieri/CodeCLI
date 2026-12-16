@@ -529,6 +529,7 @@
     "installFailed": "No se pudieron activar las alertas: {{error}}"
   },
   "sessionTabs": {
+    "free": "Libre",
     "label": "Sesiones abiertas",
     "close": "Cerrar la pestaña de {{title}}"
   }

@@ -513,6 +513,7 @@
     "installFailed": "Impossibile attivare gli avvisi: {{error}}"
   },
   "sessionTabs": {
+    "free": "Libera",
     "label": "Sessioni aperte",
     "close": "Chiudi la scheda di {{title}}"
   }

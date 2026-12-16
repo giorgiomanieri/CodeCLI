@@ -607,13 +607,7 @@
   },
   "message": {
     "editAndResend": "Editar y reenviar",
-    "forkFromHere": "Bifurcar desde aquí",
-    "answeredBy": "Respondido por {{model}}",
-    "tokenUsage": {
-      "cache": "caché {{value}}",
-      "exact": "Entrada: {{input}} · Salida: {{output}} · Lectura de caché: {{cacheRead}} · Escritura en caché: {{cacheWrite}}",
-      "session": "Sesión"
-    }
+    "forkFromHere": "Bifurcar desde aquí"
   },
   "quote": {
     "reply": "Citar en la respuesta",

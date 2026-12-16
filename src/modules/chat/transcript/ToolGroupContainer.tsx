@@ -89,7 +89,9 @@ function ToolGroupContainer({
   const config = getToolConfig(group.toolName).input;
   const label = config.label || group.toolName;
 
-  const preview = group.preview;
+  const category = getToolCategory(group.toolName);
+  // A command line is detail: its rows show it once the group is open.
+  const preview = category === 'bash' ? null : group.preview;
   const groupDiffStats = useGroupDiffStats(group.messages, createDiff);
 
   // Keys only have to be unique among this group's own rows, so repeats of the
@@ -113,7 +115,7 @@ function ToolGroupContainer({
         onClick={() => setIsExpanded((current) => !current)}
         aria-expanded={isExpanded}
       >
-        <ToolRowIcon category={getToolCategory(group.toolName)} />
+        <ToolRowIcon category={category} />
         <span className="min-w-0 flex-shrink-0 font-medium text-foreground/80">{label}</span>
         <span className="flex-shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-medium tabular-nums text-muted-foreground">
           x{group.messages.length}
@@ -145,6 +147,7 @@ function ToolGroupContainer({
               showThinking={showThinking}
               selectedProject={selectedProject}
               provider={provider}
+              isInToolGroup
             />
           ))}
         </div>

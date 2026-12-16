@@ -44,7 +44,7 @@ const fromKey = (key: string): string[] => (key ? key.split(' ') : []);
 export default function SessionTabs() {
   const { t } = useTranslation();
   const { selectedProject, selectedSession, activeTab, renameSession } = useProjectMainState();
-  const { projects, attentionSessionIds, onSessionSelect, onProjectSelect } = useProjectSidebarState().sidebarSharedProps;
+  const { projects, onSessionSelect, onProjectSelect } = useProjectSidebarState().sidebarSharedProps;
   const tabs = useSyncExternalStore(subscribeToSessionTabs, getSessionTabs);
   const activity = useAllSessionActivity();
   const busyIds = useBusySessionIdSet();
@@ -114,20 +114,22 @@ export default function SessionTabs() {
     event.preventDefault();
   };
 
+  // Green: free. Orange: at work, in the background too. Red: it waits for an answer.
   const statusOf = (id: string) => {
     const live = activity.get(id);
     const doing = live?.activity === 'tool' && !live.toolName ? 'toolUnknown' : live?.activity;
     const label = doing && doing !== 'idle' ? t(`agentActivity.${doing}`, { ns: 'chat', tool: live?.toolName }) : '';
-    // Red is only for a question: a card that holds the turn, or the one Claude's reply ended with.
     const isAtWork = Boolean(label) || busyIds.has(id);
+    // A question is a card that holds the turn, or the one Claude's reply ended with.
     if (doing === 'waiting' || (!isAtWork && known.get(id)?.session.asksUser)) {
       return { label: t('agentActivity.waiting', { ns: 'chat' }), color: 'bg-red-500' };
     }
-    if (attentionSessionIds.has(id) && id !== selectedId) return { label: t('tooltips.attentionRequiredIndicator', { ns: 'sidebar' }), color: 'bg-amber-500' };
-    if (label || (isAtWork && !backgroundIds.has(id))) {
-      return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: 'bg-emerald-600 dark:bg-emerald-400' };
+    if (isAtWork && !backgroundIds.has(id)) {
+      return { label: label || t('tooltips.processingSessionIndicator', { ns: 'sidebar' }), color: 'bg-orange-500' };
     }
-    return backgroundIds.has(id) ? { label: t('tooltips.backgroundWorkIndicator', { ns: 'sidebar' }), color: 'bg-purple-500 dark:bg-purple-400' } : null;
+    return backgroundIds.has(id)
+      ? { label: label || t('tooltips.backgroundWorkIndicator', { ns: 'sidebar' }), color: 'bg-orange-500' }
+      : { label: t('sessionTabs.free'), color: 'bg-green-500' };
   };
 
   const title = selectedProject && (
@@ -194,7 +196,7 @@ export default function SessionTabs() {
               </>
             )}
             <ModelBadge model={(isSelected && selectedModel) || tab.model} data-session-model="" />
-            {status && <span role="status" aria-label={status.label} title={status.label} className={cn('h-2 w-2 shrink-0 rounded-full', status.color)} />}
+            <span role="status" aria-label={status.label} title={status.label} className={cn('h-2 w-2 shrink-0 rounded-full', status.color)} />
             <button
               type="button"
               tabIndex={-1}

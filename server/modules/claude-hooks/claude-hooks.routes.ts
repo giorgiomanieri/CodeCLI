@@ -171,8 +171,10 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     const openedAt = Date.now();
 
     // Ended without an answer from the chat: the chat says so and offers the terminal.
+    let isClosedUnanswered = false;
     const closeUnanswered = (reason: 'timeout' | 'cancelled') => {
       if (!deps.registry.isHookRequest(requestId)) return;
+      isClosedUnanswered = true;
       deps.registry.cancelPermission(requestId);
       activity.permissionClosed(sessionId);
       deps.onHookEvent?.(sessionId);
@@ -204,6 +206,8 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     if (result) {
       activity.permissionClosed(sessionId);
       deps.onHookEvent?.(sessionId);
+    } else if (!isClosedUnanswered) {
+      activity.permissionDeferred(sessionId);
     }
     if (!res.writableEnded && !res.destroyed) res.json({ decision: result });
   });

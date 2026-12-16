@@ -96,7 +96,7 @@ test('a tab closed while its session works stays closed until the session starts
   expect(ids()).toEqual(['due', 'tre', 'uno']);
 });
 
-test('a red dot marks the sessions with a question to answer, and only those', () => {
+test('the dot of a tab is red for a question to answer, orange at work, green when free', () => {
   const dot = (id: string) => tab(id).querySelector('[role="status"]');
   project.sessions[1]!.asksUser = true;
   state.busy = new Set(['uno', 'tre']);
@@ -106,13 +106,19 @@ test('a red dot marks the sessions with a question to answer, and only those', (
   expect(dot('uno')?.className).toContain('bg-red-500');
   expect(dot('due')?.className).toContain('bg-red-500');
   expect(dot('due')?.getAttribute('aria-label')).toBe('In attesa di una tua risposta');
-  expect(dot('tre')?.className).not.toContain('bg-red-500');
+  expect(dot('tre')?.className).toContain('bg-orange-500');
 
   // Answered: Claude is at work again, though its last words are still the question.
   state.activity = new Map([['due', { activity: 'thinking' }]]);
   view.rerender(<SessionTabs />);
-  expect(dot('due')?.className).not.toContain('bg-red-500');
+  expect(dot('due')?.className).toContain('bg-orange-500');
+
+  // Done, with nothing to ask.
   project.sessions[1]!.asksUser = false;
+  Object.assign(state, { activity: new Map(), busy: new Set() });
+  view.rerender(<SessionTabs />);
+  expect(dot('due')?.className).toContain('bg-green-500');
+  expect(dot('due')?.getAttribute('aria-label')).toBe('Libera');
 });
 
 test('closing the tab on screen opens the next one, and the last one leaves the project', () => {

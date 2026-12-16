@@ -61,7 +61,7 @@ import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNo
 import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
 import { TerminalModsBands, TerminalModsPane } from '@/modules/chat/terminal-mods/TerminalMods';
 import { useTerminalLiveText } from '@/modules/chat/hooks/useTerminalLiveText';
-import { useTerminalDialog } from '@/modules/chat/hooks/useTerminalDialog';
+import { useTerminalDialog, useUncoveredTerminalDialog } from '@/modules/chat/hooks/useTerminalDialog';
 import ParentQuestionNotice from '@/modules/chat/composer/ParentQuestionNotice';
 import { useParentSessionQuestions } from '@/modules/chat/hooks/useParentSessionQuestions';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
@@ -763,6 +763,11 @@ function ChatInterface({
   // What the hidden terminal asks, for the card above the composer.
   const terminalBridge = terminalInput?.bridge ?? newSessionTerminal?.bridge ?? null;
   const { dialog: terminalDialog, answer: answerTerminalDialog } = useTerminalDialog(terminalBridge);
+  const shownTerminalDialog = useUncoveredTerminalDialog(terminalDialog, {
+    hasCard: pendingPermissionRequests.length > 0,
+    // Only the hooks tell what the agent is doing.
+    hooksReport: agentActivity.activity !== 'idle',
+  });
   // Claude's text as soon as the terminal shows it: the transcript can be a minute behind.
   const liveText = useTerminalLiveText(terminalBridge, chatMessages);
   useEffect(() => {
@@ -969,11 +974,11 @@ function ChatInterface({
               />
             </div>
           )}
-          {!readOnly && terminalDialog && pendingPermissionRequests.length === 0 && (
+          {!readOnly && shownTerminalDialog && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalDialogCard
-                key={terminalDialog.id}
-                dialog={terminalDialog}
+                key={shownTerminalDialog.id}
+                dialog={shownTerminalDialog}
                 onAnswer={answerTerminalDialog}
                 onShowShell={onShowShell}
               />
@@ -993,7 +998,7 @@ function ChatInterface({
               />
             </div>
           )}
-          {!readOnly && !terminalDialog && attentionTarget && terminalAttention
+          {!readOnly && !shownTerminalDialog && attentionTarget && terminalAttention
             && !(attentionTarget === 'chat' && openQuestion) && (
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice

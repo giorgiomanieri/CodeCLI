@@ -421,7 +421,8 @@ describe('a live Bash result reaching the transcript', () => {
       </UiPreferencesProvider>,
     );
 
-    expect(container.textContent).toContain("sed -i 's/two/TWO/' g.txt");
+    // The command itself waits for the row to be opened.
+    expect(container.textContent).not.toContain("sed -i 's/two/TWO/' g.txt");
     expect(diffLineTexts(container)).toContain('+TWO');
     expect(container.querySelectorAll('[aria-label="1 lines added, 1 removed"]')).toHaveLength(1);
   });

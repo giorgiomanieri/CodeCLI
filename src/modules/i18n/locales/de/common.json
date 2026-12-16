@@ -513,6 +513,7 @@
     "installFailed": "Die Benachrichtigungen konnten nicht aktiviert werden: {{error}}"
   },
   "sessionTabs": {
+    "free": "Frei",
     "label": "Offene Sitzungen",
     "close": "Tab von {{title}} schließen"
   }

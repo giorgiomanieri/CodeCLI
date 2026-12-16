@@ -38,6 +38,8 @@ type ToolRendererProps = {
   disablePluginRenderer?: boolean;
   /** When the call was made; with the result's own timestamp it gives the duration shown on the row. */
   startedAt?: string | number | Date;
+  /** Keeps a shell command out of its closed row (see BashCommandDisplay). */
+  hideCommand?: boolean;
 };
 
 // Exact denial messages from the Claude runtime adapter — other providers can't reliably signal denial
@@ -85,6 +87,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
   toolStatus: reportedStatus,
   disablePluginRenderer = false,
   startedAt,
+  hideCommand = false,
 }) => {
   // Also what draws the row again in a new language: the tool configs read theirs from i18n.
   const { t } = useTranslation('chat');
@@ -126,7 +129,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
     if (mode === 'result') return null;
     const hostProps = {
       toolName, toolInput, toolResult, toolId, onFileOpen, createDiff, selectedProject, showRawParameters, rawToolInput,
-      toolStatus: reportedStatus, disablePluginRenderer: true,
+      toolStatus: reportedStatus, disablePluginRenderer: true, hideCommand,
     };
     return (
       <PluginToolRenderer
@@ -179,6 +182,7 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
           isError={Boolean(toolResult?.isError)}
           status={toolStatus !== 'completed' ? toolStatus : undefined}
           durationMs={durationMs}
+          hideCommand={hideCommand}
           // Commands stay collapsed by default — including failures; the status
           // badge marks errors and the output expands via the chevron.
           defaultOpen={false}

@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
 
-import React from 'react';
-import { render } from '@testing-library/react';
 import { describe, expect, it, test } from 'vitest';
 
 import '@/modules/i18n';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import { formatAnsweringModelLabel } from '@/shared/modelLabel';
-import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
-import type { ChatMessage, NormalizedMessage } from '@/shared/types';
+import type { NormalizedMessage } from '@/shared/types';
 
 // The model ids that actually appear on assistant rows in real Claude Code
 // transcripts, taken from a ~86k-row sample of this machine's `~/.claude`.
@@ -61,49 +57,4 @@ test('the model the backend reported survives the conversion into a rendered mes
   // A reply the provider named no model for must not inherit one.
   const [unlabelled] = normalizedToChatMessages([normalized({ id: 'row-2', model: undefined })]);
   assert.equal(unlabelled?.model, undefined);
-});
-
-const renderMessage = (message: ChatMessage) =>
-  render(
-    <UiPreferencesProvider>
-      <MessageComponent message={message} prevMessage={null} createDiff={() => []} provider="claude" />
-    </UiPreferencesProvider>,
-  );
-
-describe('the model label in the message footer', () => {
-  it('names the model that answered, beside the copy control', () => {
-    const { container } = renderMessage({
-      type: 'assistant',
-      content: 'Here is the plan.',
-      timestamp: '2026-08-19T12:00:00.000Z',
-      model: 'claude-opus-5',
-    });
-
-    const label = container.querySelector('[title="Answered by claude-opus-5"]');
-    assert.ok(label, 'the footer must carry the model the provider reported');
-    assert.equal(label?.textContent, 'Opus 5');
-  });
-
-  it('shows nothing for a reply the provider reported no model for', () => {
-    // A row Claude Code fabricated locally — the usage-limit notice — reaches
-    // the client with no model, and a guessed label would claim a request that
-    // never ran.
-    const { container } = renderMessage({
-      type: 'assistant',
-      content: 'Claude usage limit reached.',
-      timestamp: '2026-08-19T12:00:00.000Z',
-    });
-
-    assert.equal(container.querySelector('[title^="Answered by"]'), null);
-  });
-
-  it('leaves the user turn unlabelled', () => {
-    const { container } = renderMessage({
-      type: 'user',
-      content: 'Plan the refactor.',
-      timestamp: '2026-08-19T12:00:00.000Z',
-    });
-
-    assert.equal(container.querySelector('[title^="Answered by"]'), null);
-  });
 });
