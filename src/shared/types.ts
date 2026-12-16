@@ -993,11 +993,6 @@ export type ToolGroupItem = {
   toolName: string;
   messages: ChatMessage[];
   timestamp: ChatMessage['timestamp'];
-  /**
-   * What the run's latest call works on, for the collapsed row; built while grouping so the tool-input
-   * JSON parsing it needs never runs during render.
-   */
-  preview: string;
 };
 
 /** One line of a rendered file diff, marked 'added' or 'removed', with its text and line number. */

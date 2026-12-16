@@ -25,7 +25,7 @@ test('the button is on the row of the running call alone', () => {
 test('a press on a row of several calls is sent once and does not open the row; then it can be asked again', () => {
   vi.useFakeTimers();
   const sendToBackground = vi.fn();
-  const group = { toolName: 'Bash', preview: 'npm test', timestamp: '', messages: [call('a'), call('b')] } as unknown as ToolGroupItem;
+  const group = { toolName: 'Bash', timestamp: '', messages: [call('a'), call('b')] } as unknown as ToolGroupItem;
   render(
     <RunningToolContext.Provider value={{ toolId: 'b', sendToBackground }}>
       <ToolGroupContainer group={group} prevMessage={null} createDiff={() => []} getMessageKey={(message) => message.toolId ?? ''} provider="claude" />

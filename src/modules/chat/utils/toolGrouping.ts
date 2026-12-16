@@ -1,8 +1,6 @@
 import type { ChatMessage, ToolGroupItem } from '@/shared/types';
 import { getToolConfig } from '@/modules/chat/tools/configs/toolConfigs';
 
-export const TOOL_GROUP_THRESHOLD = 2;
-
 // Tools that ask the person something keep a row of their own: what they ask must stay in sight.
 const UNGROUPED_TOOLS = new Set(['Workflow', 'AskUserQuestion', 'ExitPlanMode', 'exit_plan_mode']);
 
@@ -14,7 +12,7 @@ type GroupableToolRun = (ChatMessage & { toolName: string })[];
 type CachedToolGroup = {
   /** The exact run the group was built from; reused only while every row keeps its identity. */
   run: GroupableToolRun;
-  /** Hidden reasoning both joins runs and changes what the preview names, so it is part of the key. */
+  /** Hidden reasoning joins runs, so it is part of the key. */
   showThinking: boolean;
   group: ToolGroupItem;
 };
@@ -46,7 +44,6 @@ function getToolGroup(run: GroupableToolRun, showThinking: boolean): ToolGroupIt
     toolName: latest.toolName,
     messages: run,
     timestamp: first.timestamp,
-    preview: getToolInputPreview(latest),
   };
   toolGroupCache.set(first, { run, showThinking, group });
   return group;
@@ -81,7 +78,7 @@ function parseToolInput(toolInput: unknown): unknown {
   }
 }
 
-/** What a tool call works on, as one text. Also used by runningOperation.ts. */
+/** What a tool call works on, as one text. Used by runningOperation.ts to name the operation in progress. */
 export function getToolInputPreview(message: ChatMessage): string {
   const config = getToolConfig(message.toolName || 'UnknownTool').input;
   const parsedInput = parseToolInput(message.toolInput);
@@ -92,7 +89,7 @@ export function getToolInputPreview(message: ChatMessage): string {
 }
 
 /**
- * Folds every run of consecutive tool calls into one item, whatever the tools: the transcript
+ * Folds every run of consecutive tool calls, also of one, into one item, whatever the tools: the transcript
  * keeps a single row that always names the latest operation, instead of one row for each.
  */
 export function groupConsecutiveTools(
@@ -132,10 +129,12 @@ export function groupConsecutiveTools(
       break;
     }
 
-    if (run.length >= TOOL_GROUP_THRESHOLD) {
-      items.push(getToolGroup(run, showThinking));
+    // A lone call folds too, so that its details show only once opened. A command does not need it:
+    // its own row already keeps everything closed, and opens in one click.
+    if (run.length === 1 && message.toolName === 'Bash') {
+      items.push(message);
     } else {
-      items.push(...run);
+      items.push(getToolGroup(run, showThinking));
     }
 
     index = nextIndex;

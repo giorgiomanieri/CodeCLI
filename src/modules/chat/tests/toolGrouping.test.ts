@@ -2,16 +2,8 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
-import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
+import { getToolInputPreview, groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import type { ChatMessage } from '@/shared/types';
-
-/**
- * The collapsed group's summary line is built here rather than in
- * ToolGroupContainer because producing it JSON.parses tool inputs, which can be
- * whole file contents. The component's useMemo could never cache it — grouping
- * allocates a fresh messages array on every pass — so it ran on every render of
- * the transcript, including ten times a second while streaming.
- */
 
 const toolMessage = (toolName: string, toolInput: unknown): ChatMessage => ({
   type: 'tool',
@@ -35,7 +27,7 @@ const thinkingMessage = (): ChatMessage => ({
   isThinking: true,
 });
 
-test('a run of same-tool calls is grouped and carries a precomputed preview', () => {
+test('a run of same-tool calls is grouped, and its latest call says what it works on', () => {
   const items = groupConsecutiveTools([
     toolMessage('Read', { file_path: '/a.ts' }),
     toolMessage('Read', { file_path: '/b.ts' }),
@@ -44,7 +36,7 @@ test('a run of same-tool calls is grouped and carries a precomputed preview', ()
   assert.equal(items.length, 1);
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/b.ts');
+  assert.equal(getToolInputPreview(group.messages[group.messages.length - 1]), '/b.ts');
 });
 
 test('the row names the latest call, however many came before it', () => {
@@ -57,14 +49,16 @@ test('the row names the latest call, however many came before it', () => {
 
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/d.ts');
+  assert.equal(getToolInputPreview(group.messages[group.messages.length - 1]), '/d.ts');
 });
 
-test('a single tool call is not grouped', () => {
-  const items = groupConsecutiveTools([toolMessage('Read', { file_path: '/a.ts' })]);
+test('a single tool call folds too, except a command, whose own row is already closed', () => {
+  const [read] = groupConsecutiveTools([toolMessage('Read', { file_path: '/a.ts' })]);
+  assert.ok(isToolGroupItem(read));
+  assert.equal(read.messages.length, 1);
 
-  assert.equal(items.length, 1);
-  assert.equal(isToolGroupItem(items[0]), false);
+  const [bash] = groupConsecutiveTools([toolMessage('Bash', { command: 'npm test' })]);
+  assert.equal(isToolGroupItem(bash), false);
 });
 
 test('different tools fold into the same row, which names the latest one', () => {
@@ -78,7 +72,7 @@ test('different tools fold into the same row, which names the latest one', () =>
   const [group] = items;
   assert.ok(isToolGroupItem(group));
   assert.equal(group.toolName, 'Write');
-  assert.equal(group.preview, 'b.ts');
+  assert.equal(getToolInputPreview(group.messages[group.messages.length - 1]), 'b.ts');
   assert.equal(group.messages.length, 3);
 });
 
@@ -90,7 +84,7 @@ test('a question or a plan for the person never hides inside a run', () => {
   ]);
 
   assert.equal(items.length, 3);
-  assert.equal(items.some(isToolGroupItem), false);
+  assert.deepEqual(items.map(isToolGroupItem), [true, false, false]);
 });
 
 test('a text turn splits a run', () => {
@@ -101,7 +95,7 @@ test('a text turn splits a run', () => {
   ]);
 
   assert.equal(items.length, 3);
-  assert.equal(items.filter(isToolGroupItem).length, 0);
+  assert.deepEqual(items.map(isToolGroupItem), [true, false, true]);
 });
 
 test('an unparsable tool input does not throw while grouping', () => {
@@ -115,7 +109,7 @@ test('an unparsable tool input does not throw while grouping', () => {
   // Read's getValue reads .file_path off the parsed input; the unparsable input
   // stays a string, so there is nothing to show. The group must still form, the
   // raw JSON must not leak into the summary line.
-  assert.equal(group.preview, '');
+  assert.equal(getToolInputPreview(group.messages[group.messages.length - 1]), '');
 });
 
 test('a tool with no config is previewed by what it operated on', () => {
@@ -130,7 +124,7 @@ test('a tool with no config is previewed by what it operated on', () => {
 
   const [group] = items;
   assert.ok(isToolGroupItem(group));
-  assert.equal(group.preview, '/repo/a.ts');
+  assert.equal(getToolInputPreview(group.messages[group.messages.length - 1]), '/repo/a.ts');
 });
 
 test('the group carries the run\u2019s first timestamp, which is what the search jump matches on', () => {
@@ -166,7 +160,7 @@ test('reasoning the user can see does split the run', () => {
   ], true);
 
   assert.equal(items.length, 3);
-  assert.equal(items.filter(isToolGroupItem).length, 0);
+  assert.deepEqual(items.map(isToolGroupItem), [true, false, true]);
 });
 
 test('showThinking defaults to on, so a caller that omits it does not collapse a visible turn', () => {
@@ -188,7 +182,7 @@ test('a subagent container is never absorbed into a group', () => {
   ]);
 
   assert.equal(items.length, 2);
-  assert.equal(items.filter(isToolGroupItem).length, 0);
+  assert.deepEqual(items.map(isToolGroupItem), [true, false]);
 });
 
 test('consecutive workflow launches keep their own cards instead of folding into a run', () => {
@@ -234,7 +228,7 @@ test('a run that grew, changed rows, or changed showThinking is rebuilt', () => 
   const [grown] = groupConsecutiveTools([first, second, toolMessage('Read', { file_path: '/c.ts' })]);
   assert.ok(isToolGroupItem(grown));
   assert.notEqual(grown, initial);
-  assert.equal(grown.preview, '/c.ts');
+  assert.equal(getToolInputPreview(grown.messages[grown.messages.length - 1]), '/c.ts');
 
   // A tool result arriving re-projects the row into a new object.
   const [replaced] = groupConsecutiveTools([first, { ...second, toolResult: { content: 'ok' } }]);

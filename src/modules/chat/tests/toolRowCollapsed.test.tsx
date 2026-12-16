@@ -62,7 +62,7 @@ test('a command line shows only once its row, or its group, is open', () => {
   row.unmount();
 
   const group = {
-    isGroup: true, toolName: 'Bash', timestamp: '2026-12-14T10:00:00.000Z', preview: 'git log',
+    isGroup: true, toolName: 'Bash', timestamp: '2026-12-14T10:00:00.000Z',
     messages: [call('a', 'git status'), call('b', 'git log')],
   } as unknown as ToolGroupItem;
   render(<ToolGroupContainer group={group} prevMessage={null} createDiff={() => []} getMessageKey={(message) => String(message.toolId)} provider="claude" />);
@@ -70,4 +70,38 @@ test('a command line shows only once its row, or its group, is open', () => {
   fireEvent.click(screen.getByRole('button', { name: /Bash/ }));
   assert.ok(screen.getByText('git status'));
   assert.ok(screen.getByText('git log'));
+});
+
+test('a group names its latest tool and the number of calls, nothing of what they worked on', () => {
+  const call = (id: string, toolName: string, toolInput: Record<string, unknown>) => ({
+    type: 'assistant', isToolUse: true, toolName, toolId: id, toolInput: JSON.stringify(toolInput), content: '',
+    timestamp: '2026-12-14T10:00:00.000Z', toolResult: { content: 'fatto', isError: false },
+  });
+  const group = {
+    _isGroup: true, toolName: 'Read', timestamp: '2026-12-14T10:00:00.000Z',
+    messages: [call('a', 'Edit', { file_path: '/p/a.ts', old_string: 'uno', new_string: 'due' }), call('b', 'Read', { file_path: '/p/b.ts' })],
+  } as unknown as ToolGroupItem;
+  render(<ToolGroupContainer group={group} prevMessage={null} createDiff={() => [{ type: 'added', content: 'due', lineNum: 1 }]} getMessageKey={(message) => String(message.toolId)} provider="claude" />);
+  assert.equal(screen.getByRole('button', { name: /Read/ }).textContent, 'Readx2');
+});
+
+test('a lone call shows its name only, and its file once opened', () => {
+  const message = {
+    type: 'assistant', isToolUse: true, toolName: 'Read', toolId: 'a', toolInput: JSON.stringify({ file_path: '/p/b.ts' }), content: '',
+    timestamp: '2026-12-14T10:00:00.000Z', toolResult: { content: 'fatto', isError: false },
+  };
+  const group = { _isGroup: true, toolName: 'Read', timestamp: message.timestamp, messages: [message] } as unknown as ToolGroupItem;
+  const { container } = render(<ToolGroupContainer group={group} prevMessage={null} createDiff={() => []} getMessageKey={(item) => String(item.toolId)} provider="claude" />);
+  assert.equal(container.textContent, 'Read');
+  fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+  assert.ok(screen.getByText('b.ts'));
+});
+
+test('a closed command row keeps its duration and number of lines for when it is open', () => {
+  const { container } = render(
+    <ToolRenderer toolName="Bash" toolInput={{ command: 'git status' }} toolResult={{ content: 'uno\ndue', isError: false, timestamp: '2026-12-14T10:00:02.400Z' }} startedAt="2026-12-14T10:00:00.000Z" mode="input" hideCommand />,
+  );
+  assert.equal(container.textContent, 'Bash');
+  fireEvent.click(screen.getByRole('button', { name: /^Bash/ }));
+  assert.ok(screen.getByText('2.4s'));
 });

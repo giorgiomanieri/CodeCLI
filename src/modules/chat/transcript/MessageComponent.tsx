@@ -223,13 +223,14 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       title={isToolRow && !hasFixedTime && formattedTime ? formattedTime : undefined}
       className={`chat-message group/message relative ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
-      {/* Sticky, so that a message taller than the screen shows its time wherever the pointer is on it;
-          low enough to clear the buttons that float over the transcript. */}
+      {/* Sticky, so that a message taller than the screen shows its time wherever the pointer is on it.
+          The person's is beside the bubble, low enough to clear the buttons that float over the transcript;
+          a reply's is at its bottom right corner. */}
       {!hasFixedTime && !isToolRow && (message.type === 'user' ? (
         <MessageHoverTime time={formattedTime} className="sticky top-14 mr-2 mt-3 flex-shrink-0 self-start" />
       ) : (
-        <span className="pointer-events-none absolute inset-y-0 right-0 z-[1]">
-          <MessageHoverTime time={formattedTime} className="sticky top-14 block rounded bg-background px-1.5 py-1" />
+        <span className="pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-end">
+          <MessageHoverTime time={formattedTime} className="sticky bottom-2 block rounded bg-background px-1.5 py-1" />
         </span>
       ))}
       {message.type === 'user' ? (

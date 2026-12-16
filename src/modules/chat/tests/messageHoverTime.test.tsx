@@ -34,6 +34,13 @@ it.each(['user', 'assistant', 'error'] as const)('shows the time of a %s message
   }
 });
 
+it('puts the time of a reply at its bottom, and in view while the reply goes on below the screen', () => {
+  draw(row({}));
+  const shown = screen.getByTestId('message-hover-time');
+  expect(shown.className).toContain('sticky bottom-2');
+  expect(shown.parentElement?.className).toContain('items-end');
+});
+
 it('gives a tool call its time as a tooltip, clear of the buttons at the end of the row', () => {
   const { container } = draw(row({ isToolUse: true, toolName: 'Bash', toolInput: '{"command":"ls"}' }));
   expect(container.querySelector('.chat-message')?.getAttribute('title')).toBe(time);

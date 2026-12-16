@@ -137,12 +137,12 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
           <span className="h-2.5 w-2.5 flex-shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-primary" />
         )}
         {status && status !== 'running' && <ToolStatusBadge status={status} className="flex-shrink-0" />}
-        {!open && hasOutput && !isRunning && (
+        {!open && showCommand && hasOutput && !isRunning && (
           <span className="flex-shrink-0 text-[10px] tabular-nums text-muted-foreground/70 transition-opacity group-hover/cmd:opacity-0">
             {t('chat:toolRows.lines', { count: outputLineCount })}
           </span>
         )}
-        <ToolDuration durationMs={durationMs} />
+        {showCommand && <ToolDuration durationMs={durationMs} />}
 
         <button
           onClick={handleCopy}
