@@ -61,8 +61,6 @@
     "launchedLabel": "lancée",
     "expandSubagents": "Développer les sous-agents de {{session}}",
     "collapseSubagents": "Réduire les sous-agents de {{session}}",
-    "noSubagents": "Aucun sous-agent",
-    "loadingSubagents": "Chargement des sous-agents…",
     "loadMore": "Charger plus de sessions",
     "subagents": "Sous-agents ({{count}})",
     "expandBranch": "Afficher ce qui se trouve sous {{session}}",

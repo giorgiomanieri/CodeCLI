@@ -1,56 +1,53 @@
-import { useEffect, useState } from 'react';
-import { Copy, CornerUpLeft, ExternalLink } from 'lucide-react';
+import { Bot, ChevronRight, Copy, CornerUpLeft, ExternalLink } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import AgentActivityIcon from '@/shared/components/AgentActivityIcon';
 import ContextMenu from '@/shared/components/ContextMenu';
 import ModelBadge from '@/shared/components/ModelBadge';
 import { useOpenParentSession, useOpenSubagent } from '@/shared/context/SubagentNavigationContext';
-import { copyTextToClipboard } from '@/shared/utils';
+import { cn, copyTextToClipboard } from '@/shared/utils';
 import type { SessionActivityState } from '@/shared/types';
-import { isSubagentAtWork, useSessionSubagents } from '@/shared/hooks/useSessionSubagents';
-
-const TICK_MS = 5_000;
+import { useRunningSubagents } from '@/shared/hooks/useRunningSubagents';
 
 type SidebarSubagentListProps = {
   sessionId: string;
-  /** The list is shown; closed, it reads nothing (an update only marks it to be read on reopening). */
+  /** The rows are shown under the count. */
   open: boolean;
+  onToggle: (sessionId: string) => void;
   /** The parent session's activity; absent when idle. */
   parentActivity?: SessionActivityState;
   t: TFunction;
 };
 
-/** The third level of the sidebar: the subagents of one session, under its row. */
-export default function SidebarSubagentList({ sessionId, open, parentActivity, t }: SidebarSubagentListProps) {
-  const { subagents, loading } = useSessionSubagents(sessionId, open);
-  const [now, setNow] = useState(() => Date.now());
+/**
+ * Rendered by SidebarProjectSessions under a Claude session: how many of its subagents are at work,
+ * and one row for each. One that has finished leaves the list, and with none at work nothing shows.
+ */
+export default function SidebarSubagentList({ sessionId, open, onToggle, parentActivity, t }: SidebarSubagentListProps) {
+  const isParentWorking = parentActivity !== undefined && parentActivity.activity !== 'idle';
+  const subagents = useRunningSubagents(sessionId, isParentWorking);
   const openSubagent = useOpenSubagent();
   const openParentSession = useOpenParentSession();
 
-  // Lets a subagent's icon go away once it has been quiet for a while.
-  useEffect(() => {
-    if (!open) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, [open]);
-
-  if (!open) return null;
-
-  const parentIsWorking = parentActivity !== undefined && parentActivity.activity !== 'idle';
+  if (subagents.length === 0) return null;
 
   return (
+    <>
+    <button
+      type="button"
+      data-subagent-toggle=""
+      aria-expanded={open}
+      className="flex min-h-7 w-full items-center gap-1.5 rounded-md px-1 text-left text-[13px] text-purple-600 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-purple-300 touch:min-h-11"
+      onClick={() => onToggle(sessionId)}
+    >
+      <ChevronRight className={cn('h-3.5 w-3.5 flex-shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden="true" />
+      <Bot className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+      <span className="truncate">{t('sessions.subagents', { count: subagents.length })}</span>
+    </button>
+    {open && (
     <div className="mt-1 space-y-0.5 pl-3" data-subagent-list="">
-      {subagents.length === 0 && (
-        <div className="px-2 py-1 text-xs text-muted-foreground">
-          {loading
-            ? t('sessions.loadingSubagents', { defaultValue: 'Loading subagents...' })
-            : t('sessions.noSubagents', { defaultValue: 'No subagents' })}
-        </div>
-      )}
       {subagents.map((subagent) => {
         const label = subagent.description || subagent.subagentType || subagent.agentId;
-        const isActive = isSubagentAtWork(subagent, parentIsWorking, now);
         return (
           <ContextMenu
             key={subagent.agentId}
@@ -85,11 +82,13 @@ export default function SidebarSubagentList({ sessionId, open, parentActivity, t
             >
               <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
               <ModelBadge model={subagent.model} data-subagent-model="" />
-              {isActive && <AgentActivityIcon activity="tool" size="md" />}
+              <AgentActivityIcon activity="tool" size="md" />
             </button>
           </ContextMenu>
         );
       })}
     </div>
+    )}
+    </>
   );
 }

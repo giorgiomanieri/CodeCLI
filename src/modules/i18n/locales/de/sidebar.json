@@ -61,8 +61,6 @@
     "launchedLabel": "gestartet",
     "expandSubagents": "Subagents von {{session}} aufklappen",
     "collapseSubagents": "Subagents von {{session}} zuklappen",
-    "noSubagents": "Keine Subagents",
-    "loadingSubagents": "Subagents werden geladen…",
     "loadMore": "Weitere Sitzungen laden",
     "subagents": "Subagenten ({{count}})",
     "expandBranch": "Einträge unter {{session}} anzeigen",

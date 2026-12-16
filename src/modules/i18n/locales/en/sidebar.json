@@ -61,8 +61,6 @@
     "launchedLabel": "launched",
     "expandSubagents": "Expand subagents of {{session}}",
     "collapseSubagents": "Collapse subagents of {{session}}",
-    "noSubagents": "No subagents",
-    "loadingSubagents": "Loading subagents...",
     "loadMore": "Load more sessions",
     "subagents": "Subagents ({{count}})",
     "expandBranch": "Show what is under {{session}}",

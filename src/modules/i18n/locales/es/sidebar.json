@@ -61,8 +61,6 @@
     "launchedLabel": "iniciada",
     "expandSubagents": "Expandir los subagentes de {{session}}",
     "collapseSubagents": "Contraer los subagentes de {{session}}",
-    "noSubagents": "Sin subagentes",
-    "loadingSubagents": "Cargando subagentes...",
     "loadMore": "Cargar más sesiones",
     "deleteSelected_many": "Eliminar {{count}} sesiones",
     "subagents": "Subagentes ({{count}})",

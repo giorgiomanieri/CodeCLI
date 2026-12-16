@@ -117,8 +117,6 @@ export type ProjectSession = {
   model?: string | null;
   /** When the session's prompt cache runs out, read by the server from the end of its transcript; absent or null when unknown. */
   cache?: { lastRequestAt: string; ttlMs: number } | null;
-  /** How many subagents a Claude session has launched; absent for other providers. */
-  subagentCount?: number;
   /** Whether the session stopped at a question to the person, read by the server from the end of its transcript; its tab shows a red dot. */
   asksUser?: boolean;
   provider?: LLMProvider;

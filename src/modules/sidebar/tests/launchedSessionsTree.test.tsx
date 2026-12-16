@@ -11,6 +11,9 @@ import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionT
 import { takeNewSidebarOrder } from '@/modules/sidebar/utils/sidebarOrder';
 import type { SessionWithProvider } from '@/shared/types';
 
+const socket = vi.hoisted(() => ({ subscribe: () => () => {} }));
+// The rows follow their subagents over the websocket, which is not under test here.
+vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => socket }));
 // The sidebar reads every session's activity; the websocket behind it is not under test here.
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => false }));

@@ -13,7 +13,6 @@ export { sessionsService } from './services/sessions.service.js';
 
 // readSessionModelFromTranscriptTail: used by the projects module to tell the sidebar
 // which model a delegated sub-session runs on.
-export { countClaudeSubagents } from './list/claude/claude-subagents.service.js';
 export { readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail } from './services/session-model.service.js';
 
 // reapOrphanedOpenCodeServers: used by the server entrypoint at startup to stop

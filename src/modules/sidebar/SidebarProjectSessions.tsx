@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Bot, ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronRight, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
@@ -127,11 +127,14 @@ export default function SidebarProjectSessions({
   const isCompact = useCompactSidebar();
   const pins = useSessionPins();
   const sessionActivity = useAllSessionActivity();
-  // Per session, in memory only: absent = never opened (its subagents are not
-  // read yet), true/false = open/closed. A closed list stays loaded.
-  const [subagentsOpen, setSubagentsOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  // The sessions whose subagents are shown; kept here, so a filter that hides a row does not close it.
+  const [subagentsOpen, setSubagentsOpen] = useState<ReadonlySet<string>>(() => new Set());
   const toggleSubagents = useCallback((sessionId: string) => {
-    setSubagentsOpen((previous) => new Map(previous).set(sessionId, !previous.get(sessionId)));
+    setSubagentsOpen((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(sessionId)) next.add(sessionId);
+      return next;
+    });
   }, []);
   const treeRows = useMemo(() => {
     const projectPins = pins?.sessions.filter((pin) => pin.projectId === project.projectId) ?? [];
@@ -242,13 +245,9 @@ export default function SidebarProjectSessions({
       ? t('sessions.selectAllLoaded')
       : t('sessions.selectAll');
 
-  // One arrow opens everything under a session: its forks, the sessions it launched and its subagents.
+  // Opens what is under a session: its forks and the sessions it launched.
   const toggleBranch = (row: ProjectSessionTreeRow) => {
     const { id } = row.session;
-    if (!row.hasChildren) {
-      toggleSubagents(id);
-      return;
-    }
     const isOpen = isBranchOpen(row);
     if (row.launchedCount > 0) {
       writeLaunchedGroupOpen(id, !isOpen);
@@ -268,9 +267,7 @@ export default function SidebarProjectSessions({
 
   const renderSessionRow = (row: SessionTreeEntry) => {
     const { session, parentId, launchedBy, depth, hasChildren, isLastSibling, continuationDepths } = row;
-    const subagentCount = session.subagentCount ?? 0;
-    const isListingSubagents = subagentsOpen.get(session.id) === true;
-    const isOpen = hasChildren ? isBranchOpen(row) : isListingSubagents;
+    const isOpen = hasChildren && isBranchOpen(row);
     const sessionTitle = session.summary || session.name || t('projects.newSession');
     return (
     <div
@@ -313,7 +310,7 @@ export default function SidebarProjectSessions({
       )}
       {/* Keep the same gutter before each row when branches are added or removed. */}
       <div className={cn('flex-shrink-0', isCompact ? 'w-7' : 'w-[18px]')}>
-        {(hasChildren || subagentCount > 0) && (
+        {hasChildren && (
           <button
             type="button"
             className={cn(
@@ -354,24 +351,11 @@ export default function SidebarProjectSessions({
           onToggleSessionSelected={onToggleSessionSelected}
           t={t}
         />
-        {subagentCount > 0 && isOpen && (
-          <button
-            type="button"
-            data-subagent-toggle=""
-            aria-expanded={isListingSubagents}
-            className="flex min-h-7 w-full items-center gap-1.5 rounded-md px-1 text-left text-[13px] text-purple-600 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-purple-300 touch:min-h-11"
-            onClick={() => toggleSubagents(session.id)}
-          >
-            <ChevronRight className={cn('h-3.5 w-3.5 flex-shrink-0 transition-transform motion-reduce:transition-none', isListingSubagents && 'rotate-90')} aria-hidden="true" />
-            <Bot className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('sessions.subagents', { count: subagentCount })}</span>
-          </button>
-        )}
-        {/* A closed list stays mounted once opened, so it keeps what it read. */}
-        {subagentsOpen.has(session.id) && (
+        {session.__provider === 'claude' && (
           <SidebarSubagentList
             sessionId={session.id}
-            open={isOpen && isListingSubagents}
+            open={subagentsOpen.has(session.id)}
+            onToggle={toggleSubagents}
             parentActivity={sessionActivity.get(session.id)}
             t={t}
           />

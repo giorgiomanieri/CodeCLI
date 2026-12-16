@@ -221,17 +221,6 @@ async function readLaunchInfo(
   return new Map(cached.launches);
 }
 
-/** How many agents the session of this transcript spawned: their files are only counted, not read. */
-export async function countClaudeSubagents(transcriptPath: string | null | undefined): Promise<number> {
-  if (!transcriptPath) return 0;
-  try {
-    const entries = await fsp.readdir(path.join(transcriptPath.replace(/\.jsonl$/, ''), 'subagents'));
-    return entries.filter((name) => SUBAGENT_FILE_PATTERN.test(name)).length;
-  } catch {
-    return 0;
-  }
-}
-
 /** The agents a Claude session spawned, most recently active first. */
 export async function listClaudeSubagents(
   projectDir: string,

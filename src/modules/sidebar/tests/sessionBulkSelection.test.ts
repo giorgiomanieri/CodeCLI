@@ -19,6 +19,9 @@ const getArchivedSessions = vi.fn();
 const recentConversations = vi.fn();
 const alertMock = vi.fn();
 
+const socket = vi.hoisted(() => ({ subscribe: () => () => {} }));
+// The rows follow their subagents over the websocket, which is not under test here.
+vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => socket }));
 // The sidebar reads every session's activity; the websocket behind it is not under test here.
 vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
 vi.mock('@/shared/api', () => ({

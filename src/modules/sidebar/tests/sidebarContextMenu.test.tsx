@@ -21,12 +21,14 @@ const mocks = vi.hoisted(() => ({
   setPinned: vi.fn(),
   sessionSubagents: vi.fn(),
   copy: vi.fn(),
+  activity: new Map<string, unknown>(),
+  subscribe: () => () => {},
 }));
 
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => false }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude']) }));
-vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => new Map() }));
-vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => ({ subscribe: () => () => {} }) }));
+vi.mock('@/shared/hooks/useSessionActivity', () => ({ useAllSessionActivity: () => mocks.activity }));
+vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => ({ subscribe: mocks.subscribe }) }));
 vi.mock('@/shared/utils', async (importActual) => ({
   ...(await importActual<typeof SharedUtils>()),
   copyTextToClipboard: mocks.copy,
@@ -57,7 +59,7 @@ const t = ((key: string, options?: string | Record<string, unknown>) => {
 
 const noop = () => {};
 const project: Project = { projectId: 'project', displayName: 'Progetto', fullPath: '/workspace/progetto' };
-const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', subagentCount: 1, lastActivity: '2026-12-10T10:00:00Z' };
+const regia: SessionWithProvider = { id: 'regia', summary: 'Regia', __provider: 'claude', lastActivity: '2026-12-10T10:00:00Z' };
 
 const sessionProps = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>> = {}): ComponentProps<typeof SidebarProjectSessions> => ({
   project, isExpanded: true, sessions: [regia], selectedSession: null, initialSessionsLoaded: true,
@@ -90,6 +92,7 @@ beforeEach(() => {
   mocks.pinned.mockReset().mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
   mocks.setPinned.mockReset().mockResolvedValue({ ok: true, json: async () => ({ data: { sessions: [] } }) });
   mocks.sessionSubagents.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { subagents: [] } }) });
+  mocks.activity = new Map();
   mocks.copy.mockReset().mockResolvedValue(true);
 });
 
@@ -182,11 +185,12 @@ test('a long press on touch opens the menu; a short tap or a scroll does not', (
 });
 
 test('a right click on a subagent offers Vai alla sessione madre, which opens the parent session', async () => {
+  mocks.activity = new Map([['regia', { activity: 'thinking', since: 0 }]]);
   mocks.sessionSubagents.mockResolvedValue({
     ok: true,
     json: async () => ({
       success: true,
-      data: { subagents: [{ agentId: 'a1', description: 'Esploratore', subagentType: 'Explore', startedAt: null, lastActivityAt: '2026-12-14T11:00:00Z', messageCount: 2 }] },
+      data: { subagents: [{ agentId: 'a1', description: 'Esploratore', subagentType: 'Explore', startedAt: null, lastActivityAt: new Date().toISOString(), messageCount: 2, isRunning: true }] },
     }),
   });
   const openParent = vi.fn();
@@ -200,7 +204,7 @@ test('a right click on a subagent offers Vai alla sessione madre, which opens th
       </ParentSessionNavigationProvider>
     </SubagentNavigationProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /sotto Regia$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Subagenti|subagents/ }));
   const row = await screen.findByText('Esploratore');
 
   fireEvent.contextMenu(row);

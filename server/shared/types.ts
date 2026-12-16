@@ -525,8 +525,6 @@ export type SessionUpsertedEvent = {
     launchedBySessionId?: string | null;
     /** When the session's prompt cache runs out, from the tail of its transcript; Claude sessions only. */
     cache?: { lastRequestAt: string; ttlMs: number } | null;
-    /** How many subagents the session has launched; Claude sessions only. */
-    subagentCount?: number;
     /** Whether the session stopped at a question to the person (from its transcript); Claude sessions only. */
     asksUser?: boolean;
   };
