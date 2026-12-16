@@ -70,7 +70,8 @@ function requestJson(url, timeoutMs = HEALTH_TIMEOUT_MS) {
   });
 }
 
-async function isCodeCliServer(baseUrl, request = requestJson) {
+/** Whether a CodeCLI server answers at `baseUrl`. Also used by duplicateServers.js before it stops one. */
+export async function isCodeCliServer(baseUrl, request = requestJson) {
   const response = await request(`${baseUrl}/health`);
   return response.ok
     && response.json?.status === 'ok'

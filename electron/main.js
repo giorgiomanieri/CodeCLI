@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { AppUpdater } from './appUpdater.js';
 import { confirmIfAgentsBusy, fetchBusyAgentCount } from './agentsBusy.js';
+import { DuplicateServerCleaner } from './duplicateServers.js';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { getLanguage, loadLanguage, saveLanguage, t } from './i18n.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
@@ -708,6 +709,10 @@ async function bootstrap() {
   // Con --hidden (avvio con Windows) si parte solo nel tray, senza finestra.
   await createDesktopWindow({ showWindow: !startHidden });
   await startServer();
+  new DuplicateServerCleaner({
+    getOwnPort: () => localServer.localServerPort,
+    log: (line) => localServer.appendStartupLog(line),
+  }).start();
   if (updater) setInterval(() => void updater.checkQuietly(), UPDATE_CHECK_INTERVAL_MS);
   await updater?.checkAtStartup().catch((error) => showError(t('updateFailed'), error));
 }
