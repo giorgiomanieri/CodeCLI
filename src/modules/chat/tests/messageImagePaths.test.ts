@@ -70,6 +70,16 @@ describe('image paths of a message', () => {
     expect(collectMessageImagePaths(message)).toEqual(['C:/x/shot.png', '/tmp/r.png']);
   });
 
+  test('the bare names of a folder listing come after the paths that say their folder', () => {
+    const message = assistant('', {
+      isToolUse: true,
+      toolName: 'Bash',
+      toolInput: { command: 'ls art' },
+      toolResult: { content: 'wheel_0.png\nwheel_0.png.meta\n-rw-r--r-- 1 me 38 Dec 1 00:42 wheel_1.png\nsaved out/shot.png', isError: false },
+    });
+    expect(collectMessageImagePaths(message)).toEqual(['out/shot.png', 'wheel_0.png', 'wheel_1.png']);
+  });
+
   test('a failed tool result is not a picture of anything', () => {
     const message = assistant('', {
       isToolUse: true,

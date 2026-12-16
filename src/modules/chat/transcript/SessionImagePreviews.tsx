@@ -63,7 +63,7 @@ function useSessionImageSources(sessionId: string, paths: string[]): Record<stri
 }
 
 /** The strip itself; mounted only when there is a session to fetch from and the preference is on. */
-function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: string[] }) {
+function SessionImageStrip({ sessionId, paths, hideMissing }: { sessionId: string; paths: string[]; hideMissing: boolean }) {
   const { t } = useTranslation('chat');
   const sources = useSessionImageSources(sessionId, paths);
   // Which loaded image the zoom viewer shows, or null while it is closed.
@@ -75,13 +75,18 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
     return url ? [{ path: imagePath, url }] : [];
   });
   const count = loadedImages.length;
+  const shownPaths = hideMissing ? paths.filter((imagePath) => !sources[imagePath]?.failed) : paths;
   const currentIndex = Math.min(openIndex ?? 0, Math.max(count - 1, 0));
   const current = loadedImages[currentIndex];
+
+  if (shownPaths.length === 0) {
+    return null;
+  }
 
   return (
     <>
       <div role="group" aria-label={t('imagePreviews.label')} className="mt-3 flex flex-wrap items-start gap-2">
-        {paths.map((imagePath) => {
+        {shownPaths.map((imagePath) => {
           const source = sources[imagePath];
           if (source?.failed) {
             return (
@@ -147,12 +152,14 @@ function SessionImageStrip({ sessionId, paths }: { sessionId: string; paths: str
  *
  * Rendered by chat's MessageComponent under a finished assistant row. Draws
  * nothing outside a session or when "Image previews in chat" is off.
+ * `hideMissing` leaves out an image that is not there, for a tool call: its
+ * output names files nobody meant to show.
  */
-export default function SessionImagePreviews({ paths }: { paths: string[] }) {
+export default function SessionImagePreviews({ paths, hideMissing = false }: { paths: string[]; hideMissing?: boolean }) {
   const sessionId = useTranscriptSessionId();
   const preferences = useOptionalUiPreferences();
   if (!sessionId || paths.length === 0 || preferences?.chatImagePreviews === false) {
     return null;
   }
-  return <SessionImageStrip sessionId={sessionId} paths={paths} />;
+  return <SessionImageStrip sessionId={sessionId} paths={paths} hideMissing={hideMissing} />;
 }

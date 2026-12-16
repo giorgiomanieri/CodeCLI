@@ -70,6 +70,18 @@ test('an image that cannot be loaded says so and names its path', async () => {
   assert.equal(queryByRole('img'), null);
 });
 
+test('under a tool call an image that is not there is left out', async () => {
+  sessionImage.mockImplementation(async (_session: string, path: string) => (path === 'out/a.png' ? okImage() : { ok: false }));
+
+  const { findAllByRole, queryByText, rerender, queryByRole } = render(inSession(<SessionImagePreviews paths={['out/a.png', 'out/gone.png']} hideMissing />));
+  assert.equal((await findAllByRole('img')).length, 1);
+  await waitFor(() => assert.equal(queryByText('Image unavailable'), null));
+
+  rerender(inSession(<SessionImagePreviews paths={['out/gone.png']} hideMissing />));
+  // A boolean: printing the element in a failed comparison would walk the whole page and fill the memory.
+  await waitFor(() => assert.ok(queryByRole('group') === null));
+});
+
 test('a thumbnail opens a larger view that steps through the images and closes on Escape', async () => {
   sessionImage.mockResolvedValue(okImage());
 

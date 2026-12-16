@@ -123,6 +123,16 @@ export const toolInputPaths = (input: unknown, patterns: PathPatterns = IMAGE_PA
 };
 
 /**
+ * A command's images, those that say their folder first: a bare name is often
+ * a row of a folder listing, which names nothing in the project's root, and
+ * must not take the place of one that can be shown.
+ */
+const fullPathsFirst = (paths: string[]): string[] => {
+  const namesItsFolder = (value: string) => /[\\/]/.test(value);
+  return [...paths.filter(namesItsFolder), ...paths.filter((value) => !namesItsFolder(value))];
+};
+
+/**
  * The images to preview under one transcript row: what an assistant reply
  * names, or what a tool call works on and reports back. At most six, each
  * once, and none that the reply's markdown already shows inline.
@@ -134,7 +144,7 @@ export function collectMessageImagePaths(message: ChatMessage): string[] {
 
   const text = message.isToolUse ? '' : String(message.content || '');
   const candidates = message.isToolUse
-    ? [...toolInputPaths(message.toolInput), ...extractImagePaths(toolResultText(message))]
+    ? [...toolInputPaths(message.toolInput), ...fullPathsFirst(extractImagePaths(toolResultText(message)))]
     : extractImagePaths(text);
 
   const seen = new Set(markdownImageSources(text).map(comparisonKey));

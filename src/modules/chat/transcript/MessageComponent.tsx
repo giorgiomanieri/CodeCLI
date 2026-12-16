@@ -530,7 +530,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
 
             {/* Under a reply or a tool call alike; an export has no session to load them from. */}
             {imagePreviewPaths.length > 0 && !message.isStreaming && !isExporting && (
-              <SessionImagePreviews paths={imagePreviewPaths} />
+              <SessionImagePreviews paths={imagePreviewPaths} hideMissing={Boolean(message.isToolUse)} />
             )}
             {mediaPlayers.length > 0 && !message.isStreaming && !isExporting && (
               <SessionMediaPlayers media={mediaPlayers} />
