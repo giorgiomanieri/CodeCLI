@@ -77,6 +77,9 @@ if (isBundled) {
   for (const name of await fs.readdir(modulesDir, { recursive: true })) {
     if (/\.(?:map|d\.[cm]?ts)$/.test(name)) await fs.rm(path.join(modulesDir, name), { force: true, recursive: true });
   }
+  // A search program that does not start is found out here, not by who searches in the installed app.
+  const ripgrep = path.join(modulesDir, '@vscode', `ripgrep-${process.platform}-${process.arch}`, 'bin', process.platform === 'win32' ? 'rg.exe' : 'rg');
+  execFileSync(ripgrep, ['--version'], { stdio: 'ignore' });
   // The native modules were just built for this Node, so the app has to run on it.
   await fs.mkdir(path.join(stageDir, 'node'), { recursive: true });
   await fs.copyFile(process.execPath, path.join(stageDir, 'node', path.basename(process.execPath)));}
