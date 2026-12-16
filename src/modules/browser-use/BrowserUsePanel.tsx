@@ -72,7 +72,9 @@ const BROWSER_USE_PANEL_ERROR_KEYS: Record<string, string> = {
 
 function localizeApiError(err: unknown, fallbackKey: string, t: TranslateFn): string {
   if (err instanceof ApiRequestError && err.code && BROWSER_USE_PANEL_ERROR_KEYS[err.code]) {
-    return t(BROWSER_USE_PANEL_ERROR_KEYS[err.code]);
+    const text = t(BROWSER_USE_PANEL_ERROR_KEYS[err.code]);
+    // An installation fails for reasons of this machine (npm missing, no network): without them there is nothing to act on.
+    return err.code === 'BROWSER_USE_RUNTIME_INSTALL_FAILED' && typeof err.details === 'string' ? `${text}: ${err.details}` : text;
   }
   return t(fallbackKey);
 }

@@ -100,6 +100,12 @@ const DEFAULT_SETTINGS: BrowserUseSettings = {
 };
 const AGENT_OWNER_ID = 'agent';
 const PROFILE_ROOT = path.join(appDataDir(), 'browser-use', 'profiles');
+// Playwright gets a folder of its own. Installed in the app's folder, npm has to
+// resolve CodeCLI's whole dependency tree again, which fails in an installed copy
+// (no development packages there), and an update of the app would delete it.
+const RUNTIME_ROOT = path.join(appDataDir(), 'browser-use', 'runtime');
+const RUNTIME_MANIFEST = path.join(RUNTIME_ROOT, 'package.json');
+const MAX_INSTALL_ERROR_LENGTH = 600;
 // Not CloudCLI's 'cloudcli-browser': both apps can register their own server.
 const MCP_SERVER_NAME = 'codecli-browser';
 // CloudCLI's names ('cloudcli-browser', 'cloudcli-browser-use') belong to CloudCLI and are never removed.
@@ -159,11 +165,15 @@ function getSetupMessage(settings: BrowserUseSettings, readiness: RuntimeReadine
 }
 
 function getPlaywright(): any | null {
-  try {
-    return require('playwright');
-  } catch {
-    return null;
+  // The second place is where versions before the folder above installed it.
+  for (const load of [createRequire(RUNTIME_MANIFEST), require]) {
+    try {
+      return load('playwright');
+    } catch {
+      // Not installed there.
+    }
   }
+  return null;
 }
 
 function getMcpCommand(): { command: string; args: string[] } {
@@ -261,10 +271,11 @@ const INSTALL_COMMAND_TIMEOUT_MS = Number.parseInt(
   10,
 );
 
-function runCommand(command: string, args: string[]): Promise<void> {
+/** Runs one step of the runtime's installation in its own folder. */
+function runInstallCommand(command: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
-      cwd: process.cwd(),
+      cwd: RUNTIME_ROOT,
       env: process.env,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -309,7 +320,8 @@ function formatInstallError(error: unknown): string {
   if (message.includes('sudo') && message.includes('password')) {
     return 'Installing Chromium system dependencies requires administrator privileges. Run `npx playwright install-deps chromium` on the machine where CloudCLI runs, then try again.';
   }
-  return message || 'Failed to install Browser runtime.';
+  // npm's whole output can be pages long; the reason is in its first lines.
+  return message.slice(0, MAX_INSTALL_ERROR_LENGTH) || 'Failed to install Browser runtime.';
 }
 
 async function installRuntime(): Promise<{ success: boolean; message: string }> {
@@ -322,15 +334,20 @@ async function installRuntime(): Promise<{ success: boolean; message: string }> 
   installPromise = (async () => {
     try {
       lastInstallMessage = 'Installing Playwright package...';
-      await runCommand(npmCommand, ['install', '--no-save', '--no-package-lock', 'playwright']);
+      fs.mkdirSync(RUNTIME_ROOT, { recursive: true });
+      // Without a manifest here npm would install into the nearest parent folder that has one.
+      if (!fs.existsSync(RUNTIME_MANIFEST)) {
+        fs.writeFileSync(RUNTIME_MANIFEST, JSON.stringify({ name: 'codecli-browser-runtime', private: true }, null, 2));
+      }
+      await runInstallCommand(npmCommand, ['install', 'playwright']);
 
       if (process.platform === 'linux') {
         lastInstallMessage = 'Installing Chromium system dependencies...';
-        await runCommand(npmCommand, ['exec', '--', 'playwright', 'install-deps', 'chromium']);
+        await runInstallCommand(npmCommand, ['exec', '--', 'playwright', 'install-deps', 'chromium']);
       }
 
       lastInstallMessage = 'Installing Chromium runtime...';
-      await runCommand(npmCommand, ['exec', '--', 'playwright', 'install', 'chromium']);
+      await runInstallCommand(npmCommand, ['exec', '--', 'playwright', 'install', 'chromium']);
 
       lastInstallMessage = 'Browser runtime installed.';
       return { success: true, message: lastInstallMessage };
