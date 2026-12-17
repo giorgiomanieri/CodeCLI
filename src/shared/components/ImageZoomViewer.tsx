@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Maximize2, Minus, Plus, X } from 'lucide-react';
@@ -77,6 +77,7 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
 
   const pointers = useRef(new Map<number, Point>());
   const movedRef = useRef(false);
+  const pressedBackdropRef = useRef(false);
   const startRef = useRef<Point>({ x: 0, y: 0 });
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const pointerTypeRef = useRef('mouse');
@@ -164,6 +165,7 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.current.size === 1) {
       movedRef.current = false;
+      pressedBackdropRef.current = event.target === event.currentTarget;
       startRef.current = { x: event.clientX, y: event.clientY };
     } else {
       movedRef.current = true;
@@ -220,9 +222,10 @@ function ZoomStage({ src, alt = '', onClose, onPrevious, onNext, caption }: Imag
     }
   };
 
-  const handleStageClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const handleStageClick = () => {
     // A click on the bare backdrop closes with the mouse; on touch the close button does, so a double tap there is safe.
-    if (event.target === event.currentTarget && !movedRef.current && pointerTypeRef.current === 'mouse') onClose();
+    // Where the press began tells the backdrop from the image: the captured pointer sends every click to the stage.
+    if (pressedBackdropRef.current && !movedRef.current && pointerTypeRef.current === 'mouse') onClose();
   };
 
   const animate = !reducedMotion && !gesturing;

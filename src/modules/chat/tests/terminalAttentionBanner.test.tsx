@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { i18n } from '@/modules/i18n';
 import type { ChatMessage } from '@/shared/types';
 import { terminalAttentionTarget } from '@/modules/chat/hooks/useTerminalAttention';
-import { endsWithQuestion } from '@/modules/chat/utils/openQuestion';
+import { findClosingQuestion } from '@/modules/chat/utils/openQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 
 /**
@@ -54,16 +54,29 @@ test('a question in the chat offers to go there, not to open the terminal', () =
   assert.deepEqual([onShowQuestion.mock.calls.length, onShowShell.mock.calls.length], [1, 0]);
 });
 
+test('the alert says what Claude asks', () => {
+  render(<TerminalAttentionNotice attention={alert('idle_prompt')} question="Quale avviso hai cliccato?" onShowQuestion={() => {}} onDismiss={() => {}} />);
+  screen.getByText('Quale avviso hai cliccato?');
+});
+
+test('the closing question is read without the text around it', () => {
+  const says = (content: string) => [{ type: 'assistant', content, timestamp: 1 }] as ChatMessage[];
+  assert.equal(findClosingQuestion(says('Ho finito. **Quale avviso hai cliccato?** Mi basta uno screenshot.\n\nGrazie.'))?.text ?? null, 'Quale avviso hai cliccato?');
+  assert.equal(findClosingQuestion(says('Fatto.'))?.text ?? null, null);
+});
+
+const isAsked = (messages: ChatMessage[]) => findClosingQuestion(messages) !== null;
+
 test('only a question that closes the last message counts', () => {
   const says = (content: string, extra = {}) => ({ type: 'assistant', content, timestamp: 1, ...extra }) as ChatMessage;
   const user = { type: 'user', content: 'ok?', timestamp: 2 } as ChatMessage;
-  assert.equal(endsWithQuestion([says('Vuoi che pubblichi?\n\n- sì\n- no')]), true);
-  assert.equal(endsWithQuestion([says('Vuoi?'), says('penso', { isThinking: true })]), true);
-  assert.equal(endsWithQuestion([says('Fatto.')]), false);
-  assert.equal(endsWithQuestion([says('Vedi `a ? b : c` e https://x.it/?q=1')]), false);
-  assert.equal(endsWithQuestion([says(`Perché? ${'x'.repeat(700)}`)]), false);
-  assert.equal(endsWithQuestion([says('Vuoi?'), user]), false);
-  assert.equal(endsWithQuestion([]), false);
+  assert.equal(isAsked([says('Vuoi che pubblichi?\n\n- sì\n- no')]), true);
+  assert.equal(isAsked([says('Vuoi?'), says('penso', { isThinking: true })]), true);
+  assert.equal(isAsked([says('Fatto.')]), false);
+  assert.equal(isAsked([says('Vedi `a ? b : c` e https://x.it/?q=1')]), false);
+  assert.equal(isAsked([says(`Perché? ${'x'.repeat(700)}`)]), false);
+  assert.equal(isAsked([says('Vuoi?'), user]), false);
+  assert.equal(isAsked([]), false);
 });
 
 test('clicking Apri terminale opens the terminal panel and dismisses the banner', () => {

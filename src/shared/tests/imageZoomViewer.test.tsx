@@ -174,6 +174,21 @@ test('the buttons zoom in, zoom out, fit and close', () => {
   assert.equal(onClose.mock.calls.length, 1);
 });
 
+test('a click on the image keeps it open, one beside it closes', () => {
+  const onClose = vi.fn();
+  const { image, stage } = open(onClose);
+  // The stage captures the pointer, so the browser sends it the click whatever is under the mouse.
+  const click = (pressed: Element) => {
+    pointer(pressed, 'pointerdown', { pointerId: 1, clientX: 50, clientY: 50 });
+    pointer(stage, 'pointerup', { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.click(stage);
+  };
+  click(image);
+  assert.equal(onClose.mock.calls.length, 0);
+  click(stage);
+  assert.equal(onClose.mock.calls.length, 1);
+});
+
 test('a two-finger pinch zooms and moving the fingers apart enlarges', () => {
   const { image, stage } = open();
   pointer(stage, 'pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });

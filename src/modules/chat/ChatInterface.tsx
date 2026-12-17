@@ -60,7 +60,8 @@ import ChromeTaskNotice from '@/modules/chat/composer/ChromeTaskNotice';
 import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
 import MobileOpenQuestion from '@/modules/chat/composer/MobileOpenQuestion';
 import OpenQuestionCard from '@/modules/chat/composer/OpenQuestionCard';
-import { endsWithQuestion, readOpenQuestion } from '@/modules/chat/utils/openQuestion';
+import { findClosingQuestion, readOpenQuestion } from '@/modules/chat/utils/openQuestion';
+import { revealQuestion } from '@/modules/chat/utils/revealQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
 import { TerminalModsBands, TerminalModsPane } from '@/modules/chat/terminal-mods/TerminalMods';
@@ -786,10 +787,8 @@ function ChatInterface({
     const name = activity === 'tool' ? toolName ?? t('agentActivity.toolUnknown') : t(`agentActivity.${activity}`);
     return { toolName: name, detail: '', since };
   }, [agentActivity, chatMessages, t]);
-  const attentionTarget = useMemo(
-    () => terminalAttentionTarget(terminalAttention, pendingPermissionRequests, endsWithQuestion(chatMessages)),
-    [chatMessages, pendingPermissionRequests, terminalAttention],
-  );
+  const closingQuestion = useMemo(() => findClosingQuestion(chatMessages), [chatMessages]);
+  const attentionTarget = terminalAttentionTarget(terminalAttention, pendingPermissionRequests, closingQuestion !== null);
   // The button asks first: unlike a typed `/clear`, a click can be a slip.
   const handleClearContextClick = () => {
     if (!window.confirm(t('misc.clearContextConfirm'))) return;
@@ -805,11 +804,11 @@ function ChatInterface({
   );
   const isQuestionCardShown = openQuestion !== null && openQuestion.id !== dismissedQuestionId
     && !terminalDialog && pendingPermissionRequests.length === 0;
-  // The question closes Claude's last message: the end of the chat, ready to answer.
+  // To the question itself, ready to answer: the end of the chat can already be on screen.
   const showOpenQuestion = useCallback(() => {
-    scrollToBottomAndReset();
-    textareaRef.current?.focus();
-  }, [scrollToBottomAndReset, textareaRef]);
+    textareaRef.current?.focus({ preventScroll: true });
+    if (closingQuestion && scrollContainerRef.current) revealQuestion(scrollContainerRef.current, closingQuestion.message.timestamp);
+  }, [closingQuestion, scrollContainerRef, textareaRef]);
   const taskProgress = useMemo(() => findTaskProgress(chatMessages), [chatMessages]);
   const sendToBackground = useCallback(() => {
     const bridge = terminalInput?.bridge;
@@ -1029,6 +1028,7 @@ function ChatInterface({
             <div className="chat-content-width mx-auto px-2 sm:px-4">
               <TerminalAttentionNotice
                 attention={terminalAttention}
+                question={attentionTarget === 'chat' ? closingQuestion?.text : undefined}
                 onShowQuestion={attentionTarget === 'chat' ? showOpenQuestion : undefined}
                 onShowShell={onShowShell}
                 onDismiss={clearTerminalAttention}

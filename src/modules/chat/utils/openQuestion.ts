@@ -120,14 +120,17 @@ export function readOpenQuestion(messages: ChatMessage[]): OpenQuestion | null {
 }
 
 /**
- * Whether Claude's last message asks the person something. Used by
- * ChatInterface to tell a question waiting in the chat from a finished turn,
- * which Claude Code reports with the same "waiting for your input".
+ * The message that closes the chat with a question, and the question itself,
+ * or null. Used by ChatInterface to tell a question waiting in the chat from a
+ * finished turn, which Claude Code reports with the same "waiting for your input".
  */
-export function endsWithQuestion(messages: ChatMessage[]): boolean {
+export function findClosingQuestion(messages: ChatMessage[]): { message: ChatMessage; text: string } | null {
   const last = lastMessage(messages);
-  if (last?.type !== 'assistant' || last.isToolUse || !last.content) return false;
+  if (last?.type !== 'assistant' || last.isToolUse || !last.content) return null;
+  const text = withoutFences(last.content).trimEnd();
   // A question mark in code or in an address asks nothing.
-  const text = mask(withoutFences(last.content)).trimEnd();
-  return /[?？]/.test(text.slice(-TAIL_LENGTH));
+  const at = Math.max(mask(text).lastIndexOf('?'), mask(text).lastIndexOf('？'));
+  if (at < 0 || at < text.length - TAIL_LENGTH) return null;
+  const line = text.slice(text.lastIndexOf('\n', at) + 1, at + 1);
+  return { message: last, text: toPlainText(lastSentence(line.replace(LIST_ITEM, '$1'))) };
 }

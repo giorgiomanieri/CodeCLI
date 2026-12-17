@@ -1038,6 +1038,16 @@
     animation: search-flash 4s ease-out;
   }
 
+  /* Without animations it stays still until the class goes. */
+  @media (prefers-reduced-motion: reduce) {
+    .search-highlight-flash {
+      outline: 3px solid hsl(var(--primary));
+      outline-offset: 4px;
+      border-radius: 8px;
+      background-color: hsl(var(--primary) / 0.06);
+    }
+  }
+
   @keyframes search-flash {
     0%, 50% {
       outline: 3px solid hsl(var(--primary));

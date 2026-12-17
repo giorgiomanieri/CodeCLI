@@ -5,6 +5,8 @@ import type { TerminalAttention } from '@/modules/chat/hooks/useTerminalAttentio
 
 type TerminalAttentionNoticeProps = {
   attention: TerminalAttention;
+  /** What Claude asks, when the question is in the chat. */
+  question?: string;
   /** Takes the person to the question in the chat; absent when it waits in the terminal. */
   onShowQuestion?: () => void;
   /** Opens the terminal panel; absent when there is no terminal to open. */
@@ -18,7 +20,7 @@ type TerminalAttentionNoticeProps = {
  * chat: "Il terminale aspetta un input" and a button that opens the terminal
  * panel, or, for a question written in the chat, one that goes there.
  */
-export default function TerminalAttentionNotice({ attention, onShowQuestion, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
+export default function TerminalAttentionNotice({ attention, question, onShowQuestion, onShowShell, onDismiss }: TerminalAttentionNoticeProps) {
   const { t } = useTranslation('chat');
   // A question held for the chat that ended without its answer (expired, or
   // closed in the terminal) says so; any other alert says the terminal waits.
@@ -36,7 +38,10 @@ export default function TerminalAttentionNotice({ attention, onShowQuestion, onS
       className="mb-3 flex items-center gap-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
     >
       <BellRingIcon className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{text}</span>
+      <span className="min-w-0 flex-1">
+        {text}
+        {question && <span className="mt-0.5 line-clamp-2 break-words font-medium">{question}</span>}
+      </span>
       <button
         type="button"
         onClick={() => {
