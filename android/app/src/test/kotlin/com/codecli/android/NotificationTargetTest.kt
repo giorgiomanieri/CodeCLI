@@ -1,6 +1,8 @@
 package com.codecli.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationTargetTest {
@@ -12,5 +14,15 @@ class NotificationTargetTest {
         for (id in listOf(null, "", "a/../b", "a?x=1", "a#b", "//evil.example", "a b", "a\n", "'+x+'")) {
             assertEquals("/", NotificationTarget.path(id))
         }
+    }
+
+    @Test fun `a session on screen has seen each of its own notifications, and no other`() {
+        for (code in listOf("question.asked", "permission.required", "agent.notification")) {
+            assertTrue(NotificationTarget.isSeen("claude:s-1:$code", "/session/s-1"))
+            assertFalse(NotificationTarget.isSeen("claude:s-12:$code", "/session/s-1"))
+        }
+        assertTrue(NotificationTarget.isSeen("s-1", "/session/s-1"))
+        for (path in listOf(null, "/", "/session/", "/session/claude")) assertFalse(NotificationTarget.isSeen("claude:s-1:question.asked", path))
+        for (tag in listOf(null, "", "claude:none:question.asked")) assertFalse(NotificationTarget.isSeen(tag, "/session/s-1"))
     }
 }

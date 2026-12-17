@@ -24,6 +24,13 @@ object NotificationTarget {
 
     /** The page a notification opens. Any app could ask for one: nothing but a session's id goes through. */
     fun path(sessionId: String?): String = if (sessionId != null && SESSION_ID.matches(sessionId)) "/session/$sessionId" else "/"
+
+    /** Whether the page at `path` shows the session a notification is about: its tag is `provider:session:code`, or the session alone. */
+    fun isSeen(tag: String?, path: String?): Boolean {
+        val sessionId = path?.substringAfter("/session/", "").orEmpty()
+        val parts = tag.orEmpty().split(':')
+        return sessionId.isNotEmpty() && (parts.getOrNull(1) ?: parts[0]) == sessionId
+    }
 }
 
 /** The notifications of the paired computer: they come through Google, encrypted for this phone. */
@@ -92,6 +99,14 @@ object Notifications {
             .setContentIntent(PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()
         manager(context).notify(tag, 0, notification)
+    }
+
+    /** Android removes only the notification that was tapped: the others of a session the person is looking at go here. */
+    fun clearSeen(context: Context, path: String?) {
+        val manager = manager(context)
+        for (shown in manager.activeNotifications) {
+            if (NotificationTarget.isSeen(shown.tag, path)) manager.cancel(shown.tag, shown.id)
+        }
     }
 
     private fun channel(context: Context): NotificationChannel {

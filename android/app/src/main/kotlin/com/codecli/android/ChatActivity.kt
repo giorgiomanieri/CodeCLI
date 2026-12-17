@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -88,6 +89,7 @@ class ChatActivity : FragmentActivity() {
         if (isConfirmed) {
             askForNotifications()
             deliverPhotos()
+            clearSeenNotifications()
         }
     }
     // Refused or not, the app's settings say where things stand.
@@ -140,6 +142,23 @@ class ChatActivity : FragmentActivity() {
     /** Without the page, or while the app is locked, they wait. */
     private fun deliverPhotos() {
         if (!isLocked && shown == Shown.PAGE) photos.deliver()
+    }
+
+    /** The person is at the app: what it shows needs no notification any more. */
+    private fun clearSeenNotifications() {
+        if (!isLocked && shown == Shown.PAGE && hasWindowFocus()) Notifications.clearSeen(this, web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path)
+    }
+
+    /** At every return to the app, also from the notifications pulled down over it. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) clearSeenNotifications()
+    }
+
+    /** For one that arrived with the session already open. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) clearSeenNotifications()
+        return super.dispatchTouchEvent(event)
     }
 
     private fun requestedPath(intent: Intent): String? =
@@ -388,6 +407,9 @@ class ChatActivity : FragmentActivity() {
             photos.reset()
         }
 
+        /** Also when the page changes session by itself, without loading. */
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = clearSeenNotifications()
+
         override fun onPageFinished(view: WebView, url: String) {
             if (hasFailed || shown == Shown.DISCONNECTED) return
             // While the computer is off Cloudflare answers with a page of its own.
@@ -404,6 +426,7 @@ class ChatActivity : FragmentActivity() {
                 if (!isRegisteredForPush) check()
                 askForNotifications()
                 deliverPhotos()
+                clearSeenNotifications()
                 requested?.let { intent ->
                     requested = null
                     requestedPath(intent)?.let { goTo(it, intent) }
