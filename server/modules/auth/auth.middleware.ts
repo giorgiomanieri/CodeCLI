@@ -21,6 +21,18 @@ const validateApiKey = (req, res, next) => {
   next();
 };
 
+// Whether a paired phone still is one. Until the server entrypoint says how to
+// know, no session of a phone is accepted.
+let isPhonePaired = () => false;
+
+/** Used by the server entrypoint, which owns the paired phones. */
+const setPhoneCheck = (check) => {
+  isPhonePaired = check;
+};
+
+// The session of a phone ends when the phone is disconnected.
+const isPhoneRefused = (decoded) => Boolean(decoded.phoneId) && !isPhonePaired(decoded.phoneId);
+
 // JWT authentication middleware
 const authenticateToken = async (req, res, next) => {
   // Platform mode:  use single database user
@@ -59,8 +71,10 @@ const authenticateToken = async (req, res, next) => {
     const decoded = jwt.verify(token, JWT_SECRET);
 
     // Verify user still exists and is active
-    const user = userDb.getUserById(decoded.userId);
-    if (!user) {
+    const account = userDb.getUserById(decoded.userId);
+    // The phone stays with the user, so that every renewal is still bound to it.
+    const user = account && decoded.phoneId ? { ...account, phoneId: decoded.phoneId } : account;
+    if (!user || isPhoneRefused(decoded)) {
       res.setHeader('X-Auth-Error', 'invalid-token');
       return res.status(401).json({
         error: 'Invalid token. User not found.',
@@ -106,7 +120,8 @@ const generateToken = (user) => {
   return jwt.sign(
     {
       userId: user.id,
-      username: user.username
+      username: user.username,
+      ...(user.phoneId ? { phoneId: user.phoneId } : {})
     },
     JWT_SECRET,
     { expiresIn: '7d' }
@@ -138,10 +153,10 @@ const authenticateWebSocket = (token) => {
     const decoded = jwt.verify(token, JWT_SECRET);
     // Verify user actually exists in database (matches REST authenticateToken behavior)
     const user = userDb.getUserById(decoded.userId);
-    if (!user) {
+    if (!user || isPhoneRefused(decoded)) {
       return null;
     }
-    return { userId: user.id, username: user.username };
+    return { userId: user.id, username: user.username, ...(decoded.phoneId ? { phoneId: decoded.phoneId } : {}) };
   } catch (error) {
     if (!(error instanceof jwt.TokenExpiredError)) {
       console.warn(
@@ -158,5 +173,6 @@ export {
   authenticateToken,
   generateToken,
   authenticateWebSocket,
+  setPhoneCheck,
   JWT_SECRET
 };

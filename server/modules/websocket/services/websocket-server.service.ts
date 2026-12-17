@@ -14,6 +14,8 @@ type WebSocketServerDependencies = {
   chat: Parameters<typeof handleChatConnection>[2];
   shell: Parameters<typeof handleShellConnection>[1];
   getPluginPort: Parameters<typeof handlePluginWsProxy>[2];
+  /** Told of each connection of a paired phone, which closes with the phone's access. */
+  onPhoneSocket?: (phoneId: string, ws: WebSocket) => void;
 };
 
 /**
@@ -95,6 +97,8 @@ export function createWebSocketServer(
     attachWebSocketHeartbeat(ws);
 
     const incomingRequest = request as AuthenticatedWebSocketRequest;
+    const phoneId = incomingRequest.user?.phoneId;
+    if (typeof phoneId === 'string') dependencies.onPhoneSocket?.(phoneId, ws);
     const url = incomingRequest.url ?? '/';
     const pathname = new URL(url, 'http://localhost').pathname;
 

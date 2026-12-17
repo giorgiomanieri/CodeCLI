@@ -713,6 +713,12 @@ export const api = {
     disable: () => post('/api/remote-access/disable'),
   },
 
+  // The phones paired through the Cloudflare tunnel.
+  phones: {
+    // Only the Android app gets one: its key travels in a cookie the page cannot read.
+    session: () => fetch('/api/phones/session', { method: 'POST' }),
+  },
+
   voice: {
     health: () => get('/api/voice/health'),
     transcribe: (formData: FormData, headers: Record<string, string> = {}) =>

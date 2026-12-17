@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { IS_PLATFORM } from '@/shared/utils';
 import { api, readApiErrorMessage } from '@/shared/api';
-import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT, getAuthTokenRefreshDelay, isValidRefreshedToken, storeAuthToken } from '@/shared/authToken';
+import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT, getAuthTokenRefreshDelay, isAndroidApp, isValidRefreshedToken, storeAuthToken } from '@/shared/authToken';
 import { hydrateChatDrafts, resetChatDrafts } from '@/shared/chatDrafts';
 import { hydrateUserPreferences, resetUserPreferences } from '@/shared/userSettings';
 /** The signed-in account held by AuthContext - a required `username` plus an optional id and any additional fields the auth API returns - and should be read through `useAuth()` rather than re-derived from raw auth responses. */
@@ -15,6 +15,9 @@ type AuthUser = {
 };
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
+
+// How soon the Android app asks again for a session it could not reach the computer for.
+const PHONE_SESSION_RETRY_MS = 5000;
 
 const AUTH_ERROR_MESSAGES = {
   authStatusCheckFailed: 'errors.authStatusCheckFailed',
@@ -33,6 +36,10 @@ type AuthSessionPayload = {
 
 type AuthStatusPayload = {
   needsSetup?: boolean;
+};
+
+type PhoneSessionPayload = {
+  data?: AuthSessionPayload;
 };
 
 type AuthUserPayload = {
@@ -164,16 +171,66 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [token, user]);
 
+  // ProtectedRoute shows the workspace as soon as there is a user, so the
+  // onboarding status is settled before the user is published; otherwise a
+  // user who still has to onboard would see the workspace mount for a whole
+  // round trip before Onboarding replaced it. The token is stored first
+  // because that request reads it from storage.
+  const publishSession = useCallback(async (nextUser: AuthUser, nextToken: string) => {
+    persistToken(nextToken);
+    await checkOnboardingStatus();
+    setUser(nextUser);
+    setToken(nextToken);
+    setNeedsSetup(false);
+  }, [checkOnboardingStatus]);
+
+  // Many requests can find out together that the session ended: they share one answer.
+  const phoneSignInRef = useRef<Promise<'signed-in' | 'refused' | 'unreachable'> | null>(null);
+
+  /** In the Android app the key of the paired phone stands in for the password. */
+  const signInWithPhone = useCallback(() => {
+    phoneSignInRef.current ??= (async () => {
+      try {
+        const response = await api.phones.session();
+        // Cloudflare itself answers 5xx while the computer is off.
+        if (response.status >= 500) return 'unreachable';
+        const payload = await parseJsonSafely<PhoneSessionPayload>(response);
+        if (!response.ok || !payload?.data?.token || !payload.data.user) return 'refused';
+        await publishSession(payload.data.user, payload.data.token);
+        return 'signed-in';
+      } catch {
+        return 'unreachable';
+      } finally {
+        phoneSignInRef.current = null;
+      }
+    })();
+    return phoneSignInRef.current;
+  }, [publishSession]);
+
   useEffect(() => {
+    let retryTimer: number | undefined;
     const handleTokenRefreshed = (event: Event) => {
       const nextToken = (event as CustomEvent<unknown>).detail;
       if (isValidRefreshedToken(nextToken)) {
         setToken(nextToken);
       }
     };
-    const handleSessionExpired = () => {
+    const endSession = () => {
       clearSession();
       setError(t(AUTH_ERROR_MESSAGES.sessionExpired));
+    };
+    const renewPhoneSession = async () => {
+      window.clearTimeout(retryTimer);
+      const outcome = await signInWithPhone();
+      if (outcome === 'refused') endSession();
+      if (outcome === 'unreachable') {
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => { void renewPhoneSession(); }, PHONE_SESSION_RETRY_MS);
+      }
+    };
+    const handleSessionExpired = () => {
+      if (isAndroidApp()) void renewPhoneSession();
+      else endSession();
     };
 
     window.addEventListener(AUTH_TOKEN_REFRESHED_EVENT, handleTokenRefreshed);
@@ -181,8 +238,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       window.removeEventListener(AUTH_TOKEN_REFRESHED_EVENT, handleTokenRefreshed);
       window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+      window.clearTimeout(retryTimer);
     };
-  }, [clearSession, t]);
+  }, [clearSession, signInWithPhone, t]);
 
   // The startup check below needs `t` only for its failure message.
   // react-i18next gives `t` a new identity on every language change, so
@@ -214,11 +272,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // screen, so it must run once on mount and not again on every
       // X-Refreshed-Token rotation (each one remounted the workspace, #1269).
       if (!readStoredToken()) {
+        if (isAndroidApp() && await signInWithPhone() === 'unreachable') {
+          setError(tRef.current(AUTH_ERROR_MESSAGES.authStatusCheckFailed));
+        }
         return;
       }
 
       const userResponse = await api.auth.user();
       if (!userResponse.ok) {
+        if (isAndroidApp() && await signInWithPhone() === 'signed-in') return;
         clearSession();
         return;
       }
@@ -237,7 +299,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [checkOnboardingStatus, clearSession]);
+  }, [checkOnboardingStatus, clearSession, signInWithPhone]);
 
   useEffect(() => {
     if (IS_PLATFORM) {
@@ -285,19 +347,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [refreshSession, token, user]);
-
-  // ProtectedRoute shows the workspace as soon as there is a user, so the
-  // onboarding status is settled before the user is published; otherwise a
-  // user who still has to onboard would see the workspace mount for a whole
-  // round trip before Onboarding replaced it. The token is stored first
-  // because that request reads it from storage.
-  const publishSession = useCallback(async (nextUser: AuthUser, nextToken: string) => {
-    persistToken(nextToken);
-    await checkOnboardingStatus();
-    setUser(nextUser);
-    setToken(nextToken);
-    setNeedsSetup(false);
-  }, [checkOnboardingStatus]);
 
   const login = useCallback<AuthContextValue['login']>(
     async (username, password) => {

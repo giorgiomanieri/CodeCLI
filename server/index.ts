@@ -45,6 +45,8 @@ import {
     authenticateToken,
     authenticateWebSocket,
     authRoutes,
+    generateToken,
+    setPhoneCheck,
     validateApiKey,
 } from './modules/auth/index.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
@@ -52,6 +54,8 @@ import { commandsRoutes } from './modules/commands/index.js';
 import { settingsRoutes } from './modules/settings/index.js';
 import { createSystemModule } from './modules/system/index.js';
 import { createRemoteAccessRouter, createRemoteAccessService, findTailscaleBinary, runCommand } from './modules/remote-access/index.js';
+import { createCloudflareTunnelModule } from './modules/cloudflare-tunnel/index.js';
+import { createPhonesRouter, createPhonesService, createTunnelServer } from './modules/phones/index.js';
 import { createAgentModule } from './modules/agent/index.js';
 import { createProjectToolsService, createSessionMoveService, createSessionMovesRouter } from './modules/projects/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
@@ -81,8 +85,8 @@ import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { claudeHooksRegistry, createAgentsBusyRouter, createAppSessionResolver, createSessionBusyCheck, idleCloseMsFor, isLoopbackAddress, createClaudeHooksActivityRouter, createClaudeHooksRouter, sessionActivityTracker, createClaudeHooksSettingsRouter, getOrCreateClaudeHooksToken, removeClaudeHooksDescriptor, upgradeInstalledHooks, writeClaudeHooksDescriptor } from './modules/claude-hooks/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
-import { initializeDatabase, sessionsDb, userDb, userPreferencesDb } from './modules/database/index.js';
-import { configureWebPush, createNotificationEvent, notifyUserIfEnabled } from './modules/notifications/index.js';
+import { initializeDatabase, pairedPhonesDb, sessionsDb, userDb, userPreferencesDb } from './modules/database/index.js';
+import { configureWebPush, createNotificationEvent, getPublicKey, notifyUserIfEnabled } from './modules/notifications/index.js';
 
 // Before anything logs: a closed stdout/stderr (desktop app gone) must not end the server.
 guardStdioAgainstBrokenPipe();
@@ -222,7 +226,19 @@ const sessionToolsService = createSessionToolsService({
     openTerminal: (input) => openSessionTerminal(input, shellDependencies),
 });
 
+// Access from outside through the person's own domain: the tunnel leads to a
+// port of its own, where only the paired phones are let through.
+const cloudflareTunnel = createCloudflareTunnelModule();
+const phonesService = createPhonesService({
+    store: pairedPhonesDb,
+    now: Date.now,
+    getHostname: async () => (await cloudflareTunnel.service.getStatus()).hostname,
+});
+setPhoneCheck(phonesService.exists);
+const tunnelServer = createTunnelServer({ phones: phonesService, app, mainServer: server });
+
 createWebSocketServer(server, {
+    onPhoneSocket: phonesService.trackSocket,
     verifyClient: {
         isPlatform: IS_PLATFORM,
         authenticateWebSocket,
@@ -311,6 +327,19 @@ app.use('/api/remote-access', authenticateToken, createRemoteAccessRouter(create
     findTailscale: findTailscaleBinary,
     run: runCommand,
 })));
+
+// The same through Cloudflare, and the phones it is for (the Android app's own calls are checked on the tunnel's port)
+app.use('/api/cloudflare-tunnel', authenticateToken, parseAuthenticatedBody, cloudflareTunnel.router);
+app.use('/api/phones', parsePublicBody, createPhonesRouter({
+    service: phonesService,
+    authenticateToken,
+    issueSession: (userId, phoneId) => {
+        const user = userDb.getUserById(userId);
+        if (!user) throw new AppError('Authenticated user is required', { code: 'AUTH_USER_REQUIRED', statusCode: 401 });
+        return { token: generateToken({ ...user, phoneId }), user: { id: user.id, username: user.username } };
+    },
+    getVapidPublicKey: getPublicKey,
+}));
 
 app.use('/api/notifications', authenticateToken, parseAuthenticatedBody, notificationRoutes);
 
@@ -608,6 +637,18 @@ async function startServer() {
                     console.warn('[WARN] Could not check for leftover OpenCode servers:', getErrorMessage(error));
                 });
 
+            // Loopback, on any free port: the tunnel is told which. Without it the rest still works.
+            tunnelServer.once('error', (error) => {
+                console.warn('[WARN] Could not open the port of the Cloudflare tunnel:', error.message);
+            });
+            tunnelServer.listen(0, '127.0.0.1', () => {
+                const address = tunnelServer.address();
+                if (typeof address !== 'object' || address === null) return;
+                cloudflareTunnel.service.startIfEnabled(address.port).catch((error: unknown) => {
+                    console.warn('[WARN] Could not start the Cloudflare tunnel:', getErrorMessage(error));
+                });
+            });
+
             // Start watching the projects folder for changes
             await initializeSessionsWatcher();
             // Separate watcher: the sessions watcher deliberately ignores subagents/.
@@ -627,6 +668,11 @@ async function startServer() {
         closeScheduledMessageDispatcher();
         // Clean up plugin processes on shutdown
         const shutdownRuntimeServices = async () => {
+            try {
+                await cloudflareTunnel.service.stop();
+            } catch (err) {
+                console.error('[Cloudflare] Error stopping the tunnel during shutdown:', getErrorMessage(err));
+            }
             try {
                 await browserUseService.stopAllSessions();
             } catch (err) {
