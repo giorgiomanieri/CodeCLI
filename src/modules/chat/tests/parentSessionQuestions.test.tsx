@@ -50,6 +50,15 @@ test('counts the parent session\'s open terminal questions and drops the answere
   assert.equal(result.current, 0);
 });
 
+test('after a reconnect, a question answered meanwhile is not counted any more', () => {
+  const { subscribe, emit } = fakeSubscribe();
+  const { result } = renderHook(() => useParentSessionQuestions(subscribe, 'parent-1'));
+  emit(hookRequest('r1'));
+  emit(hookRequest('r2'));
+  emit({ kind: 'open_permissions', sessionId: 'parent-1', requestIds: ['r2'] });
+  assert.equal(result.current, 1);
+});
+
 test('outside a subagent view nothing is counted', () => {
   const { subscribe, emit } = fakeSubscribe();
   const { result } = renderHook(() => useParentSessionQuestions(subscribe, null));

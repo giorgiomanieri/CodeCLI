@@ -810,6 +810,7 @@ export function useProjectsState({
         && event.kind !== 'stream_end'
         && event.kind !== 'permission_resolved'
         && event.kind !== 'permission_cancelled'
+        && event.kind !== 'open_permissions'
         && event.kind !== 'websocket_reconnected'
       ) {
         markSessionAttention(eventSessionId);

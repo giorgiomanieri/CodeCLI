@@ -11,14 +11,15 @@ import { handleTerminalHooksPresence } from '../claude-hooks.websocket.js';
 const TOKEN = 'a'.repeat(64);
 const client = (): WatcherClient => ({ readyState: 1, send: () => undefined });
 
+/** `inUseMs`: the real clock with a short wait, for what happens after the person leaves. */
 async function setup(run: (tools: {
   registry: ReturnType<typeof createClaudeHooksRegistry>;
   clock: { now: number };
   told: string[];
-  hook: (route: string, body: Record<string, unknown>) => Promise<void>;
-}) => Promise<void>) {
+  hook: (route: string, body: Record<string, unknown>, options?: { staysOpen?: boolean }) => Promise<void>;
+}) => Promise<void>, inUseMs?: number) {
   const clock = { now: 10_000 };
-  const registry = createClaudeHooksRegistry({ now: () => clock.now });
+  const registry = createClaudeHooksRegistry(inUseMs ? { inUseMs } : { now: () => clock.now });
   const told: string[] = [];
   const app = express();
   app.use(express.json(), createClaudeHooksRouter({
@@ -30,7 +31,7 @@ async function setup(run: (tools: {
   }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => { server.once('listening', resolve); });
-  const hook = async (route: string, body: Record<string, unknown>) => {
+  const hook = async (route: string, body: Record<string, unknown>, options: { staysOpen?: boolean } = {}) => {
     const abort = new AbortController();
     const answer = fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/${route}`, {
       method: 'POST',
@@ -40,7 +41,7 @@ async function setup(run: (tools: {
     }).catch(() => undefined);
     // A permission request stays open until it is answered.
     await Promise.race([answer, new Promise((resolve) => { setTimeout(resolve, 100); })]);
-    abort.abort();
+    if (!options.staysOpen) abort.abort();
   };
   try {
     await run({ registry, clock, told, hook });
@@ -113,4 +114,51 @@ test('a question nobody has open reaches the phone and the others', async () => 
     await hook('permission-request', permission);
     assert.deepEqual(told.sort(), ['others app-1 Bash', PHONE_PERMISSION]);
   });
+});
+
+const afterLeaving = () => new Promise((resolve) => { setTimeout(resolve, 700); });
+
+test('a question asked while the chat was in use reaches the phone once the person has left', async () => {
+  await setup(async ({ registry, told, hook }) => {
+    const pc = client();
+    registry.watchSession(pc, 'app-1');
+    registry.notePresence(pc, true);
+    await hook('permission-request', permission, { staysOpen: true });
+    assert.deepEqual(told, []);
+    await afterLeaving();
+    assert.deepEqual(told, [PHONE_PERMISSION]);
+    registry.notePresence(pc, true);
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true });
+    await afterLeaving();
+    assert.deepEqual(told, [PHONE_PERMISSION, 'phone app-1 {"kind":"question"}']);
+  }, 400);
+});
+
+test('a held question waits for as long as the person keeps using the chat', async () => {
+  await setup(async ({ registry, told, hook }) => {
+    const pc = client();
+    registry.watchSession(pc, 'app-1');
+    registry.notePresence(pc, true);
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true });
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    registry.notePresence(pc, true);
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    assert.deepEqual(told, []);
+    await afterLeaving();
+    assert.equal(told.length, 1);
+  }, 400);
+});
+
+test('a held question answered in the meantime never rings', async () => {
+  await setup(async ({ registry, told, hook }) => {
+    const pc = client();
+    registry.watchSession(pc, 'app-1');
+    registry.notePresence(pc, true);
+    // Closed by the hook itself, as when the person answers in the terminal.
+    await hook('permission-request', permission);
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true });
+    await hook('tool-activity', { hook_event_name: 'UserPromptSubmit' });
+    await afterLeaving();
+    assert.deepEqual(told, []);
+  }, 400);
 });

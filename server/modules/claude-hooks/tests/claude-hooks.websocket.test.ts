@@ -58,6 +58,20 @@ test('claude-hooks ws: an answer tells every watcher once, a second answer is ig
   }
 });
 
+test('claude-hooks ws: a client that comes back learns which questions are still open', () => {
+  const registry = createClaudeHooksRegistry();
+  const answered = registry.openPermission({ sessionId: 'app-1', toolName: 'AskUserQuestion', input: {} });
+  const open = registry.openPermission({ sessionId: 'app-1', toolName: 'Bash', input: {} });
+  registry.openPermission({ sessionId: 'app-2', toolName: 'Bash', input: {} });
+  handleHookPermissionResponse(registry, { requestId: answered.requestId, allow: true });
+  const phone = fakeClient();
+  handleTerminalHooksWatch(registry, phone, { sessionId: 'app-1' });
+  assert.deepEqual(
+    phone.sent.filter((event) => event.kind === 'open_permissions'),
+    [{ kind: 'open_permissions', sessionId: 'app-1', requestIds: [open.requestId] }],
+  );
+});
+
 test('claude-hooks ws: ids it does not own are left to the chat runtime', () => {
   const registry = createClaudeHooksRegistry();
   assert.equal(handleHookPermissionResponse(registry, { requestId: 'perm_1', allow: true }), false);

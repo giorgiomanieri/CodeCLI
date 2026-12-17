@@ -26,6 +26,8 @@ export async function sendPhoneNotification({ userId, payload }: { userId: numbe
         // Anything less waits until the phone wakes by itself.
         { urgency: 'high', TTL: LIFETIME_SECONDS },
       );
+      // Tells a notification Google took from one the phone did not show.
+      console.log('[phones] notification handed to Google', new Date().toISOString());
     } catch (error) {
       const statusCode = (error as { statusCode?: number }).statusCode;
       if (statusCode === 404 || statusCode === 410) {

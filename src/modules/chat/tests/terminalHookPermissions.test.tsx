@@ -137,6 +137,21 @@ test('a complete event keeps only the hook requests of the viewed session', () =
   assert.deepEqual(getPending().map((request) => request.requestId), ['hook_mine']);
 });
 
+test('after a reconnect, a question answered elsewhere meanwhile goes and an open one stays', () => {
+  const { dispatch, getPending, appended } = renderHandlers([
+    storedHookRequest('hook_answered', 'viewed-session'),
+    storedHookRequest('hook_open', 'viewed-session'),
+    { requestId: 'req-run', toolName: 'Bash', input: {}, sessionId: 'viewed-session' },
+  ]);
+
+  dispatch({ kind: 'open_permissions', sessionId: 'other-session', requestIds: [] });
+  assert.equal(getPending().length, 3);
+  dispatch({ kind: 'open_permissions', sessionId: 'viewed-session', requestIds: ['hook_open'] });
+
+  assert.deepEqual(getPending().map((request) => request.requestId), ['hook_open', 'req-run']);
+  assert.deepEqual(appended, []);
+});
+
 test('permission_resolved and permission_cancelled remove a hook request', () => {
   const { dispatch, getPending } = renderHandlers();
 

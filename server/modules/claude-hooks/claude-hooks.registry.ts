@@ -44,7 +44,7 @@ const IN_USE_MS = 120_000;
  * permission requests that Claude Code hooks are waiting on. One instance per
  * server (`claudeHooksRegistry`); tests build their own.
  */
-export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers; now?: () => number } = {}) {
+export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers; now?: () => number; inUseMs?: number } = {}) {
   // Each client watches at most one session.
   const watchedSession = new Map<WatcherClient, string>();
   // Clients that watch their session from one of its subagent views: they get
@@ -53,6 +53,7 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
   // When each client last reported input, while its window is the one in front.
   const lastActiveAt = new Map<WatcherClient, number>();
   const now = options.now ?? Date.now;
+  const inUseMs = options.inUseMs ?? IN_USE_MS;
   const pending = new Map<string, PendingPermission>();
 
   function sendToWatchers(sessionId: string, payload: unknown): void {
@@ -87,14 +88,18 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     return false;
   }
 
-  /** Whether someone is at the session right now, not just left it open on a screen: what decides whether the phone rings. */
-  function isInUse(sessionId: string): boolean {
+  /**
+   * For how long someone still counts as being at the session, 0 when nobody is (also when it is only
+   * left open on a screen): what decides whether the phone rings now or later.
+   */
+  function inUseForMs(sessionId: string): number {
+    let remaining = 0;
     for (const [client, watched] of watchedSession) {
       if (watched !== sessionId || client.readyState !== OPEN_STATE || viewingSubagent.has(client)) continue;
       const activeAt = lastActiveAt.get(client);
-      if (activeAt !== undefined && now() - activeAt < IN_USE_MS) return true;
+      if (activeAt !== undefined) remaining = Math.max(remaining, activeAt + inUseMs - now());
     }
-    return false;
+    return remaining;
   }
 
   return {
@@ -126,7 +131,7 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
     },
     hasWatcher,
     isAttended,
-    isInUse,
+    inUseForMs,
     sendToWatchers,
     /** PreToolUse in a watched terminal: its status line names the tool and counts its seconds. */
     toolStarted(sessionId: string, toolUseId: string, toolName: string): void {
@@ -180,6 +185,10 @@ export function createClaudeHooksRegistry(options: { timers?: ToolActivityTimers
         if (entry.sessionId === sessionId) return true;
       }
       return false;
+    },
+    /** The requests of the session still waiting for an answer. */
+    openPermissionIds(sessionId: string): string[] {
+      return [...pending].filter(([, entry]) => entry.sessionId === sessionId).map(([requestId]) => requestId);
     },
     getRequestSession(requestId: string): string | null {
       return pending.get(requestId)?.sessionId ?? null;

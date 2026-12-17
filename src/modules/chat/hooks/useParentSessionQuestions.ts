@@ -21,6 +21,12 @@ export function useParentSessionQuestions(subscribe: Subscribe, parentSessionId:
     if (!parentSessionId) return undefined;
     return subscribe((event) => {
       if (event.sessionId !== parentSessionId) return;
+      if (event.kind === 'open_permissions') {
+        // At every (re)connection: what was answered while this client was away is not listed.
+        const stillOpen = Array.isArray(event.requestIds) ? event.requestIds : [];
+        setOpenIds((previous) => new Set([...previous].filter((id) => stillOpen.includes(id))));
+        return;
+      }
       const requestId = typeof event.requestId === 'string' ? event.requestId : '';
       if (!requestId) return;
       if (event.kind === 'permission_request' && isTerminalHook(event.context)) {

@@ -203,6 +203,20 @@ export function useChatRealtimeHandlers({
           return;
         }
 
+        case 'open_permissions': {
+          // Sent at every (re)connection: a terminal question answered elsewhere while this
+          // client was away is not in the list, and its `permission_resolved` never came.
+          if (msg.sessionId === activeViewSessionId && Array.isArray(msg.requestIds)) {
+            const openIds = msg.requestIds as unknown[];
+            const stillOpen = pendingPermissionRequestsRef.current.filter(
+              (request) => !isTerminalHookRequest(request) || openIds.includes(request.requestId),
+            );
+            pendingPermissionRequestsRef.current = stillOpen;
+            setPendingPermissionRequests(stillOpen);
+          }
+          return;
+        }
+
         case 'chat_steer_accepted': {
           // Only the tab that sent the message gets this; it is not a
           // transcript row.

@@ -32,7 +32,7 @@ export type ClaudeHooksRouterDependencies = {
   noteSessionStart?: (claudeSessionId: string, source: string, appSessionId?: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
-  /** The same for the paired phones, also for a turn that ended with a question: whenever nobody is at the session right now. */
+  /** The same for the paired phones, also for a turn that ended with a question: as soon as nobody is at the session, if it still waits. */
   notifyPhone?: (sessionId: string, event: { kind: 'permission'; toolName: string } | { kind: 'question' }) => void;
   /**
    * A hook event of the session (a prompt, a tool started or ended, a stop) or a permission request
@@ -75,8 +75,24 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   const resolveSession = (body: Record<string, unknown>) =>
     deps.resolveAppSessionId(str(body.session_id), str(body.app_session_id) || undefined);
 
-  const notifyPhone = (sessionId: string, event: Parameters<NonNullable<ClaudeHooksRouterDependencies['notifyPhone']>>[1]) => {
-    if (deps.registry.isInUse(sessionId)) return;
+  // The question each session's last turn ended with, while nobody is told of it yet.
+  const heldQuestions = new Map<string, symbol>();
+
+  /**
+   * Rings the phone, or waits while someone is at the session: they may leave without answering, and
+   * then the phone is the only way to reach them. `isOpen` says whether the question still waits.
+   */
+  const notifyPhone = (
+    sessionId: string,
+    event: Parameters<NonNullable<ClaudeHooksRouterDependencies['notifyPhone']>>[1],
+    isOpen: () => boolean,
+  ) => {
+    if (!isOpen()) return;
+    const waitMs = deps.registry.inUseForMs(sessionId);
+    if (waitMs > 0) {
+      setTimeout(() => notifyPhone(sessionId, event, isOpen), waitMs).unref();
+      return;
+    }
     try {
       deps.notifyPhone?.(sessionId, event);
     } catch (error) {
@@ -139,6 +155,8 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     if (!sessionId) return;
     deps.onHookEvent?.(sessionId);
     const toolUseId = str(body.tool_use_id);
+    // The turn's question is answered, or another turn's end decides.
+    if (event === 'UserPromptSubmit' || event === 'Stop' || event === 'StopFailure' || event === 'SessionEnd') heldQuestions.delete(sessionId);
     if (event === 'UserPromptSubmit') {
       activity.prompt(sessionId);
     } else if (event === 'PreToolUse') {
@@ -154,7 +172,11 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     } else if (event === 'Stop' || event === 'StopFailure') {
       deps.registry.endToolActivity(sessionId);
       activity.stopped(sessionId);
-      if (event === 'Stop' && body.asks === true) notifyPhone(sessionId, { kind: 'question' });
+      if (event === 'Stop' && body.asks === true) {
+        const question = Symbol('question');
+        heldQuestions.set(sessionId, question);
+        notifyPhone(sessionId, { kind: 'question' }, () => heldQuestions.get(sessionId) === question);
+      }
     } else if (event === 'SessionEnd') {
       deps.registry.endToolActivity(sessionId);
       activity.sessionEnded(sessionId);
@@ -213,7 +235,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
       }
     }
 
-    notifyPhone(sessionId, { kind: 'permission', toolName });
+    notifyPhone(sessionId, { kind: 'permission', toolName }, () => deps.registry.isHookRequest(requestId));
 
     const result = await decision;
     clearTimeout(expiry);

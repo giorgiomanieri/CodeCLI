@@ -53,6 +53,10 @@ export function handleTerminalHooksWatch(
 ): void {
   const sessionId = typeof data.sessionId === 'string' && data.sessionId ? data.sessionId : null;
   registry.watchSession(client, sessionId, { viewingSubagent: data.viewingSubagent === true });
+  // A phone that slept missed the answers given elsewhere: it drops every card not listed here.
+  if (sessionId && client.readyState === 1) {
+    client.send(JSON.stringify({ kind: 'open_permissions', sessionId, requestIds: registry.openPermissionIds(sessionId) }));
+  }
 }
 
 /** `terminal-hooks.presence` { active: boolean }: input in this client's window, or its window left. */
