@@ -19,6 +19,7 @@ export function createMemoryStore() {
       if (row) Object.assign(row, { push_endpoint: push.endpoint, push_p256dh: push.p256dh, push_auth: push.auth });
     },
     remove: (id) => { rows.delete(id); },
+    removeAll: () => { rows.clear(); },
   };
   return { store, rows };
 }

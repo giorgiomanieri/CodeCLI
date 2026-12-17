@@ -28,6 +28,7 @@ app.use('/api/phones', express.json(), createPhonesRouter({
 }));
 app.get('/assets/app.js', (_req, res) => { res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); res.send('x'); });
 app.get('/api/assets/photo.png', (_req, res) => { res.send('x'); });
+app.get('/stream', (_req, res) => { res.write('first'); });
 app.get('/whereami', (req, res) => { res.json({ isLocal: isLocalRequest(req) }); });
 app.all('*', (_req, res) => { res.send('CodeCLI'); });
 
@@ -149,4 +150,32 @@ test('a disconnected phone loses the open websocket at once', async () => {
   assert.equal(answer.status, 200);
   await closed;
   assert.equal((await call('/', { headers: { cookie: own } })).status, 404);
+});
+
+/** Sends the path as it is written; fetch would tidy it. */
+const callRaw = (path: string, method = 'POST', headers: Record<string, string> = {}) => new Promise<{ status?: number; text: string }>((resolve, reject) => {
+  const [hostname, port] = tunnel.split(':');
+  http.request({ hostname, port, path, method, headers }, (answer) => {
+    let text = '';
+    answer.on('data', (chunk) => { text += String(chunk); });
+    answer.on('end', () => resolve({ status: answer.statusCode, text }));
+  }).on('error', reject).end();
+});
+
+test('a path that could be read in two ways is refused', async () => {
+  for (const path of ['/api/settings/../phones/claim', '/api/settings/%2e%2e/phones/claim', '/API/phones/claim', '//api/phones/claim', '/api/phones/claim/', '/x\\..\\api/phones/claim', 'http://x/api/phones/claim']) {
+    assert.deepEqual([path, await callRaw(path)], [path, { status: 404, text: '' }]);
+  }
+  const key = await pairPhone();
+  for (const path of ['/api/claude-hooks/../x', '/api/cloudflare-tunnel/%2E%2e/x', '/api/phones/..']) {
+    assert.deepEqual([path, await callRaw(path, 'POST', { cookie: key })], [path, { status: 404, text: '' }]);
+  }
+});
+
+test('disconnecting also ends an answer still under way', async () => {
+  const key = await pairPhone();
+  const answer = await call('/stream', { headers: { cookie: key } });
+  const ended = answer.text().then(() => 'complete', () => 'cut');
+  service.disconnect(service.list(1).at(-1)?.id ?? '');
+  assert.equal(await Promise.race([ended, new Promise((resolve) => { setTimeout(() => resolve('still open'), 500); })]), 'cut');
 });

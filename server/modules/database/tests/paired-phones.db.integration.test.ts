@@ -35,6 +35,8 @@ test('a phone is kept across migrations, found by its key, and loses only its pu
     pairedPhonesDb.remove('p1');
     assert.equal(pairedPhonesDb.getById('p1'), undefined);
     assert.equal(pairedPhonesDb.findByKeyHash('h1'), undefined);
+    pairedPhonesDb.removeAll();
+    assert.equal(pairedPhonesDb.list(userId).length, 0);
   } finally {
     closeConnection();
     if (previous === undefined) delete process.env.DATABASE_PATH;

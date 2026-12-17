@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runCommand } from '@/modules/remote-access/index.js';
 import { appDataDir } from '@/shared/app-identity.js';
 
+import { createTunnelOwner } from './cloudflare-tunnel.owner.js';
 import { createTunnelProcess } from './cloudflare-tunnel.process.js';
 import { createCloudflareTunnelRouter } from './cloudflare-tunnel.routes.js';
 import { createCloudflareTunnelService, findCloudflaredBinary } from './cloudflare-tunnel.service.js';
@@ -21,16 +22,17 @@ function readCommandLine(pid: number): Promise<string> {
 }
 
 /** Used by the server entrypoint: the Cloudflare tunnel with its real files, commands and process. */
-export function createCloudflareTunnelModule() {
+export function createCloudflareTunnelModule({ onRemoved }: { onRemoved: () => void }) {
   const dataDir = path.join(appDataDir(), 'cloudflare');
   const pidPath = path.join(dataDir, 'tunnel.pid');
+  const schedule = (run: () => void, ms: number) => {
+    const timer = setTimeout(run, ms);
+    timer.unref();
+    return () => clearTimeout(timer);
+  };
   const tunnel = createTunnelProcess({
-    spawn: (command, args) => spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }),
-    schedule: (run, ms) => {
-      const timer = setTimeout(run, ms);
-      timer.unref();
-      return () => clearTimeout(timer);
-    },
+    spawn: (command, args, env) => spawn(command, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }),
+    schedule,
     readPid: () => {
       try {
         const pid = Number.parseInt(fs.readFileSync(pidPath, 'utf8'), 10);
@@ -60,6 +62,9 @@ export function createCloudflareTunnelModule() {
     findCloudflared: findCloudflaredBinary,
     run: runCommand,
     tunnel,
+    owner: createTunnelOwner(dataDir),
+    schedule,
+    onRemoved,
   });
   return { service, router: createCloudflareTunnelRouter(service) };
 }

@@ -7,7 +7,7 @@ type TunnelChild = {
 };
 
 type TunnelProcessDependencies = {
-  spawn: (command: string, args: string[]) => TunnelChild;
+  spawn: (command: string, args: string[], environment: NodeJS.ProcessEnv) => TunnelChild;
   /** Runs something later; the answer cancels it. */
   schedule: (run: () => void, ms: number) => () => void;
   /** The process of an earlier server that may still run, kept on disk. */
@@ -27,6 +27,8 @@ const LAST_RESTART_MS = 60_000;
 export function createTunnelProcess({ spawn, schedule, readPid, savePid, isOwnProcess, killPid }: TunnelProcessDependencies) {
   let child: TunnelChild | null = null;
   let isWanted = false;
+  // Each start and stop takes a number: one overtaken by the next does nothing more.
+  let lastTurn = 0;
   let cancelRestart: (() => void) | null = null;
   let restartMs = FIRST_RESTART_MS;
   let lastError: string | undefined;
@@ -45,8 +47,8 @@ export function createTunnelProcess({ spawn, schedule, readPid, savePid, isOwnPr
     if (connections.size === 0 && / ERR /.test(` ${line}`)) lastError = line.replace(/^.*?ERR /, '').slice(0, 300);
   };
 
-  function launch(command: string, args: string[]): void {
-    const started = spawn(command, args);
+  function launch(command: string, args: string[], environment: NodeJS.ProcessEnv): void {
+    const started = spawn(command, args, environment);
     child = started;
     savePid(started.pid ?? null);
     // One for each stream, or a line in pieces would mix with the other's.
@@ -71,7 +73,7 @@ export function createTunnelProcess({ spawn, schedule, readPid, savePid, isOwnPr
       if (!isWanted) return;
       cancelRestart = schedule(() => {
         cancelRestart = null;
-        launch(command, args);
+        launch(command, args, environment);
       }, restartMs);
       restartMs = Math.min(restartMs * 2, LAST_RESTART_MS);
     };
@@ -82,7 +84,7 @@ export function createTunnelProcess({ spawn, schedule, readPid, savePid, isOwnPr
     });
   }
 
-  async function stop(): Promise<void> {
+  async function end(): Promise<void> {
     isWanted = false;
     cancelRestart?.();
     cancelRestart = null;
@@ -99,16 +101,21 @@ export function createTunnelProcess({ spawn, schedule, readPid, savePid, isOwnPr
   }
 
   return {
-    async start(command: string, args: string[]): Promise<void> {
-      await stop();
+    async start(command: string, args: string[], environment: NodeJS.ProcessEnv): Promise<void> {
+      lastTurn += 1;
+      const turn = lastTurn;
+      await end();
+      if (turn !== lastTurn) return;
       isWanted = true;
       const leftover = readPid();
       // The number may have passed to another program since.
       if (leftover !== null && await isOwnProcess(leftover)) killPid(leftover);
-      // Stopped, or started again, meanwhile.
-      if (isWanted && !child) launch(command, args);
+      if (turn === lastTurn) launch(command, args, environment);
     },
-    stop,
+    async stop(): Promise<void> {
+      lastTurn += 1;
+      await end();
+    },
     getState: (): 'stopped' | 'connecting' | 'connected' => {
       if (!isWanted) return 'stopped';
       return connections.size > 0 ? 'connected' : 'connecting';

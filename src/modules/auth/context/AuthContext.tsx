@@ -185,30 +185,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [checkOnboardingStatus]);
 
   // Many requests can find out together that the session ended: they share one answer.
-  const phoneSignInRef = useRef<Promise<'signed-in' | 'refused' | 'unreachable'> | null>(null);
+  const phoneSignInRef = useRef<Promise<'signed-in' | 'refused' | 'closed'> | null>(null);
+  // Ends the attempts below with the page that made them.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
 
-  /** In the Android app the key of the paired phone stands in for the password. */
+  /** In the Android app the key of the paired phone stands in for the password. Goes on until the computer answers. */
   const signInWithPhone = useCallback(() => {
     phoneSignInRef.current ??= (async () => {
-      try {
-        const response = await api.phones.session();
+      while (isMountedRef.current) {
+        const response = await api.phones.session().catch(() => null);
         // Cloudflare itself answers 5xx while the computer is off.
-        if (response.status >= 500) return 'unreachable';
-        const payload = await parseJsonSafely<PhoneSessionPayload>(response);
-        if (!response.ok || !payload?.data?.token || !payload.data.user) return 'refused';
-        await publishSession(payload.data.user, payload.data.token);
-        return 'signed-in';
-      } catch {
-        return 'unreachable';
-      } finally {
-        phoneSignInRef.current = null;
+        if (response && response.status < 500) {
+          const payload = await parseJsonSafely<PhoneSessionPayload>(response);
+          if (!response.ok || !payload?.data?.token || !payload.data.user) return 'refused';
+          await publishSession(payload.data.user, payload.data.token);
+          return 'signed-in';
+        }
+        await new Promise((resolve) => { window.setTimeout(resolve, PHONE_SESSION_RETRY_MS); });
       }
-    })();
+      return 'closed';
+    })().finally(() => { phoneSignInRef.current = null; });
     return phoneSignInRef.current;
   }, [publishSession]);
 
   useEffect(() => {
-    let retryTimer: number | undefined;
     const handleTokenRefreshed = (event: Event) => {
       const nextToken = (event as CustomEvent<unknown>).detail;
       if (isValidRefreshedToken(nextToken)) {
@@ -219,18 +223,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       clearSession();
       setError(t(AUTH_ERROR_MESSAGES.sessionExpired));
     };
-    const renewPhoneSession = async () => {
-      window.clearTimeout(retryTimer);
-      const outcome = await signInWithPhone();
-      if (outcome === 'refused') endSession();
-      if (outcome === 'unreachable') {
-        window.clearTimeout(retryTimer);
-        retryTimer = window.setTimeout(() => { void renewPhoneSession(); }, PHONE_SESSION_RETRY_MS);
-      }
-    };
-    const handleSessionExpired = () => {
-      if (isAndroidApp()) void renewPhoneSession();
-      else endSession();
+    const handleSessionExpired = async () => {
+      if (!isAndroidApp() || await signInWithPhone() === 'refused') endSession();
     };
 
     window.addEventListener(AUTH_TOKEN_REFRESHED_EVENT, handleTokenRefreshed);
@@ -238,7 +232,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       window.removeEventListener(AUTH_TOKEN_REFRESHED_EVENT, handleTokenRefreshed);
       window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
-      window.clearTimeout(retryTimer);
     };
   }, [clearSession, signInWithPhone, t]);
 
@@ -257,6 +250,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setIsLoading(true);
       setError(null);
 
+      // Always a new session, so the app never depends on how old the last one is.
+      if (isAndroidApp()) {
+        if (await signInWithPhone() === 'refused') clearSession();
+        return;
+      }
+
       const statusResponse = await api.auth.status();
       const statusPayload = await parseJsonSafely<AuthStatusPayload>(statusResponse);
 
@@ -272,15 +271,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // screen, so it must run once on mount and not again on every
       // X-Refreshed-Token rotation (each one remounted the workspace, #1269).
       if (!readStoredToken()) {
-        if (isAndroidApp() && await signInWithPhone() === 'unreachable') {
-          setError(tRef.current(AUTH_ERROR_MESSAGES.authStatusCheckFailed));
-        }
         return;
       }
 
       const userResponse = await api.auth.user();
       if (!userResponse.ok) {
-        if (isAndroidApp() && await signInWithPhone() === 'signed-in') return;
         clearSession();
         return;
       }

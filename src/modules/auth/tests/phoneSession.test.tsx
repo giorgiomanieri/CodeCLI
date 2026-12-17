@@ -87,6 +87,21 @@ test('a network failure keeps the session and tries again', async () => {
   expect(localStorage.getItem('auth-token')).toContain('.phone3');
 });
 
+test('an app opened while the computer is unreachable waits and never shows the login', async () => {
+  for (const stored of [null, makeToken('old')]) {
+    localStorage.clear();
+    if (stored) localStorage.setItem('auth-token', stored);
+    server.phone = 'unreachable';
+    open(APP);
+    await settle();
+    expect(screen.getByText('loading')).toBeTruthy();
+    server.phone = 'ok';
+    await settle(5000);
+    expect(screen.getByText('workspace')).toBeTruthy();
+    cleanup();
+  }
+});
+
 test('a disconnected phone ends at the login', async () => {
   open(APP);
   await settle();

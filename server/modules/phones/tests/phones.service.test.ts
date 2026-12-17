@@ -51,14 +51,17 @@ test('a new code replaces the previous one', async () => {
   assert.ok(service.claim(second, 'x', 'a').key);
 });
 
-test('five wrong codes pause that address only', async () => {
+test('five wrong codes pause guessing, never the right code', async () => {
   const { clock, service, pair } = setup();
   const code = await pair();
   for (let count = 0; count < 5; count += 1) assert.throws(() => service.claim('wrong', 'x', 'a'), refused);
-  assert.throws(() => service.claim(code, 'x', 'a'), codeOf('PHONE_TOO_MANY_ATTEMPTS'));
+  assert.throws(() => service.claim('wrong', 'x', 'a'), codeOf('PHONE_TOO_MANY_ATTEMPTS'));
+  assert.throws(() => service.claim('wrong', 'x', 'b'), refused);
   clock.now += 60_000;
   assert.throws(() => service.claim(undefined, 'x', 'a'), refused);
-  assert.ok(service.claim(code, 'x', 'b').key);
+  for (let count = 0; count < 5; count += 1) assert.throws(() => service.claim('wrong', 'x', 'a'));
+  // Someone else behind the same address must not keep the owner out.
+  assert.ok(service.claim(code, 'x', 'a').key);
 });
 
 test('only the hash of the key is stored', async () => {
@@ -97,6 +100,17 @@ test('disconnecting ends the key and closes the open sockets of that phone', asy
   service.disconnect(first.phoneId);
   assert.deepEqual(closed, ['first']);
   assert.deepEqual([service.findByKey(first.key), service.exists(first.phoneId), service.exists(second.phoneId)], [null, false, true]);
+});
+
+test('removing the address ends every phone and the code on the screen', async () => {
+  const { service, pair } = setup();
+  const { key, phoneId } = service.claim(await pair(), 'x', 'a');
+  const closed: string[] = [];
+  service.trackSocket(phoneId, Object.assign(new EventEmitter(), { terminate: () => { closed.push('x'); } }));
+  const code = await pair();
+  service.disconnectAll();
+  assert.deepEqual([service.findByKey(key), service.list(1), closed], [null, [], ['x']]);
+  assert.throws(() => service.claim(code, 'x', 'a'), refused);
 });
 
 test('a push address outside Google is refused', async () => {

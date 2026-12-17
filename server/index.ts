@@ -228,7 +228,7 @@ const sessionToolsService = createSessionToolsService({
 
 // Access from outside through the person's own domain: the tunnel leads to a
 // port of its own, where only the paired phones are let through.
-const cloudflareTunnel = createCloudflareTunnelModule();
+const cloudflareTunnel = createCloudflareTunnelModule({ onRemoved: () => phonesService.disconnectAll() });
 const phonesService = createPhonesService({
     store: pairedPhonesDb,
     now: Date.now,

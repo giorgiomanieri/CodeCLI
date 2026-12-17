@@ -50,4 +50,8 @@ export const pairedPhonesDb = {
   remove(id: string): void {
     getConnection().prepare('DELETE FROM paired_phones WHERE id = ?').run(id);
   },
+
+  removeAll(): void {
+    getConnection().prepare('DELETE FROM paired_phones').run();
+  },
 };

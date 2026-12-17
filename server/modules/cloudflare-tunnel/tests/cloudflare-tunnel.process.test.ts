@@ -36,7 +36,7 @@ function setup({ leftoverPid = null as number | null, isOwn = true } = {}) {
 
 test('it restarts after 1, 2, 4 ... up to 60 seconds, and from 1 again once connected', async () => {
   const { tunnel, children, waits, fail } = setup();
-  await tunnel.start('cloudflared', []);
+  await tunnel.start('cloudflared', [], {});
   for (let count = 0; count < 8; count += 1) {
     fail();
     waits.at(-1)?.run();
@@ -51,7 +51,7 @@ test('it restarts after 1, 2, 4 ... up to 60 seconds, and from 1 again once conn
 
 test('a lost connection shows as connecting until it is registered again', async () => {
   const { tunnel, children } = setup();
-  await tunnel.start('cloudflared', []);
+  await tunnel.start('cloudflared', [], {});
   const say = (line: string) => children[0].stderr.emit('data', Buffer.from(line));
   // A line can arrive in two pieces.
   say(REGISTERED.slice(0, 20));
@@ -67,22 +67,31 @@ test('a lost connection shows as connecting until it is registered again', async
 
 test('stopping does not restart, not even while waiting to', async () => {
   const { tunnel, children, waits, fail, savedPid } = setup();
-  await tunnel.start('cloudflared', []);
+  await tunnel.start('cloudflared', [], {});
   assert.equal(savedPid(), 100);
   await tunnel.stop();
   assert.deepEqual([tunnel.getState(), savedPid()], ['stopped', null]);
-  await tunnel.start('cloudflared', []);
+  await tunnel.start('cloudflared', [], {});
   fail();
   await tunnel.stop();
   for (const wait of waits) if (!wait.isCancelled) wait.run();
   assert.equal(children.length, 2);
 });
 
+test('stopping wins over a start under way', async () => {
+  const { tunnel, children } = setup();
+  await tunnel.start('cloudflared', [], {});
+  const starting = tunnel.start('cloudflared', [], {});
+  await tunnel.stop();
+  await starting;
+  assert.deepEqual([children.length, tunnel.getState()], [1, 'stopped']);
+});
+
 test('a leftover process is ended only when it is ours', async () => {
   const ours = setup({ leftoverPid: 7 });
-  await ours.tunnel.start('cloudflared', []);
+  await ours.tunnel.start('cloudflared', [], {});
   assert.deepEqual(ours.killed, [7]);
   const other = setup({ leftoverPid: 7, isOwn: false });
-  await other.tunnel.start('cloudflared', []);
+  await other.tunnel.start('cloudflared', [], {});
   assert.deepEqual(other.killed, []);
 });

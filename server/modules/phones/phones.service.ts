@@ -4,7 +4,7 @@ import type { pairedPhonesDb } from '@/modules/database/index.js';
 import { AppError, secretsMatch } from '@/shared/utils.js';
 
 type PhonesDependencies = {
-  store: Pick<typeof pairedPhonesDb, 'create' | 'getById' | 'findByKeyHash' | 'list' | 'touch' | 'setPush' | 'remove'>;
+  store: Pick<typeof pairedPhonesDb, 'create' | 'getById' | 'findByKeyHash' | 'list' | 'touch' | 'setPush' | 'remove' | 'removeAll'>;
   now: () => number;
   /** The address the phones reach this computer at, once there is one. */
   getHostname: () => Promise<string | undefined>;
@@ -46,12 +46,13 @@ export function createPhonesService({ store, now, getHostname }: PhonesDependenc
 
     /** Exchanges the code for the key, which is never shown again. */
     claim(code: unknown, name: unknown, address: string): { key: string; phoneId: string } {
-      const wrong = wrongCodes.get(address);
-      const isRecent = wrong !== undefined && now() - wrong.firstAt < WRONG_CODES_PAUSE_MS;
-      if (isRecent && wrong.count >= MAX_WRONG_CODES) {
-        throw new AppError('Too many attempts. Wait a minute and try again.', { code: 'PHONE_TOO_MANY_ATTEMPTS', statusCode: 429 });
-      }
       if (!pairing || now() >= pairing.expiresAt || !secretsMatch(code, pairing.code)) {
+        // The right code always works: others can share the owner's address, and a code cannot be guessed.
+        const wrong = wrongCodes.get(address);
+        const isRecent = wrong !== undefined && now() - wrong.firstAt < WRONG_CODES_PAUSE_MS;
+        if (isRecent && wrong.count >= MAX_WRONG_CODES) {
+          throw new AppError('Too many attempts. Wait a minute and try again.', { code: 'PHONE_TOO_MANY_ATTEMPTS', statusCode: 429 });
+        }
         if (wrongCodes.size >= MAX_TRACKED_ADDRESSES) wrongCodes.delete(wrongCodes.keys().next().value as string);
         wrongCodes.set(address, isRecent ? { ...wrong, count: wrong.count + 1 } : { count: 1, firstAt: now() });
         throw new AppError('This code is no longer valid. Show a new one on the computer.', { code: 'PHONE_CODE_INVALID', statusCode: 403 });
@@ -93,6 +94,15 @@ export function createPhonesService({ store, now, getHostname }: PhonesDependenc
       const open = sockets.get(phoneId);
       sockets.delete(phoneId);
       open?.forEach((socket) => socket.terminate());
+    },
+
+    /** Ends the access of every phone and the code on the screen. Used when the address is removed. */
+    disconnectAll(): void {
+      pairing = null;
+      store.removeAll();
+      const open = [...sockets.values()].flatMap((phoneSockets) => [...phoneSockets]);
+      sockets.clear();
+      open.forEach((socket) => socket.terminate());
     },
 
     /** Where Google delivers this phone's notifications. This server calls that address, so no other host is accepted. */

@@ -32,20 +32,27 @@ function setup({ routeOutput, hasUserSignIn = true }: { routeOutput?: string; ha
     }
     return { exitCode: 0, output: '' };
   };
-  const tunnel = { starts: [] as string[][], isRunning: false };
-  const create = () => createCloudflareTunnelService({
+  const tunnel = { starts: [] as string[][], environments: [] as NodeJS.ProcessEnv[], isRunning: false };
+  const owner = { isFree: true, releases: 0 };
+  const waits: Array<() => void> = [];
+  const removals: string[] = [];
+  // Each server has a process of its own.
+  const create = () => { let isRunning = false; return createCloudflareTunnelService({
     dataDir, homeDir, platform: 'win32', run,
     environment: { PATH: 'x', TUNNEL_FORCE_PROVISIONING_DNS: 'true' },
     findCloudflared: () => 'cloudflared',
     tunnel: {
-      start: async (_command, args) => { tunnel.starts.push(args); tunnel.isRunning = true; },
-      stop: async () => { tunnel.isRunning = false; },
-      getState: () => (tunnel.isRunning ? 'connected' : 'stopped'),
+      start: async (_command, args, env) => { tunnel.starts.push(args); tunnel.environments.push(env); isRunning = true; tunnel.isRunning = true; },
+      stop: async () => { isRunning = false; tunnel.isRunning = false; },
+      getState: () => (isRunning ? 'connected' : 'stopped'),
       getLastError: () => undefined,
     },
-  });
+    owner: { claim: async () => owner.isFree, release: async () => { owner.releases += 1; } },
+    schedule: (next) => { waits.push(next); },
+    onRemoved: () => { removals.push('removed'); },
+  }); };
   const commands = () => calls.map(({ args }) => args.join(' '));
-  return { create, calls, commands, tunnel, dataDir, homeDir, userCert };
+  return { create, calls, commands, tunnel, owner, waits, removals, dataDir, homeDir, userCert };
 }
 
 const codeOf = (code: string) => (error: unknown) => (error as { code?: string }).code === code;
@@ -69,6 +76,8 @@ test('a new address creates its own tunnel and never overwrites DNS', async () =
   assert.match(config, /hostname: "codecli\.example\.it"\s+service: "http:\/\/127\.0\.0\.1:4000"/);
   assert.match(config, /service: "http_status:404"/);
   assert.equal(tunnel.starts.length, 1);
+  // TUNNEL_TOKEN would run the person's own tunnel instead.
+  assert.deepEqual(tunnel.environments, [{ PATH: 'x' }]);
 });
 
 test('a name already taken leaves nothing behind', async () => {
@@ -114,7 +123,7 @@ test("the person's own sign-in is reused, and another domain signs in apart", as
 });
 
 test('turning off keeps the address across restarts; removing deletes only our tunnel', async () => {
-  const { create, commands, tunnel } = setup();
+  const { create, commands, tunnel, removals } = setup();
   const first = create();
   await first.startIfEnabled(4000);
   await first.createAddress('codecli.example.it');
@@ -128,6 +137,44 @@ test('turning off keeps the address across restarts; removing deletes only our t
   const third = create();
   await third.startIfEnabled(4002);
   assert.equal(tunnel.starts.length, 3);
+  assert.deepEqual(removals, []);
   assert.equal((await third.remove()).state, 'no-address');
+  assert.deepEqual(removals, ['removed']);
   assert.deepEqual(commands().filter((call) => call.includes('delete')).map((call) => call.split(' ').at(-1)), [TUNNEL_ID]);
+});
+
+test('a second server leaves the tunnel to the first and takes it over when that one ends', async () => {
+  const { create, tunnel, owner, waits, dataDir } = setup();
+  const first = create();
+  await first.startIfEnabled(4000);
+  await first.createAddress('codecli.example.it');
+  const config = () => fs.readFileSync(path.join(dataDir, 'config.yml'), 'utf8');
+
+  owner.isFree = false;
+  const second = create();
+  await second.startIfEnabled(4001);
+  assert.equal(tunnel.starts.length, 1);
+  assert.match(config(), /127\.0\.0\.1:4000/);
+  assert.equal((await second.getStatus()).isRunElsewhere, true);
+  for (const change of [() => second.enable(), () => second.disable(), () => second.remove(), () => second.createAddress('b.example.it')]) {
+    await assert.rejects(change(), codeOf('CLOUDFLARE_OTHER_SERVER'));
+  }
+
+  owner.isFree = true;
+  waits.at(-1)?.();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.equal(tunnel.starts.length, 2);
+  assert.match(config(), /127\.0\.0\.1:4001/);
+  assert.equal((await second.getStatus()).isRunElsewhere, false);
+});
+
+test('a server that is closing starts nothing more', async () => {
+  const { create, tunnel, owner } = setup();
+  const service = create();
+  await service.startIfEnabled(4000);
+  await service.createAddress('codecli.example.it');
+  const enabling = service.enable();
+  await service.stop();
+  await enabling;
+  assert.deepEqual([tunnel.isRunning, tunnel.starts.length, owner.releases], [false, 1, 1]);
 });

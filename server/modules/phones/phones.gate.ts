@@ -32,10 +32,12 @@ export function getRequestPhone(request: object): { id: string; userId: number }
 
 const isUnder = (path: string, parents: string[]) => parents.some((parent) => path === parent || path.startsWith(`${parent}/`));
 
-/** The path as the most lenient route would read it. */
+/** The path as the most lenient route would read it; null when it could also be read as another one. */
 function readPath(request: IncomingMessage): string | null {
   try {
-    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname).toLowerCase().replace(/\/{2,}/g, '/');
+    const segments = (request.url ?? '').split(/[?#]/)[0].split('/').map((segment) => decodeURIComponent(segment));
+    if (segments[0] !== '' || segments.some((segment) => segment === '.' || segment === '..' || segment.includes('\\'))) return null;
+    const path = segments.join('/').toLowerCase().replace(/\/{2,}/g, '/');
     return path.length > 1 ? path.replace(/\/$/, '') : path;
   } catch {
     return null;
@@ -73,7 +75,8 @@ export function createTunnelServer({ phones, app, mainServer }: TunnelServerDepe
     markTunnelSocket(request.socket);
     const path = readPath(request);
     if (path === null) return false;
-    if (request.method === 'POST' && path === CLAIM_PATH) return true;
+    // The one way in without a key: exactly as the app writes it.
+    if (request.method === 'POST' && request.url === CLAIM_PATH) return true;
     const phone = phones.findByKey(readKey(request));
     if (!phone) return false;
     if (isUnder(path, INTERNAL_PATHS) && !isUnder(path, INTERFACE_PATHS)) return false;
@@ -86,6 +89,9 @@ export function createTunnelServer({ phones, app, mainServer }: TunnelServerDepe
   const server = http.createServer((request, response) => {
     if (admit(request)) {
       keepPrivate(response);
+      const phone = getRequestPhone(request);
+      // A long answer, such as a stream, ends with the phone's access.
+      if (phone) phones.trackSocket(phone.id, { terminate: () => response.destroy(), once: (event, listener) => response.once(event, listener) });
       app(request, response);
       return;
     }

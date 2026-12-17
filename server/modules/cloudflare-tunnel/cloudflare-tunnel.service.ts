@@ -5,6 +5,7 @@ import path from 'node:path';
 import { AppError } from '@/shared/utils.js';
 import type { runCommand } from '@/modules/remote-access/index.js';
 
+import type { createTunnelOwner } from './cloudflare-tunnel.owner.js';
 import type { createTunnelProcess } from './cloudflare-tunnel.process.js';
 
 /**
@@ -21,6 +22,8 @@ type CloudflareTunnelStatus = {
   hasInstallFailed: boolean;
   /** What cloudflared last complained about, while it is not connected. */
   lastError?: string;
+  /** Another CodeCLI server of this computer runs the tunnel: only there can it be changed. */
+  isRunElsewhere: boolean;
 };
 
 /** What CodeCLI remembers of its own tunnel. */
@@ -42,9 +45,14 @@ type CloudflareTunnelDependencies = {
   findCloudflared: () => string | null;
   run: typeof runCommand;
   tunnel: ReturnType<typeof createTunnelProcess>;
+  owner: ReturnType<typeof createTunnelOwner>;
+  schedule: (run: () => void, ms: number) => unknown;
+  /** The address is gone, and with it the access of the phones that used it. */
+  onRemoved: () => void;
 };
 
 const COMMAND_TIMEOUT_MS = 60_000;
+const TAKE_OVER_INTERVAL_MS = 5_000;
 const INSTALL_TIMEOUT_MS = 15 * 60_000;
 // How long cloudflared waits for the person on Cloudflare's page.
 const SIGN_IN_TIMEOUT_MS = 15 * 60_000;
@@ -74,7 +82,7 @@ export function findCloudflaredBinary(): string | null {
  * tunnels, configuration and DNS records are never changed: every command names
  * CodeCLI's configuration, and a name that exists is refused.
  */
-export function createCloudflareTunnelService({ dataDir, homeDir, platform, environment, findCloudflared, run, tunnel }: CloudflareTunnelDependencies) {
+export function createCloudflareTunnelService({ dataDir, homeDir, platform, environment, findCloudflared, run, tunnel, owner, schedule, onRemoved }: CloudflareTunnelDependencies) {
   const statePath = path.join(dataDir, 'state.json');
   const configPath = path.join(dataDir, 'config.yml');
   const credentialsPath = path.join(dataDir, 'credentials.json');
@@ -88,6 +96,8 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
   let hasInstallFailed = false;
   let signIn: { url: string; startedAt: number } | null = null;
   let tunnelPort: number | null = null;
+  let isOwner = false;
+  let isClosing = false;
   // One change at a time: two would create two tunnels.
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -96,6 +106,12 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     queue = result.catch(() => undefined);
     return result;
   };
+  /** A change of the tunnel or its files, which only the server that runs it may make. */
+  const change = <T>(make: () => Promise<T>): Promise<T> => inTurn(async () => {
+    isOwner = await owner.claim();
+    if (!isOwner) throw new AppError('Another CodeCLI on this computer runs the tunnel.', { code: 'CLOUDFLARE_OTHER_SERVER', statusCode: 409 });
+    return make();
+  });
   const readState = (): TunnelState => {
     try {
       return JSON.parse(fs.readFileSync(statePath, 'utf8')) as TunnelState;
@@ -138,13 +154,22 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     run(requireCloudflared(), ['tunnel', '--config', configPath, '--origincert', certPath, ...args], { timeoutMs: COMMAND_TIMEOUT_MS, env: cleanEnvironment });
 
   async function startTunnel(state: TunnelState): Promise<void> {
-    if (tunnelPort === null || !state.tunnelId) return;
+    if (isClosing || tunnelPort === null || !state.tunnelId) return;
     writeConfig(state);
-    await tunnel.start(requireCloudflared(), ['tunnel', '--no-autoupdate', '--config', configPath, 'run']);
+    await tunnel.start(requireCloudflared(), ['tunnel', '--no-autoupdate', '--config', configPath, 'run'], cleanEnvironment);
+  }
+
+  async function startIfEnabled(): Promise<void> {
+    const state = readState();
+    if (isClosing || !state.isEnabled || !findCloudflared()) return;
+    isOwner = await owner.claim();
+    // The other server may be an older one about to end, as after an update.
+    if (!isOwner) schedule(() => { void inTurn(startIfEnabled).catch((error: unknown) => console.error('[cloudflare] could not start:', error instanceof Error ? error.message : error)); }, TAKE_OVER_INTERVAL_MS);
+    else if (tunnel.getState() === 'stopped') await startTunnel(state);
   }
 
   async function getStatus(): Promise<CloudflareTunnelStatus> {
-    const base = { canInstall: platform === 'win32', isInstalling, hasInstallFailed };
+    const base = { canInstall: platform === 'win32', isInstalling, hasInstallFailed, isRunElsewhere: false };
     if (!findCloudflared()) return { ...base, state: 'not-installed' };
     const state = readState();
     if (state.hostname) {
@@ -154,6 +179,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
         ...base,
         state: !state.isEnabled ? 'off' : isConnected ? 'on' : 'connecting',
         hostname: state.hostname,
+        isRunElsewhere: Boolean(state.isEnabled) && !isOwner,
         ...(state.isEnabled && !isConnected && lastError ? { lastError } : {}),
       };
     }
@@ -190,7 +216,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     },
 
     /** Opens Cloudflare's page. The sign-in goes to a home of CodeCLI's own, so the person's stays as it is. */
-    signIn: ({ useOtherDomain }: { useOtherDomain: boolean }) => inTurn(async () => {
+    signIn: ({ useOtherDomain }: { useOtherDomain: boolean }) => change(async () => {
       const binary = requireCloudflared();
       const state = readState();
       if (state.hostname) throw new AppError('Remove the current address first.', { code: 'CLOUDFLARE_ADDRESS_EXISTS', statusCode: 409 });
@@ -212,7 +238,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     }),
 
     /** Creates the tunnel and the name that leads to it, then turns it on. Whatever does not work is undone. */
-    createAddress: (name: string) => inTurn(async () => {
+    createAddress: (name: string) => change(async () => {
       const hostname = name.trim().toLowerCase();
       if (!HOSTNAME.test(hostname)) {
         throw new AppError('Write a full name, such as codecli.example.com.', { code: 'CLOUDFLARE_INVALID_NAME', statusCode: 400 });
@@ -232,7 +258,8 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
       // For a name of another domain, cloudflared appends the one it is signed in to.
       const actual = /Added CNAME (\S+) which will route/.exec(routed.output)?.[1]?.toLowerCase();
       if (routed.exitCode !== 0 || (actual && actual !== hostname)) {
-        await runTunnelCommand(certPath, ['delete', '-f', tunnelId]).catch(() => undefined);
+        const undone = await runTunnelCommand(certPath, ['delete', '-f', tunnelId]).catch(() => null);
+        if (undone?.exitCode !== 0) console.warn(`[cloudflare] the unused tunnel ${tunnelId} could not be deleted: delete it on Cloudflare's site.`);
         fs.rmSync(credentialsPath, { force: true });
         if (actual && actual !== hostname) {
           throw new AppError(`That domain is not the one you signed in to: Cloudflare made ${actual} instead. Delete that record on Cloudflare's site.`, {
@@ -251,7 +278,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
       return getStatus();
     }),
 
-    enable: () => inTurn(async () => {
+    enable: () => change(async () => {
       const state = readState();
       if (state.hostname) {
         writeState({ ...state, isEnabled: true });
@@ -261,7 +288,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     }),
 
     /** Closes the tunnel; the address stays CodeCLI's and works again once enabled. */
-    disable: () => inTurn(async () => {
+    disable: () => change(async () => {
       const state = readState();
       if (state.hostname) writeState({ ...state, isEnabled: false });
       await tunnel.stop();
@@ -269,7 +296,7 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
     }),
 
     /** Deletes CodeCLI's tunnel. The DNS record stays: cloudflared cannot delete it. */
-    remove: () => inTurn(async () => {
+    remove: () => change(async () => {
       const state = readState();
       await tunnel.stop();
       if (state.tunnelId && state.certPath) {
@@ -282,17 +309,21 @@ export function createCloudflareTunnelService({ dataDir, homeDir, platform, envi
       }
       fs.rmSync(credentialsPath, { force: true });
       writeState(state.usesOwnSignIn ? { usesOwnSignIn: true } : {});
+      onRemoved();
       return getStatus();
     }),
 
     /** Called by the server entrypoint once its port for the tunnel is open. */
     startIfEnabled: (port: number) => inTurn(async () => {
       tunnelPort = port;
-      const state = readState();
-      if (state.isEnabled && findCloudflared()) await startTunnel(state);
+      await startIfEnabled();
     }),
 
     /** Called by the server entrypoint when it closes: the tunnel starts again with the next server. */
-    stop: () => tunnel.stop(),
+    async stop(): Promise<void> {
+      isClosing = true;
+      await tunnel.stop();
+      await owner.release();
+    },
   };
 }
