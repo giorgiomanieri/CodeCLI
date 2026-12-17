@@ -29,20 +29,22 @@ La persona vuole sapere se il code mode di Claude Code le fa davvero risparmiare
 - **Periodo:** le risposte con data negli ultimi 30 giorni (30 × 24 ore).
 - **Token:** per ogni risposta i quattro contatori di `usage` (input, output, letti dalla cache, scritti in cache); una risposta divisa su più righe con lo stesso `message.id` conta una volta, con l'ultima riga.
 - **Modalità:** una sessione è in code mode se la sua trascrizione principale contiene almeno un `tool_use` di nome `REPL`; altrimenti è classica. Vale anche per le sessioni aperte nel terminale e per quelle vecchie.
-- **Stima in classica:** per ogni chiamata `REPL` di una risposta, si contano le operazioni nel suo script (comandi `$`, `tools.*(`, letture `file(...).text/json/lines/slice`, `edit(`, `write(`, `searchTools(`, `describeTool(`). In modalità classica ognuna sarebbe un passaggio del modello, che rilegge il contesto: si aggiungono `(operazioni − 1) × (contesto di quella risposta + 200)` token, contati come "letti dalla cache". Stima per eccesso (in classica Claude a volte fa più operazioni insieme): il testo lo dice. Sui dati reali: 1,33 mld veri, ~3,9 mld stimati, −66%.
-- **Differenza percentuale:** `(stima − veri) / stima`, mostrata come "−66%".
+- **Stima in classica:** per ogni chiamata `REPL` di una risposta, si contano le operazioni nel suo script (comandi `$`, `tools.*(`, letture `file(...).text/json/lines/slice`, `edit(`, `write(`, `searchTools(`, `describeTool(`). In modalità classica ognuna sarebbe un passaggio del modello, che rilegge il contesto: si aggiungono `(operazioni − 1) × (contesto di quella risposta + 200)` token, dove il contesto è input + letti dalla cache + scritti in cache della stessa risposta, contati come "letti dalla cache". Stima per eccesso (in classica Claude a volte fa più operazioni insieme): il testo lo dice. Sui dati reali, solo come esempio: 1,33 mld veri, ~3,9 mld stimati, −66%.
+- **Doppioni:** una risposta conta una volta sola anche se compare in più file (sessioni riprese o duplicate, subagenti): si toglie per `message.id` su tutti i file insieme; la modalità è quella del primo file in cui compare.
+- **Account:** gli account Claude di CodeCLI cambiano solo le credenziali nella stessa cartella di configurazione, quindi c'è una sola cartella `projects`: il riquadro conta tutto il lavoro fatto su questo PC, come la cronologia del plugin.
+- **Differenza percentuale:** riguarda solo le sessioni in code mode; `(stima − veri) / stima`, mostrata come "−66%".
 
 ## Prestazioni
 Il server tiene in memoria, per ogni file, il risultato per giorno, legato a percorso, dimensione e data di modifica: rilegge solo i file cambiati. I file non modificati negli ultimi 30 giorni si saltano. Una sola lettura alla volta: le richieste contemporanee aspettano la stessa.
 
 ## Interfaccia
-- Riquadro "Code mode e modalità classica · ultimi 30 giorni", solo nella scheda del plugin `claude-usage`, sopra il plugin.
+- Riquadro "Code mode e modalità classica · ultimi 30 giorni", solo nella scheda del plugin di nome `claude-usage` (la scheda esiste solo con il plugin attivo), sopra il plugin.
 - Due colonne (una sotto l'altra su schermo stretto): **Code mode** con il totale, "in classica: ~3,9 mld (stima)" e "−66%"; **Modalità classica** con il totale.
 - Grafico (regole del metodo dataviz, colori di categoria 1–4 nell'ordine fisso, validati): barre ≤ 24 px, spazio di 2 px tra i tratti, angoli 4 px; il tratto "in più" grigio con tratteggio a 45°, per leggersi come ipotetico. Legenda sotto; al passaggio del mouse o al tocco ogni tratto mostra nome, numero e percentuale. Testo per lettori di schermo con gli stessi numeri.
 - Numeri brevi nella lingua dell'interfaccia (`Intl.NumberFormat` compatto), esatti nel suggerimento.
 - "stima" apre una frase che spiega il calcolo.
 - Stati: caricamento (riquadro con scheletro), errore (una riga discreta, il plugin sotto resta usabile), nessuna sessione in code mode (numeri sì, grafico no, frase "Nessuna sessione in code mode negli ultimi 30 giorni").
-- Si carica all'apertura della scheda e al cambio di account.
+- Si carica all'apertura della scheda.
 - Testi in it, en, fr, es, de.
 
 ## Lasciato a chi costruisce
