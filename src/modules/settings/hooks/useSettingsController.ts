@@ -88,6 +88,7 @@ const createDefaultNotificationPreferences = (): NotificationPreferencesState =>
     webPush: false,
     desktop: false,
     sound: true,
+    phone: true,
   },
   events: {
     actionRequired: true,
@@ -96,7 +97,8 @@ const createDefaultNotificationPreferences = (): NotificationPreferencesState =>
   },
 });
 
-const normalizeNotificationPreferences = (
+/** Exported for its test: every channel must be here, or saving the settings would drop it. */
+export const normalizeNotificationPreferences = (
   preferences?: Partial<NotificationPreferencesState> | null,
 ): NotificationPreferencesState => {
   const defaults = createDefaultNotificationPreferences();
@@ -107,6 +109,7 @@ const normalizeNotificationPreferences = (
       webPush: preferences?.channels?.webPush ?? defaults.channels.webPush,
       desktop: preferences?.channels?.desktop ?? defaults.channels.desktop,
       sound: preferences?.channels?.sound ?? defaults.channels.sound,
+      phone: preferences?.channels?.phone ?? defaults.channels.phone,
     },
     events: {
       actionRequired: preferences?.events?.actionRequired ?? defaults.events.actionRequired,

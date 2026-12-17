@@ -144,6 +144,10 @@
     "about": "About"
   },
   "notifications": {
+    "phone": {
+      "title": "Notify the paired phones",
+      "hint": "When Claude needs an answer, finishes or fails, unless you are using that chat right now."
+    },
     "title": "Notifications",
     "description": "Control which notification events you receive.",
     "webPush": {

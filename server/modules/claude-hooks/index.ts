@@ -13,4 +13,4 @@ export {
 } from './claude-hooks.token.js';
 export { getHookStatus, installHooks, uninstallHooks, upgradeInstalledHooks } from './claude-hooks.installer.js';
 export { createClaudeHooksSettingsRouter } from './claude-hooks.settings.routes.js';
-export { handleHookPermissionResponse, handleTerminalHooksWatch } from './claude-hooks.websocket.js';
+export { handleHookPermissionResponse, handleTerminalHooksPresence, handleTerminalHooksWatch } from './claude-hooks.websocket.js';

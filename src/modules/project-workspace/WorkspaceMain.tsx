@@ -18,6 +18,7 @@ import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPrefere
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
+import { useSessionPresence } from '@/modules/project-workspace/hooks/useSessionPresence';
 import { useCopyPathNotice } from '@/modules/project-workspace/hooks/useCopyPathNotice';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
@@ -120,6 +121,7 @@ function WorkspaceMain({
   // parent's, and its questions stay held for it. Each change of view sends a
   // fresh watch, so back on the parent the server replays its open questions.
   const { isConnected } = useWebSocket();
+  useSessionPresence(isConnected, sendMessage);
   const watchedSessionId = sessionProvider === 'claude' ? selectedSession?.id ?? null : null;
   const watchViewKey = routeAgentId ?? '';
   useEffect(() => {

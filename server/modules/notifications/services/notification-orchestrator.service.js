@@ -2,6 +2,7 @@ import webPush from 'web-push';
 
 import { notificationPreferencesDb, pushSubscriptionsDb, sessionsDb, userPreferencesDb } from '@/modules/database/index.js';
 import { sendDesktopNotification as sendDesktopNotificationToClients } from '@/modules/notifications/services/desktop-notification-clients.service.js';
+import { sendPhoneNotification } from '@/modules/notifications/services/phone-notifications.service.js';
 import { webhookNotificationsService } from '@/modules/notifications/services/webhook-notifications.service.js';
 
 const KIND_TO_PREF_KEY = {
@@ -103,9 +104,11 @@ function isNotificationEventEnabled(preferences, event) {
   return eventEnabled;
 }
 
-function isDuplicate(event) {
+// Each channel on its own: what reached the phone has not reached the desktop.
+function isDuplicate(event, channelId) {
   cleanupOldEventKeys();
-  const key = event.dedupeKey || `${event.provider}:${event.kind || 'info'}:${event.code || 'generic'}:${event.sessionId || 'none'}`;
+  const eventKey = event.dedupeKey || `${event.provider}:${event.kind || 'info'}:${event.code || 'generic'}:${event.sessionId || 'none'}`;
+  const key = `${channelId}|${eventKey}`;
   if (recentEventKeys.has(key)) {
     return true;
   }
@@ -293,6 +296,12 @@ const notificationChannels = [
     send: ({ userId, payload }) => sendDesktopNotificationToClients(userId, payload)
   },
   {
+    id: 'phone',
+    // The paired phones of the Android app: on until the person turns it off.
+    isEnabled: (preferences) => preferences?.channels?.phone !== false,
+    send: ({ userId, payload }) => sendPhoneNotification({ userId, payload })
+  },
+  {
     id: 'webhook',
     // Gated by the webhook endpoint row's own `enabled` flag instead of
     // preferences.channels, which the Settings client rewrites with only its
@@ -307,7 +316,11 @@ const notificationChannels = [
   }
 ];
 
-function notifyUserIfEnabled({ userId, event }) {
+/**
+ * `only` and `except` name one channel, for what concerns just it or all the others.
+ * @param {{ userId: any, event: any, only?: string | null, except?: string | null }} input
+ */
+function notifyUserIfEnabled({ userId, event, only = null, except = null }) {
   if (!userId || !event) {
     return;
   }
@@ -317,11 +330,13 @@ function notifyUserIfEnabled({ userId, event }) {
   if (!isNotificationEventEnabled(preferences, normalizedEvent)) {
     return;
   }
-  const duplicate = isDuplicate(normalizedEvent);
 
   const payload = buildNotificationPayload(normalizedEvent, userPreferencesDb.getPreferences(userId).userLanguage);
   for (const channel of notificationChannels) {
-    if ((duplicate && !channel.bypassesDedupe) || !channel.isEnabled(preferences)) {
+    if ((only && channel.id !== only) || channel.id === except || !channel.isEnabled(preferences)) {
+      continue;
+    }
+    if (!channel.bypassesDedupe && isDuplicate(normalizedEvent, channel.id)) {
       continue;
     }
     Promise.resolve(channel.send({ userId, event: normalizedEvent, payload })).catch((err) => {

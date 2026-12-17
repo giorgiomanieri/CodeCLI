@@ -1652,6 +1652,8 @@ export type NotificationPreferencesState = {
     webPush: boolean;
     desktop: boolean;
     sound: boolean;
+    /** The phones paired with the Android app. */
+    phone: boolean;
   };
   events: {
     actionRequired: boolean;

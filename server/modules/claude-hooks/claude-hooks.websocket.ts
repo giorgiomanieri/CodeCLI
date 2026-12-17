@@ -55,6 +55,15 @@ export function handleTerminalHooksWatch(
   registry.watchSession(client, sessionId, { viewingSubagent: data.viewingSubagent === true });
 }
 
+/** `terminal-hooks.presence` { active: boolean }: input in this client's window, or its window left. */
+export function handleTerminalHooksPresence(
+  registry: ClaudeHooksRegistry,
+  client: WatcherClient,
+  data: Record<string, unknown>,
+): void {
+  registry.notePresence(client, data.active === true);
+}
+
 /**
  * Answers a hook-held permission from `chat.permission-response`. Returns false
  * when the id is not a hook request, so the caller hands it to the chat runtime.

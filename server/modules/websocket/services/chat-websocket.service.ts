@@ -30,7 +30,7 @@ import type {
   SideQuestionRuntime,
 } from '@/shared/types.js';
 import { parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN } from '@/shared/utils.js';
-import { claudeHooksRegistry, handleHookPermissionResponse, handleTerminalHooksWatch } from '@/modules/claude-hooks/index.js';
+import { claudeHooksRegistry, handleHookPermissionResponse, handleTerminalHooksPresence, handleTerminalHooksWatch } from '@/modules/claude-hooks/index.js';
 
 /**
  * Trust boundary for client-supplied image attachments: chat.send options come
@@ -860,6 +860,7 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
  * - `chat.subscribe`           { sessions: [{ sessionId, lastSeq? }] }
  * - `chat.permission-response` { requestId, allow, updatedInput?, message?, rememberEntry?, deferToTerminal? }
  * - `terminal-hooks.watch`     { sessionId: string | null } (split view: the session whose terminal hooks this client shows)
+ * - `terminal-hooks.presence`  { active } (input in this client's window, or the window left)
  *
  * Outbound protocol (server to client): every frame is `kind`-based — either
  * a provider `NormalizedMessage` (with `seq`) or a gateway event
@@ -982,6 +983,9 @@ export function handleChatConnection(
           return;
         case 'terminal-hooks.watch':
           handleTerminalHooksWatch(claudeHooksRegistry, ws, data);
+          return;
+        case 'terminal-hooks.presence':
+          handleTerminalHooksPresence(claudeHooksRegistry, ws, data);
           return;
         default:
           sendProtocolError(ws, 'UNKNOWN_MESSAGE_TYPE', `Unknown message type "${messageType}".`);

@@ -171,6 +171,24 @@ export default function NotificationsSettingsTab({
         </div>
       )}
 
+      <div className="space-y-1 rounded-lg border border-border bg-card p-4">
+        <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={notificationPreferences.channels.phone}
+            onChange={(event) =>
+              onNotificationPreferencesChange({
+                ...notificationPreferences,
+                channels: { ...notificationPreferences.channels, phone: event.target.checked },
+              })
+            }
+            className="h-4 w-4"
+          />
+          {t('notifications.phone.title')}
+        </label>
+        <p className="pl-6 text-sm text-muted-foreground">{t('notifications.phone.hint')}</p>
+      </div>
+
       <div className="space-y-4 rounded-lg border border-border bg-card p-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">

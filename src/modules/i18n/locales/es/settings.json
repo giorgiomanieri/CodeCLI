@@ -144,6 +144,10 @@
     "about": "Acerca de"
   },
   "notifications": {
+    "phone": {
+      "title": "Notificar a los teléfonos vinculados",
+      "hint": "Cuando Claude espera una respuesta, termina o falla, salvo si estás usando ese chat en ese momento."
+    },
     "title": "Notificaciones",
     "description": "Controla qué eventos de notificación recibes.",
     "webPush": {

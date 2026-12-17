@@ -32,6 +32,8 @@ export type ClaudeHooksRouterDependencies = {
   noteSessionStart?: (claudeSessionId: string, source: string, appSessionId?: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
+  /** The same for the paired phones, which also learn that a turn ended or failed: whenever nobody is at the session right now. */
+  notifyPhone?: (sessionId: string, event: { kind: 'permission'; toolName: string } | { kind: 'stop' } | { kind: 'error'; error: string }) => void;
   /**
    * A hook event of the session (a prompt, a tool started or ended, a stop) or a permission request
    * answered or closed: its terminal is not in a selection dialog any more.
@@ -72,6 +74,15 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
   const pendingTimeoutMs = deps.pendingTimeoutMs ?? PERMISSION_PENDING_TIMEOUT_MS;
   const resolveSession = (body: Record<string, unknown>) =>
     deps.resolveAppSessionId(str(body.session_id), str(body.app_session_id) || undefined);
+
+  const notifyPhone = (sessionId: string, event: Parameters<NonNullable<ClaudeHooksRouterDependencies['notifyPhone']>>[1]) => {
+    if (deps.registry.isInUse(sessionId)) return;
+    try {
+      deps.notifyPhone?.(sessionId, event);
+    } catch (error) {
+      console.error('[claude-hooks] phone notification failed:', error instanceof Error ? error.message : error);
+    }
+  };
 
   router.use((req, res, next) => {
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
@@ -143,6 +154,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     } else if (event === 'Stop' || event === 'StopFailure') {
       deps.registry.endToolActivity(sessionId);
       activity.stopped(sessionId);
+      notifyPhone(sessionId, event === 'Stop' ? { kind: 'stop' } : { kind: 'error', error: str(body.error) || 'unknown' });
     } else if (event === 'SessionEnd') {
       deps.registry.endToolActivity(sessionId);
       activity.sessionEnded(sessionId);
@@ -200,6 +212,8 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
         console.error('[claude-hooks] notification failed:', error instanceof Error ? error.message : error);
       }
     }
+
+    notifyPhone(sessionId, { kind: 'permission', toolName });
 
     const result = await decision;
     clearTimeout(expiry);

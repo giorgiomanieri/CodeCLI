@@ -35,7 +35,7 @@ afterEach(() => resetUserPreferences());
 const renderTab = (sound = true) => render(
   <UiPreferencesProvider>
     <NotificationsSettingsTab
-      notificationPreferences={{ channels: { inApp: false, webPush: false, desktop: false, sound }, events: { actionRequired: true, stop: true, error: true } }}
+      notificationPreferences={{ channels: { inApp: false, webPush: false, desktop: false, sound, phone: false }, events: { actionRequired: true, stop: true, error: true } }}
       onNotificationPreferencesChange={() => {}} pushPermission="default" isPushSubscribed={false} isPushLoading={false}
       onEnablePush={() => {}} onDisablePush={() => {}}
     />

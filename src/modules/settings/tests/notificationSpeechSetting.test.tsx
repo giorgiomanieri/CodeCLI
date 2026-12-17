@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 const preferences = (sound: boolean): NotificationPreferencesState => ({
-  channels: { inApp: false, webPush: false, desktop: false, sound },
+  channels: { inApp: false, webPush: false, desktop: false, sound, phone: false },
   events: { actionRequired: true, stop: true, error: true },
 });
 

@@ -389,6 +389,8 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
     notifyUnwatched: (sessionId, toolName) => {
         notifyUserIfEnabled({
             userId: userDb.getFirstUser()?.id ?? null,
+            // The phones have their own rule, in notifyPhone.
+            except: 'phone',
             // The notifications module is JavaScript: its defaults (`sessionId = null`) type the params.
             event: (createNotificationEvent as unknown as (event: Record<string, unknown>) => unknown)({
                 provider: 'claude',
@@ -399,6 +401,30 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
                 severity: 'warning',
                 requiresUserAction: true,
                 dedupeKey: `claude:hook:permission:${sessionId}:${toolName}`,
+            }),
+        });
+    },
+    notifyPhone: (sessionId, event) => {
+        const details = {
+            permission: { kind: 'action_required', code: 'permission.required', severity: 'warning', requiresUserAction: true },
+            stop: { kind: 'stop', code: 'run.stopped', severity: 'info' },
+            error: { kind: 'error', code: 'run.failed', severity: 'error' },
+        }[event.kind];
+        const meta = event.kind === 'permission' ? { toolName: event.toolName } : event.kind === 'error' ? { error: event.error } : { stopReason: 'completed' };
+        notifyUserIfEnabled({
+            userId: userDb.getFirstUser()?.id ?? null,
+            only: 'phone',
+            event: (createNotificationEvent as unknown as (event: Record<string, unknown>) => unknown)({
+                ...details,
+                provider: 'claude',
+                sessionId,
+                meta,
+                // As the runtimes name them: a run that reports its own end too rings once.
+                dedupeKey: {
+                    permission: `claude:hook:permission:${sessionId}:${String(meta.toolName)}`,
+                    stop: `claude:run:stop:${sessionId}:completed`,
+                    error: `claude:run:error:${sessionId}:${String(meta.error)}`,
+                }[event.kind],
             }),
         });
     },
