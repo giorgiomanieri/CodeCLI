@@ -37,7 +37,7 @@ class PcClient(private val origin: String, private val key: String?) {
     /** Exchanges the code of the QR for this phone's key. */
     fun claim(code: String, name: String): ClaimResult {
         val answer = call("POST", "/api/phones/claim", JSONObject().put("code", code).put("name", name)) ?: return ClaimResult.Unreachable
-        if (answer.status == 403 || answer.status == 429) return ClaimResult.CodeRefused
+        if (answer.body.contains("PHONE_CODE_INVALID") || answer.body.contains("PHONE_TOO_MANY_ATTEMPTS")) return ClaimResult.CodeRefused
         val newKey = answer.data()?.optString("key").orEmpty()
         return if (newKey.isEmpty()) ClaimResult.Unreachable else ClaimResult.Paired(newKey)
     }

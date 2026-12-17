@@ -119,7 +119,7 @@ Anyone who can log in can run commands on your PC through Claude Code. Use a str
 **Settings › Away from home** sets up one of two ways. Both need the PC on, not asleep, with CodeCLI running.
 
 - **Tailscale:** a private network between your own devices, used from the phone's browser.
-- **Cloudflare and the Android app:** for anyone with a domain on Cloudflare, also on the free plan. CodeCLI installs Cloudflare's connector, you sign in to Cloudflare in the browser and choose an address of your domain, and CodeCLI creates the tunnel. No router port is opened, and tunnels you already have are not touched.
+- **Cloudflare and the Android app:** for anyone with a domain on Cloudflare, also on the free plan. CodeCLI installs Cloudflare's connector (on macOS and Linux you install it yourself), you sign in to Cloudflare in the browser and choose an address of your domain, and CodeCLI creates the tunnel. No router port is opened, and tunnels you already have are not touched.
 
 With Cloudflare, press **Connect a phone**: the first code downloads the Android app (Android 8 or later), the second connects it. From then on the app opens CodeCLI by itself, with no password, until you disconnect the phone on the PC. It also receives notifications when it is closed, through Google Play services and encrypted for that phone, and can ask for your fingerprint or the phone's code.
 

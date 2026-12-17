@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -27,7 +26,8 @@ class PairingStore(context: Context) {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, sealingKey(), GCMParameterSpec(128, Base64.decode(sealed[0], Base64.NO_WRAP)))
             Pairing(host, String(cipher.doFinal(Base64.decode(sealed[1], Base64.NO_WRAP))))
-        } catch (_: GeneralSecurityException) {
+        } catch (_: Exception) {
+            // Some phones lose or break their keystore, each with an error of its own.
             null
         }
     }
@@ -38,7 +38,7 @@ class PairingStore(context: Context) {
         cipher.init(Cipher.ENCRYPT_MODE, sealingKey())
         val sealed = listOf(cipher.iv, cipher.doFinal(pairing.key.toByteArray())).joinToString(":") { Base64.encodeToString(it, Base64.NO_WRAP) }
         preferences.edit().putString("host", pairing.host).putString("key", sealed).commit()
-    } catch (_: GeneralSecurityException) {
+    } catch (_: Exception) {
         false
     }
 

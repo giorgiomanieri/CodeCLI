@@ -78,7 +78,7 @@ Il server ascolta su tutte le interfacce: dal telefono o da un altro PC della st
 **Impostazioni › Fuori casa** prepara uno di due modi. Per entrambi il PC deve essere acceso, non sospeso, e con CodeCLI in funzione.
 
 - **Tailscale:** una rete privata fra i tuoi dispositivi, da usare con il browser del telefono.
-- **Cloudflare e l'app Android:** per chiunque abbia un dominio su Cloudflare, anche con il piano gratuito. CodeCLI installa il programma di collegamento di Cloudflare, tu accedi a Cloudflare nel browser e scegli un indirizzo del tuo dominio, e CodeCLI crea il tunnel. Non si apre nessuna porta del router e i tunnel che hai già non vengono toccati.
+- **Cloudflare e l'app Android:** per chiunque abbia un dominio su Cloudflare, anche con il piano gratuito. CodeCLI installa il programma di collegamento di Cloudflare (su macOS e Linux lo installi tu), tu accedi a Cloudflare nel browser e scegli un indirizzo del tuo dominio, e CodeCLI crea il tunnel. Non si apre nessuna porta del router e i tunnel che hai già non vengono toccati.
 
 Con Cloudflare premi **Collega un telefono**: il primo codice scarica l'app Android (Android 8 o più recente), il secondo la collega. Da quel momento l'app apre CodeCLI da sola, senza password, finché non scolleghi il telefono dal PC. Riceve le notifiche anche quando è chiusa, attraverso i servizi Google Play e cifrate per quel telefono, e può chiederti l'impronta o il codice del telefono.
 

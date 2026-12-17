@@ -64,8 +64,11 @@ class PcClientTest {
         assertEquals("""{"code":"code","name":"Pixel \"9\""}""", lastRequest.substringAfter("secret "))
         answer = Answer(403, """{"error":{"code":"PHONE_CODE_INVALID"}}""")
         assertEquals(ClaimResult.CodeRefused, client.claim("code", "x"))
-        answer = Answer(429, "")
+        answer = Answer(429, """{"error":{"code":"PHONE_TOO_MANY_ATTEMPTS"}}""")
         assertEquals(ClaimResult.CodeRefused, client.claim("code", "x"))
+        // Cloudflare's own refusal says nothing about the code.
+        answer = Answer(403, "<html>Blocked</html>")
+        assertEquals(ClaimResult.Unreachable, client.claim("code", "x"))
         answer = Answer(530, "error code: 1033")
         assertEquals(ClaimResult.Unreachable, client.claim("code", "x"))
         answer = Answer(200, "{}")

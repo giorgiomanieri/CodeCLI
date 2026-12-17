@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -62,8 +63,15 @@ class ChatActivity : FragmentActivity() {
     private var isLocked = false
     private var isAskingToUnlock = false
     private var isRegisteredForPush = false
-    /** Asked for by a notification while there was no page to show it in. */
-    private var requestedPath: String? = null
+    /** From a notification tapped while there was no page to show it in. */
+    private var requested: Intent? = null
+    // The page does not learn by itself that the phone was disconnected on the computer.
+    private val pulse = object : Runnable {
+        override fun run() {
+            if (shown == Shown.PAGE) check()
+            main.postDelayed(this, PULSE_MS)
+        }
+    }
 
     private val unlock = AppLock.register(this) { isConfirmed ->
         isAskingToUnlock = false
@@ -123,7 +131,7 @@ class ChatActivity : FragmentActivity() {
         super.onNewIntent(intent)
         if (web == null) return
         val path = requestedPath(intent) ?: return
-        if (shown == Shown.PAGE) goTo(path, intent) else requestedPath = path
+        if (shown == Shown.PAGE) goTo(path, intent) else requested = intent
     }
 
     private fun requestedPath(intent: Intent): String? =
@@ -152,6 +160,7 @@ class ChatActivity : FragmentActivity() {
         hideFromRecents(AppLock.isEnabled(this))
         // The phone may have been disconnected meanwhile, or the computer be back.
         if (shown != Shown.LOADING) check()
+        main.postDelayed(pulse, PULSE_MS)
     }
 
     override fun onStop() {
@@ -160,6 +169,7 @@ class ChatActivity : FragmentActivity() {
         if (!isLocked) AppLock.rememberLeaving()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
         main.removeCallbacks(retry)
+        main.removeCallbacks(pulse)
         CookieManager.getInstance().flush()
     }
 
@@ -207,6 +217,8 @@ class ChatActivity : FragmentActivity() {
             val state = PcClient(pairing.origin, pairing.key).check()
             main.post {
                 isChecking = false
+                // Another pairing may have taken this one's place meanwhile.
+                if (isDestroyed) return@post
                 if (state is PcState.Reachable && !isRegisteredForPush) {
                     isRegisteredForPush = true
                     Notifications.register(this, state.vapidPublicKey)
@@ -223,8 +235,8 @@ class ChatActivity : FragmentActivity() {
 
     private fun reload() {
         val path = web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
-        open(requestedPath ?: path ?: "/")
-        requestedPath = null
+        open(requested?.let(::requestedPath) ?: path ?: "/")
+        requested = null
     }
 
     private fun goOffline() {
@@ -319,6 +331,10 @@ class ChatActivity : FragmentActivity() {
         web = page
     }
 
+    private companion object {
+        const val PULSE_MS = 30_000L
+    }
+
     private inner class PageClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (isPaired(request.url)) return false
@@ -327,6 +343,8 @@ class ChatActivity : FragmentActivity() {
             if (request.url.toString() == "codecli://settings") openSettings() else openOutside(request.url)
             return true
         }
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = downloads.reset()
 
         override fun onPageFinished(view: WebView, url: String) {
             if (hasFailed || shown == Shown.DISCONNECTED) return
@@ -343,6 +361,10 @@ class ChatActivity : FragmentActivity() {
                 show(Shown.PAGE)
                 if (!isRegisteredForPush) check()
                 askForNotifications()
+                requested?.let { intent ->
+                    requested = null
+                    requestedPath(intent)?.let { goTo(it, intent) }
+                }
                 val parts = Regex("\\d+").findAll(color).map { it.value.toInt() }.toList()
                 if (parts.size == 3 && !isLocked) colorBars(window, findViewById(R.id.root), Color.rgb(parts[0], parts[1], parts[2]))
             }
@@ -358,7 +380,10 @@ class ChatActivity : FragmentActivity() {
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-            if (response.statusCode == 404 && isPaired(request.url) && request.url.path == "/api/phones/session") {
+            if (response.statusCode >= 500 && shown == Shown.LOADING && isPaired(request.url) && request.url.path.orEmpty().startsWith("/assets/")) {
+                // The tunnel went away between the page and its code: what would show is blank.
+                fail()
+            } else if (response.statusCode == 404 && isPaired(request.url) && request.url.path == "/api/phones/session") {
                 // The page was refused a session: this phone may have been disconnected.
                 check()
             }

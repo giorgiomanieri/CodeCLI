@@ -2,6 +2,7 @@ package com.codecli.android
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Base64
 import android.webkit.WebView
 import android.widget.Toast
@@ -13,6 +14,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.IOException
 import java.io.OutputStream
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -33,7 +35,11 @@ class WebDownloads(private val activity: FragmentActivity) {
         web.setDownloadListener { _, _, _, _, _ -> fail() }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         WebViewCompat.addWebMessageListener(web, "codecliDownloads", setOf(origin)) { _, message, _, isMainFrame, reply ->
-            if (isMainFrame) message.data?.let { receive(JSONObject(it), reply) }
+            try {
+                if (isMainFrame) message.data?.let { receive(JSONObject(it), reply) }
+            } catch (_: JSONException) {
+                reply.postMessage("stop")
+            }
         }
         WebViewCompat.addDocumentStartJavaScript(web, SCRIPT, setOf(origin))
     }
@@ -50,7 +56,7 @@ class WebDownloads(private val activity: FragmentActivity) {
             "data" -> try {
                 current?.output?.write(Base64.decode(message.getString("data"), Base64.DEFAULT))
                 reply.postMessage(if (current?.output == null) "stop" else "go")
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 abandon()
                 reply.postMessage("stop")
             }
@@ -63,7 +69,11 @@ class WebDownloads(private val activity: FragmentActivity) {
     }
 
     private fun onChosen(file: Uri?) {
-        val current = pending ?: return
+        val current = pending
+        if (current == null) {
+            file?.let(::delete)
+            return
+        }
         if (file == null) {
             pending = null
             current.reply.postMessage("stop")
@@ -75,13 +85,22 @@ class WebDownloads(private val activity: FragmentActivity) {
         current.reply.postMessage(if (current.output == null) "stop" else "go")
     }
 
+    /** The page that was sending a file is gone. Used by ChatActivity when another one starts. */
+    fun reset() {
+        if (pending != null) abandon()
+    }
+
     /** Leaves no half file that looks whole. */
     private fun abandon() {
         val current = pending
         pending = null
         try { current?.output?.close() } catch (_: IOException) { /* It is being deleted. */ }
-        current?.file?.let { file -> runCatching { android.provider.DocumentsContract.deleteDocument(activity.contentResolver, file) } }
+        current?.file?.let(::delete)
         fail()
+    }
+
+    private fun delete(file: Uri) {
+        runCatching { DocumentsContract.deleteDocument(activity.contentResolver, file) }
     }
 
     private fun fail() = Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_LONG).show()
