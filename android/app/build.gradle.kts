@@ -1,0 +1,30 @@
+plugins { id("com.android.application") }
+
+android {
+    namespace = "com.codecli.android"
+    compileSdk { version = release(36) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId = "com.codecli.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+    androidResources { localeFilters += listOf("en", "it", "fr", "es", "de") }
+    buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildTypes { release { isMinifyEnabled = false } }
+}
+
+dependencies {
+    implementation("androidx.fragment:fragment:1.8.9")
+    // Lets the page hand a file it made to the app, for the paired address only.
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    testImplementation("junit:junit:4.13.2")
+    // Android's own JSON classes are empty in local tests.
+    testImplementation("org.json:json:20250517")
+}

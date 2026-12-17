@@ -1,0 +1,338 @@
+package com.codecli.android
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
+import java.util.concurrent.Executors
+
+/**
+ * CodeCLI's page from the paired computer, with what a page cannot do by
+ * itself. It opens nothing but that address; every other link goes to the
+ * browser. The pairing is never given up here, whatever the computer answers.
+ */
+class ChatActivity : FragmentActivity() {
+    private enum class Shown { LOADING, PAGE, OFFLINE, DISCONNECTED }
+
+    private lateinit var pairing: Pairing
+    private val main = Handler(Looper.getMainLooper())
+    private val background = Executors.newSingleThreadExecutor()
+    private val downloads = WebDownloads(this)
+    private var web: WebView? = null
+    private var popup: WebView? = null
+
+    private var shown = Shown.LOADING
+    private var hasFailed = false
+    private var isChecking = false
+    private var attempt = 0
+    private val retry = Runnable { check() }
+
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val clip = result.data?.clipData
+        val files = when {
+            result.resultCode != RESULT_OK -> null
+            clip != null -> Array(clip.itemCount) { clip.getItemAt(it).uri }
+            else -> result.data?.data?.let { arrayOf(it) }
+        }
+        fileCallback?.onReceiveValue(files)
+        fileCallback = null
+    }
+
+    private var microphoneRequest: PermissionRequest? = null
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        microphoneRequest?.run { if (isGranted) grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else deny() }
+        microphoneRequest = null
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            main.post { if (shown == Shown.OFFLINE) check() }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val saved = PairingStore(this).load()
+        if (saved == null) {
+            startActivity(Intent(this, PairActivity::class.java))
+            finish()
+            return
+        }
+        pairing = saved
+        setContentView(R.layout.activity_chat)
+        keepClearOfSystem(findViewById(R.id.root))
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val page = web
+                if (shown == Shown.PAGE && page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
+            }
+        })
+        createWeb()
+        open("/")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (web == null) return
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
+        // The phone may have been disconnected meanwhile, or the computer be back.
+        if (shown != Shown.LOADING) check()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (web == null) return
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        main.removeCallbacks(retry)
+        CookieManager.getInstance().flush()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        main.removeCallbacksAndMessages(null)
+        background.shutdownNow()
+        popup?.destroy()
+        web?.destroy()
+    }
+
+    private fun open(path: String) {
+        show(Shown.LOADING)
+        hasFailed = false
+        CookieManager.getInstance().setCookie(pairing.origin, "${PcClient.COOKIE_NAME}=${pairing.key}; Path=/; Secure; HttpOnly; SameSite=Strict")
+        web?.loadUrl(pairing.origin + path)
+    }
+
+    /** Asks the computer where things stand, and shows it. After a failed page it waits before loading it again. */
+    private fun check(hasJustFailed: Boolean = false) {
+        main.removeCallbacks(retry)
+        if (isChecking) return
+        isChecking = true
+        background.execute {
+            val state = PcClient(pairing.origin, pairing.key).check()
+            main.post {
+                isChecking = false
+                when (state) {
+                    is PcState.Reachable -> if (hasJustFailed) goOffline() else if (shown != Shown.PAGE) reload()
+                    PcState.Disconnected -> show(Shown.DISCONNECTED)
+                    // An open page waits by itself, with what the person was writing.
+                    PcState.Unreachable -> if (shown != Shown.PAGE) goOffline()
+                }
+            }
+        }
+    }
+
+    private fun reload() {
+        val path = web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
+        open(path ?: "/")
+    }
+
+    private fun goOffline() {
+        show(Shown.OFFLINE)
+        main.removeCallbacks(retry)
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) main.postDelayed(retry, retryDelayMs(attempt))
+        attempt += 1
+    }
+
+    private fun show(next: Shown) {
+        shown = next
+        val notice = findViewById<View>(R.id.notice)
+        val primary = findViewById<Button>(R.id.primary)
+        val secondary = findViewById<Button>(R.id.secondary)
+        val texts = when (next) {
+            Shown.OFFLINE -> R.string.offline_title to R.string.offline_text
+            Shown.DISCONNECTED -> R.string.gone_title to R.string.gone_text
+            else -> null
+        }
+        notice.visibility = if (next == Shown.PAGE) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.progress).visibility = if (next == Shown.DISCONNECTED) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.title).text = texts?.let { getString(it.first) }
+        findViewById<TextView>(R.id.text).text = texts?.let { getString(it.second) }
+        primary.visibility = if (texts == null) View.GONE else View.VISIBLE
+        secondary.visibility = if (next == Shown.DISCONNECTED) View.VISIBLE else View.GONE
+        if (next == Shown.DISCONNECTED) {
+            primary.setText(R.string.pair_again)
+            primary.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+            secondary.setText(R.string.retry)
+            secondary.setOnClickListener { check() }
+        } else {
+            primary.setText(R.string.retry)
+            primary.setOnClickListener { check() }
+        }
+        if (next != Shown.PAGE) colorBars(window, findViewById(R.id.root), getColor(R.color.background))
+    }
+
+    private fun isPaired(url: Uri) = url.scheme == "https" && url.host == pairing.host && (url.port == -1 || url.port == 443)
+
+    /** Opens a link outside the app, if it is of a kind that can do nothing here. */
+    private fun openOutside(url: Uri) {
+        if (url.scheme !in setOf("https", "http", "mailto")) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWeb() {
+        WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        val page = WebView(this)
+        page.setBackgroundColor(Color.TRANSPARENT)
+        page.settings.run {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(true)
+            setGeolocationEnabled(false)
+            userAgentString += " CodeCLI-Android/${BuildConfig.VERSION_CODE}"
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(page, false)
+        page.webViewClient = PageClient()
+        page.webChromeClient = PageChrome()
+        downloads.attach(page, pairing.origin)
+        findViewById<ViewGroup>(R.id.page).run {
+            removeAllViews()
+            addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        web = page
+    }
+
+    private inner class PageClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (isPaired(request.url)) return false
+            if (!request.isForMainFrame) return request.url.scheme !in setOf("https", "blob", "about", "data")
+            openOutside(request.url)
+            return true
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            if (hasFailed || shown == Shown.DISCONNECTED) return
+            // While the computer is off Cloudflare answers with a page of its own.
+            view.evaluateJavascript("document.getElementById('root') && getComputedStyle(document.body).backgroundColor") { color ->
+                if (hasFailed || shown == Shown.DISCONNECTED || isDestroyed) return@evaluateJavascript
+                if (color == "null") {
+                    hasFailed = true
+                    if (shown == Shown.PAGE) show(Shown.LOADING)
+                    check(hasJustFailed = true)
+                    return@evaluateJavascript
+                }
+                attempt = 0
+                show(Shown.PAGE)
+                val parts = Regex("\\d+").findAll(color).map { it.value.toInt() }.toList()
+                if (parts.size == 3) colorBars(window, findViewById(R.id.root), Color.rgb(parts[0], parts[1], parts[2]))
+            }
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) fail()
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            fail()
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (response.statusCode == 404 && isPaired(request.url) && request.url.path == "/api/phones/session") {
+                // The page was refused a session: this phone may have been disconnected.
+                check()
+            }
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            val path = view.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
+            web = null
+            view.destroy()
+            createWeb()
+            open(path ?: "/")
+            return true
+        }
+
+        private fun fail() {
+            hasFailed = true
+            goOffline()
+        }
+    }
+
+    private inner class PageChrome : WebChromeClient() {
+        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            fileCallback?.onReceiveValue(null)
+            fileCallback = callback
+            val types = params.acceptTypes.filter { "/" in it }.toTypedArray()
+            val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(types.singleOrNull() ?: "*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+            if (types.size > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types)
+            return try {
+                fileChooser.launch(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                fileCallback = null
+                false
+            }
+        }
+
+        /** Only the microphone, and only for the paired computer's page. */
+        override fun onPermissionRequest(request: PermissionRequest) {
+            if (!isPaired(request.origin) || PermissionRequest.RESOURCE_AUDIO_CAPTURE !in request.resources) {
+                request.deny()
+            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                microphoneRequest?.deny()
+                microphoneRequest = request
+                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+
+        /** A link for a new window: its address is known only once something loads it. */
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            if (!isUserGesture) return false
+            popup?.destroy()
+            val window = WebView(this@ChatActivity)
+            window.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (isPaired(request.url)) web?.loadUrl(request.url.toString()) else openOutside(request.url)
+                    return true
+                }
+            }
+            popup = window
+            (resultMsg.obj as WebView.WebViewTransport).webView = window
+            resultMsg.sendToTarget()
+            return true
+        }
+    }
+}

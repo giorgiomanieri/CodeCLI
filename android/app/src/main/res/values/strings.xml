@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name" translatable="false">CodeCLI</string>
+    <string name="scan">Scan the code</string>
+    <string name="scan_prompt">Point at the second code on the computer</string>
+    <string name="pair_title">Connect to your computer</string>
+    <string name="pair_text">On the computer, open CodeCLI, then Settings › Away from home › Cloudflare › Connect a phone. Scan the second code.</string>
+    <string name="pair_paste">Or paste the link here</string>
+    <string name="pair_connect">Connect</string>
+    <string name="pair_connect_to">Connect to %1$s</string>
+    <string name="pair_connecting">Connecting…</string>
+    <string name="pair_invalid">This is not a CodeCLI link.</string>
+    <string name="pair_refused">This code is no longer valid. Show a new one on the computer.</string>
+    <string name="pair_unreachable">The computer does not answer. Check that it is on and CodeCLI is running, then try again.</string>
+    <string name="pair_failed">This phone could not store the key. Try again.</string>
+    <string name="offline_title">Computer not reachable</string>
+    <string name="offline_text">It may be off, asleep or without a connection. The app keeps trying by itself.</string>
+    <string name="retry">Try again</string>
+    <string name="gone_title">Phone disconnected</string>
+    <string name="gone_text">This phone was disconnected from the computer. To use it again, connect it with a new code.</string>
+    <string name="pair_again">Connect again</string>
+    <string name="download_failed">The file could not be saved.</string>
+    <string name="no_app">No app can open this link.</string>
+</resources>

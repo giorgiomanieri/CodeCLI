@@ -53,7 +53,10 @@ export const authenticatedFetch = (
     // real rejection ends the session. Note that a revalidated response surfaces
     // its stored status (typically 200), not the 304 from the wire, so the
     // header alone says nothing about the current request.
-    if (response.status === 401 && response.headers.get('X-Auth-Error')) {
+    // Nor does the late rejection of a request sent with an earlier session, or
+    // with none: the phone app signs in while the page is already asking.
+    const isCurrentSession = localStorage.getItem('auth-token') === token;
+    if (response.status === 401 && response.headers.get('X-Auth-Error') && isCurrentSession) {
       expireAuthSession();
     }
     return response;

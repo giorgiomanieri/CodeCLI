@@ -194,6 +194,25 @@ test('an auth error replayed by a cached response does not end the session', asy
   assert.equal(localStorage.getItem('auth-token'), live);
 });
 
+test('a late rejection of an earlier session leaves the new one alone', async () => {
+  const live = liveToken();
+  let expiries = 0;
+  const onExpired = () => {
+    expiries += 1;
+  };
+  window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, onExpired);
+  respondWith({ 'X-Auth-Error': 'invalid' }, 401);
+
+  // Sent before the sign-in, answered after it.
+  const request = (await loadFetch(false))('/api/projects');
+  localStorage.setItem('auth-token', live);
+  await request;
+
+  window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, onExpired);
+  assert.equal(expiries, 0);
+  assert.equal(localStorage.getItem('auth-token'), live);
+});
+
 test('an expired refreshed token does not replace the stored one', async () => {
   const live = liveToken();
   localStorage.setItem('auth-token', live);
