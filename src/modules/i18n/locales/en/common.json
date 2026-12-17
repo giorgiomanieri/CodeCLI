@@ -389,6 +389,13 @@
     "refreshIn_one": "This will refresh the window in {{count}} second. If the update doesn't apply, RESTART the environment.",
     "refreshIn_other": "This will refresh the window in {{count}} seconds. If the update doesn't apply, RESTART the environment."
   },
+  "sharePhotos": {
+    "title_one": "Which session is the photo for?",
+    "title_other": "Which session are the photos for?",
+    "search": "Search sessions",
+    "open": "Open",
+    "failed": "The sessions could not be loaded."
+  },
   "commandPalette": {
     "title": "Command palette",
     "pages": {

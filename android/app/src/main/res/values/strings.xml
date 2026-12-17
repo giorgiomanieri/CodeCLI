@@ -46,4 +46,5 @@
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
     <string name="update_failed">The update was not installed. The app will try again.</string>
+    <string name="share_failed">A photo could not be read.</string>
 </resources>

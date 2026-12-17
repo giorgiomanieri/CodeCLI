@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
-import { useProjectEffectsState } from '@/modules/project-workspace/context/ProjectsStateContext';
+import { useProjectActiveSessionState, useProjectEffectsState } from '@/modules/project-workspace/context/ProjectsStateContext';
+import SharePhotosDialog from '@/modules/project-workspace/SharePhotosDialog';
 import type { LLMProvider, ProjectWorkspaceShellProps } from '@/shared/types';
 
-/** Headless controller rendered by ProjectWorkspaceShell to register palette operations and handle service-worker navigation messages. */
+/** Rendered by ProjectWorkspaceShell to register palette operations, handle service-worker navigation messages and receive photos shared with the Android app. */
 export default function ProjectEffects({
   navigate,
 }: Pick<ProjectWorkspaceShellProps, 'navigate'>) {
@@ -15,6 +16,7 @@ export default function ProjectEffects({
     setActiveTab,
     setSidebarOpen,
   } = useProjectEffectsState();
+  const { activeSessionId } = useProjectActiveSessionState();
 
   usePaletteOpsRegister({
     openSettings,
@@ -55,5 +57,11 @@ export default function ProjectEffects({
     };
   }, [navigate, refreshProjectsSilently, setActiveTab, setSidebarOpen]);
 
-  return null;
+  const openSession = useCallback((sessionId: string) => {
+    setActiveTab('chat');
+    setSidebarOpen(false);
+    navigate(`/session/${sessionId}`);
+  }, [navigate, setActiveTab, setSidebarOpen]);
+
+  return <SharePhotosDialog activeSessionId={activeSessionId} onChoose={openSession} />;
 }

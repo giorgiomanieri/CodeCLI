@@ -8,6 +8,7 @@ import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
 import { MAX_CHAT_ATTACHMENT_COUNT } from '@/shared/constants';
+import { offerSharedFiles } from '@/shared/sharedFiles';
 import type { PermissionMode, Project } from '@/shared/types';
 
 /**
@@ -26,11 +27,11 @@ let latest: ComposerState;
 
 // Renders the hook's real dropzone input, the one the paperclip opens, so the
 // picker path goes through react-dropzone exactly as it does in the app.
-function ComposerHarness() {
+function ComposerHarness({ sessionId = null }: { sessionId?: string | null }) {
   const state = useChatComposerState({
     selectedProject: PROJECT,
     selectedSession: null,
-    currentSessionId: null,
+    currentSessionId: sessionId,
     provider: 'claude',
     permissionMode: 'default',
     cyclePermissionMode: () => undefined,
@@ -128,6 +129,17 @@ test('a clean pick clears the previous notice, and dismissing clears it too', as
   await waitFor(() => assert.equal(latest.attachmentRejections.length, 1));
   act(() => latest.dismissAttachmentRejections());
   assert.deepEqual(latest.attachmentRejections, []);
+});
+
+test('photos shared for a session wait for it, then attach once', async () => {
+  offerSharedFiles('session-2', [fileOfSize('shared.jpg', MB, 'image/jpeg')]);
+  const view = render(<ComposerHarness sessionId="session-1" />);
+  assert.equal(latest.attachedFiles.length, 0);
+
+  view.rerender(<ComposerHarness sessionId="session-2" />);
+  await waitFor(() => assert.deepEqual(latest.attachedFiles.map((file) => file.name), ['shared.jpg']));
+  act(() => offerSharedFiles('session-2', [fileOfSize('later.jpg', MB, 'image/jpeg')]));
+  assert.deepEqual(latest.attachedFiles.map((file) => file.name), ['shared.jpg', 'later.jpg']);
 });
 
 test('an oversized pasted image is reported rather than ignored', async () => {

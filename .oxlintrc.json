@@ -110,6 +110,7 @@
           "src/shared/spokenSessionNames.ts",
           "src/shared/sessionCache.ts",
           "src/shared/sessionTabs.ts",
+          "src/shared/sharedFiles.ts",
           "src/shared/notificationSounds.ts",
           "src/shared/socketOutbox.ts",
           "src/shared/secondTicker.ts",

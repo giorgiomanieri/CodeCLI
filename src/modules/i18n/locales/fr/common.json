@@ -389,6 +389,14 @@
     "refreshIn_one": "La fenêtre sera actualisée dans {{count}} seconde. Si la mise à jour ne s’applique pas, REDÉMARREZ l’environnement.",
     "refreshIn_other": "La fenêtre sera actualisée dans {{count}} secondes. Si la mise à jour ne s’applique pas, REDÉMARREZ l’environnement."
   },
+  "sharePhotos": {
+    "title_one": "À quelle session est destinée la photo ?",
+    "title_many": "À quelle session sont destinées les photos ?",
+    "title_other": "À quelle session sont destinées les photos ?",
+    "search": "Rechercher une session",
+    "open": "Ouverte",
+    "failed": "Impossible de charger les sessions."
+  },
   "commandPalette": {
     "title": "Palette de commandes",
     "pages": {

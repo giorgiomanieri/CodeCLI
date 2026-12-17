@@ -402,6 +402,14 @@
     "refreshIn_other": "La ventana se recargará en {{count}} segundos. Si la actualización no se aplica, REINICIA el entorno.",
     "refreshIn_many": "La ventana se recargará en {{count}} segundos. Si la actualización no se aplica, REINICIA el entorno."
   },
+  "sharePhotos": {
+    "title_one": "¿Para qué sesión es la foto?",
+    "title_many": "¿Para qué sesión son las fotos?",
+    "title_other": "¿Para qué sesión son las fotos?",
+    "search": "Buscar una sesión",
+    "open": "Abierta",
+    "failed": "No se pudieron cargar las sesiones."
+  },
   "commandPalette": {
     "title": "Paleta de comandos",
     "pages": {

@@ -134,3 +134,5 @@ Decise dall'utente il 2026-12-17; valgono al posto di quanto scritto sopra.
 - **Fotocamera.** La graffetta propone "Scatta una foto" o "Scegli un file".
 - **Microfono.** Nell'app è sempre accanto alla graffetta e usa il riconoscimento vocale di Android, senza chiavi. Se su quel telefono è configurato un servizio vocale, usa quello. Il testo finisce nella casella, da rileggere.
 - **Aggiornamento dell'app.** L'app legge `CodeCLI-Android.json` dall'ultima versione pubblicata su GitHub, al massimo una volta l'ora, scarica l'APK più recente, ne controlla l'impronta SHA-256 e propone l'installazione, al massimo una volta al giorno. Android accetta solo un APK firmato con la stessa chiave.
+- **Condividi.** CodeCLI compare nel menu Condividi delle foto. L'app chiede la sessione di destinazione, la apre e allega le foto senza inviarle.
+- **Domande rimaste in sospeso.** Se la domanda arriva mentre la sessione è in uso, il telefono suona più tardi, se è ancora senza risposta.

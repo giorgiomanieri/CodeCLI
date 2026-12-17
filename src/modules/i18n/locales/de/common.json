@@ -389,6 +389,13 @@
     "refreshIn_one": "Das Fenster wird in {{count}} Sekunde neu geladen. Wenn das Update nicht greift, STARTE die Umgebung NEU.",
     "refreshIn_other": "Das Fenster wird in {{count}} Sekunden neu geladen. Wenn das Update nicht greift, STARTE die Umgebung NEU."
   },
+  "sharePhotos": {
+    "title_one": "Für welche Sitzung ist das Foto?",
+    "title_other": "Für welche Sitzung sind die Fotos?",
+    "search": "Sitzung suchen",
+    "open": "Offen",
+    "failed": "Die Sitzungen konnten nicht geladen werden."
+  },
   "commandPalette": {
     "title": "Befehlspalette",
     "pages": {

@@ -389,6 +389,14 @@
     "refreshIn_one": "La finestra verrà ricaricata tra {{count}} secondo. Se l'aggiornamento non viene applicato, RIAVVIA l'ambiente.",
     "refreshIn_other": "La finestra verrà ricaricata tra {{count}} secondi. Se l'aggiornamento non viene applicato, RIAVVIA l'ambiente."
   },
+  "sharePhotos": {
+    "title_one": "A quale sessione va la foto?",
+    "title_many": "A quale sessione vanno le foto?",
+    "title_other": "A quale sessione vanno le foto?",
+    "search": "Cerca una sessione",
+    "open": "Aperta",
+    "failed": "Non è stato possibile caricare le sessioni."
+  },
   "commandPalette": {
     "title": "Riquadro comandi",
     "pages": {

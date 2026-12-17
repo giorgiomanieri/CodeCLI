@@ -18,6 +18,7 @@ import {
   MAX_CHAT_ATTACHMENT_SIZE_BYTES,
   PROVIDER_PERMISSION_PREFERENCE_KEYS,
 } from '@/shared/constants';
+import { subscribeToSharedFiles, takeSharedFiles } from '@/shared/sharedFiles';
 import { readUserPreference } from '@/shared/userSettings';
 import { isImageAttachment, translateServerText } from '@/shared/utils';
 import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,ChatNewSessionTerminal,ChatTerminalInput,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand,ShellInputBridge,TerminalDeliveryOutcome } from '@/shared/types';
@@ -907,6 +908,16 @@ export function useChatComposerState({
       setAttachedFiles((previous) => [...previous, ...accepted]);
     }
   }, [attachedFiles]);
+
+  // Photos shared with the Android app, once this is the session chosen for them.
+  useEffect(() => {
+    const attach = () => {
+      const files = sessionKey ? takeSharedFiles(sessionKey) : [];
+      if (files.length > 0) handleAttachmentFiles(files);
+    };
+    attach();
+    return subscribeToSharedFiles(attach);
+  }, [handleAttachmentFiles, sessionKey]);
 
   const dismissAttachmentRejections = useCallback(() => {
     setAttachmentRejections([]);

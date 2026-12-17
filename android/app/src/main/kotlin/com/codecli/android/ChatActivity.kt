@@ -59,6 +59,7 @@ class ChatActivity : FragmentActivity() {
     private val downloads = WebDownloads(this)
     private val files = FilePicker(this)
     private val dictation = Dictation(this)
+    private val photos = SharedPhotos(this, updates)
     private var web: WebView? = null
     private var popup: WebView? = null
 
@@ -84,7 +85,10 @@ class ChatActivity : FragmentActivity() {
         isAskingToUnlock = false
         if (isConfirmed) isLocked = false
         showNotice()
-        if (isConfirmed) askForNotifications()
+        if (isConfirmed) {
+            askForNotifications()
+            deliverPhotos()
+        }
     }
     // Refused or not, the app's settings say where things stand.
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -110,6 +114,8 @@ class ChatActivity : FragmentActivity() {
             return
         }
         pairing = saved
+        // Opened again from the recent apps, Android repeats the old intent.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) photos.take(intent)
         setContentView(R.layout.activity_chat)
         keepClearOfSystem(findViewById(R.id.root))
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -125,8 +131,15 @@ class ChatActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (web == null) return
+        photos.take(intent)
+        deliverPhotos()
         val path = requestedPath(intent) ?: return
         if (shown == Shown.PAGE) goTo(path, intent) else requested = intent
+    }
+
+    /** Without the page, or while the app is locked, they wait. */
+    private fun deliverPhotos() {
+        if (!isLocked && shown == Shown.PAGE) photos.deliver()
     }
 
     private fun requestedPath(intent: Intent): String? =
@@ -348,6 +361,7 @@ class ChatActivity : FragmentActivity() {
         page.webChromeClient = PageChrome()
         downloads.attach(page, pairing.origin)
         dictation.attach(page, pairing.origin)
+        photos.attach(page, pairing.origin, ::deliverPhotos)
         findViewById<ViewGroup>(R.id.page).run {
             removeAllViews()
             addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -371,6 +385,7 @@ class ChatActivity : FragmentActivity() {
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             downloads.reset()
             dictation.reset()
+            photos.reset()
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -388,6 +403,7 @@ class ChatActivity : FragmentActivity() {
                 show(Shown.PAGE)
                 if (!isRegisteredForPush) check()
                 askForNotifications()
+                deliverPhotos()
                 requested?.let { intent ->
                     requested = null
                     requestedPath(intent)?.let { goTo(it, intent) }
