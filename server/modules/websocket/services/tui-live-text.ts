@@ -19,6 +19,8 @@ const TEXT_PATTERN = /^[●⏺]\s/;
 const TOOL_PATTERN = /^[\w:-]+(?: - [\w -]+)?(?: \(MCP\))?\(/;
 // "Running 1 shell command…", "Reading 2 files…": tools at work, drawn like a text.
 const PROGRESS_PATTERN = /^(?:[●⏺]\s|\s{2})[A-Z][a-z]+ing\b.*\d.*…/;
+// 'Background command "npm test" completed (exit code 0)': Claude Code's own notice, with a text's dot.
+const NOTICE_PATTERN = /^(?:(?:Background command|Agent|Dynamic workflow|Monitor event:) "|MCP task \S+ \()/;
 const RESULT_PATTERN = /^\s*⎿/;
 const LIST_PATTERN = /^\s*(?:[-*•]|\d{1,2}\.)\s/;
 const TABLE_PATTERN = /[┌├└│┼]/;
@@ -84,7 +86,7 @@ export function readLiveText(buffer: Buffer, rowCount: number, cols: number, pre
     if (/^❯\s/.test(text)) return null;
     if (!TEXT_PATTERN.test(text) || PROGRESS_PATTERN.test(text) || isToolAtWork(rowAt(start))) continue;
     const first = rowAt(start)?.getCell(2);
-    if (!first || isNote(first) || TOOL_PATTERN.test(text.slice(2))) continue;
+    if (!first || isNote(first) || TOOL_PATTERN.test(text.slice(2)) || NOTICE_PATTERN.test(text.slice(2))) continue;
 
     const rows = Array.from({ length: end - start }, (_, offset) => start + offset);
     // It ends where a tool, or its result, begins.

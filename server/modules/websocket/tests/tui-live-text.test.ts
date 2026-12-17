@@ -45,6 +45,26 @@ test('a tool at work, whose grey dot blinks, never replaces the text nor joins i
   assert.equal(await liveText(PERSON, '', `${DOT} Parto dalla agenda.`, '', `${grey('●')} Working…`, '', SPINNER), 'Parto dalla agenda.');
 });
 
+test('a notice that background work ended or reported is not a text', async () => {
+  const notices = [
+    ['Background command "npm test" completed (exit code 0)'],
+    ['Background command "cd /d/app; npm run build -- --mode production --out', '  dist" failed with exit code 1'],
+    ['Agent "Survey the repo" finished'],
+    ['Dynamic workflow "audit" completed'],
+    ['Monitor event: "deploy log"'],
+    ['MCP task kcNrngq (browser/wait) completed.'],
+  ];
+  for (const dot of [DOT, look('38;2;78;186;101', '●')]) {
+    for (const [first, ...rest] of notices) {
+      const notice = [`${dot} ${first}`, ...rest];
+      assert.equal(await liveText(PERSON, '', `${DOT} Parto dalla agenda.`, '', ...notice, '', SPINNER), 'Parto dalla agenda.');
+      assert.equal(await liveText(PERSON, '', ...notice, '', SPINNER), null);
+    }
+  }
+  // A reply that only speaks of one is still a text.
+  assert.equal(await liveText(PERSON, '', `${DOT} Background command finito, ora i test.`, '', SPINNER), 'Background command finito, ora i test.');
+});
+
 test('a text whose first row has left the screen stays, until the turn is over', async () => {
   const screen = createTuiScreen({ cols: 80, rows: 8 });
   const draw = async (...rows: string[]) => {
