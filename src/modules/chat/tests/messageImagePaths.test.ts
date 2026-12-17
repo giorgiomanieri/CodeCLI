@@ -90,6 +90,12 @@ describe('image paths of a message', () => {
     expect(collectMessageImagePaths(message)).toEqual([]);
   });
 
+  test('a picture the person attached is not shown again as one of Claude', () => {
+    const photo = 'C:\\Users\\me\\.codecli\\assets\\1797-27-photo.jpg';
+    expect(collectMessageImagePaths(assistant(`La copia è \`${photo}\`, il disegno out/a.png`))).toEqual(['out/a.png']);
+    expect(collectMessageImagePaths(assistant('', { isToolUse: true, toolName: 'Read', toolInput: { file_path: photo } }))).toEqual([]);
+  });
+
   test('user turns and thinking are left alone', () => {
     expect(collectMessageImagePaths({ type: 'user', content: 'C:/x/mine.png', timestamp: 0 })).toEqual([]);
     expect(collectMessageImagePaths(assistant('C:/x/idea.png', { isThinking: true }))).toEqual([]);

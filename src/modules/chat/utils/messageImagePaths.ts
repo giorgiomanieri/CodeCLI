@@ -35,6 +35,8 @@ const IMAGE_PATTERNS = buildPathPatterns(IMAGE_EXTENSION);
 const BACKTICK_SPAN = /`([^`\r\n]+)`/g;
 /** `[text](target)` and `[text](<target with spaces>)`; the leading `!` of an image is captured to tell them apart. */
 const MARKDOWN_LINK = /(!?)\[[^\]\r\n]*\]\(\s*(?:<([^>\r\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g;
+/** Where the composer stores what the person attaches (as a `comparisonKey`): their own message already shows it. */
+const ATTACHMENT_FOLDER = /\/\.(?:codecli|cloudcli)\/assets\//;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 /** Tool inputs that hold the one file a tool works on. */
 const FILE_INPUT_KEYS = ['file_path', 'path', 'filePath', 'image_path'];
@@ -135,7 +137,8 @@ const fullPathsFirst = (paths: string[]): string[] => {
 /**
  * The images to preview under one transcript row: what an assistant reply
  * names, or what a tool call works on and reports back. At most six, each
- * once, and none that the reply's markdown already shows inline.
+ * once, and none that the reply's markdown already shows inline or that the
+ * person attached.
  */
 export function collectMessageImagePaths(message: ChatMessage): string[] {
   if (message.type !== 'assistant' || message.isThinking) {
@@ -151,7 +154,7 @@ export function collectMessageImagePaths(message: ChatMessage): string[] {
   const paths: string[] = [];
   for (const candidate of candidates) {
     const key = comparisonKey(candidate);
-    if (seen.has(key)) {
+    if (seen.has(key) || ATTACHMENT_FOLDER.test(key)) {
       continue;
     }
     seen.add(key);
