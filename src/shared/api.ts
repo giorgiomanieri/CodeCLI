@@ -300,6 +300,8 @@ export const api = {
   createNestedSession: (parentSessionId: string, name: string) =>
     post('/api/nested-sessions', { parentSessionId, name }),
   /** Claude Code's installed mods: list them, turn one on or off (both answer with the list). */
+  /** The last 30 days of Claude's tokens in Code Mode and in classic mode, for the box above the Claude usage plugin. */
+  codeModeUsage: () => get('/api/code-mode-usage'),
   claudeMods: {
     list: () => get('/api/claude-mods'),
     setEnabled: (id: string, enabled: boolean) =>

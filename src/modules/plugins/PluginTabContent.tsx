@@ -5,9 +5,13 @@ import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
 import { PROVIDER_ACCOUNTS_CHANGED_EVENT } from '@/shared/constants';
 import { i18n } from '@/modules/i18n';
+import { CodeModeUsageCard } from '@/modules/code-mode-usage';
 import { usePlugins } from '@/modules/plugins/context/PluginsContext';
 import { usePluginProjectActions, usePluginSessionActions } from '@/modules/plugins/usePluginProjectActions';
 import type { Project, ProjectSession } from '@/shared/types';
+
+/** The Claude usage plugin, which gets CodeCLI's own box on Code Mode above it. */
+const CLAUDE_USAGE_PLUGIN = 'claude-usage';
 
 /** Plugins that show the limits of the account in use: they load again when it changes. The others would lose what they show. */
 const ACCOUNT_USAGE_PLUGINS = new Set(['claude-usage', 'codex-usage']);
@@ -178,7 +182,9 @@ export default function PluginTabContent({
 
   return (
     <div className="relative h-full w-full overflow-auto">
-      <div ref={containerRef} className="h-full w-full overflow-auto" />
+      {/* Above the plugin, in one scroll with it: the plugin's own updates never touch it. */}
+      {pluginName === CLAUDE_USAGE_PLUGIN && <CodeModeUsageCard />}
+      <div ref={containerRef} className={pluginName === CLAUDE_USAGE_PLUGIN ? 'w-full' : 'h-full w-full overflow-auto'} />
       {loadError && (
         <div className="absolute inset-0 p-4 text-[13px] text-red-600">
           {t('common:misc.pluginLoadFailed', { error: loadError })}

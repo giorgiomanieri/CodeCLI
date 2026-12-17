@@ -531,5 +531,30 @@
     "close": "Fermer l'onglet de {{title}}",
     "pin": "Épingler {{title}} dans les onglets",
     "unpin": "Retirer {{title}} des onglets"
+  },
+  "codeModeUsage": {
+    "title": "Code Mode et mode classique · {{days}} derniers jours",
+    "codeMode": "Code Mode",
+    "classic": "Mode classique",
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
+    "tokens": "jetons",
+    "inClassic": "en mode classique :",
+    "estimate": "estimation",
+    "saving": "de jetons",
+    "estimateHelp": "Chaque script de Claude fait plusieurs opérations en un seul passage. En mode classique, chaque opération serait un passage de plus, et chaque passage relit toute la conversation. L'estimation ajoute ces passages : elle est donc haute, car en mode classique Claude fait parfois plusieurs opérations à la fois.",
+    "chartActual": "Ce que ça a pris",
+    "chartClassic": "En mode classique (estimation)",
+    "pointed": "{{part}} : {{value}} jetons ({{share}})",
+    "empty": "Aucune session en Code Mode ces {{days}} derniers jours.",
+    "error": "Impossible de lire les jetons du Code Mode.",
+    "loading": "Comptage des jetons…",
+    "parts": {
+      "cacheRead": "Conversation relue depuis le cache",
+      "cacheWrite": "Écrit dans le cache",
+      "output": "Réponses de Claude",
+      "input": "Nouvelle entrée",
+      "extra": "En plus sans Code Mode"
+    }
   }
 }

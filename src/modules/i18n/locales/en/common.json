@@ -530,5 +530,30 @@
     "close": "Close the tab of {{title}}",
     "pin": "Pin {{title}} to the tabs",
     "unpin": "Remove {{title}} from the tabs"
+  },
+  "codeModeUsage": {
+    "title": "Code Mode and classic mode · last {{days}} days",
+    "codeMode": "Code Mode",
+    "classic": "Classic mode",
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
+    "tokens": "tokens",
+    "inClassic": "in classic mode:",
+    "estimate": "estimate",
+    "saving": "tokens",
+    "estimateHelp": "Each of Claude's scripts runs several operations in one pass. In classic mode each operation would be one more pass, and every pass reads the whole conversation again. The estimate adds those passes, so it is on the high side: in classic mode Claude sometimes runs several operations at once.",
+    "chartActual": "What it took",
+    "chartClassic": "In classic mode (estimate)",
+    "pointed": "{{part}}: {{value}} tokens ({{share}})",
+    "empty": "No Code Mode sessions in the last {{days}} days.",
+    "error": "The Code Mode token count could not be read.",
+    "loading": "Counting tokens…",
+    "parts": {
+      "cacheRead": "Conversation read again from cache",
+      "cacheWrite": "Written to cache",
+      "output": "Claude's replies",
+      "input": "New input",
+      "extra": "Extra without Code Mode"
+    }
   }
 }

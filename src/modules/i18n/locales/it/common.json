@@ -531,5 +531,30 @@
     "close": "Chiudi la scheda di {{title}}",
     "pin": "Fissa {{title}} nelle schede",
     "unpin": "Togli {{title}} dalle schede"
+  },
+  "codeModeUsage": {
+    "title": "Code mode e modalità classica · ultimi {{days}} giorni",
+    "codeMode": "Code mode",
+    "classic": "Modalità classica",
+    "sessions_one": "{{count}} sessione",
+    "sessions_other": "{{count}} sessioni",
+    "tokens": "token",
+    "inClassic": "in modalità classica:",
+    "estimate": "stima",
+    "saving": "di token",
+    "estimateHelp": "Ogni script di Claude fa più operazioni in un solo passaggio. In modalità classica ogni operazione sarebbe un passaggio in più, e ogni passaggio rilegge tutta la conversazione. La stima aggiunge questi passaggi, quindi è per eccesso: in modalità classica Claude a volte fa più operazioni insieme.",
+    "chartActual": "Com'è stato",
+    "chartClassic": "In modalità classica (stima)",
+    "pointed": "{{part}}: {{value}} token ({{share}})",
+    "empty": "Nessuna sessione in code mode negli ultimi {{days}} giorni.",
+    "error": "Non riesco a leggere i token del code mode.",
+    "loading": "Conto i token…",
+    "parts": {
+      "cacheRead": "Conversazione riletta dalla cache",
+      "cacheWrite": "Scritta in cache",
+      "output": "Risposte di Claude",
+      "input": "Input nuovo",
+      "extra": "In più senza code mode"
+    }
   }
 }

@@ -530,5 +530,30 @@
     "close": "Tab von {{title}} schließen",
     "pin": "{{title}} an die Tabs anheften",
     "unpin": "{{title}} aus den Tabs entfernen"
+  },
+  "codeModeUsage": {
+    "title": "Code Mode und klassischer Modus · letzte {{days}} Tage",
+    "codeMode": "Code Mode",
+    "classic": "Klassischer Modus",
+    "sessions_one": "{{count}} Sitzung",
+    "sessions_other": "{{count}} Sitzungen",
+    "tokens": "Tokens",
+    "inClassic": "im klassischen Modus:",
+    "estimate": "Schätzung",
+    "saving": "Tokens",
+    "estimateHelp": "Jedes Skript von Claude führt mehrere Schritte in einem Durchgang aus. Im klassischen Modus wäre jeder Schritt ein weiterer Durchgang, und jeder Durchgang liest das ganze Gespräch erneut. Die Schätzung zählt diese Durchgänge dazu und liegt deshalb eher hoch: Im klassischen Modus macht Claude manchmal mehrere Schritte auf einmal.",
+    "chartActual": "Tatsächlich",
+    "chartClassic": "Im klassischen Modus (Schätzung)",
+    "pointed": "{{part}}: {{value}} Tokens ({{share}})",
+    "empty": "Keine Sitzungen im Code Mode in den letzten {{days}} Tagen.",
+    "error": "Die Tokens des Code Mode konnten nicht gelesen werden.",
+    "loading": "Tokens werden gezählt…",
+    "parts": {
+      "cacheRead": "Aus dem Cache erneut gelesenes Gespräch",
+      "cacheWrite": "In den Cache geschrieben",
+      "output": "Antworten von Claude",
+      "input": "Neue Eingabe",
+      "extra": "Zusätzlich ohne Code Mode"
+    }
   }
 }
