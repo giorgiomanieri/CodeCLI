@@ -62,6 +62,7 @@ import { createProjectToolsService, createSessionMoveService, createSessionMoves
 import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
+import { codeModeUsageRoutes } from './modules/code-mode-usage/index.js';
 import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter, createSessionToolsService } from './modules/nested-sessions/index.js';
 import { createChromeTasks, createChromeTasksRouter } from './modules/chrome-tasks/index.js';
 import { userRoutes } from './modules/user/index.js';
@@ -442,6 +443,9 @@ app.use('/api/chrome-tasks', authenticateToken, parseAuthenticatedBody, createCh
 app.use('/api/session-moves', authenticateToken, parseAuthenticatedBody, createSessionMovesRouter(sessionMoveService));
 
 // Claude Code's installed mods, for the Mods tab (protected)
+// Tokens in Code Mode and in classic mode, for the Claude usage tab (protected)
+app.use('/api/code-mode-usage', authenticateToken, codeModeUsageRoutes);
+
 app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, createClaudeModsRoutes((sessionId, isTurnedOff) => {
     if (isTurnedOff) return endSessionTerminalWhenIdle(sessionId, isSessionBusy);
     cancelSessionTerminalEnd(sessionId);
