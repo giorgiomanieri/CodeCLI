@@ -7,6 +7,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import '@/modules/i18n';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
+import { MobileChatContext } from '@/modules/chat/context/MobileChatContext';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 
 /**
@@ -140,4 +141,14 @@ test('question pending: the input is gone but the token usage stays and opens th
   fireEvent.click(buttons[0]);
 
   assert.equal(onShowTokenUsage.mock.calls.length, 1, 'clicking it opens the token breakdown');
+});
+
+test('on a phone the composer lets the full-screen question out of its box', () => {
+  render(
+    <UiPreferencesProvider>
+      <MobileChatContext.Provider value><ChatComposer {...props({ pendingPermissionRequests: [QUESTION_REQUEST] })} /></MobileChatContext.Provider>
+    </UiPreferencesProvider>,
+  );
+  const question = screen.getByRole('dialog', { name: 'Which way should we go?' });
+  assert.ok(question.closest('.chat-composer-shell-uncontained') !== null);
 });

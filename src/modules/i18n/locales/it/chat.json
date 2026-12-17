@@ -649,6 +649,9 @@
     "dismiss": "Ignora l'avviso di errore"
   },
   "questionCard": {
+    "minimize": "Riduci",
+    "open": "Apri la domanda",
+    "recentImages": "Immagini recenti",
     "selectAll": "Seleziona tutte quelle valide",
     "other": "Altro...",
     "back": "Indietro",

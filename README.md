@@ -48,7 +48,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 ### The chat drives the real terminal
 
 - New Claude sessions run as the interactive `claude` in a terminal, so your settings, MCP servers, hooks and mods apply as they do there. The chat mirrors it.
-- Permission requests, questions, plan approvals and security prompts show up in the chat as cards you can answer.
+- Permission requests, questions, plan approvals and security prompts show up in the chat as cards you can answer. A question about an image shows that image, and on a phone it fills the screen.
 - When Claude ends its reply with a question, the choices it lists (or yes and no) become buttons above the text field.
 - `/clear` empties the context and the chat together; the earlier conversation stays one click away.
 - Writing in a closed session resumes it. Stop, "send to background" and other terminal keys are buttons.

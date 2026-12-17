@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { appDataDir } from '@/shared/app-identity.js';
 import { resolveClaudeConfigDir } from '@/shared/utils.js';
 
 /**
@@ -13,11 +12,11 @@ import { resolveClaudeConfigDir } from '@/shared/utils.js';
  */
 const TASK_TOOLS_ENV = 'CLAUDE_CODE_ENABLE_TODO_TOOLS';
 
-/** Added to the system prompt of the sessions that have the task tools. Used by the Claude runtime for chat runs. */
+/** Added to the system prompt of the sessions that have the task tools. Part of buildSessionPrompt (claude-session-prompt.ts). */
 export const TASK_LIST_PROMPT = `# Task list
 The person follows your progress on a bar above the input, fed by your task list. For work with three or more steps, create the tasks with TaskCreate before you start, then use TaskUpdate to set each one in_progress when you begin it and completed as soon as it is done. Write them in the person's language. Skip the list for questions and small jobs. In Code Mode, call both from the scripts you are already writing, as tools.TaskCreate and tools.TaskUpdate, never in a script of their own.`;
 
-/** Whether sessions get the task tools: yes, unless the user's own configuration says no. Used at server start and by the Claude runtime. */
+/** Whether sessions get the task tools: yes, unless the user's own configuration says no. Used at every launch, by the server and by the Claude runtime. */
 export function areTaskToolsEnabled(homeDirectory: string = os.homedir()): boolean {
   let configured: unknown;
   try {
@@ -34,16 +33,3 @@ export function areTaskToolsEnabled(homeDirectory: string = os.homedir()): boole
 export const taskToolsSettingsEnv = (homeDirectory: string = os.homedir()): Record<string, string> => ({
   [TASK_TOOLS_ENV]: areTaskToolsEnabled(homeDirectory) ? '1' : '0',
 });
-
-/** Writes the file terminals are launched with (`--append-system-prompt-file`) and returns its path, or null when it cannot be written. Called by the server at start. */
-export function writeTaskListPrompt(directory: string = appDataDir()): string | null {
-  const target = path.join(directory, 'task-list-prompt.md');
-  try {
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(target, `${TASK_LIST_PROMPT}\n`);
-    return target;
-  } catch (error) {
-    console.warn('[WARN] Could not write the task list instructions:', (error as Error).message);
-    return null;
-  }
-}

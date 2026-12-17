@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { questionDisplayText } from '@/modules/chat/utils/questionImages';
 import type { Question } from '@/shared/types';
 
 type QuestionAnswerContentProps = {

@@ -561,6 +561,12 @@
     container: composer / inline-size;
   }
 
+  /* Containment would keep the phone's full-screen question inside the composer. */
+  .chat-composer-shell-uncontained {
+    contain: none;
+    container-type: normal;
+  }
+
   /* The composer stands on the edges of the messages' text, which is inset by
      1rem in the same column. */
   @media (min-width: 768px) {

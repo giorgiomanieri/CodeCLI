@@ -76,7 +76,8 @@
           "server/shared/message-unification.ts",
           "server/shared/nested-sessions-mcp.ts",
           "server/shared/claude-code-mode.ts",
-          "server/shared/claude-task-list.ts"
+          "server/shared/claude-task-list.ts",
+          "server/shared/claude-session-prompt.ts"
         ],
         "mode": "file"
       },

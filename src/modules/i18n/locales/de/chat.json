@@ -649,6 +649,9 @@
     "dismiss": "Fehlerhinweis ausblenden"
   },
   "questionCard": {
+    "minimize": "Minimieren",
+    "open": "Frage öffnen",
+    "recentImages": "Letzte Bilder",
     "selectAll": "Alle zutreffenden auswählen",
     "other": "Andere…",
     "back": "Zurück",

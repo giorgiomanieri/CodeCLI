@@ -1,6 +1,10 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useIsMobileChat } from '@/modules/chat/context/MobileChatContext';
+import { useRecentImages } from '@/modules/chat/context/RecentImagesContext';
+import SessionImagePreviews from '@/modules/chat/transcript/SessionImagePreviews';
+import { questionDisplayText, selectQuestionImages } from '@/modules/chat/utils/questionImages';
 import type { PermissionPanelProps,Question } from '@/shared/types';
 
 /** Stable fallback so the memoized handlers below are not invalidated on every
@@ -19,6 +23,8 @@ const wantsLabelLists = (context: unknown): boolean =>
 /**
  * Registered by chat's PermissionRequestsBanner as the permission panel for
  * AskUserQuestion requests, so the user answers the model's questions inline.
+ * On a phone it covers the screen until it is answered or minimized. Below the
+ * question are the images it is about (questionImages.ts).
  */
 export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   request,
@@ -36,6 +42,10 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   const [otherTexts, setOtherTexts] = useState<Map<number, string>>(() => new Map());
   const [otherActive, setOtherActive] = useState<Map<number, boolean>>(() => new Map());
   const [mounted, setMounted] = useState(false);
+  // On a phone, puts the question aside to read the chat; the answers so far stay in this component.
+  const [minimized, setMinimized] = useState(false);
+  const isMobile = useIsMobileChat();
+  const recentImages = useRecentImages();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const otherInputRef = useRef<HTMLInputElement>(null);
@@ -174,23 +184,64 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   const isOtherOn = otherActive.get(currentStep) || false;
   const isLast = currentStep === total - 1;
   const isFirst = currentStep === 0;
+  const images = selectQuestionImages(questions, currentStep, recentImages);
+  const questionText = questionDisplayText(q.question);
   const hasCurrentSelection = selected.size > 0 || (isOtherOn && (otherTexts.get(currentStep) || '').trim().length > 0);
+
+  const questionBlock = (
+    <>
+      <p className={`whitespace-pre-wrap break-words font-medium text-foreground ${isMobile ? 'text-lg leading-7' : 'text-[14px] leading-snug'}`}>
+        {questionText}
+      </p>
+      {multi && (
+        <span className={`text-muted-foreground ${isMobile ? 'text-sm' : 'text-[10px]'}`}>{t('chat:questionCard.selectAll')}</span>
+      )}
+      {/* The card's own keys (Enter, digits) stay out of the images and of their viewer, whose events bubble here. */}
+      <div onKeyDown={(event) => event.stopPropagation()}>
+        <SessionImagePreviews
+          paths={images.paths}
+          hideMissing
+          retryMissing
+          label={images.source === 'recent' ? t('chat:questionCard.recentImages') : undefined}
+        />
+      </div>
+    </>
+  );
+
+  if (isMobile && minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMinimized(false)}
+        className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-primary/40 bg-card px-4 py-2 text-left text-card-foreground shadow-sm"
+      >
+        <span className="min-w-0 flex-1 truncate text-sm">{questionText}</span>
+        <span className="shrink-0 text-sm font-semibold text-primary">{t('chat:questionCard.open')}</span>
+      </button>
+    );
+  }
 
   return (
     <div
       ref={containerRef}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`w-full outline-none transition-all duration-500 ease-out ${
+      {...(isMobile ? { role: 'dialog', 'aria-modal': true, 'aria-label': questionText } : {})}
+      // Not a portal: a chat hidden behind another tab must take its question with it.
+      style={isMobile ? { bottom: 'var(--keyboard-height, 0px)' } : undefined}
+      className={isMobile ? 'fixed inset-x-0 top-0 z-50 bg-card outline-none' : `w-full outline-none transition-all duration-500 ease-out ${
         mounted ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
       }`}
     >
-      <div className="relative overflow-hidden rounded-xl border border-primary/40 bg-card text-card-foreground shadow-sm">
+      <div className={isMobile
+        ? 'flex h-full flex-col bg-card pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-card-foreground'
+        : 'relative overflow-hidden rounded-xl border border-primary/40 bg-card text-card-foreground shadow-sm'}
+      >
         {/* Accent line */}
-        <div className="absolute bottom-0 left-0 top-0 w-[3px] bg-primary" />
+        {!isMobile && <div className="absolute bottom-0 left-0 top-0 w-[3px] bg-primary" />}
 
         {/* Header + Question — compact */}
-        <div className="px-4 pb-2 pt-3.5">
+        <div className="shrink-0 px-4 pb-2 pt-3.5">
           <div className="mb-1.5 flex items-center gap-2.5">
             {/* Question icon */}
             <div className="relative flex-shrink-0">
@@ -222,6 +273,15 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 {currentStep + 1}/{total}
               </span>
             )}
+            {isMobile && (
+              <button
+                type="button"
+                onClick={() => setMinimized(true)}
+                className="-my-2 -mr-2 min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-primary"
+              >
+                {t('chat:questionCard.minimize')}
+              </button>
+            )}
           </div>
 
           {/* Progress dots (multi-question) */}
@@ -244,18 +304,13 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             </div>
           )}
 
-          {/* Question text */}
-          <p className="text-[14px] font-medium leading-snug text-foreground">
-            {q.question}
-          </p>
-          {multi && (
-            <span className="text-[10px] text-muted-foreground">{t('chat:questionCard.selectAll')}</span>
-          )}
+          {!isMobile && questionBlock}
         </div>
 
-        {/* Options — tight spacing */}
-        <div className="scrollbar-thin max-h-48 overflow-y-auto px-4 pb-2" role={multi ? 'group' : 'radiogroup'} aria-label={q.question}>
-          <div className="space-y-1">
+        {/* Options — tight spacing; on a phone the question scrolls with them */}
+        <div className={isMobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4' : 'scrollbar-thin max-h-48 overflow-y-auto px-4 pb-2'}>
+          {isMobile && <div className="pb-4">{questionBlock}</div>}
+          <div className={isMobile ? 'space-y-2.5' : 'space-y-1'} role={multi ? 'group' : 'radiogroup'} aria-label={questionText}>
             {q.options.map((opt, optIdx) => {
               const isSelected = selected.has(opt.label);
               return (
@@ -263,7 +318,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                   key={opt.label}
                   type="button"
                   onClick={() => toggleOption(currentStep, opt.label, multi)}
-                  className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all duration-150 ${
+                  className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 ${isMobile ? 'min-h-12 py-3' : 'py-2'} text-left transition-all duration-150 ${
                     isSelected
                       ? 'border-primary/50 bg-primary/10 ring-1 ring-primary/20'
                       : 'border-border hover:border-foreground/20 hover:bg-muted/60'
@@ -279,20 +334,20 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                   </kbd>
 
                   <div className="min-w-0 flex-1">
-                    <div className={`text-[13px] leading-tight transition-colors duration-150 ${
+                    <div className={`${isMobile ? 'text-base leading-snug' : 'text-[13px] leading-tight'} transition-colors duration-150 ${
                       isSelected
                         ? 'font-medium text-foreground'
                         : 'text-foreground/80'
                     }`}>
-                      {opt.label}
+                      {questionDisplayText(opt.label)}
                     </div>
                     {opt.description && (
-                      <div className={`text-[11px] leading-snug transition-colors duration-150 ${
+                      <div className={`${isMobile ? 'mt-0.5 text-sm' : 'text-[11px]'} leading-snug transition-colors duration-150 ${
                         isSelected
                           ? 'text-primary/80'
                           : 'text-muted-foreground'
                       }`}>
-                        {opt.description}
+                        {questionDisplayText(opt.description)}
                       </div>
                     )}
                   </div>
@@ -312,7 +367,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
               <button
                 type="button"
                 onClick={() => toggleOther(currentStep, multi)}
-                className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all duration-150 ${
+                className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 ${isMobile ? 'min-h-12 py-3' : 'py-2'} text-left transition-all duration-150 ${
                   isOtherOn
                     ? 'border-primary/50 bg-primary/10 ring-1 ring-primary/20'
                     : 'border-dashed border-border hover:border-foreground/20 hover:bg-muted/60'
@@ -325,7 +380,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 }`}>
                   0
                 </kbd>
-                <span className={`text-[13px] leading-tight transition-colors ${
+                <span className={`${isMobile ? 'text-base leading-snug' : 'text-[13px] leading-tight'} transition-colors ${
                   isOtherOn
                     ? 'font-medium text-foreground'
                     : 'text-muted-foreground'
@@ -359,7 +414,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                       e.stopPropagation();
                     }}
                     placeholder={t('chat:misc.typeAnswer')}
-                    className="w-full rounded-lg border-0 bg-background px-3 py-1.5 text-[13px] text-foreground outline-none ring-1 ring-border transition-shadow duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/60"
+                    className={`w-full rounded-lg border-0 bg-background px-3 ${isMobile ? 'py-3 text-base' : 'py-1.5 text-[13px]'} text-foreground outline-none ring-1 ring-border transition-shadow duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/60`}
                   />
                   <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
                     {t('chat:questionCard.enterKey')}
@@ -371,12 +426,12 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
         </div>
 
         {/* Footer — compact */}
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-2 shrink-0">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleSkip}
-              className="text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+              className={`${isMobile ? 'min-h-11 text-sm' : 'text-[11px]'} text-muted-foreground transition-colors hover:text-foreground`}
             >
               {answersAsLabelLists
                 ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
@@ -386,7 +441,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
               <button
                 type="button"
                 onClick={onDeferToTerminal}
-                className="text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                className={`${isMobile ? 'min-h-11 text-sm' : 'text-[11px]'} text-muted-foreground transition-colors hover:text-foreground`}
               >
                 {t('chat:terminalHooks.answerInTerminal')}
               </button>
@@ -398,7 +453,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentStep(s => s - 1)}
-                className="inline-flex items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground"
+                className={`inline-flex items-center gap-0.5 rounded-lg ${isMobile ? 'min-h-11 px-3 text-sm' : 'px-2.5 py-1.5 text-[11px]'} font-medium text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground`}
               >
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -412,19 +467,19 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 type="button"
                 onClick={handleSubmit}
                 disabled={!hasCurrentSelection && !Object.keys(buildAnswers()).length}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30"
+                className={`inline-flex items-center gap-1 rounded-lg bg-primary ${isMobile ? 'min-h-11 px-4 text-sm' : 'px-3.5 py-1.5 text-[11px]'} font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-30`}
               >
                 {t('chat:questionCard.submit')}
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>
+                {!isMobile && <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setCurrentStep(s => s + 1)}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90"
+                className={`inline-flex items-center gap-1 rounded-lg bg-primary ${isMobile ? 'min-h-11 px-4 text-sm' : 'px-3.5 py-1.5 text-[11px]'} font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90`}
               >
                 {t('chat:questionCard.next')}
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>
+                {!isMobile && <span className="ml-0.5 font-mono text-[9px] opacity-70">{t('chat:questionCard.enterKey')}</span>}
               </button>
             )}
           </div>

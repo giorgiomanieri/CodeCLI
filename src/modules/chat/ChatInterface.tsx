@@ -53,6 +53,7 @@ import {
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
 import { MobileChatContext } from '@/modules/chat/context/MobileChatContext';
+import { RecentImagesContext } from '@/modules/chat/context/RecentImagesContext';
 import { RunningToolContext } from '@/modules/chat/context/RunningToolContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
@@ -61,6 +62,7 @@ import MissingCliNotice from '@/modules/chat/composer/MissingCliNotice';
 import MobileOpenQuestion from '@/modules/chat/composer/MobileOpenQuestion';
 import OpenQuestionCard from '@/modules/chat/composer/OpenQuestionCard';
 import { findClosingQuestion, readOpenQuestion } from '@/modules/chat/utils/openQuestion';
+import { findRecentImagePaths } from '@/modules/chat/utils/questionImages';
 import { revealQuestion } from '@/modules/chat/utils/revealQuestion';
 import TerminalAttentionNotice from '@/modules/chat/composer/TerminalAttentionNotice';
 import TerminalDialogCard from '@/modules/chat/composer/TerminalDialogCard';
@@ -787,6 +789,8 @@ function ChatInterface({
     const name = activity === 'tool' ? toolName ?? t('agentActivity.toolUnknown') : t(`agentActivity.${activity}`);
     return { toolName: name, detail: '', since };
   }, [agentActivity, chatMessages, t]);
+  const isQuestionPending = pendingPermissionRequests.some((request) => request.toolName === 'AskUserQuestion');
+  const recentImages = useMemo(() => (isQuestionPending ? findRecentImagePaths(chatMessages) : []), [chatMessages, isQuestionPending]);
   const closingQuestion = useMemo(() => findClosingQuestion(chatMessages), [chatMessages]);
   const attentionTarget = terminalAttentionTarget(terminalAttention, pendingPermissionRequests, closingQuestion !== null);
   // The button asks first: unlike a typed `/clear`, a click can be a slip.
@@ -1109,6 +1113,8 @@ function ChatInterface({
           )}
           {!readOnly && provider === 'claude' && <TerminalModsBands bridge={terminalBridge} />}
           {!readOnly && (
+          <TranscriptSessionContext.Provider value={transcriptSessionValue}>
+          <RecentImagesContext.Provider value={recentImages}>
           <ChatComposer
           onShowShell={onShowShell}
           pendingPermissionRequests={pendingPermissionRequests}
@@ -1202,6 +1208,8 @@ function ChatInterface({
           isSideChatOpen={isSideChatOpen}
           onToggleSideChat={onToggleSideChat}
         />
+          </RecentImagesContext.Provider>
+          </TranscriptSessionContext.Provider>
           )}
         </div>
       </div>

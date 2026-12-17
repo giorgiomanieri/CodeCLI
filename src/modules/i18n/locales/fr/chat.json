@@ -649,6 +649,9 @@
     "dismiss": "Masquer l’avis d’échec"
   },
   "questionCard": {
+    "minimize": "Réduire",
+    "open": "Ouvrir la question",
+    "recentImages": "Images récentes",
     "selectAll": "Sélectionnez toutes les réponses applicables",
     "other": "Autre…",
     "back": "Retour",

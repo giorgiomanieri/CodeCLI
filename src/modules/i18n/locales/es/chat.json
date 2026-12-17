@@ -664,6 +664,9 @@
     "dismiss": "Descartar el aviso de fallo"
   },
   "questionCard": {
+    "minimize": "Minimizar",
+    "open": "Abrir la pregunta",
+    "recentImages": "Imágenes recientes",
     "selectAll": "Selecciona todas las que correspondan",
     "other": "Otro...",
     "back": "Atrás",

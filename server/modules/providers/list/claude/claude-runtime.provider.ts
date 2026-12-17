@@ -43,7 +43,8 @@ import {
   rememberClaudeContextWindow
 } from '@/modules/providers/services/provider-token-usage.service.js';
 import { codeModeSettingsEnv } from '@/shared/claude-code-mode.js';
-import { areTaskToolsEnabled, TASK_LIST_PROMPT, taskToolsSettingsEnv } from '@/shared/claude-task-list.js';
+import { buildSessionPrompt } from '@/shared/claude-session-prompt.js';
+import { areTaskToolsEnabled, taskToolsSettingsEnv } from '@/shared/claude-task-list.js';
 import { buildNestedSessionsMcpServer, NESTED_SESSIONS_MCP_NAME } from '@/shared/nested-sessions-mcp.js';
 import { createCompleteMessage, createNormalizedMessage, errorMessage, resolveClaudeGlobalConfigPath } from '@/shared/utils.js';
 import type {
@@ -449,7 +450,7 @@ export function mapCliOptionsToSDK(options: AnyRecord = {}) {
   sdkOptions.systemPrompt = {
     type: 'preset',
     preset: 'claude_code',
-    ...(areTaskToolsEnabled() ? { append: TASK_LIST_PROMPT } : {}),
+    append: buildSessionPrompt(areTaskToolsEnabled()),
   };
 
   sdkOptions.settingSources = ['project', 'user', 'local'];

@@ -11,12 +11,15 @@ import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSession
 type ImageSource = { url: string | null; failed: boolean };
 type LoadedImage = { path: string; url: string };
 
+/** Waits before asking again for an image of a question: the conversation that names it may still be on its way to the disk. */
+const RETRY_DELAYS_MS = [500, 1500, 3000];
+
 /**
  * Fetches every path as a blob through the session images route (a bare
  * <img src> cannot carry the auth header) and exposes object URLs, keyed by
  * path. A path missing from the map is still loading.
  */
-function useSessionImageSources(sessionId: string, paths: string[]): Record<string, ImageSource> {
+function useSessionImageSources(sessionId: string, paths: string[], retryMissing: boolean): Record<string, ImageSource> {
   const requestKey = `${sessionId}\n${paths.join('\n')}`;
   // What each requested path resolved to, tagged with the request it answers
   // so a changed list reads as loading instead of showing the old images.
@@ -37,12 +40,21 @@ function useSessionImageSources(sessionId: string, paths: string[]): Record<stri
     for (const imagePath of requestedPaths) {
       void (async () => {
         try {
-          const response = await api.sessionImage(sessionId, imagePath, { signal: controller.signal });
+          const request = () => api.sessionImage(sessionId, imagePath, { signal: controller.signal });
+          let response = await request();
+          for (const delay of retryMissing ? RETRY_DELAYS_MS : []) {
+            if (response.ok) break;
+            await new Promise((resolve) => { setTimeout(resolve, delay); });
+            if (controller.signal.aborted) return;
+            response = await request();
+          }
           if (!response.ok) {
             settle(imagePath, { url: null, failed: true });
             return;
           }
-          const url = URL.createObjectURL(await response.blob());
+          const blob = await response.blob();
+          if (controller.signal.aborted) return;
+          const url = URL.createObjectURL(blob);
           objectUrls.push(url);
           settle(imagePath, { url, failed: false });
         } catch (error) {
@@ -57,15 +69,15 @@ function useSessionImageSources(sessionId: string, paths: string[]): Record<stri
       controller.abort();
       objectUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [requestKey, sessionId]);
+  }, [requestKey, retryMissing, sessionId]);
 
   return loaded.key === requestKey ? loaded.sources : {};
 }
 
 /** The strip itself; mounted only when there is a session to fetch from and the preference is on. */
-function SessionImageStrip({ sessionId, paths, hideMissing }: { sessionId: string; paths: string[]; hideMissing: boolean }) {
+function SessionImageStrip({ sessionId, paths, hideMissing, label, retryMissing }: { sessionId: string; paths: string[]; hideMissing: boolean; label?: string; retryMissing: boolean }) {
   const { t } = useTranslation('chat');
-  const sources = useSessionImageSources(sessionId, paths);
+  const sources = useSessionImageSources(sessionId, paths, retryMissing);
   // Which loaded image the zoom viewer shows, or null while it is closed.
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const closeViewer = useCallback(() => setOpenIndex(null), []);
@@ -85,6 +97,7 @@ function SessionImageStrip({ sessionId, paths, hideMissing }: { sessionId: strin
 
   return (
     <>
+      {label && <p className="mt-3 text-xs text-muted-foreground">{label}</p>}
       <div role="group" aria-label={t('imagePreviews.label')} className="mt-3 flex flex-wrap items-start gap-2">
         {shownPaths.map((imagePath) => {
           const source = sources[imagePath];
@@ -150,16 +163,18 @@ function SessionImageStrip({ sessionId, paths, hideMissing }: { sessionId: strin
  * inside and outside the project both load through the session images route,
  * which only serves files the session's transcript names.
  *
- * Rendered by chat's MessageComponent under a finished assistant row. Draws
+ * Rendered by chat's MessageComponent under a finished assistant row, and by
+ * AskUserQuestionPanel under the question the images are about. Draws
  * nothing outside a session or when "Image previews in chat" is off.
  * `hideMissing` leaves out an image that is not there, for a tool call: its
- * output names files nobody meant to show.
+ * output names files nobody meant to show. `label` is a line above the images,
+ * gone with them; `retryMissing` asks again for an image not served yet.
  */
-export default function SessionImagePreviews({ paths, hideMissing = false }: { paths: string[]; hideMissing?: boolean }) {
+export default function SessionImagePreviews({ paths, hideMissing = false, label, retryMissing = false }: { paths: string[]; hideMissing?: boolean; label?: string; retryMissing?: boolean }) {
   const sessionId = useTranscriptSessionId();
   const preferences = useOptionalUiPreferences();
   if (!sessionId || paths.length === 0 || preferences?.chatImagePreviews === false) {
     return null;
   }
-  return <SessionImageStrip sessionId={sessionId} paths={paths} hideMissing={hideMissing} />;
+  return <SessionImageStrip sessionId={sessionId} paths={paths} hideMissing={hideMissing} label={label} retryMissing={retryMissing} />;
 }

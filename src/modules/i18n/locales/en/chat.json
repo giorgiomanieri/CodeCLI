@@ -649,6 +649,9 @@
     "dismiss": "Dismiss failure notice"
   },
   "questionCard": {
+    "minimize": "Minimize",
+    "open": "Open question",
+    "recentImages": "Recent images",
     "selectAll": "Select all that apply",
     "other": "Other...",
     "back": "Back",
