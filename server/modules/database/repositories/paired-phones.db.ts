@@ -1,0 +1,53 @@
+import { getConnection } from '@/modules/database/connection.js';
+
+type PairedPhoneRow = {
+  id: string;
+  user_id: number;
+  name: string;
+  key_hash: string;
+  created_at: string;
+  last_seen_at: string | null;
+  push_endpoint: string | null;
+  push_p256dh: string | null;
+  push_auth: string | null;
+};
+
+/** Phones uses this repository for the paired phones, Notifications for where to reach them. */
+export const pairedPhonesDb = {
+  create({ id, userId, name, keyHash }: { id: string; userId: number; name: string; keyHash: string }): void {
+    getConnection().prepare('INSERT INTO paired_phones (id, user_id, name, key_hash) VALUES (?, ?, ?, ?)').run(id, userId, name, keyHash);
+  },
+
+  getById(id: string): PairedPhoneRow | undefined {
+    return getConnection().prepare('SELECT * FROM paired_phones WHERE id = ?').get(id) as PairedPhoneRow | undefined;
+  },
+
+  findByKeyHash(keyHash: string): PairedPhoneRow | undefined {
+    return getConnection().prepare('SELECT * FROM paired_phones WHERE key_hash = ?').get(keyHash) as PairedPhoneRow | undefined;
+  },
+
+  list(userId: number): PairedPhoneRow[] {
+    return getConnection().prepare('SELECT * FROM paired_phones WHERE user_id = ? ORDER BY rowid').all(userId) as PairedPhoneRow[];
+  },
+
+  listWithPush(userId: number): PairedPhoneRow[] {
+    return getConnection().prepare('SELECT * FROM paired_phones WHERE user_id = ? AND push_endpoint IS NOT NULL').all(userId) as PairedPhoneRow[];
+  },
+
+  touch(id: string, seenAt: string): void {
+    getConnection().prepare('UPDATE paired_phones SET last_seen_at = ? WHERE id = ?').run(seenAt, id);
+  },
+
+  setPush(id: string, { endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }): void {
+    getConnection().prepare('UPDATE paired_phones SET push_endpoint = ?, push_p256dh = ?, push_auth = ? WHERE id = ?').run(endpoint, p256dh, auth, id);
+  },
+
+  /** Forgets an address that no longer works, unless the phone registered another one meanwhile. */
+  clearPush(id: string, endpoint: string): void {
+    getConnection().prepare('UPDATE paired_phones SET push_endpoint = NULL, push_p256dh = NULL, push_auth = NULL WHERE id = ? AND push_endpoint = ?').run(id, endpoint);
+  },
+
+  remove(id: string): void {
+    getConnection().prepare('DELETE FROM paired_phones WHERE id = ?').run(id);
+  },
+};

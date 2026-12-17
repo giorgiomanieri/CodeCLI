@@ -124,13 +124,32 @@ export function getClientAddress(request: Pick<Request, 'socket' | 'headers'>): 
   return String(forwarded).split(',').at(-1)?.trim() || 'unknown';
 }
 
+/** The connections that came in on the port of the Cloudflare tunnel. */
+const tunnelSockets = new WeakSet<object>();
+
+/**
+ * Marks a connection as coming from the Cloudflare tunnel, whose program runs
+ * on this computer. Used by the Phones module for every connection of its port.
+ */
+export function markTunnelSocket(socket: object): void {
+  tunnelSockets.add(socket);
+}
+
+/**
+ * Whether a request came in through the Cloudflare tunnel, whatever its headers
+ * say. Used by the Phones routes and by `isLocalRequest`.
+ */
+export function isTunnelRequest(request: { socket: object }): boolean {
+  return tunnelSockets.has(request.socket);
+}
+
 /**
  * Whether a request comes from a program on this computer, not through a proxy
  * that runs on it. Used by the server entrypoint and the System routes for what
  * must never be done from another device.
  */
 export function isLocalRequest(request: Pick<Request, 'socket' | 'headers'>): boolean {
-  return !request.headers['x-forwarded-for'] && LOOPBACK_ADDRESSES.has(request.socket.remoteAddress ?? '');
+  return !isTunnelRequest(request) && !request.headers['x-forwarded-for'] && LOOPBACK_ADDRESSES.has(request.socket.remoteAddress ?? '');
 }
 
 /**

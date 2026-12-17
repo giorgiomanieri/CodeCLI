@@ -292,6 +292,21 @@ CREATE TABLE IF NOT EXISTS session_pins (
 CREATE INDEX IF NOT EXISTS idx_session_pins_user_order ON session_pins(user_id, pin_id DESC);
 `;
 
+/** Database migrations create the phones that reach CodeCLI through the Cloudflare tunnel; only the hash of each key is kept. */
+export const PAIRED_PHONES_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS paired_phones (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TEXT,
+    push_endpoint TEXT,
+    push_p256dh TEXT,
+    push_auth TEXT
+);
+`;
+
 export const INIT_SCHEMA_SQL = `
 -- Initialize authentication database
 PRAGMA foreign_keys = ON;
