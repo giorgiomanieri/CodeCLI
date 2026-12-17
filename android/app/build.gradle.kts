@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins { id("com.android.application") }
 
 android {
@@ -16,7 +18,23 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    // Only scripts/release/build-android.js signs: the key is not in the repository.
+    val signingFile = providers.gradleProperty("signingFile").orNull
+    if (signingFile != null) {
+        val signing = Properties().apply { file(signingFile).inputStream().use(::load) }
+        signingConfigs.create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
 }
 
 // The connector asks for the server edition of the library, which clashes with Android's.

@@ -37,6 +37,7 @@
     "desktop:dev": "cross-env ELECTRON_DEV_URL=http://127.0.0.1:5173 electron electron/main.js",
     "desktop:stage": "node scripts/release/prepare-desktop-app.js",
     "desktop:exe": "npm run build && node scripts/release/prepare-desktop-launcher.js --bundled && electron-builder --projectDir .desktop-build/launcher --win nsis",
+    "android:apk": "node scripts/release/build-android.js",
     "desktop:publish": "node scripts/release/publish-desktop-release.js",
     "desktop:launcher": "npm run build && node scripts/release/prepare-desktop-launcher.js && electron-builder --projectDir .desktop-build/launcher --win nsis",
     "desktop:pack": "npm run build && npm run desktop:stage && electron-builder --projectDir .desktop-build/desktop-app --dir",

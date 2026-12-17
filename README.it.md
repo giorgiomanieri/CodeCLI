@@ -73,6 +73,22 @@ La porta predefinita è **3011** e si cambia con `SERVER_PORT` (per esempio nel 
 
 Il server ascolta su tutte le interfacce: dal telefono o da un altro PC della stessa rete apri `http://<ip-del-pc>:3011`. Al primo accesso si crea l'utente; dopo serve il login.
 
+## Uso fuori casa
+
+**Impostazioni › Fuori casa** prepara uno di due modi. Per entrambi il PC deve essere acceso, non sospeso, e con CodeCLI in funzione.
+
+- **Tailscale:** una rete privata fra i tuoi dispositivi, da usare con il browser del telefono.
+- **Cloudflare e l'app Android:** per chiunque abbia un dominio su Cloudflare, anche con il piano gratuito. CodeCLI installa il programma di collegamento di Cloudflare, tu accedi a Cloudflare nel browser e scegli un indirizzo del tuo dominio, e CodeCLI crea il tunnel. Non si apre nessuna porta del router e i tunnel che hai già non vengono toccati.
+
+Con Cloudflare premi **Collega un telefono**: il primo codice scarica l'app Android (Android 8 o più recente), il secondo la collega. Da quel momento l'app apre CodeCLI da sola, senza password, finché non scolleghi il telefono dal PC. Riceve le notifiche anche quando è chiusa, attraverso i servizi Google Play e cifrate per quel telefono, e può chiederti l'impronta o il codice del telefono.
+
+- **CodeCLI risponde solo ai telefoni collegati.** Tutti gli altri, browser compresi, a quell'indirizzo trovano una pagina vuota.
+- **Telefono perso:** apri la stessa pagina sul PC e premi **Scollega** accanto al suo nome. Resta fuori all'istante.
+- **File grandi:** il piano gratuito di Cloudflare accetta fino a [100 MB](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/) per ogni invio.
+- **Gli aggiornamenti dell'app** si installano a mano: CodeCLI avvisa quando l'app è troppo vecchia.
+
+Per compilare l'app dai sorgenti servono l'SDK di Android e il JDK 17: `cd android`, poi `./gradlew assembleDebug`.
+
 ## Dati
 
 Tutto sta in `~/.codecli`: database con login e impostazioni (`auth.db`), allegati della chat, descrittore degli hook di Claude Code, log del server dell'app desktop. Le variabili d'ambiente usano il prefisso `CODECLI_`; i vecchi nomi `CLOUDCLI_*` sono letti come ripiego.
