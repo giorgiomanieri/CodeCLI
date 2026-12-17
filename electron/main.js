@@ -14,6 +14,7 @@ import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
 import { bringToFront, decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
 import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, offerLegacyImport } from './startup/legacyImport.js';
+import { createStartupBridge, isLocalAppSender } from './startup/startupBridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -344,9 +345,13 @@ function showLogs() {
   desktopWindow.showLogsWindow(logs.length ? logs.join('\n') : t('noLogs'));
 }
 
-function toggleOpenAtLogin() {
-  app.setLoginItemSettings({ openAtLogin: !getOpenAtLogin(), args: LOGIN_ITEM_ARGS });
+function setOpenAtLogin(openAtLogin) {
+  app.setLoginItemSettings({ openAtLogin, args: LOGIN_ITEM_ARGS });
   desktopWindow.buildTrayMenu();
+}
+
+function toggleOpenAtLogin() {
+  setOpenAtLogin(!getOpenAtLogin());
 }
 
 async function showMainWindow() {
@@ -494,15 +499,6 @@ function isStartupErrorSender(event) {
   return url.startsWith('file:') && url.endsWith('/startup/error.html');
 }
 
-function isLocalAppSender(event) {
-  try {
-    const url = new URL(event.senderFrame?.url || '');
-    return url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
-  } catch {
-    return false;
-  }
-}
-
 /** The system's own folder window, for the "new project" dialog. Null when it is cancelled. */
 async function chooseFolder(event, defaultPath) {
   if (!isLocalAppSender(event)) return null;
@@ -527,6 +523,9 @@ function registerIpcHandlers() {
   ipcMain.on('codecli-desktop:check-updates', (event) => {
     if (isLocalAppSender(event)) checkUpdates();
   });
+  const startupBridge = createStartupBridge({ get: getOpenAtLogin, set: setOpenAtLogin });
+  ipcMain.handle('codecli-desktop:get-startup', startupBridge.get);
+  ipcMain.handle('codecli-desktop:set-startup', startupBridge.set);
   ipcMain.handle('codecli-desktop:reveal-path', revealPath);
   ipcMain.handle('cloudcli-desktop:choose-folder', chooseFolder);
   ipcMain.handle('cloudcli-desktop:get-startup-error', (event) => {

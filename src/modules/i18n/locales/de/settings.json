@@ -1100,6 +1100,68 @@
     "hint": "Mit einem Rechtsklick in einen Chat gibst du dieser Sitzung oder ihrem ganzen Projekt einen eigenen Hintergrund."
   },
   "remote": {
+    "onlyOnComputer": "Diese Seite wird am Computer benutzt.",
+    "cloudflare": {
+      "description": "Nutze CodeCLI überall auf dem Handy, mit der Android-App und einer eigenen Domain bei Cloudflare. Wer die Adresse findet, sieht nichts: Sie antwortet nur den Telefonen, die du verbindest. Der Computer muss eingeschaltet und wach sein, und CodeCLI muss laufen.",
+      "loading": "Cloudflare wird geprüft…",
+      "openPage": "Seite von Cloudflare öffnen",
+      "elsewhere": "Ein anderes CodeCLI auf diesem Computer betreibt den Tunnel. Ändere ihn dort oder schließe es.",
+      "install": {
+        "title": "cloudflared auf diesem Computer installieren",
+        "hint": "Das kostenlose Programm von Cloudflare, das die Verbindung öffnet. Windows bittet dich auf dem Bildschirm dieses Computers um Bestätigung.",
+        "running": "Installation läuft. Bestätige die Abfrage von Windows, falls sie erscheint.",
+        "failed": "Die Installation hat nicht geklappt. Versuche es erneut oder lade cloudflared von der Website herunter.",
+        "action": "Installieren",
+        "download": "Von der Cloudflare-Website herunterladen"
+      },
+      "signIn": {
+        "title": "Bei Cloudflare anmelden",
+        "hint": "Melde dich an, wähle deine Domain und erlaube den Zugriff. Komm dann hierher zurück: Die Seite aktualisiert sich selbst.",
+        "action": "Anmelden",
+        "again": "Neu beginnen"
+      },
+      "address": {
+        "title": "Adresse wählen",
+        "hint": "Gib einen Namen ein, den es auf deiner Domain noch nicht gibt. CodeCLI legt einen eigenen Tunnel und DNS-Eintrag an und lässt deine vorhandenen unverändert.",
+        "label": "Adresse",
+        "placeholder": "codecli.deinedomain.de",
+        "action": "Adresse anlegen",
+        "running": "Wird angelegt…",
+        "otherDomain": "Andere Domain verwenden"
+      },
+      "phones": {
+        "title": "Telefone verbinden"
+      },
+      "on": "Die Adresse ist aktiv.",
+      "connecting": "Verbindung zu Cloudflare… Eine neue Adresse kann einige Minuten brauchen.",
+      "off": "Der Tunnel ist aus: Deine Telefone können sich nicht verbinden. Adresse und Telefone bleiben erhalten.",
+      "enable": "Tunnel einschalten",
+      "disable": "Tunnel ausschalten",
+      "remove": "Konfiguration entfernen",
+      "removeConfirm": "Konfiguration entfernen? Der Tunnel von CodeCLI wird gelöscht und alle Telefone werden getrennt. Der DNS-Eintrag {{hostname}} bleibt: Lösche ihn selbst auf der Website von Cloudflare.",
+      "startup": {
+        "title": "CodeCLI mit dem Computer starten",
+        "hint": "Damit sich das Telefon nach einem Neustart wieder verbinden kann."
+      }
+    },
+    "phones": {
+      "pair": "Telefon verbinden",
+      "appTitle": "1. App installieren",
+      "appQr": "QR-Code zum Herunterladen der Android-App",
+      "appHint": "Scanne ihn mit der Kamera des Telefons. Schon installiert? Weiter zum zweiten Code.",
+      "appDownload": "App herunterladen",
+      "codeTitle": "2. Verbinden",
+      "codeQr": "QR-Code zum Verbinden des Telefons",
+      "codeHint": "Öffne die App und scanne diesen Code. Noch {{time}} gültig, für ein einziges Telefon.",
+      "neverSeen": "noch nie verbunden",
+      "seenNow": "gerade eben verbunden",
+      "seen": "zuletzt verbunden {{ago}}",
+      "noNotifications": "ohne Benachrichtigungen",
+      "disconnect": "Trennen",
+      "disconnectName": "{{name}} trennen",
+      "disconnectConfirm": "{{name}} trennen? Der Zugriff endet sofort. Was von diesem Telefon aus am Computer bereits getan wurde, wird dadurch nicht rückgängig gemacht.",
+      "note": "Ein verbundenes Telefon kann alles, was CodeCLI auf diesem Computer kann. Wenn du es verlierst, trenne es hier. Im Ruhezustand des Computers funktionieren weder Verbindung noch Benachrichtigungen."
+    },
     "title": "Zugriff von unterwegs",
     "description": "Nutze CodeCLI überall auf dem Handy, mit Tailscale: einem privaten Netz zwischen deinen Geräten. Nichts ist im Internet sichtbar und die Adresse bleibt immer gleich. Der Computer muss eingeschaltet bleiben und CodeCLI laufen.",
     "loading": "Tailscale wird geprüft…",

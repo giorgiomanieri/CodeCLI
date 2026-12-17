@@ -713,8 +713,22 @@ export const api = {
     disable: () => post('/api/remote-access/disable'),
   },
 
+  // This computer's address on the person's own domain, through a Cloudflare tunnel.
+  cloudflareTunnel: {
+    status: () => get('/api/cloudflare-tunnel'),
+    install: () => post('/api/cloudflare-tunnel/install'),
+    signIn: (useOtherDomain: boolean) => post('/api/cloudflare-tunnel/sign-in', { useOtherDomain }),
+    createAddress: (hostname: string) => post('/api/cloudflare-tunnel/address', { hostname }),
+    enable: () => post('/api/cloudflare-tunnel/enable'),
+    disable: () => post('/api/cloudflare-tunnel/disable'),
+    remove: () => del('/api/cloudflare-tunnel'),
+  },
+
   // The phones paired through the Cloudflare tunnel.
   phones: {
+    list: () => get('/api/phones'),
+    createPairing: () => post('/api/phones/pairing'),
+    disconnect: (id: string) => del(`/api/phones/${encodeURIComponent(id)}`),
     // Only the Android app gets one: its key travels in a cookie the page cannot read.
     session: () => fetch('/api/phones/session', { method: 'POST' }),
   },

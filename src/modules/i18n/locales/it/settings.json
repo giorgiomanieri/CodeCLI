@@ -1076,6 +1076,68 @@
     "hint": "Con il clic destro dentro una chat puoi dare uno sfondo a quella sessione o a tutto il suo progetto."
   },
   "remote": {
+    "onlyOnComputer": "Questa pagina si usa dal computer.",
+    "cloudflare": {
+      "description": "Usa CodeCLI dal telefono ovunque ti trovi, con la sua app Android e un tuo dominio su Cloudflare. Chi trova l’indirizzo non vede nulla: risponde solo ai telefoni che colleghi. Il computer deve restare acceso, non sospeso e con CodeCLI in funzione.",
+      "loading": "Controllo Cloudflare…",
+      "openPage": "Apri la pagina di Cloudflare",
+      "elsewhere": "Un altro CodeCLI su questo computer gestisce il tunnel. Modificalo da lì, oppure chiudilo.",
+      "install": {
+        "title": "Installa cloudflared su questo computer",
+        "hint": "È il programma gratuito di Cloudflare che apre il collegamento. Windows ti chiederà di confermare, sullo schermo di questo computer.",
+        "running": "Installazione in corso. Conferma la richiesta di Windows, se compare.",
+        "failed": "L’installazione non è riuscita. Riprova, oppure scarica cloudflared dal suo sito.",
+        "action": "Installa",
+        "download": "Scarica dal sito di Cloudflare"
+      },
+      "signIn": {
+        "title": "Accedi a Cloudflare",
+        "hint": "Entra, scegli il tuo dominio e autorizza. Poi torna qui: la pagina si aggiorna da sola.",
+        "action": "Accedi",
+        "again": "Ricomincia"
+      },
+      "address": {
+        "title": "Scegli l’indirizzo",
+        "hint": "Scrivi un nome che non esiste ancora sul tuo dominio. CodeCLI crea un tunnel e un record DNS suoi, e lascia come sono quelli che hai già.",
+        "label": "Indirizzo",
+        "placeholder": "codecli.tuodominio.it",
+        "action": "Crea l’indirizzo",
+        "running": "Creazione in corso…",
+        "otherDomain": "Usa un altro dominio"
+      },
+      "phones": {
+        "title": "Collega i telefoni"
+      },
+      "on": "L’indirizzo è attivo.",
+      "connecting": "Collegamento a Cloudflare in corso… Un indirizzo nuovo può richiedere qualche minuto.",
+      "off": "Il tunnel è spento: i telefoni non possono collegarsi. Indirizzo e telefoni sono conservati.",
+      "enable": "Accendi il tunnel",
+      "disable": "Spegni il tunnel",
+      "remove": "Rimuovi configurazione",
+      "removeConfirm": "Rimuovere la configurazione? Il tunnel di CodeCLI viene eliminato e tutti i telefoni vengono scollegati. Il record DNS {{hostname}} resta: eliminalo tu dal sito di Cloudflare.",
+      "startup": {
+        "title": "Avvia CodeCLI con il computer",
+        "hint": "Così il telefono può ricollegarsi dopo un riavvio."
+      }
+    },
+    "phones": {
+      "pair": "Collega un telefono",
+      "appTitle": "1. Installa l’app",
+      "appQr": "Codice QR per scaricare l’app Android",
+      "appHint": "Inquadralo con la fotocamera del telefono. L’hai già? Passa al secondo codice.",
+      "appDownload": "Scarica l’app",
+      "codeTitle": "2. Collega",
+      "codeQr": "Codice QR per collegare il telefono",
+      "codeHint": "Apri l’app e inquadra questo codice. Vale ancora {{time}}, per un solo telefono.",
+      "neverSeen": "mai collegato",
+      "seenNow": "collegato poco fa",
+      "seen": "ultimo collegamento {{ago}}",
+      "noNotifications": "senza notifiche",
+      "disconnect": "Scollega",
+      "disconnectName": "Scollega {{name}}",
+      "disconnectConfirm": "Scollegare {{name}}? Perde subito l’accesso. Non annulla ciò che è già stato fatto sul computer da quel telefono.",
+      "note": "Un telefono collegato può fare tutto ciò che CodeCLI può fare su questo computer. Se lo perdi, scollegalo da qui. Mentre il computer è sospeso non funzionano né il collegamento né le notifiche."
+    },
     "title": "Accesso da fuori casa",
     "description": "Usa CodeCLI dal telefono ovunque ti trovi, con Tailscale: una rete privata tra i tuoi dispositivi. Nulla viene esposto su internet e l’indirizzo resta sempre lo stesso. Il computer deve restare acceso, con CodeCLI in funzione.",
     "loading": "Controllo Tailscale…",

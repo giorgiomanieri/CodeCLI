@@ -9,7 +9,7 @@ const server = vi.hoisted(() => ({ status: {} as Record<string, unknown>, enable
 const answer = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
 vi.mock('@/shared/api', async (load) => ({
   ...(await load<Record<string, unknown>>()),
-  api: { remoteAccess: { status: async () => answer(server.status), enable: server.enable } },
+  api: { cloudflareTunnel: { status: async () => answer({ state: 'not-installed' }) }, remoteAccess: { status: async () => answer(server.status), enable: server.enable } },
 }));
 
 const status = (fields: Partial<RemoteAccessStatus>) => ({ canInstall: true, isInstalling: false, hasInstallFailed: false, ...fields });

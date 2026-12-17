@@ -1102,6 +1102,68 @@
     "hint": "Con el clic derecho dentro de un chat puedes dar un fondo a esa sesión o a todo su proyecto."
   },
   "remote": {
+    "onlyOnComputer": "Esta página se usa desde el ordenador.",
+    "cloudflare": {
+      "description": "Usa CodeCLI desde el teléfono estés donde estés, con su aplicación de Android y un dominio tuyo en Cloudflare. Quien encuentre la dirección no ve nada: solo responde a los teléfonos que conectes. El ordenador debe estar encendido, sin suspender y con CodeCLI en marcha.",
+      "loading": "Comprobando Cloudflare…",
+      "openPage": "Abrir la página de Cloudflare",
+      "elsewhere": "Otro CodeCLI de este ordenador gestiona el túnel. Cámbialo allí o ciérralo.",
+      "install": {
+        "title": "Instala cloudflared en este ordenador",
+        "hint": "Es el programa gratuito de Cloudflare que abre la conexión. Windows te pedirá confirmación en la pantalla de este ordenador.",
+        "running": "Instalando. Confirma el aviso de Windows si aparece.",
+        "failed": "La instalación no ha funcionado. Inténtalo de nuevo o descarga cloudflared de su sitio.",
+        "action": "Instalar",
+        "download": "Descargar del sitio de Cloudflare"
+      },
+      "signIn": {
+        "title": "Inicia sesión en Cloudflare",
+        "hint": "Entra, elige tu dominio y autoriza. Luego vuelve aquí: la página se actualiza sola.",
+        "action": "Iniciar sesión",
+        "again": "Empezar de nuevo"
+      },
+      "address": {
+        "title": "Elige la dirección",
+        "hint": "Escribe un nombre que aún no exista en tu dominio. CodeCLI crea su propio túnel y registro DNS, y deja como están los que ya tienes.",
+        "label": "Dirección",
+        "placeholder": "codecli.tudominio.es",
+        "action": "Crear la dirección",
+        "running": "Creando…",
+        "otherDomain": "Usar otro dominio"
+      },
+      "phones": {
+        "title": "Conecta tus teléfonos"
+      },
+      "on": "La dirección está activa.",
+      "connecting": "Conectando con Cloudflare… Una dirección nueva puede tardar unos minutos.",
+      "off": "El túnel está apagado: tus teléfonos no pueden conectarse. La dirección y los teléfonos se conservan.",
+      "enable": "Encender el túnel",
+      "disable": "Apagar el túnel",
+      "remove": "Quitar la configuración",
+      "removeConfirm": "¿Quitar la configuración? Se elimina el túnel de CodeCLI y se desconectan todos los teléfonos. El registro DNS {{hostname}} permanece: elimínalo tú en el sitio de Cloudflare.",
+      "startup": {
+        "title": "Iniciar CodeCLI con el ordenador",
+        "hint": "Así el teléfono puede volver a conectarse tras un reinicio."
+      }
+    },
+    "phones": {
+      "pair": "Conectar un teléfono",
+      "appTitle": "1. Instala la aplicación",
+      "appQr": "Código QR para descargar la aplicación de Android",
+      "appHint": "Escanéalo con la cámara del teléfono. ¿Ya la tienes? Pasa al segundo código.",
+      "appDownload": "Descargar la aplicación",
+      "codeTitle": "2. Conecta",
+      "codeQr": "Código QR para conectar el teléfono",
+      "codeHint": "Abre la aplicación y escanea este código. Válido {{time}} más, para un solo teléfono.",
+      "neverSeen": "nunca conectado",
+      "seenNow": "conectado hace un momento",
+      "seen": "última conexión {{ago}}",
+      "noNotifications": "sin notificaciones",
+      "disconnect": "Desconectar",
+      "disconnectName": "Desconectar {{name}}",
+      "disconnectConfirm": "¿Desconectar {{name}}? Pierde el acceso de inmediato. No deshace lo que ya se hizo en el ordenador desde ese teléfono.",
+      "note": "Un teléfono conectado puede hacer todo lo que CodeCLI puede hacer en este ordenador. Si lo pierdes, desconéctalo aquí. Mientras el ordenador está suspendido no funcionan ni la conexión ni las notificaciones."
+    },
     "title": "Acceso fuera de casa",
     "description": "Usa CodeCLI desde el teléfono estés donde estés, con Tailscale: una red privada entre tus dispositivos. Nada queda expuesto en internet y la dirección no cambia nunca. El ordenador debe seguir encendido, con CodeCLI en marcha.",
     "loading": "Comprobando Tailscale…",

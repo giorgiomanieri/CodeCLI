@@ -1611,6 +1611,31 @@ export type RemoteAccessStatus = {
   hasInstallFailed: boolean;
 };
 
+/** What `/api/cloudflare-tunnel` answers: how far this computer is from being reachable on the person's own domain. Read by the settings' remote tab and its Cloudflare hook. */
+export type CloudflareTunnelStatus = {
+  /** `connecting` is on, but not reachable yet. */
+  state: 'not-installed' | 'signed-out' | 'no-address' | 'off' | 'connecting' | 'on';
+  hostname?: string;
+  /** The Cloudflare page where the person signs in and chooses the domain. */
+  actionUrl?: string;
+  canInstall: boolean;
+  isInstalling: boolean;
+  hasInstallFailed: boolean;
+  /** What cloudflared last complained about, while it is not connected. */
+  lastError?: string;
+  /** Another CodeCLI server of this computer runs the tunnel: only there can it be changed. */
+  isRunElsewhere: boolean;
+};
+
+/** A phone with the Android app that may connect through the Cloudflare tunnel, as `/api/phones` lists it. Read by the settings' remote tab and its phones hook. */
+export type PairedPhone = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  hasNotifications: boolean;
+};
+
 /** The coding-agent CLI a settings screen is configuring, aliasing LLMProvider so agent-scoped settings read as being about an agent rather than a chat model. */
 export type AgentProvider = LLMProvider;
 
