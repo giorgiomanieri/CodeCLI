@@ -1,7 +1,7 @@
 <div align="center">
  <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
  <h1>CodeCLI</h1>
- <p>A local-first chat for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> that runs the real interactive CLI and is built around its experimental <b>Code Mode</b>: a Windows desktop app, plus a web interface for your phone and other PCs on your network.</p>
+ <p>A local-first chat for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> that runs the real interactive CLI and is built around its experimental <b>Code Mode</b>: a Windows desktop app, an Android app that reaches your PC from anywhere through your own Cloudflare domain, and a web interface for the other devices on your network.</p>
 </div>
 
 > **English** · [Italiano](README.it.md)
@@ -91,7 +91,7 @@ CloudCLI is a broad interface for several coding agents, with a file explorer, a
 
 ## Install and run
 
-On Windows, download `CodeCLI-Setup-<version>.exe` from the [latest release](https://github.com/giorgiomanieri/CodeCLI/releases/latest) and run it. To build from source instead:
+On Windows, download `CodeCLI-Setup-<version>.exe` from the [latest release](https://github.com/giorgiomanieri/CodeCLI/releases/latest) and run it. The Android app, `CodeCLI-Android.apk`, is in the same release: see [Use it from your phone](#use-it-from-your-phone). To build from source instead:
 
 ```bash
 git clone https://github.com/giorgiomanieri/CodeCLI.git

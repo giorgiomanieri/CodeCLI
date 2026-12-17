@@ -1,7 +1,7 @@
 <div align="center">
  <img src="public/logo.svg" alt="CodeCLI" width="64" height="64">
  <h1>CodeCLI</h1>
- <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale, con un'interfaccia pensata per la sua <b>Code Mode</b> sperimentale: app desktop per Windows, interfaccia web dal browser del PC e del telefono in LAN.</p>
+ <p>Chat e terminale di <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> in locale, con un'interfaccia pensata per la sua <b>Code Mode</b> sperimentale: app desktop per Windows, app Android che raggiunge il PC da ovunque attraverso il tuo dominio Cloudflare, interfaccia web per gli altri dispositivi della rete.</p>
 </div>
 
 > [English](README.md) · **Italiano**
@@ -64,7 +64,7 @@ npm run build
 ## Avvio
 
 - **App desktop:** `npm run desktop`. L'app avvia il server, resta nel tray e può partire con Windows.
-- **CodeCLI.exe:** `npm run desktop:exe` crea `release/desktop/CodeCLI-Setup-<versione>.exe`, che installa CodeCLI completo per l'utente, con le icone sul desktop e nel menu Start. Funziona su qualsiasi PC Windows con Claude Code installato e usa la configurazione di Claude di chi lo avvia. L'exe non è firmato: al primo avvio Windows può mostrare un avviso.
+- **CodeCLI.exe:** `npm run desktop:exe` crea `release/desktop/CodeCLI-Setup-<versione>.exe`, che installa CodeCLI completo per l'utente, con le icone sul desktop e nel menu Start. Funziona su qualsiasi PC Windows con Claude Code installato e usa la configurazione di Claude di chi lo avvia. L'exe non è firmato: al primo avvio Windows può mostrare un avviso. L'exe già pronto e l'app Android, `CodeCLI-Android.apk`, sono nell'[ultima versione pubblicata](https://github.com/giorgiomanieri/CodeCLI/releases/latest).
 - **Solo server:** `npm start` (compila e avvia), poi apri `http://localhost:3011`.
 
 La porta predefinita è **3011** e si cambia con `SERVER_PORT` (per esempio nel file `.env`, vedi `.env.example`).
