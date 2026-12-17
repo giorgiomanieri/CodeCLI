@@ -37,4 +37,12 @@
     <string name="lock_text">À l’ouverture de l’application et après 5 minutes sans l’utiliser.</string>
     <string name="lock_unavailable">Définissez d’abord un verrouillage d’écran dans les réglages du téléphone.</string>
     <string name="version">Version %1$s</string>
+    <string name="take_photo">Prendre une photo</string>
+    <string name="choose_file">Choisir un fichier</string>
+    <string name="camera_blocked">Android n’autorise pas l’application à utiliser l’appareil photo : autorisez-le dans les réglages de l’application.</string>
+    <string name="update_title">Nouvelle version de l’application</string>
+    <string name="update_text">Elle est déjà téléchargée. L’application se ferme pour se mettre à jour : rouvrez-la ensuite.</string>
+    <string name="update_now">Mettre à jour</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_failed">La mise à jour n’a pas été installée. L’application réessaiera.</string>
 </resources>

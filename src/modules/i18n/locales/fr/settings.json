@@ -146,7 +146,7 @@
   "notifications": {
     "phone": {
       "title": "Notifier les téléphones associés",
-      "hint": "Quand Claude attend une réponse, termine ou échoue, sauf si vous utilisez cette discussion à ce moment-là."
+      "hint": "Seulement quand Claude vous pose une question ou attend votre accord, sauf si vous utilisez cette discussion à ce moment-là."
     },
     "title": "Notifications",
     "description": "Contrôlez les événements de notification que vous recevez.",

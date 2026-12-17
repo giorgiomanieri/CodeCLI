@@ -405,26 +405,20 @@ app.use('/api/claude-hooks', parsePublicBody, createClaudeHooksRouter({
         });
     },
     notifyPhone: (sessionId, event) => {
-        const details = {
-            permission: { kind: 'action_required', code: 'permission.required', severity: 'warning', requiresUserAction: true },
-            stop: { kind: 'stop', code: 'run.stopped', severity: 'info' },
-            error: { kind: 'error', code: 'run.failed', severity: 'error' },
-        }[event.kind];
-        const meta = event.kind === 'permission' ? { toolName: event.toolName } : event.kind === 'error' ? { error: event.error } : { stopReason: 'completed' };
+        // A tool that only asks is a question too, not something to approve.
+        const toolName = event.kind === 'permission' && event.toolName !== 'AskUserQuestion' ? event.toolName : null;
         notifyUserIfEnabled({
             userId: userDb.getFirstUser()?.id ?? null,
             only: 'phone',
             event: (createNotificationEvent as unknown as (event: Record<string, unknown>) => unknown)({
-                ...details,
                 provider: 'claude',
                 sessionId,
-                meta,
-                // As the runtimes name them: a run that reports its own end too rings once.
-                dedupeKey: {
-                    permission: `claude:hook:permission:${sessionId}:${String(meta.toolName)}`,
-                    stop: `claude:run:stop:${sessionId}:completed`,
-                    error: `claude:run:error:${sessionId}:${String(meta.error)}`,
-                }[event.kind],
+                kind: 'action_required',
+                code: toolName ? 'permission.required' : 'question.asked',
+                meta: toolName ? { toolName } : {},
+                severity: 'warning',
+                requiresUserAction: true,
+                dedupeKey: toolName ? `claude:hook:permission:${sessionId}:${toolName}` : `claude:hook:question:${sessionId}`,
             }),
         });
     },

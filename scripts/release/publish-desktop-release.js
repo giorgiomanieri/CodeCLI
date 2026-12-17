@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkAndroidApk } from './build-android.js';
+import { ANDROID_INFO, checkAndroidApk, checkNewerApp, describeAndroidApk } from './build-android.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
@@ -18,12 +18,18 @@ const git = (...args) => execFileSync('git', args, { cwd: rootDir, encoding: 'ut
 if (!fs.existsSync(installer)) throw new Error(`Missing ${installer}: run npm run desktop:exe first.`);
 if (git('status', '--porcelain')) throw new Error('There are uncommitted changes: the release would not match its source.');
 const apk = checkAndroidApk();
+const app = describeAndroidApk();
+const published = await fetch('https://github.com/giorgiomanieri/CodeCLI/releases/latest/download/CodeCLI-Android.json');
+// Only a release without it is a 404: any other failure says nothing about the app that is out.
+if (!published.ok && published.status !== 404) throw new Error(`The published Android app could not be checked (HTTP ${published.status}): try again.`);
+checkNewerApp(published.ok ? await published.json() : null, app);
+fs.writeFileSync(ANDROID_INFO, `${JSON.stringify(app)}\n`);
 const commit = git('rev-parse', 'HEAD');
 git('fetch', '--quiet', 'origin', 'main');
 if (git('rev-parse', 'FETCH_HEAD') !== commit) throw new Error('This commit is not the one on origin/main: push it first.');
 
 execFileSync('gh', [
-  'release', 'create', `v${version}`, installer, apk,
+  'release', 'create', `v${version}`, installer, apk, ANDROID_INFO,
   '--repo', 'giorgiomanieri/CodeCLI',
   '--target', commit,
   '--title', `CodeCLI ${version}`,

@@ -37,4 +37,12 @@
     <string name="lock_text">Beim Öffnen der App und nach 5 Minuten Abwesenheit.</string>
     <string name="lock_unavailable">Richte zuerst in den Telefoneinstellungen eine Displaysperre ein.</string>
     <string name="version">Version %1$s</string>
+    <string name="take_photo">Foto aufnehmen</string>
+    <string name="choose_file">Datei auswählen</string>
+    <string name="camera_blocked">Android lässt die App die Kamera nicht benutzen: Erlaube es in den App-Einstellungen des Telefons.</string>
+    <string name="update_title">Neue Version der App</string>
+    <string name="update_text">Sie ist schon heruntergeladen. Zum Aktualisieren schließt sich die App: Öffne sie danach wieder.</string>
+    <string name="update_now">Aktualisieren</string>
+    <string name="update_later">Später</string>
+    <string name="update_failed">Das Update wurde nicht installiert. Die App versucht es erneut.</string>
 </resources>

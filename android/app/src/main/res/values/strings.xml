@@ -38,4 +38,12 @@
     <string name="lock_text">When the app opens, and after 5 minutes away from it.</string>
     <string name="lock_unavailable">First set a screen lock in the phone’s settings.</string>
     <string name="version">Version %1$s</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="camera_blocked">Android does not let the app use the camera: allow it in the app’s settings on the phone.</string>
+    <string name="update_title">New version of the app</string>
+    <string name="update_text">It is already downloaded. The app closes to update: then open it again.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_failed">The update was not installed. The app will try again.</string>
 </resources>

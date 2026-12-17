@@ -40,8 +40,8 @@ after(() => {
   fs.rmSync(directory, { recursive: true, force: true });
 });
 
-const notify = async (sessionId: string, options: { only?: string; except?: string } = {}) => {
-  const event = (notifications.createNotificationEvent as (event: object) => unknown)({ provider: 'claude', sessionId, kind: 'stop', code: 'run.stopped', meta: { stopReason: 'completed' } });
+const notify = async (sessionId: string, { kind = 'action_required', code = 'question.asked', ...options }: { only?: string; except?: string; kind?: string; code?: string } = {}) => {
+  const event = (notifications.createNotificationEvent as (event: object) => unknown)({ provider: 'claude', sessionId, kind, code, meta: {} });
   (notifications.notifyUserIfEnabled as (input: object) => void)({ userId, event, ...options });
   await new Promise((resolve) => { setTimeout(resolve, 20); });
 };
@@ -52,6 +52,7 @@ test('an event reaches the phones at once, with its session', async () => {
   assert.deepEqual(endpoints(), [ENDPOINT]);
   assert.deepEqual([sent[0].options.urgency, sent[0].options.TTL], ['high', 3600]);
   assert.equal(sent[0].body.data.sessionId, 's1');
+  assert.equal(sent[0].body.body, 'Claude: Waiting for your answer');
 });
 
 test('a phone notification does not suppress the one for the others', async () => {
@@ -63,11 +64,17 @@ test('a phone notification does not suppress the one for the others', async () =
 });
 
 test('the event choices and the channel switch apply to the phone', async () => {
-  database.notificationPreferencesDb.updatePreferences(userId, { channels: { webPush: true }, events: { stop: false } });
+  database.notificationPreferencesDb.updatePreferences(userId, { channels: { webPush: true }, events: { actionRequired: false } });
   await notify('s3');
   database.notificationPreferencesDb.updatePreferences(userId, { channels: { webPush: true, phone: false } });
   await notify('s4');
   assert.deepEqual(endpoints(), ['https://browser.example/push']);
+});
+
+test('a phone rings only when an answer is needed', async () => {
+  await notify('s7', { kind: 'stop', code: 'run.stopped' });
+  await notify('s8', { kind: 'error', code: 'run.failed' });
+  assert.deepEqual(endpoints(), ['https://browser.example/push', 'https://browser.example/push']);
 });
 
 test('a gone registration is dropped and the phone stays paired', async () => {

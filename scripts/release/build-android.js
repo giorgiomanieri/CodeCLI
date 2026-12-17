@@ -6,6 +6,7 @@
 // scripts/release/android-certificate.json holds {"sha256"}: the certificate's fingerprint, from `keytool -list`, in lowercase without colons.
 // A phone takes an update only with the same key: without it everyone would have to install the app again.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +18,8 @@ const isWindows = process.platform === 'win32';
 
 /** The APK that goes out with each release. Its name is part of the address in src/shared/constants.ts. */
 export const ANDROID_APK = path.join(rootDir, 'release', 'android', 'CodeCLI-Android.apk');
+/** What a release says of its APK: the app on the phones reads it to find a newer one (android: AppUpdate.kt). */
+export const ANDROID_INFO = path.join(rootDir, 'release', 'android', 'CodeCLI-Android.json');
 /** The SHA-256 of our signing certificate, which is public. */
 const CERTIFICATE = path.join(rootDir, 'scripts', 'release', 'android-certificate.json');
 
@@ -59,6 +62,20 @@ export function checkAndroidApk({ apk = ANDROID_APK, certificate = CERTIFICATE, 
   return apk;
 }
 
+/** The contents of ANDROID_INFO. Used here and by publish-desktop-release.js. */
+export function describeAndroidApk({ apk = ANDROID_APK, gradle = fs.readFileSync(path.join(androidDir, 'app', 'build.gradle.kts'), 'utf8') } = {}) {
+  const versionCode = Number(/^\s*versionCode = (\d+)$/m.exec(gradle)?.[1]);
+  if (!versionCode) throw new Error('No versionCode in android/app/build.gradle.kts.');
+  return { versionCode, sha256: createHash('sha256').update(fs.readFileSync(apk)).digest('hex'), source: fs.readFileSync(`${apk}.source`, 'utf8') };
+}
+
+/** Stops an app no phone would update to. `published` is the latest release's ANDROID_INFO, null when it has none. Used by publish-desktop-release.js. */
+export function checkNewerApp(published, next) {
+  if (!published) return;
+  const isEnough = published.source === next.source ? next.versionCode >= published.versionCode : next.versionCode > published.versionCode;
+  if (!isEnough) throw new Error(`The Android app changed: raise versionCode in android/app/build.gradle.kts above ${published.versionCode}, then run npm run android:apk.`);
+}
+
 function build() {
   const signing = process.env.CODECLI_ANDROID_SIGNING || path.join(os.homedir(), '.codecli-signing', 'android.properties');
   if (!fs.existsSync(signing)) throw new Error(`Missing ${signing}: it says where the Android signing key is.`);
@@ -70,6 +87,7 @@ function build() {
   fs.copyFileSync(path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'), ANDROID_APK);
   fs.writeFileSync(`${ANDROID_APK}.source`, readSource());
   console.log(`Ready: ${checkAndroidApk()}`);
+  fs.writeFileSync(ANDROID_INFO, `${JSON.stringify(describeAndroidApk())}\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

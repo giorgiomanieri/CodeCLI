@@ -14,6 +14,7 @@ import { EraserIcon, PaperclipIcon, MessageCircleQuestion, SquareSlashIcon, XIco
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
+import { usePhoneDictation } from '@/modules/chat/hooks/usePhoneDictation';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
 import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,SubagentSummary,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
@@ -310,6 +311,7 @@ export default function ChatComposer({
     onVoiceTranscript ?? noopTranscript,
     handleVoiceError,
   );
+  const phoneDictation = usePhoneDictation(onVoiceTranscript);
   const isRecording = voiceState === 'recording';
   const isTranscribing = voiceState === 'transcribing';
 
@@ -553,8 +555,9 @@ export default function ChatComposer({
               </PromptInputButton>
             )}
 
-            {onVoiceTranscript && voiceAvailable && (!isMobile || voiceState !== 'idle') && (
-              <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={isMobile ? null : voiceError} />
+            {/* The Android app has it always at hand; with a voice service set up, that one listens. */}
+            {onVoiceTranscript && (phoneDictation || (voiceAvailable && (!isMobile || voiceState !== 'idle'))) && (
+              <VoiceInputButton state={voiceState} onToggle={voiceAvailable || !phoneDictation ? voiceToggle : phoneDictation} errorMsg={isMobile ? null : voiceError} />
             )}
 
             {!isMobile && (
@@ -641,7 +644,7 @@ export default function ChatComposer({
                 onShowTokenUsage={onShowTokenUsage}
                 sessionId={sessionId}
                 turn={turn}
-                onStartVoice={onVoiceTranscript && voiceAvailable && voiceState === 'idle' ? voiceToggle : undefined}
+                onStartVoice={onVoiceTranscript && voiceAvailable && !phoneDictation && voiceState === 'idle' ? voiceToggle : undefined}
                 onClearContext={onClearContext}
                 isLoading={isLoading}
                 onToggleCommandMenu={onToggleCommandMenu}

@@ -146,7 +146,7 @@
   "notifications": {
     "phone": {
       "title": "Gekoppelte Telefone benachrichtigen",
-      "hint": "Wenn Claude auf eine Antwort wartet, fertig ist oder fehlschlägt, außer du benutzt diesen Chat gerade."
+      "hint": "Nur wenn Claude dich etwas fragt oder deine Freigabe braucht, außer du benutzt diesen Chat gerade."
     },
     "title": "Benachrichtigungen",
     "description": "Lege fest, welche Benachrichtigungen du erhältst.",

@@ -125,3 +125,12 @@ La casella di avvio con Windows compare solo nell'app desktop e segue l'impostaz
 ## Lasciato a chi costruisce
 
 Struttura dei moduli e delle tabelle, libreria per leggere il QR, tempi di attesa, formato del collegamento nel QR, aspetto di dettaglio delle schermate (coerente con la pagina Tailscale), ordine dei lavori.
+
+## Modifiche dopo la prima prova sul telefono
+
+Decise dall'utente il 2026-12-17; valgono al posto di quanto scritto sopra.
+
+- **Notifiche solo per le domande.** Il telefono avvisa per una richiesta di conferma, per una domanda di Claude e per un turno che finisce con una domanda. Fine del lavoro ed errori non avvisano più.
+- **Fotocamera.** La graffetta propone "Scatta una foto" o "Scegli un file".
+- **Microfono.** Nell'app è sempre accanto alla graffetta e usa il riconoscimento vocale di Android, senza chiavi. Se su quel telefono è configurato un servizio vocale, usa quello. Il testo finisce nella casella, da rileggere.
+- **Aggiornamento dell'app.** L'app legge `CodeCLI-Android.json` dall'ultima versione pubblicata su GitHub, al massimo una volta l'ora, scarica l'APK più recente, ne controlla l'impronta SHA-256 e propone l'installazione, al massimo una volta al giorno. Android accetta solo un APK firmato con la stessa chiave.

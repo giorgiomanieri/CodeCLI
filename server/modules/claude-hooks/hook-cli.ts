@@ -67,6 +67,16 @@ export const TOOL_ACTIVITY_EVENTS: ReadonlySet<string> = new Set([
   'SessionStart',
 ]);
 
+/** How far from its end a message still asks: a question may be followed by its options. As the chat's own rule, src/modules/chat/utils/openQuestion.ts. */
+const QUESTION_TAIL_LENGTH = 600;
+
+/** Whether the turn's last message ends with a question; one in code or in an address asks nothing. */
+function endsWithQuestion(message: unknown): boolean {
+  if (typeof message !== 'string') return false;
+  const text = message.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`]*`|https?:\/\/\S+/g, (match) => '_'.repeat(match.length)).trimEnd();
+  return /[?？]/.test(text.slice(-QUESTION_TAIL_LENGTH));
+}
+
 function decisionOutput(answer: unknown): string {
   const decision = (answer as { decision?: unknown } | null)?.decision as Record<string, unknown> | null | undefined;
   if (!decision) return '';
@@ -122,6 +132,8 @@ export async function runHook(
         session_id: input.session_id,
         tool_name: input.tool_name,
         tool_use_id: input.tool_use_id,
+        // For the paired phones, which ring only for a question: the text itself stays here.
+        ...(event === 'Stop' ? { asks: endsWithQuestion(input.last_assistant_message) } : {}),
         // SessionEnd's reason: after `clear` the server expects the session's next new id.
         ...(event === 'SessionEnd' && typeof input.reason === 'string' ? { reason: input.reason } : {}),
         // SessionStart's source: `clear` names the id the session has after /clear.

@@ -146,7 +146,7 @@
   "notifications": {
     "phone": {
       "title": "Notifica i telefoni collegati",
-      "hint": "Quando Claude attende una risposta, finisce o si ferma per un errore, a meno che tu non stia usando quella chat."
+      "hint": "Solo quando Claude ti chiede qualcosa o serve una tua conferma, a meno che tu non stia usando quella chat."
     },
     "title": "Notifiche",
     "description": "Controlla quali notifiche ricevere.",

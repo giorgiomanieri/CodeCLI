@@ -35,6 +35,7 @@ export default function VoiceInputButton({ state, onToggle, errorMsg }: Props) {
       )}
       <PromptInputButton
         tooltip={{ content: state === 'recording' ? t('voice.stopRecording') : t('voice.input') }}
+        aria-label={state === 'recording' ? t('voice.stopRecording') : t('voice.input')}
         onClick={(e: { preventDefault: () => void }) => {
           e.preventDefault();
           onToggle();

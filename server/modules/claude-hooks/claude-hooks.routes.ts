@@ -32,8 +32,8 @@ export type ClaudeHooksRouterDependencies = {
   noteSessionStart?: (claudeSessionId: string, source: string, appSessionId?: string) => void;
   /** A permission request arrived for a session nobody watches: tell the person (desktop / push). */
   notifyUnwatched?: (sessionId: string, toolName: string) => void;
-  /** The same for the paired phones, which also learn that a turn ended or failed: whenever nobody is at the session right now. */
-  notifyPhone?: (sessionId: string, event: { kind: 'permission'; toolName: string } | { kind: 'stop' } | { kind: 'error'; error: string }) => void;
+  /** The same for the paired phones, also for a turn that ended with a question: whenever nobody is at the session right now. */
+  notifyPhone?: (sessionId: string, event: { kind: 'permission'; toolName: string } | { kind: 'question' }) => void;
   /**
    * A hook event of the session (a prompt, a tool started or ended, a stop) or a permission request
    * answered or closed: its terminal is not in a selection dialog any more.
@@ -154,7 +154,7 @@ export function createClaudeHooksRouter(deps: ClaudeHooksRouterDependencies) {
     } else if (event === 'Stop' || event === 'StopFailure') {
       deps.registry.endToolActivity(sessionId);
       activity.stopped(sessionId);
-      notifyPhone(sessionId, event === 'Stop' ? { kind: 'stop' } : { kind: 'error', error: str(body.error) || 'unknown' });
+      if (event === 'Stop' && body.asks === true) notifyPhone(sessionId, { kind: 'question' });
     } else if (event === 'SessionEnd') {
       deps.registry.endToolActivity(sessionId);
       activity.sessionEnded(sessionId);

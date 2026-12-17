@@ -71,7 +71,7 @@ test('a chat in use stays silent', async () => {
     registry.notePresence(pc, true);
     clock.now += 119_000;
     await hook('permission-request', permission);
-    await hook('tool-activity', { hook_event_name: 'Stop' });
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true });
     assert.deepEqual(told, []);
   });
 });
@@ -79,7 +79,7 @@ test('a chat in use stays silent', async () => {
 test('a window left, another session and a subagent view do not count as in use', async () => {
   await setup(async ({ registry, told, hook }) => {
     const pc = client();
-    const stop = () => hook('tool-activity', { hook_event_name: 'Stop' });
+    const stop = () => hook('tool-activity', { hook_event_name: 'Stop', asks: true });
     registry.watchSession(pc, 'app-1');
     handleTerminalHooksPresence(registry, pc, { active: true });
     handleTerminalHooksPresence(registry, pc, { active: false });
@@ -97,13 +97,14 @@ test('a window left, another session and a subagent view do not count as in use'
   });
 });
 
-test('a finished turn and a failed one reach only the phone, once each', async () => {
+test('only a turn that ends with a question reaches the phone', async () => {
   await setup(async ({ told, hook }) => {
-    await hook('tool-activity', { hook_event_name: 'Stop' });
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true });
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: false });
     await hook('tool-activity', { hook_event_name: 'StopFailure', error: 'rate_limit' });
     await hook('tool-activity', { hook_event_name: 'PostToolUse', tool_use_id: 't' });
-    await hook('tool-activity', { hook_event_name: 'Stop', session_id: 'unknown' });
-    assert.deepEqual(told, ['phone app-1 {"kind":"stop"}', 'phone app-1 {"kind":"error","error":"rate_limit"}']);
+    await hook('tool-activity', { hook_event_name: 'Stop', asks: true, session_id: 'unknown' });
+    assert.deepEqual(told, ['phone app-1 {"kind":"question"}']);
   });
 });
 

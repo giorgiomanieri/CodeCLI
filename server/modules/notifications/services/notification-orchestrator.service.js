@@ -23,6 +23,7 @@ const NOTIFICATION_TEXTS = {
   en: {
     toolApproval: 'Action Required: Tool "{{tool}}" needs approval',
     anyApproval: 'Action Required: A tool needs your approval',
+    question: 'Waiting for your answer',
     stopped: 'Run Stopped: The run has stopped',
     background: 'Background work finished',
     failed: 'Run Failed: {{error}}',
@@ -34,6 +35,7 @@ const NOTIFICATION_TEXTS = {
   fr: {
     toolApproval: 'Action requise : l\'outil "{{tool}}" attend votre accord',
     anyApproval: 'Action requise : un outil attend votre accord',
+    question: 'attend votre réponse',
     completed: 'terminé',
     aborted: 'interrompu',
     stopped: 'Exécution arrêtée',
@@ -47,6 +49,7 @@ const NOTIFICATION_TEXTS = {
   es: {
     toolApproval: 'Acción necesaria: la herramienta "{{tool}}" espera tu aprobación',
     anyApproval: 'Acción necesaria: una herramienta espera tu aprobación',
+    question: 'espera tu respuesta',
     completed: 'terminado',
     aborted: 'interrumpido',
     stopped: 'La ejecución se ha detenido',
@@ -60,6 +63,7 @@ const NOTIFICATION_TEXTS = {
   de: {
     toolApproval: 'Aktion erforderlich: Das Tool "{{tool}}" wartet auf deine Freigabe',
     anyApproval: 'Aktion erforderlich: Ein Tool wartet auf deine Freigabe',
+    question: 'wartet auf deine Antwort',
     completed: 'fertig',
     aborted: 'abgebrochen',
     stopped: 'Durchlauf beendet',
@@ -73,6 +77,7 @@ const NOTIFICATION_TEXTS = {
   it: {
     toolApproval: 'Serve una conferma: lo strumento "{{tool}}" attende la tua approvazione',
     anyApproval: 'Serve una conferma: uno strumento attende la tua approvazione',
+    question: 'attende una tua risposta',
     completed: 'completato',
     aborted: 'interrotto',
     stopped: 'L\'esecuzione si è fermata',
@@ -227,6 +232,7 @@ function buildNotificationPayload(event, language = 'en') {
     'permission.required': meta.toolName
       ? texts.toolApproval.replace('{{tool}}', () => meta.toolName)
       : texts.anyApproval,
+    'question.asked': texts.question,
     'run.stopped': texts[meta.stopReason] || meta.stopReason || texts.stopped,
     'run.background_completed': texts.background,
     'run.failed': meta.error ? texts.failed.replace('{{error}}', () => meta.error) : texts.failedUnknown,
@@ -297,8 +303,9 @@ const notificationChannels = [
   },
   {
     id: 'phone',
-    // The paired phones of the Android app: on until the person turns it off.
-    isEnabled: (preferences) => preferences?.channels?.phone !== false,
+    // The paired phones of the Android app: on until the person turns it off. They ring only when
+    // Claude needs an answer; a finished or failed run can wait.
+    isEnabled: (preferences, event) => preferences?.channels?.phone !== false && event.kind === 'action_required',
     send: ({ userId, payload }) => sendPhoneNotification({ userId, payload })
   },
   {
@@ -333,7 +340,7 @@ function notifyUserIfEnabled({ userId, event, only = null, except = null }) {
 
   const payload = buildNotificationPayload(normalizedEvent, userPreferencesDb.getPreferences(userId).userLanguage);
   for (const channel of notificationChannels) {
-    if ((only && channel.id !== only) || channel.id === except || !channel.isEnabled(preferences)) {
+    if ((only && channel.id !== only) || channel.id === except || !channel.isEnabled(preferences, normalizedEvent)) {
       continue;
     }
     if (!channel.bypassesDedupe && isDuplicate(normalizedEvent, channel.id)) {

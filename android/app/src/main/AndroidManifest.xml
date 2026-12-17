@@ -5,8 +5,16 @@
     <!-- Dictation in the chat. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Its own updates, from CodeCLI's releases. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Without it Android does not say whether the phone can write down speech. -->
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -42,6 +50,17 @@
         </activity>
 
         <activity android:name=".SettingsActivity" android:exported="false" />
+
+        <receiver android:name=".AppUpdateReceiver" android:exported="false" />
+
+        <!-- Where the camera leaves a photo for the chat. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
 
         <service android:name=".PushReceiver" android:exported="false">
             <intent-filter>

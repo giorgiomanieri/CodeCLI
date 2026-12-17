@@ -37,4 +37,12 @@
     <string name="lock_text">All’apertura dell’app e dopo 5 minuti che l’hai lasciata.</string>
     <string name="lock_unavailable">Prima imposta un blocco schermo nelle impostazioni del telefono.</string>
     <string name="version">Versione %1$s</string>
+    <string name="take_photo">Scatta una foto</string>
+    <string name="choose_file">Scegli un file</string>
+    <string name="camera_blocked">Android non permette all’app di usare la fotocamera: consentila nelle impostazioni dell’app sul telefono.</string>
+    <string name="update_title">Nuova versione dell’app</string>
+    <string name="update_text">È già scaricata. Per aggiornarsi l’app si chiude: poi riaprila.</string>
+    <string name="update_now">Aggiorna</string>
+    <string name="update_later">Più tardi</string>
+    <string name="update_failed">L’aggiornamento non è stato installato. L’app riproverà.</string>
 </resources>

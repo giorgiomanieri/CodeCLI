@@ -129,6 +129,20 @@ test('hook-cli: a SessionStart carries its source, so the server sees the id aft
   assert.equal(calls[0].body.reason, undefined);
 });
 
+test('hook-cli: a Stop says whether Claude asked something, and never what', async () => {
+  const asks = async (message?: string) => {
+    const calls: any[] = [];
+    await runHook(JSON.stringify({ hook_event_name: 'Stop', session_id: 's', last_assistant_message: message }), deps(null, calls));
+    assert.ok(!JSON.stringify(calls[0].body).includes('Procedo'));
+    return calls[0].body.asks;
+  };
+  assert.equal(await asks('Fatto. Procedo?'), true);
+  assert.equal(await asks('Procedo?\n- con A\n- con B'), true);
+  assert.equal(await asks('Procedo. Guarda `a ? b : c` e https://example.com/?q=1'), false);
+  assert.equal(await asks(`Procedo?${' Poi ho finito.'.repeat(100)}`), false);
+  assert.equal(await asks(), false);
+});
+
 test('hook-cli: a SessionEnd carries its reason, so the server knows a /clear', async () => {
   const calls: any[] = [];
   await runHook(JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 's', reason: 'clear' }), deps(null, calls));

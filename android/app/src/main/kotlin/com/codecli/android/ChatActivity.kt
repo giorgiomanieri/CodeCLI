@@ -2,6 +2,7 @@ package com.codecli.android
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -37,6 +38,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import java.io.IOException
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -51,7 +54,11 @@ class ChatActivity : FragmentActivity() {
     private lateinit var pairing: Pairing
     private val main = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
+    // Its own: a download must not hold back the checks on the computer.
+    private val updates = Executors.newSingleThreadExecutor()
     private val downloads = WebDownloads(this)
+    private val files = FilePicker(this)
+    private val dictation = Dictation(this)
     private var web: WebView? = null
     private var popup: WebView? = null
 
@@ -81,18 +88,6 @@ class ChatActivity : FragmentActivity() {
     }
     // Refused or not, the app's settings say where things stand.
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    private var fileCallback: ValueCallback<Array<Uri>>? = null
-    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val clip = result.data?.clipData
-        val files = when {
-            result.resultCode != RESULT_OK -> null
-            clip != null -> Array(clip.itemCount) { clip.getItemAt(it).uri }
-            else -> result.data?.data?.let { arrayOf(it) }
-        }
-        fileCallback?.onReceiveValue(files)
-        fileCallback = null
-    }
 
     private var microphoneRequest: PermissionRequest? = null
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -161,6 +156,33 @@ class ChatActivity : FragmentActivity() {
         // The phone may have been disconnected meanwhile, or the computer be back.
         if (shown != Shown.LOADING) check()
         main.postDelayed(pulse, PULSE_MS)
+        lookForUpdate()
+    }
+
+    /** Asks before it installs: Android closes the app to replace it. */
+    private fun lookForUpdate() {
+        val update = AppUpdate(applicationContext)
+        updates.execute {
+            val apk = update.fetch() ?: return@execute
+            main.post {
+                if (isFinishing || isLocked || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@post
+                update.noteAsked()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.update_title)
+                    .setMessage(R.string.update_text)
+                    .setNegativeButton(R.string.update_later, null)
+                    .setPositiveButton(R.string.update_now) { _, _ ->
+                        updates.execute {
+                            try {
+                                update.install(apk)
+                            } catch (_: IOException) {
+                                main.post { Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show() }
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }
     }
 
     override fun onStop() {
@@ -177,6 +199,7 @@ class ChatActivity : FragmentActivity() {
         super.onDestroy()
         main.removeCallbacksAndMessages(null)
         background.shutdownNow()
+        updates.shutdown()
         popup?.destroy()
         web?.destroy()
     }
@@ -324,6 +347,7 @@ class ChatActivity : FragmentActivity() {
         page.webViewClient = PageClient()
         page.webChromeClient = PageChrome()
         downloads.attach(page, pairing.origin)
+        dictation.attach(page, pairing.origin)
         findViewById<ViewGroup>(R.id.page).run {
             removeAllViews()
             addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -344,7 +368,10 @@ class ChatActivity : FragmentActivity() {
             return true
         }
 
-        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = downloads.reset()
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            downloads.reset()
+            dictation.reset()
+        }
 
         override fun onPageFinished(view: WebView, url: String) {
             if (hasFailed || shown == Shown.DISCONNECTED) return
@@ -406,20 +433,8 @@ class ChatActivity : FragmentActivity() {
 
     private inner class PageChrome : WebChromeClient() {
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-            fileCallback?.onReceiveValue(null)
-            fileCallback = callback
-            val types = params.acceptTypes.filter { "/" in it }.toTypedArray()
-            val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(types.singleOrNull() ?: "*/*")
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-            if (types.size > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types)
-            return try {
-                fileChooser.launch(intent)
-                true
-            } catch (_: ActivityNotFoundException) {
-                fileCallback = null
-                false
-            }
+            files.show(callback, params)
+            return true
         }
 
         /** Only the microphone, and only for the paired computer's page. */

@@ -9,8 +9,12 @@ android {
         applicationId = "com.codecli.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // Raise both with every change to the app: the phones update only to a higher code, and a release checks it.
+        versionCode = 2
+        versionName = "1.1"
+        // Another address only to try an update.
+        val updateUrl = providers.gradleProperty("updateUrl").getOrElse("https://github.com/giorgiomanieri/CodeCLI/releases/latest/download")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
     androidResources { localeFilters += listOf("en", "it", "fr", "es", "de") }
     buildFeatures { buildConfig = true }
