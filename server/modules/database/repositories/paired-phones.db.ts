@@ -38,8 +38,13 @@ export const pairedPhonesDb = {
     getConnection().prepare('UPDATE paired_phones SET last_seen_at = ? WHERE id = ?').run(seenAt, id);
   },
 
+  /** An address belongs to one phone: an earlier pairing of the same phone loses it, or each notification would arrive twice. */
   setPush(id: string, { endpoint, p256dh, auth }: { endpoint: string; p256dh: string; auth: string }): void {
-    getConnection().prepare('UPDATE paired_phones SET push_endpoint = ?, push_p256dh = ?, push_auth = ? WHERE id = ?').run(endpoint, p256dh, auth, id);
+    const db = getConnection();
+    db.transaction(() => {
+      db.prepare('UPDATE paired_phones SET push_endpoint = NULL, push_p256dh = NULL, push_auth = NULL WHERE push_endpoint = ? AND id <> ?').run(endpoint, id);
+      db.prepare('UPDATE paired_phones SET push_endpoint = ?, push_p256dh = ?, push_auth = ? WHERE id = ?').run(endpoint, p256dh, auth, id);
+    })();
   },
 
   /** Forgets an address that no longer works, unless the phone registered another one meanwhile. */

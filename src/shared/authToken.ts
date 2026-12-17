@@ -7,8 +7,14 @@
  * AuthContext, the shell socket and the file-tree uploader actually import.
  */
 
-/** Whether this page runs in CodeCLI's Android app, which signs in with its own key. Used by AuthContext and by the app's update notice. */
-export const isAndroidApp = (): boolean => / CodeCLI-Android\/\d+/.test(navigator.userAgent);
+/** The version of the Android app this page runs in, from its user agent; null in a browser. Used by AndroidUpdateNotice. */
+export const readAndroidVersionCode = (): number | null => {
+  const match = / CodeCLI-Android\/(\d+)/.exec(navigator.userAgent);
+  return match && Number(match[1]);
+};
+
+/** Whether this page runs in CodeCLI's Android app, which signs in with its own key. Used by AuthContext and by the remote access settings. */
+export const isAndroidApp = (): boolean => readAndroidVersionCode() !== null;
 
 export const AUTH_TOKEN_REFRESHED_EVENT = 'auth-token-refreshed';
 export const AUTH_SESSION_EXPIRED_EVENT = 'auth-session-expired';

@@ -30,7 +30,13 @@ export default function RemoteAccessSettingsTab() {
 
   return (
     <SettingsSection title={t('remote.title')}>
-      {isManagedElsewhere ? <p className="text-sm text-muted-foreground">{t('remote.onlyOnComputer')}</p> : (
+      {isManagedElsewhere ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{t('remote.onlyOnComputer')}</p>
+          {/* The app opens its own settings at this address: connection, notifications and lock. */}
+          <a href="codecli://settings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t('remote.appSettings')}</a>
+        </div>
+      ) : (
         <>
           <PillBar role="group" aria-label={t('remote.title')}>
             {WAYS.map((name) => (

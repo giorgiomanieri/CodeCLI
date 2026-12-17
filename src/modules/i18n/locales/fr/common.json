@@ -512,6 +512,11 @@
     "notNow": "Plus tard",
     "installFailed": "Impossible d’activer les alertes : {{error}}"
   },
+  "androidUpdate": {
+    "text": "Cette application est plus ancienne que CodeCLI sur votre ordinateur.",
+    "download": "Télécharger la nouvelle",
+    "dismiss": "Fermer"
+  },
   "sessionTabs": {
     "free": "Libre",
     "label": "Sessions ouvertes",

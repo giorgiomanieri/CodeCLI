@@ -19,4 +19,22 @@
     <string name="pair_again">Conectar de nuevo</string>
     <string name="download_failed">No se pudo guardar el archivo.</string>
     <string name="no_app">Ninguna aplicación puede abrir este enlace.</string>
+    <string name="locked_title">CodeCLI está bloqueada</string>
+    <string name="unlock">Desbloquear</string>
+    <string name="unlock_text">Confirma que eres tú</string>
+    <string name="settings">Ajustes de la aplicación</string>
+    <string name="back">Atrás</string>
+    <string name="computer">Ordenador</string>
+    <string name="not_paired">Ninguno</string>
+    <string name="pair_other">Conectar otro ordenador</string>
+    <string name="notifications">Notificaciones</string>
+    <string name="notifications_active">Activas. Llegan también con la aplicación cerrada.</string>
+    <string name="notifications_waiting">Aún no activas: se activan cuando la aplicación llega al ordenador.</string>
+    <string name="notifications_blocked">Desactivadas: Android no tiene permiso para mostrarlas.</string>
+    <string name="notifications_no_google">No disponibles: necesitan los servicios de Google Play, que no responden en este teléfono.</string>
+    <string name="notifications_enable">Activar</string>
+    <string name="lock">Pedir huella o código</string>
+    <string name="lock_text">Al abrir la aplicación y tras 5 minutos fuera de ella.</string>
+    <string name="lock_unavailable">Primero configura un bloqueo de pantalla en los ajustes del teléfono.</string>
+    <string name="version">Versión %1$s</string>
 </resources>

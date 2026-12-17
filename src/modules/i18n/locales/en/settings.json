@@ -1077,6 +1077,7 @@
   },
   "remote": {
     "onlyOnComputer": "This page is used from the computer.",
+    "appSettings": "App settings",
     "cloudflare": {
       "description": "Use CodeCLI from your phone wherever you are, with its Android app and a domain of yours on Cloudflare. Whoever finds the address sees nothing: it answers only the phones you connect. The computer must stay on, awake and with CodeCLI running.",
       "loading": "Checking Cloudflare…",

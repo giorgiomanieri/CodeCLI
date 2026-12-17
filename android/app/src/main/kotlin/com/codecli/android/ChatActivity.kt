@@ -11,12 +11,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -35,6 +37,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /**
  * CodeCLI's page from the paired computer, with what a page cannot do by
@@ -56,6 +59,20 @@ class ChatActivity : FragmentActivity() {
     private var isChecking = false
     private var attempt = 0
     private val retry = Runnable { check() }
+    private var isLocked = false
+    private var isAskingToUnlock = false
+    private var isRegisteredForPush = false
+    /** Asked for by a notification while there was no page to show it in. */
+    private var requestedPath: String? = null
+
+    private val unlock = AppLock.register(this) { isConfirmed ->
+        isAskingToUnlock = false
+        if (isConfirmed) isLocked = false
+        showNotice()
+        if (isConfirmed) askForNotifications()
+    }
+    // Refused or not, the app's settings say where things stand.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -99,13 +116,40 @@ class ChatActivity : FragmentActivity() {
             }
         })
         createWeb()
-        open("/")
+        open(requestedPath(intent) ?: "/")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (web == null) return
+        val path = requestedPath(intent) ?: return
+        if (shown == Shown.PAGE) goTo(path, intent) else requestedPath = path
+    }
+
+    private fun requestedPath(intent: Intent): String? =
+        intent.getStringExtra(Notifications.SESSION_EXTRA)?.let(NotificationTarget::path)
+
+    /** As the browser's own notifications do, so the page keeps what is open in it. Loads the address if it does not listen yet. */
+    private fun goTo(path: String, intent: Intent) {
+        val message = JSONObject()
+            .put("type", "notification:navigate")
+            .put("sessionId", path.substringAfter("/session/", ""))
+            .put("provider", intent.getStringExtra(Notifications.PROVIDER_EXTRA).orEmpty())
+        web?.evaluateJavascript("navigator.serviceWorker?.dispatchEvent(new MessageEvent('message', { data: $message })); location.pathname") { current ->
+            if (current != "\"$path\"") open(path)
+        }
     }
 
     override fun onStart() {
         super.onStart()
         if (web == null) return
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
+        if (!isAskingToUnlock && AppLock.isNeededNow(this)) {
+            isLocked = true
+            showNotice()
+            askToUnlock()
+        }
+        hideFromRecents(AppLock.isEnabled(this))
         // The phone may have been disconnected meanwhile, or the computer be back.
         if (shown != Shown.LOADING) check()
     }
@@ -113,6 +157,7 @@ class ChatActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (web == null) return
+        if (!isLocked) AppLock.rememberLeaving()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
         main.removeCallbacks(retry)
         CookieManager.getInstance().flush()
@@ -124,6 +169,26 @@ class ChatActivity : FragmentActivity() {
         background.shutdownNow()
         popup?.destroy()
         web?.destroy()
+    }
+
+    private fun askToUnlock() {
+        val question = AppLock.question(this) ?: return
+        isAskingToUnlock = true
+        unlock.launch(question)
+    }
+
+    /** Keeps a locked chat out of the list of recent apps. */
+    private fun hideFromRecents(isHidden: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(!isHidden)
+        } else {
+            window.setFlags(if (isHidden) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun askForNotifications() {
+        if (shown != Shown.PAGE || isLocked) return
+        if (Build.VERSION.SDK_INT >= 33 && Notifications.shouldAsk(this)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun open(path: String) {
@@ -142,6 +207,10 @@ class ChatActivity : FragmentActivity() {
             val state = PcClient(pairing.origin, pairing.key).check()
             main.post {
                 isChecking = false
+                if (state is PcState.Reachable && !isRegisteredForPush) {
+                    isRegisteredForPush = true
+                    Notifications.register(this, state.vapidPublicKey)
+                }
                 when (state) {
                     is PcState.Reachable -> if (hasJustFailed) goOffline() else if (shown != Shown.PAGE) reload()
                     PcState.Disconnected -> show(Shown.DISCONNECTED)
@@ -154,7 +223,8 @@ class ChatActivity : FragmentActivity() {
 
     private fun reload() {
         val path = web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
-        open(path ?: "/")
+        open(requestedPath ?: path ?: "/")
+        requestedPath = null
     }
 
     private fun goOffline() {
@@ -166,31 +236,50 @@ class ChatActivity : FragmentActivity() {
 
     private fun show(next: Shown) {
         shown = next
+        showNotice()
+    }
+
+    private fun showNotice() {
         val notice = findViewById<View>(R.id.notice)
         val primary = findViewById<Button>(R.id.primary)
         val secondary = findViewById<Button>(R.id.secondary)
-        val texts = when (next) {
-            Shown.OFFLINE -> R.string.offline_title to R.string.offline_text
-            Shown.DISCONNECTED -> R.string.gone_title to R.string.gone_text
-            else -> null
+        val (title, text) = when {
+            isLocked -> R.string.locked_title to null
+            shown == Shown.OFFLINE -> R.string.offline_title to R.string.offline_text
+            shown == Shown.DISCONNECTED -> R.string.gone_title to R.string.gone_text
+            else -> null to null
         }
-        notice.visibility = if (next == Shown.PAGE) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.progress).visibility = if (next == Shown.DISCONNECTED) View.GONE else View.VISIBLE
-        findViewById<TextView>(R.id.title).text = texts?.let { getString(it.first) }
-        findViewById<TextView>(R.id.text).text = texts?.let { getString(it.second) }
-        primary.visibility = if (texts == null) View.GONE else View.VISIBLE
-        secondary.visibility = if (next == Shown.DISCONNECTED) View.VISIBLE else View.GONE
-        if (next == Shown.DISCONNECTED) {
-            primary.setText(R.string.pair_again)
-            primary.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
-            secondary.setText(R.string.retry)
-            secondary.setOnClickListener { check() }
-        } else {
-            primary.setText(R.string.retry)
-            primary.setOnClickListener { check() }
+        val hasNotice = isLocked || shown != Shown.PAGE
+        notice.visibility = if (hasNotice) View.VISIBLE else View.GONE
+        // Out of reach of the keyboard and of screen readers too.
+        findViewById<View>(R.id.page).visibility = if (isLocked) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.progress).visibility = if (isLocked || shown == Shown.DISCONNECTED) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.title).text = title?.let(::getString)
+        findViewById<TextView>(R.id.text).text = text?.let(::getString)
+        primary.visibility = if (title == null) View.GONE else View.VISIBLE
+        secondary.visibility = if (title == null || isLocked) View.GONE else View.VISIBLE
+        when {
+            isLocked -> {
+                primary.setText(R.string.unlock)
+                primary.setOnClickListener { askToUnlock() }
+            }
+            shown == Shown.DISCONNECTED -> {
+                primary.setText(R.string.pair_again)
+                primary.setOnClickListener { startActivity(Intent(this, PairActivity::class.java)) }
+                secondary.setText(R.string.retry)
+                secondary.setOnClickListener { check() }
+            }
+            else -> {
+                primary.setText(R.string.retry)
+                primary.setOnClickListener { check() }
+                secondary.setText(R.string.settings)
+                secondary.setOnClickListener { openSettings() }
+            }
         }
-        if (next != Shown.PAGE) colorBars(window, findViewById(R.id.root), getColor(R.color.background))
+        if (hasNotice) colorBars(window, findViewById(R.id.root), getColor(R.color.background))
     }
+
+    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
 
     private fun isPaired(url: Uri) = url.scheme == "https" && url.host == pairing.host && (url.port == -1 || url.port == 443)
 
@@ -234,7 +323,8 @@ class ChatActivity : FragmentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (isPaired(request.url)) return false
             if (!request.isForMainFrame) return request.url.scheme !in setOf("https", "blob", "about", "data")
-            openOutside(request.url)
+            // The link in CodeCLI's own settings.
+            if (request.url.toString() == "codecli://settings") openSettings() else openOutside(request.url)
             return true
         }
 
@@ -251,8 +341,10 @@ class ChatActivity : FragmentActivity() {
                 }
                 attempt = 0
                 show(Shown.PAGE)
+                if (!isRegisteredForPush) check()
+                askForNotifications()
                 val parts = Regex("\\d+").findAll(color).map { it.value.toInt() }.toList()
-                if (parts.size == 3) colorBars(window, findViewById(R.id.root), Color.rgb(parts[0], parts[1], parts[2]))
+                if (parts.size == 3 && !isLocked) colorBars(window, findViewById(R.id.root), Color.rgb(parts[0], parts[1], parts[2]))
             }
         }
 

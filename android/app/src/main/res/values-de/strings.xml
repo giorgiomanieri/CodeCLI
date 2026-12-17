@@ -19,4 +19,22 @@
     <string name="pair_again">Erneut verbinden</string>
     <string name="download_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="no_app">Keine App kann diesen Link öffnen.</string>
+    <string name="locked_title">CodeCLI ist gesperrt</string>
+    <string name="unlock">Entsperren</string>
+    <string name="unlock_text">Bestätige, dass du es bist</string>
+    <string name="settings">App-Einstellungen</string>
+    <string name="back">Zurück</string>
+    <string name="computer">Computer</string>
+    <string name="not_paired">Keiner</string>
+    <string name="pair_other">Mit anderem Computer verbinden</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="notifications_active">An. Sie kommen auch bei geschlossener App.</string>
+    <string name="notifications_waiting">Noch nicht aktiv: Sie werden aktiv, sobald die App den Computer erreicht.</string>
+    <string name="notifications_blocked">Aus: Android darf sie nicht anzeigen.</string>
+    <string name="notifications_no_google">Nicht verfügbar: Sie brauchen die Google-Play-Dienste, die auf diesem Telefon nicht antworten.</string>
+    <string name="notifications_enable">Einschalten</string>
+    <string name="lock">Nach Fingerabdruck oder Code fragen</string>
+    <string name="lock_text">Beim Öffnen der App und nach 5 Minuten Abwesenheit.</string>
+    <string name="lock_unavailable">Richte zuerst in den Telefoneinstellungen eine Displaysperre ein.</string>
+    <string name="version">Version %1$s</string>
 </resources>

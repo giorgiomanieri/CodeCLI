@@ -6,6 +6,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.json.JSONObject
 
 class PcClientTest {
     private class Answer(val status: Int, val body: String, val location: String? = null)
@@ -69,6 +70,18 @@ class PcClientTest {
         assertEquals(ClaimResult.Unreachable, client.claim("code", "x"))
         answer = Answer(200, "{}")
         assertEquals(ClaimResult.Unreachable, client.claim("code", "x"))
+    }
+
+    @Test fun `it tells the computer where to send the notifications`() {
+        answer = Answer(200, """{"success":true}""")
+        assertEquals(true, client.registerPush("https://push.example/1", "pub", "auth"))
+        assertEquals("PUT /api/phones/push codecli_phone=secret ", lastRequest.substringBefore("{"))
+        val sent = JSONObject(lastRequest.substringAfter("secret "))
+        assertEquals("https://push.example/1", sent.getString("endpoint"))
+        assertEquals("pub", sent.getJSONObject("keys").getString("p256dh"))
+        assertEquals("auth", sent.getJSONObject("keys").getString("auth"))
+        answer = Answer(530, "")
+        assertEquals(false, client.registerPush("https://push.example/1", "pub", "auth"))
     }
 
     @Test fun `it waits longer between attempts, up to 15 seconds`() {

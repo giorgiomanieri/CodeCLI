@@ -512,6 +512,11 @@
     "notNow": "Not now",
     "installFailed": "Could not enable the alerts: {{error}}"
   },
+  "androidUpdate": {
+    "text": "This app is older than the CodeCLI on your computer.",
+    "download": "Download the new one",
+    "dismiss": "Close"
+  },
   "sessionTabs": {
     "free": "Free",
     "label": "Open sessions",

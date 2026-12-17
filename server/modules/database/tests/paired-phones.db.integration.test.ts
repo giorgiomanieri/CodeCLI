@@ -27,6 +27,10 @@ test('a phone is kept across migrations, found by its key, and loses only its pu
     const phone = pairedPhonesDb.findByKeyHash('h1');
     assert.deepEqual([phone?.id, phone?.user_id, phone?.name, phone?.last_seen_at], ['p1', userId, 'Pixel', '2026-12-17T10:00:00.000Z']);
     assert.deepEqual(pairedPhonesDb.listWithPush(userId).map(({ id }) => id), ['p1']);
+    // The same phone, paired again: only its new pairing is notified.
+    pairedPhonesDb.setPush('p2', { endpoint: 'https://fcm.googleapis.com/a', p256dh: 'k', auth: 'a' });
+    assert.deepEqual(pairedPhonesDb.listWithPush(userId).map(({ id }) => id), ['p2']);
+    pairedPhonesDb.setPush('p1', { endpoint: 'https://fcm.googleapis.com/a', p256dh: 'k', auth: 'a' });
     pairedPhonesDb.clearPush('p1', 'https://fcm.googleapis.com/older');
     assert.equal(pairedPhonesDb.listWithPush(userId).length, 1);
     pairedPhonesDb.clearPush('p1', 'https://fcm.googleapis.com/a');

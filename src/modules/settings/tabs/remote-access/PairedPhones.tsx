@@ -4,10 +4,10 @@ import { QRCodeSVG } from 'qrcode.react';
 
 import { usePairedPhones } from '@/modules/settings/hooks/usePairedPhones';
 import { ExternalPage } from '@/modules/settings/tabs/remote-access/RemoteAccessStep';
+import { ANDROID_APP_URL } from '@/shared/constants';
 import type { PairedPhone } from '@/shared/types';
 import { Button } from '@/shared/ui';
 
-const APP_URL = 'https://github.com/giorgiomanieri/CodeCLI/releases/latest/download/CodeCLI-Android.apk';
 const UNITS = [['day', 86_400], ['hour', 3600], ['minute', 60]] as const;
 
 /** "2 minutes ago" in the interface's language; null for less than a minute. */
@@ -56,9 +56,9 @@ export default function PairedPhones({ canPair }: { canPair: boolean }) {
           <li className="w-44 space-y-2">
             <div className="text-sm font-medium text-foreground">{t('remote.phones.appTitle')}</div>
             {/* White in the dark theme too: cameras need the light margin. */}
-            <div className="rounded-lg bg-white p-3"><QRCodeSVG value={APP_URL} size={152} title={t('remote.phones.appQr')} /></div>
+            <div className="rounded-lg bg-white p-3"><QRCodeSVG value={ANDROID_APP_URL} size={152} title={t('remote.phones.appQr')} /></div>
             <p className="text-xs text-muted-foreground">{t('remote.phones.appHint')}</p>
-            <ExternalPage href={APP_URL}>{t('remote.phones.appDownload')}</ExternalPage>
+            <ExternalPage href={ANDROID_APP_URL}>{t('remote.phones.appDownload')}</ExternalPage>
           </li>
           <li className="w-44 space-y-2">
             <div className="text-sm font-medium text-foreground">{t('remote.phones.codeTitle')}</div>

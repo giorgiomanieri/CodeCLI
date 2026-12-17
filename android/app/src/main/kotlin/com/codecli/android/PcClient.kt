@@ -42,6 +42,12 @@ class PcClient(private val origin: String, private val key: String?) {
         return if (newKey.isEmpty()) ClaimResult.Unreachable else ClaimResult.Paired(newKey)
     }
 
+    /** Tells the computer where this phone receives its notifications, and the keys to encrypt them with. */
+    fun registerPush(endpoint: String, p256dh: String, auth: String): Boolean {
+        val keys = JSONObject().put("p256dh", p256dh).put("auth", auth)
+        return call("PUT", "/api/phones/push", JSONObject().put("endpoint", endpoint).put("keys", keys))?.status == 200
+    }
+
     private fun Answer.data(): JSONObject? = try {
         if (status == 200) JSONObject(body).optJSONObject("data") else null
     } catch (_: JSONException) {

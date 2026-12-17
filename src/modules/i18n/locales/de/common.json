@@ -512,6 +512,11 @@
     "notNow": "Nicht jetzt",
     "installFailed": "Die Benachrichtigungen konnten nicht aktiviert werden: {{error}}"
   },
+  "androidUpdate": {
+    "text": "Diese App ist älter als CodeCLI auf deinem Computer.",
+    "download": "Neue herunterladen",
+    "dismiss": "Schließen"
+  },
   "sessionTabs": {
     "free": "Frei",
     "label": "Offene Sitzungen",

@@ -40,6 +40,12 @@ export const REPOSITORY_URL = 'https://github.com/giorgiomanieri/CodeCLI';
 
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
+/** Always the Android app of the latest release. Used by the settings' paired phones and by AndroidUpdateNotice. */
+export const ANDROID_APP_URL = `${REPOSITORY_URL}/releases/latest/download/CodeCLI-Android.apk`;
+
+/** The oldest Android app that works with this version: raise it with a change the older ones cannot follow. Used by AndroidUpdateNotice. */
+export const MIN_ANDROID_VERSION_CODE = 1;
+
 // ---------------------------
 
 //----------------- SETTINGS NAVIGATION ------------
