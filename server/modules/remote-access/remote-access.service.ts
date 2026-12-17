@@ -30,6 +30,8 @@ type CliRunOptions = {
   timeoutMs: number;
   /** Ends the wait as soon as the output matches; the process goes on until its timeout. */
   until?: RegExp;
+  /** The environment of the process, when it must differ from the server's. */
+  env?: NodeJS.ProcessEnv;
 };
 
 type RemoteAccessDependencies = {
@@ -58,10 +60,10 @@ export function findTailscaleBinary(): string | null {
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 }
 
-/** Runs one command with its output collected. Used by the server entrypoint's service and, with a stand-in command, by the tests. */
-export function runCommand(command: string, args: string[], { timeoutMs, until }: CliRunOptions): Promise<CliResult> {
+/** Runs one command with its output collected. Used by the server entrypoint's service, by the Cloudflare tunnel module and, with a stand-in command, by the tests. */
+export function runCommand(command: string, args: string[], { timeoutMs, until, env }: CliRunOptions): Promise<CliResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(env ? { env } : {}) });
     let output = '';
     const timer = setTimeout(() => child.kill(), timeoutMs);
     timer.unref();
