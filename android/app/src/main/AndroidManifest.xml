@@ -59,7 +59,7 @@
 
         <receiver android:name=".AppUpdateReceiver" android:exported="false" />
 
-        <!-- Where the camera leaves a photo for the chat. -->
+        <!-- Where the camera leaves a photo for the chat, and a copied picture waits for pasting. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

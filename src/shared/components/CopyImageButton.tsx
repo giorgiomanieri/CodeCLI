@@ -17,7 +17,38 @@ async function toPng(src: string): Promise<Blob> {
   });
 }
 
+/** What the Android app lends the page (android: WebClipboard.kt): it answers 'copied' or 'failed'. */
+type ClipboardBridge = { postMessage: (message: string) => void; onmessage: ((event: { data: string }) => void) | null };
+
+/** The base64 of a picture, without the data: URL's head. */
+function toBase64(picture: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(picture);
+  });
+}
+
+/** Android's WebView cannot put a picture on the clipboard: the app does it. */
+async function copyThroughPhone(bridge: ClipboardBridge, src: string): Promise<boolean> {
+  try {
+    const data = await toBase64(await toPng(src));
+    return await new Promise<boolean>((resolve) => {
+      bridge.onmessage = (event) => resolve(event.data === 'copied');
+      bridge.postMessage(JSON.stringify({ data }));
+    });
+  } catch {
+    return false;
+  }
+}
+
 async function copyImage(src: string): Promise<boolean> {
+  const phone = (window as { codecliClipboard?: ClipboardBridge }).codecliClipboard;
+  if (phone) return copyThroughPhone(phone, src);
   // Absent on a page opened over plain http from another device: browsers only allow it on a secure one.
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return false;
   try {

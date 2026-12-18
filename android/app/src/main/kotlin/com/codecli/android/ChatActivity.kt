@@ -61,6 +61,7 @@ class ChatActivity : FragmentActivity() {
     private val files = FilePicker(this)
     private val dictation = Dictation(this)
     private val photos = SharedPhotos(this, updates)
+    private val clipboard = WebClipboard(this, updates)
     private var web: WebView? = null
     private var popup: WebView? = null
 
@@ -367,6 +368,7 @@ class ChatActivity : FragmentActivity() {
         downloads.attach(page, pairing.origin)
         dictation.attach(page, pairing.origin)
         photos.attach(page, pairing.origin, ::deliverPhotos)
+        clipboard.attach(page, pairing.origin)
         findViewById<ViewGroup>(R.id.page).run {
             removeAllViews()
             addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
