@@ -303,7 +303,8 @@ CREATE TABLE IF NOT EXISTS paired_phones (
     last_seen_at TEXT,
     push_endpoint TEXT,
     push_p256dh TEXT,
-    push_auth TEXT
+    push_auth TEXT,
+    push_dismiss INTEGER NOT NULL DEFAULT 0
 );
 `;
 

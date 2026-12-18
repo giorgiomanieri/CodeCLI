@@ -621,6 +621,8 @@ export const runMigrations = (db: Database) => {
     ensureProjectsForSessionPaths(db);
     db.exec(SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL);
     db.exec(PAIRED_PHONES_TABLE_SCHEMA_SQL);
+    // Set by an app that can take back a notification seen on the computer; an older one would show it empty.
+    addColumnToTableIfNotExists(db, 'paired_phones', getTableInfo(db, 'paired_phones').map((column) => column.name), 'push_dismiss', 'INTEGER NOT NULL DEFAULT 0');
 
     db.exec('CREATE INDEX IF NOT EXISTS idx_session_ids_lookup ON sessions(session_id)');
     db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_provider_session_id ON sessions(provider_session_id)');

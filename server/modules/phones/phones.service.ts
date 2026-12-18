@@ -107,12 +107,13 @@ export function createPhonesService({ store, now, getHostname }: PhonesDependenc
 
     /** Where Google delivers this phone's notifications. This server calls that address, so no other host is accepted. */
     savePush(phoneId: string, subscription: unknown): void {
-      const { endpoint, keys } = (subscription ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+      const { endpoint, keys, canDismiss } = (subscription ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown }; canDismiss?: unknown };
       const url = typeof endpoint === 'string' && URL.canParse(endpoint) ? new URL(endpoint) : null;
       if (url?.protocol !== 'https:' || url.host !== PUSH_HOST || typeof keys?.p256dh !== 'string' || typeof keys.auth !== 'string') {
         throw new AppError('This is not a valid notification address.', { code: 'PHONE_PUSH_INVALID', statusCode: 400 });
       }
-      store.setPush(phoneId, { endpoint: url.href, p256dh: keys.p256dh, auth: keys.auth });
+      // Only an app that says so removes a notification on a "dismiss" message: an older one would show it empty.
+      store.setPush(phoneId, { endpoint: url.href, p256dh: keys.p256dh, auth: keys.auth, canDismiss: canDismiss === true });
     },
 
     /** Remembers an open connection of a phone, to close it when the phone is disconnected. */

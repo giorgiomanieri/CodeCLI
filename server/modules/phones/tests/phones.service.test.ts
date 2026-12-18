@@ -124,3 +124,15 @@ test('a push address outside Google is refused', async () => {
   service.savePush(phoneId, { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys });
   assert.equal(service.list(1)[0].hasNotifications, true);
 });
+
+test('a phone can take back a notification only when its app says so', async () => {
+  const { service, pair, rows } = setup();
+  const { phoneId } = service.claim(await pair(), 'x', 'a');
+  const keys = { p256dh: 'k', auth: 'a' };
+  service.savePush(phoneId, { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys });
+  assert.equal(rows.get(phoneId)?.push_dismiss, 0);
+  service.savePush(phoneId, { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys, canDismiss: 'yes' });
+  assert.equal(rows.get(phoneId)?.push_dismiss, 0);
+  service.savePush(phoneId, { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys, canDismiss: true });
+  assert.equal(rows.get(phoneId)?.push_dismiss, 1);
+});

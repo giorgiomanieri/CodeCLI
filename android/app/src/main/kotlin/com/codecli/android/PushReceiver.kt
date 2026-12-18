@@ -31,6 +31,10 @@ object NotificationTarget {
         val parts = tag.orEmpty().split(':')
         return sessionId.isNotEmpty() && (parts.getOrNull(1) ?: parts[0]) == sessionId
     }
+
+    /** For a "dismiss" message (the session was seen on the computer): the page whose notifications go. Null for a notification to show. */
+    fun dismissedPath(message: JSONObject): String? =
+        if (message.optString("type") == "dismiss") path(message.optJSONObject("data")?.optString("sessionId")) else null
 }
 
 /** The notifications of the paired computer: they come through Google, encrypted for this phone. */
@@ -134,7 +138,9 @@ class PushReceiver : PushService() {
     override fun onMessage(message: PushMessage, instance: String) {
         if (!message.decrypted || !Notifications.isCurrent(this, instance)) return
         try {
-            Notifications.show(this, JSONObject(String(message.content)))
+            val content = JSONObject(String(message.content))
+            val dismissed = NotificationTarget.dismissedPath(content)
+            if (dismissed != null) Notifications.clearSeen(this, dismissed) else Notifications.show(this, content)
         } catch (_: JSONException) {
             // Not from CodeCLI.
         }

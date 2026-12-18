@@ -14,6 +14,7 @@ let refusal: number | null = null;
 let userId = 0;
 let database: typeof import('@/modules/database/index.js');
 let notifications: typeof import('../index.js');
+let phoneService: typeof import('../services/phone-notifications.service.js');
 
 before(async () => {
   database = await import('@/modules/database/index.js');
@@ -24,6 +25,7 @@ before(async () => {
     sent.push({ endpoint: subscription.endpoint, body: JSON.parse(body), options });
   });
   notifications = await import('../index.js');
+  phoneService = await import('../services/phone-notifications.service.js');
   notifications.configureWebPush();
   userId = Number(database.userDb.createUser('owner', 'unused').id);
   database.pairedPhonesDb.create({ id: 'p1', userId, name: 'Pixel', keyHash: 'h' });
@@ -85,4 +87,25 @@ test('a gone registration is dropped and the phone stays paired', async () => {
   refusal = 500;
   await notify('s6', { only: 'phone' });
   assert.equal(database.pairedPhonesDb.getById('p1')?.push_endpoint, ENDPOINT);
+});
+
+test('a session seen on the computer takes its notification back from a phone that can', async () => {
+  database.pairedPhonesDb.setPush('p1', { endpoint: ENDPOINT, p256dh: 'k', auth: 'a', canDismiss: true });
+  await notify('s10', { only: 'phone' });
+  sent.length = 0;
+  assert.equal(await phoneService.dismissPhoneNotifications({ userId, sessionId: 's10' }), true);
+  assert.deepEqual(sent.map(({ endpoint, body, options }) => [endpoint, body, options.urgency]), [[ENDPOINT, { type: 'dismiss', data: { sessionId: 's10' } }, 'normal']]);
+  // Once taken back, seeing the session again sends nothing.
+  assert.equal(await phoneService.dismissPhoneNotifications({ userId, sessionId: 's10' }), false);
+  assert.equal(sent.length, 1);
+});
+
+test('nothing is sent for a session that did not ring, nor to an app that cannot take a notification back', async () => {
+  database.pairedPhonesDb.setPush('p1', { endpoint: ENDPOINT, p256dh: 'k', auth: 'a', canDismiss: true });
+  assert.equal(await phoneService.dismissPhoneNotifications({ userId, sessionId: 'never-rang' }), false);
+  database.pairedPhonesDb.setPush('p1', { endpoint: ENDPOINT, p256dh: 'k', auth: 'a' });
+  await notify('s11', { only: 'phone' });
+  sent.length = 0;
+  assert.equal(await phoneService.dismissPhoneNotifications({ userId, sessionId: 's11' }), false);
+  assert.deepEqual(sent, []);
 });

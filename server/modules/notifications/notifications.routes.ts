@@ -2,6 +2,7 @@ import express from 'express';
 import type { Request, Response } from 'express';
 
 import { notificationChannelEndpointsDb, notificationPreferencesDb } from '@/modules/database/index.js';
+import { dismissPhoneNotifications } from '@/modules/notifications/services/phone-notifications.service.js';
 import {
   WEBHOOK_CHANNEL,
   webhookNotificationsService,
@@ -160,6 +161,25 @@ router.delete('/endpoints/:channel/:endpointId', (req, res) => {
     return res.status(500).json({ error: 'Failed to remove notification endpoint' });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Phone channel: a session seen on the computer takes its notification off the phones
+// ---------------------------------------------------------------------------
+
+// The ids a session has; the Android app opens nothing else either.
+const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
+
+router.post(
+  '/phone/seen',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = readText((req.body as Record<string, unknown> | undefined)?.sessionId);
+    if (!SESSION_ID_PATTERN.test(sessionId)) {
+      throw new AppError('sessionId is not valid.', { code: 'INVALID_REQUEST_BODY', statusCode: 400 });
+    }
+    const dismissed = await dismissPhoneNotifications({ userId: readUserId(req), sessionId });
+    res.json(createApiSuccessResponse({ dismissed }));
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // Webhook channel (Settings > Notifications > Webhook)

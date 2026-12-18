@@ -304,6 +304,8 @@ export const api = {
   codeModeUsage: () => get('/api/code-mode-usage'),
   // The queue panel beside the chat: a project's work queue, and pause or resume of one task.
   coda: (projectPath: string) => get(`/api/coda?projectPath=${encodeURIComponent(projectPath)}`),
+  // The ✕ beside a "waiting for you" item: `source` is the session that wrote it, or `utente` for the project file.
+  codaHideWaiting: (projectPath: string, source: string, text: string) => post('/api/coda/waiting/hide', { projectPath, source, text }),
   codaRequest: (sessionId: string, taskId: string, action: 'pause' | 'resume') =>
     post(`/api/coda/sessions/${encodeURIComponent(sessionId)}/tasks/${encodeURIComponent(taskId)}`, { action }),
   claudeMods: {
@@ -645,6 +647,9 @@ export const api = {
     notificationPreferences: () => get('/api/settings/notification-preferences'),
     saveNotificationPreferences: (preferences: unknown) =>
       put('/api/settings/notification-preferences', preferences),
+
+    // The session is on screen on this computer: the paired phones take back its notification.
+    phoneNotificationsSeen: (sessionId: string) => post('/api/notifications/phone/seen', { sessionId }),
 
     push: {
       vapidPublicKey: () => get('/api/settings/push/vapid-public-key'),

@@ -21,6 +21,7 @@ import { readSelectedProvider } from '@/shared/selectedProvider';
 import { useShellInputBridge } from '@/modules/project-workspace/hooks/useShellInputBridge';
 import { useSessionPresence } from '@/modules/project-workspace/hooks/useSessionPresence';
 import { useCopyPathNotice } from '@/modules/project-workspace/hooks/useCopyPathNotice';
+import { usePhoneNotificationsSeen } from '@/modules/project-workspace/hooks/usePhoneNotificationsSeen';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
@@ -144,6 +145,8 @@ function WorkspaceMain({
   const sideQuestionSessionId = routeAgentId ? null : selectedSession?.id ?? null;
   const sideQuestionThreadCount = useSideQuestionThreadCount(sideQuestionSessionId);
   const sessionModel = useSessionModel(routeAgentId ? null : selectedSession?.id ?? null);
+  // A session seen here takes its notification off the phones.
+  usePhoneNotificationsSeen(selectedSession?.id ?? null);
   // The session whose side chat was opened with the composer's button: there it shows even without threads.
   const [sideChatSessionId, setSideChatSessionId] = useState<string | null>(null);
   const sideQuestionsPanel = resolveSideQuestionsPanel({
