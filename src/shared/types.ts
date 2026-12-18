@@ -2293,3 +2293,30 @@ export type ClaudeMod = {
   enabled: boolean;
   scope: string | null;
 };
+
+// ---------------------------
+
+//----------------- WORK QUEUE ------------
+
+/** One task of a session's queue, as `GET /api/coda` sends it: its short id stays the same, so pause and resume name it. */
+export type CodaTask = { id: string; text: string; state: 'inCorso' | 'inCoda' | 'inPausa' };
+
+/** One session's part of a project's queue; `error` is a one-line reason when its file could not be read. Shown by the queue panel. */
+export type CodaSession = {
+  sessionId: string;
+  name: string;
+  updatedAt: string | null;
+  tasks: CodaTask[];
+  waiting: string[];
+  error: string | null;
+  archived: boolean;
+};
+
+/** A project's whole queue, as `GET /api/coda` sends it: its sessions, what waits for the person and the waiting list per session name. */
+export type CodaSnapshot = {
+  projectPath: string;
+  sessions: CodaSession[];
+  user: string[];
+  later: Record<string, string[]>;
+  updatedAt: string | null;
+};

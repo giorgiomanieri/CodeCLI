@@ -572,5 +572,21 @@
       "input": "Entrada nueva",
       "extra": "De más sin Code Mode"
     }
+  },
+  "coda": {
+    "toggle": "Cola",
+    "toggleHint": "La cola de trabajo de este proyecto",
+    "title": "Cola de trabajo",
+    "close": "Cerrar la cola",
+    "waiting": "Te espera",
+    "free": "libre",
+    "later": "Lista de espera",
+    "empty": "Ninguna sesión de este proyecto ha escrito aún su cola.",
+    "error": "No se pudo leer la cola.",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "sent": "enviado",
+    "noConfirm": "Sin confirmación de la sesión",
+    "notSent": "La solicitud no llegó a la sesión."
   }
 }

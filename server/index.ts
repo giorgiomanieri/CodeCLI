@@ -460,7 +460,7 @@ app.use('/api/session-moves', authenticateToken, parseAuthenticatedBody, createS
 // Claude Code's installed mods, for the Mods tab (protected)
 // Tokens in Code Mode and in classic mode, for the Claude usage tab (protected)
 app.use('/api/code-mode-usage', authenticateToken, codeModeUsageRoutes);
-app.use('/api/coda', authenticateToken, createCodaRouter(codaService));
+app.use('/api/coda', authenticateToken, parseAuthenticatedBody, createCodaRouter(codaService));
 
 app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, createClaudeModsRoutes((sessionId, isTurnedOff) => {
     if (isTurnedOff) return endSessionTerminalWhenIdle(sessionId, isSessionBusy);

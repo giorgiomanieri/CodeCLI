@@ -556,5 +556,21 @@
       "input": "Nouvelle entrée",
       "extra": "En plus sans Code Mode"
     }
+  },
+  "coda": {
+    "toggle": "File",
+    "toggleHint": "La file de travail de ce projet",
+    "title": "File de travail",
+    "close": "Fermer la file",
+    "waiting": "Vous attend",
+    "free": "libre",
+    "later": "Liste d'attente",
+    "empty": "Aucune session de ce projet n'a encore écrit sa file.",
+    "error": "La file n'a pas pu être lue.",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "sent": "envoyé",
+    "noConfirm": "Aucune confirmation de la session",
+    "notSent": "La demande n'est pas arrivée à la session."
   }
 }

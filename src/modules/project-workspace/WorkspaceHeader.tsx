@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, MessageCircleQuestion } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ListTodo, MessageCircleQuestion } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -31,11 +31,19 @@ type WorkspaceHeaderProps = {
   sessionModel?: string | null;
   /** The open sessions as tabs, in place of the title; a narrow screen keeps the title. */
   sessionTabs?: ReactNode;
+  /** How many queue items wait for the person, shown on the queue button. */
+  codaWaitingCount?: number;
+  /** Whether the work queue panel is open beside the chat. */
+  isCodaPanelOpen?: boolean;
+  /** Toggles the work queue panel; desktop only, so a phone's header never shows it. */
+  onToggleCodaPanel?: () => void;
 };
 
 /** Rendered by WorkspaceMain at the top of the workspace: a compact bar on a phone, the title or session tabs beside the views elsewhere. */
-export default function WorkspaceHeader({ isMobile, ...props }: WorkspaceHeaderProps) {
-  return isMobile ? <MobileWorkspaceHeader {...props} /> : <DesktopWorkspaceHeader {...props} />;
+export default function WorkspaceHeader({ isMobile, codaWaitingCount, isCodaPanelOpen, onToggleCodaPanel, ...props }: WorkspaceHeaderProps) {
+  return isMobile
+    ? <MobileWorkspaceHeader {...props} />
+    : <DesktopWorkspaceHeader {...props} codaWaitingCount={codaWaitingCount} isCodaPanelOpen={isCodaPanelOpen} onToggleCodaPanel={onToggleCodaPanel} />;
 }
 
 /** The workspace title and chat connection status alongside the scrollable tab bar. */
@@ -53,6 +61,9 @@ function DesktopWorkspaceHeader({
   onToggleSideQuestionsPanel,
   sessionModel = null,
   sessionTabs,
+  codaWaitingCount = 0,
+  isCodaPanelOpen = false,
+  onToggleCodaPanel,
 }: Omit<WorkspaceHeaderProps, 'isMobile'>) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -146,6 +157,27 @@ function DesktopWorkspaceHeader({
               <span className="rounded-full bg-muted px-1.5 text-[10px] font-medium tabular-nums text-foreground">
                 {sideQuestionThreadCount}
               </span>
+            </button>
+          )}
+          {onToggleCodaPanel && (
+            <button
+              type="button"
+              onClick={onToggleCodaPanel}
+              aria-pressed={isCodaPanelOpen}
+              aria-label={t('coda.toggle')}
+              title={t('coda.toggleHint')}
+              className={cn(
+                'flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors',
+                isCodaPanelOpen ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
+            >
+              <ListTodo className="h-3.5 w-3.5" />
+              <span>{t('coda.toggle')}</span>
+              {codaWaitingCount > 0 && (
+                <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-medium tabular-nums text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+                  {codaWaitingCount}
+                </span>
+              )}
             </button>
           )}
         </div>

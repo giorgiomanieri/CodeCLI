@@ -26,6 +26,8 @@ export type UiPreferences = {
   sideQuestionsPanelOpen: boolean;
   /** Shows thumbnails of the images a reply or tool call names under the message. */
   chatImagePreviews: boolean;
+  /** Shows the project's work queue panel beside the chat (desktop only). */
+  codaPanelOpen: boolean;
 };
 
 export type UiPreferenceKey = keyof UiPreferences;
@@ -46,6 +48,7 @@ const DEFAULTS: UiPreferences = {
   newSessionsInTerminal: true,
   sideQuestionsPanelOpen: true,
   chatImagePreviews: true,
+  codaPanelOpen: false,
 };
 
 const PREFERENCE_KEYS = Object.keys(DEFAULTS) as UiPreferenceKey[];

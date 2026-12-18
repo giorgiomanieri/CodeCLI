@@ -13,6 +13,7 @@ import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { ClaudeModsPanel } from '@/modules/claude-mods';
+import { CodaPanel, useCoda } from '@/modules/coda';
 import type { AppTab, ChatNewSessionTerminal, ChatTerminalInput, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
@@ -76,7 +77,7 @@ function WorkspaceMain({
   sessionTabs,
 }: WorkspaceMainProps) {
   const preferences = useUiPreferences();
-  const { showRawParameters, showThinking, sendByCtrlEnter, terminalPanelOpen, newSessionsInTerminal, sideQuestionsPanelOpen } = preferences;
+  const { showRawParameters, showThinking, sendByCtrlEnter, terminalPanelOpen, newSessionsInTerminal, sideQuestionsPanelOpen, codaPanelOpen } = preferences;
   const setPreference = useSetUiPreference();
 
   // Claude Code sessions run as `claude` in a pty shared by every device: a
@@ -202,6 +203,21 @@ function WorkspaceMain({
     window.addEventListener('pointerup', handleUp);
   }, []);
 
+  // The project's work queue, beside the chat on desktop only; a phone never reads it.
+  const isCodaPanelOpen = codaPanelOpen && !isMobile && activeTab === 'chat';
+  const coda = useCoda(isMobile ? null : selectedProject?.fullPath ?? null, isCodaPanelOpen);
+  const toggleCodaPanel = useCallback(() => {
+    // The panel stands beside the chat: from another tab the button brings both.
+    setActiveTab('chat');
+    setPreference('codaPanelOpen', !isCodaPanelOpen);
+  }, [setActiveTab, setPreference, isCodaPanelOpen]);
+  const closeCodaPanel = useCallback(() => {
+    setPreference('codaPanelOpen', false);
+  }, [setPreference]);
+  const openQueuedSession = useCallback((sessionId: string) => {
+    onNavigateToSession(sessionId);
+  }, [onNavigateToSession]);
+
   const browserUseEnabled = useBrowserUseEnabled();
 
   const shouldShowBrowserTab = browserUseEnabled;
@@ -256,6 +272,9 @@ function WorkspaceMain({
         onToggleSideQuestionsPanel={toggleSideQuestionsPanel}
         sessionModel={sessionModel}
         sessionTabs={sessionTabs}
+        codaWaitingCount={coda.waitingCount}
+        isCodaPanelOpen={isCodaPanelOpen}
+        onToggleCodaPanel={isMobile ? undefined : toggleCodaPanel}
       />
 
       {isClaude && <TerminalHooksPrompt />}
@@ -301,6 +320,9 @@ function WorkspaceMain({
               />
             </WorkspaceErrorBoundary>
             </div>
+            {isCodaPanelOpen && (
+              <CodaPanel snapshot={coda.snapshot} hasError={coda.hasError} onClose={closeCodaPanel} onOpenSession={openQueuedSession} />
+            )}
             {sideQuestionsPanel.visible && (
               <SideQuestionsPanel
                 sessionId={sideQuestionSessionId}

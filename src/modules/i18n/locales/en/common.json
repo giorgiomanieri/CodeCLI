@@ -555,5 +555,21 @@
       "input": "New input",
       "extra": "Extra without Code Mode"
     }
+  },
+  "coda": {
+    "toggle": "Queue",
+    "toggleHint": "The work queue of this project",
+    "title": "Work queue",
+    "close": "Close the queue",
+    "waiting": "Waiting for you",
+    "free": "free",
+    "later": "Waiting list",
+    "empty": "No session of this project has written its queue yet.",
+    "error": "The queue could not be read.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "sent": "sent",
+    "noConfirm": "No confirmation from the session",
+    "notSent": "The request did not reach the session."
   }
 }

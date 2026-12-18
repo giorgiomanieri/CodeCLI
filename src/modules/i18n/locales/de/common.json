@@ -555,5 +555,21 @@
       "input": "Neue Eingabe",
       "extra": "Zusätzlich ohne Code Mode"
     }
+  },
+  "coda": {
+    "toggle": "Warteschlange",
+    "toggleHint": "Die Arbeitswarteschlange dieses Projekts",
+    "title": "Arbeitswarteschlange",
+    "close": "Warteschlange schließen",
+    "waiting": "Wartet auf dich",
+    "free": "frei",
+    "later": "Warteliste",
+    "empty": "Noch keine Sitzung dieses Projekts hat ihre Warteschlange geschrieben.",
+    "error": "Die Warteschlange konnte nicht gelesen werden.",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "sent": "gesendet",
+    "noConfirm": "Keine Bestätigung der Sitzung",
+    "notSent": "Die Anfrage hat die Sitzung nicht erreicht."
   }
 }

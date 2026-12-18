@@ -302,6 +302,10 @@ export const api = {
   /** Claude Code's installed mods: list them, turn one on or off (both answer with the list). */
   /** The last 30 days of Claude's tokens in Code Mode and in classic mode, for the box above the Claude usage plugin. */
   codeModeUsage: () => get('/api/code-mode-usage'),
+  // The queue panel beside the chat: a project's work queue, and pause or resume of one task.
+  coda: (projectPath: string) => get(`/api/coda?projectPath=${encodeURIComponent(projectPath)}`),
+  codaRequest: (sessionId: string, taskId: string, action: 'pause' | 'resume') =>
+    post(`/api/coda/sessions/${encodeURIComponent(sessionId)}/tasks/${encodeURIComponent(taskId)}`, { action }),
   claudeMods: {
     list: () => get('/api/claude-mods'),
     setEnabled: (id: string, enabled: boolean) =>

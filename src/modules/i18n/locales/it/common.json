@@ -556,5 +556,21 @@
       "input": "Input nuovo",
       "extra": "In più senza code mode"
     }
+  },
+  "coda": {
+    "toggle": "Coda",
+    "toggleHint": "La coda dei lavori di questo progetto",
+    "title": "Coda dei lavori",
+    "close": "Chiudi la coda",
+    "waiting": "Aspetta te",
+    "free": "libera",
+    "later": "Lista d'attesa",
+    "empty": "Nessuna sessione di questo progetto ha ancora scritto la sua coda.",
+    "error": "Non è stato possibile leggere la coda.",
+    "pause": "Metti in pausa",
+    "resume": "Riprendi",
+    "sent": "inviato",
+    "noConfirm": "Nessuna conferma dalla sessione",
+    "notSent": "La richiesta non è arrivata alla sessione."
   }
 }
