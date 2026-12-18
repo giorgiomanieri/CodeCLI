@@ -1,7 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { FolderMinus, Star, X } from 'lucide-react';
 
 import type { Project, SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
+import { Button } from '@/shared/ui';
 import SidebarProjectItem from '@/modules/sidebar/SidebarProjectItem';
 import SidebarProjectsState from '@/modules/sidebar/SidebarProjectsState';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
@@ -50,6 +52,13 @@ export default function SidebarProjectList({
   onToggleSessionSelected,
   onCancelSessionSelection,
   onDeleteSelectedSessions,
+  onSelectSessionRange,
+  selectedProjectIds,
+  onToggleProjectSelected,
+  onSelectProjectRange,
+  onCancelProjectSelection,
+  onStarSelectedProjects,
+  onRemoveSelectedProjects,
   t,
 }: SidebarProjectListProps) {
   const pins = useSessionPins();
@@ -81,6 +90,17 @@ export default function SidebarProjectList({
         : [];
     });
   }, [isPinnedOnly, pinnedSessions, projects, searchedProjects]);
+  // Read when a Shift+click lands, so the rows keep one callback while the list changes.
+  const projectOrderRef = useRef<string[]>([]);
+  useEffect(() => {
+    projectOrderRef.current = filteredProjects.map((project) => project.projectId);
+  }, [filteredProjects]);
+  const selectProjectRange = useCallback(
+    (projectId: string) => onSelectProjectRange(projectId, projectOrderRef.current),
+    [onSelectProjectRange],
+  );
+  const selectedProjectCount = selectedProjectIds.size;
+  const areSelectedStarred = selectedProjectCount > 0 && [...selectedProjectIds].every(isProjectStarred);
   const pageTitle = getPageTitle(selectedProject, selectedSession);
   const state = (
     <SidebarProjectsState
@@ -101,6 +121,35 @@ export default function SidebarProjectList({
 
   return (
       <div className="pb-safe-area-inset-bottom">
+        {selectedProjectCount > 0 && (
+          <div className="sticky top-0 z-30 mb-1 space-y-1 rounded-md border border-primary/30 bg-background p-1.5 shadow-sm">
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate px-1 text-xs font-medium text-foreground">
+                {t('projectSelection.count', { count: selectedProjectCount })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 flex-shrink-0 p-0 text-muted-foreground hover:text-foreground"
+                onClick={onCancelProjectSelection}
+                title={t('actions.cancel')}
+                aria-label={t('actions.cancel')}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <Button variant="outline" size="sm" className="h-7 flex-1 gap-1.5 px-2 text-xs" onClick={onStarSelectedProjects}>
+                <Star className={areSelectedStarred ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5 fill-current text-amber-500'} />
+                {areSelectedStarred ? t('contextMenu.unfavorite') : t('contextMenu.favorite')}
+              </Button>
+              <Button variant="outline" size="sm" className="h-7 flex-1 gap-1.5 px-2 text-xs" onClick={onRemoveSelectedProjects}>
+                <FolderMinus className="h-3.5 w-3.5" />
+                {t('contextMenu.removeFromList')}
+              </Button>
+            </div>
+          </div>
+        )}
         {!showProjects
           ? state
           : filteredProjects.map((project) => {
@@ -166,6 +215,11 @@ export default function SidebarProjectList({
                 onToggleSessionSelected={onToggleSessionSelected}
                 onCancelSessionSelection={onCancelSessionSelection}
                 onDeleteSelectedSessions={onDeleteSelectedSessions}
+                onSelectSessionRange={onSelectSessionRange}
+                isProjectChecked={selectedProjectIds.has(project.projectId)}
+                onToggleProjectSelected={onToggleProjectSelected}
+                onSelectProjectRange={selectProjectRange}
+                onCancelProjectSelection={onCancelProjectSelection}
                 t={t}
               />
             );

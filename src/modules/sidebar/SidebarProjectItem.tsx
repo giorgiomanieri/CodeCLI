@@ -59,6 +59,13 @@ type SidebarProjectItemProps = {
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
   onCancelSessionSelection: () => void;
   onDeleteSelectedSessions: (sessionIds: string[]) => void;
+  onSelectSessionRange: (projectId: string, sessionId: string, orderedIds: string[]) => void;
+  /** Ticked with Ctrl or Shift+click, for the bulk favourite and remove. */
+  isProjectChecked: boolean;
+  onToggleProjectSelected: (projectId: string) => void;
+  /** Bound by the list to the order it shows the projects in. */
+  onSelectProjectRange: (projectId: string) => void;
+  onCancelProjectSelection: () => void;
   t: TFunction;
 };
 
@@ -104,6 +111,11 @@ function SidebarProjectItem({
   onToggleSessionSelected,
   onCancelSessionSelection,
   onDeleteSelectedSessions,
+  onSelectSessionRange,
+  isProjectChecked,
+  onToggleProjectSelected,
+  onSelectProjectRange,
+  onCancelProjectSelection,
   t,
 }: SidebarProjectItemProps) {
   // Project identity is tracked by the DB-assigned `projectId` everywhere
@@ -287,17 +299,49 @@ function SidebarProjectItem({
               </button>
             </div>
           ) : (
-            <div className={cn('flex items-center rounded-md hover:bg-accent/60', isSelected && !selectedSession && 'bg-primary/[0.13]')}>
+            <div className={cn('flex items-center rounded-md hover:bg-accent/60', isSelected && !selectedSession && 'bg-primary/[0.13]', isProjectChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40')}>
+              {/* Its own button: the arrow only opens or closes, whatever chat is open.
+                  Inside the row it first selected the project when a session of
+                  another one was open, so it took a second click. */}
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                aria-label={`${isExpanded ? t('contextMenu.collapse', { defaultValue: 'Close' }) : t('contextMenu.expand', { defaultValue: 'Open' })}: ${project.displayName}`}
+                data-project-toggle=""
+                onClick={() => {
+                  onCancelProjectSelection();
+                  toggleProject();
+                }}
+                className="flex min-h-[30px] w-[22px] flex-shrink-0 items-center justify-center self-stretch rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11"
+              >
+                <ChevronRight className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isExpanded && 'rotate-90')} aria-hidden />
+              </button>
               <button
                 type="button"
                 aria-expanded={isExpanded}
                 title={details}
-                onClick={isCompact ? toggleProject : selectAndToggleProject}
+                aria-pressed={isProjectChecked || undefined}
+                // With a mouse, Ctrl/Cmd+click ticks the project and Shift+click
+                // the ones up to it; a plain click opens it and drops the ticks.
+                onMouseDown={(event) => {
+                  // Shift would otherwise select the text of the rows in between.
+                  if (event.shiftKey) event.preventDefault();
+                }}
+                onClick={(event) => {
+                  if (!isCompact && (event.ctrlKey || event.metaKey)) {
+                    onToggleProjectSelected(project.projectId);
+                    return;
+                  }
+                  if (!isCompact && event.shiftKey) {
+                    onSelectProjectRange(project.projectId);
+                    return;
+                  }
+                  onCancelProjectSelection();
+                  if (isCompact) toggleProject();
+                  else selectAndToggleProject();
+                }}
                 className="flex min-h-[30px] min-w-0 flex-1 items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11"
               >
-                <span className="flex w-[22px] flex-shrink-0 items-center justify-center text-muted-foreground">
-                  <ChevronRight className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isExpanded && 'rotate-90')} aria-hidden />
-                </span>
                 {isStarred && (
                   <Star className="mr-1 h-3.5 w-3.5 flex-shrink-0 fill-current text-amber-500" role="img" aria-label={t('header.favorite')} />
                 )}
@@ -371,6 +415,7 @@ function SidebarProjectItem({
         onToggleSessionSelected={onToggleSessionSelected}
         onCancelSessionSelection={onCancelSessionSelection}
         onDeleteSelectedSessions={onDeleteSelectedSessions}
+        onSelectSessionRange={onSelectSessionRange}
         t={t}
       />
     </div>

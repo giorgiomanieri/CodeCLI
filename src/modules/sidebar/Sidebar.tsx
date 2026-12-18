@@ -125,6 +125,14 @@ function Sidebar({
     cancelSessionSelection,
     showDeleteSelectedSessionsConfirmation,
     confirmDeleteSessions,
+    selectSessionRange,
+    selectedProjectIds,
+    toggleProjectSelected,
+    selectProjectRange,
+    cancelProjectSelection,
+    starSelectedProjects,
+    requestSelectedProjectsRemoval,
+    confirmRemoveProjects,
     requestProjectDelete,
     confirmDeleteProject,
     handleProjectSelect,
@@ -230,6 +238,13 @@ function Sidebar({
     onToggleSessionSelected: toggleSessionSelected,
     onCancelSessionSelection: cancelSessionSelection,
     onDeleteSelectedSessions: showDeleteSelectedSessionsConfirmation,
+    onSelectSessionRange: selectSessionRange,
+    selectedProjectIds,
+    onToggleProjectSelected: toggleProjectSelected,
+    onSelectProjectRange: selectProjectRange,
+    onCancelProjectSelection: cancelProjectSelection,
+    onStarSelectedProjects: starSelectedProjects,
+    onRemoveSelectedProjects: requestSelectedProjectsRemoval,
     t,
   };
 
@@ -248,6 +263,7 @@ function Sidebar({
         onConfirmDeleteProject={confirmDeleteProject}
         onConfirmDeleteSession={confirmDeleteSession}
         onConfirmDeleteSessions={confirmDeleteSessions}
+        onConfirmRemoveProjects={confirmRemoveProjects}
         showVersionModal={showVersionModal}
         onCloseVersionModal={() => setShowVersionModal(false)}
         releaseInfo={releaseInfo}

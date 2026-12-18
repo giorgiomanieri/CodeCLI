@@ -107,6 +107,8 @@ const listProps = (
   onToggleSessionSelected: noop,
   onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop,
+  onSelectSessionRange: noop, selectedProjectIds: new Set(), onToggleProjectSelected: noop, onSelectProjectRange: noop,
+  onCancelProjectSelection: noop, onStarSelectedProjects: noop, onRemoveSelectedProjects: noop,
   t,
 });
 
@@ -260,6 +262,11 @@ const sessionsProps = (
   onToggleSessionSelected: noop,
   onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop,
+  onSelectSessionRange: noop,
+  isProjectChecked: false,
+  onToggleProjectSelected: noop,
+  onSelectProjectRange: noop,
+  onCancelProjectSelection: noop,
   t,
 });
 

@@ -58,6 +58,8 @@ const listProps: SidebarProjectListProps = {
   onStartEditingProject: noop, onCancelEditingProject: noop, onSaveProjectName: noop, onDeleteProject: noop,
   onSessionSelect: noop, onNewSession: noop, sessionSelection: null, onSetSessionSelection: noop,
   onToggleSessionSelected: noop, onCancelSessionSelection: noop, onDeleteSelectedSessions: noop, t,
+  onSelectSessionRange: noop, selectedProjectIds: new Set(), onToggleProjectSelected: noop, onSelectProjectRange: noop,
+  onCancelProjectSelection: noop, onStarSelectedProjects: noop, onRemoveSelectedProjects: noop,
 };
 const contentProps = (mode: 'projects' | 'pinned' | 'running'): ComponentProps<typeof SidebarContent> => ({
   isPWA: false, isMobile: false, runningSessionsCount: 0,

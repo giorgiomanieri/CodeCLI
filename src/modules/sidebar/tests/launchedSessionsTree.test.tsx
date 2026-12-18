@@ -47,7 +47,7 @@ const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>>
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
   onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
-  onDeleteSelectedSessions: noop, t, ...overrides,
+  onDeleteSelectedSessions: noop, onSelectSessionRange: noop, t, ...overrides,
 });
 const rowIds = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-session-id]')).map((row) => row.getAttribute('data-session-id'));
 const treeIds = (sessions: SessionWithProvider[]) => buildProjectSessionTree(sessions, 'project').map((row) => row.session.id);

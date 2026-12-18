@@ -159,7 +159,8 @@
     "nestedSessionError": "Die untergeordnete Sitzung konnte nicht erstellt werden. Bitte versuche es erneut.",
     "forkSessionError": "Diese Sitzung konnte nicht abgezweigt werden. Bitte erneut versuchen.",
     "deleteSessionsPartialFailure_one": "{{count}} Sitzung von {{total}} konnte nicht gelöscht werden. Bitte erneut versuchen.",
-    "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen."
+    "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen.",
+    "removeProjectsPartialFailure": "{{count}} von {{total}} Projekten konnten nicht entfernt werden."
   },
   "version": {
     "check": "Nach Updates suchen",
@@ -221,7 +222,10 @@
     "archiveSessions_one": "{{count}} Sitzung archivieren",
     "archiveSessions_other": "{{count}} Sitzungen archivieren",
     "archiveSessionsNotice_one": "Beim Archivieren verschwindet die Sitzung aus der aktiven Liste, ihr Verlauf bleibt erhalten.",
-    "archiveSessionsNotice_other": "Beim Archivieren verschwinden die Sitzungen aus der aktiven Liste, ihr Verlauf bleibt erhalten."
+    "archiveSessionsNotice_other": "Beim Archivieren verschwinden die Sitzungen aus der aktiven Liste, ihr Verlauf bleibt erhalten.",
+    "removeProjects_one": "{{count}} Projekt aus der Liste entfernen?",
+    "removeProjects_other": "{{count}} Projekte aus der Liste entfernen?",
+    "removeProjectsNotice": "Sie werden archiviert: Du kannst sie aus den archivierten Projekten wiederherstellen. Ihre Dateien bleiben, wo sie sind."
   },
   "running": {
     "emptyTitle": "Keine Sitzungen aktiv",
@@ -329,5 +333,9 @@
     "none": "Kein {{agent}}-Konto",
     "expired": "Abgelaufen: in den Einstellungen erneut anmelden",
     "manage": "Konten verwalten"
+  },
+  "projectSelection": {
+    "count_one": "{{count}} Projekt ausgewählt",
+    "count_other": "{{count}} Projekte ausgewählt"
   }
 }

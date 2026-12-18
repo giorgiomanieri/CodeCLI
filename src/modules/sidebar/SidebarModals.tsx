@@ -25,6 +25,8 @@ type SidebarModalsProps = {
   onConfirmDeleteSession: () => void;
   /** Archives or permanently deletes every session of the pending bulk selection. */
   onConfirmDeleteSessions: (hardDelete?: boolean) => void;
+  /** Removes every project of the pending bulk selection from the list, archiving it. */
+  onConfirmRemoveProjects: () => void;
   showVersionModal: boolean;
   onCloseVersionModal: () => void;
   releaseInfo: ReleaseInfo | null;
@@ -61,6 +63,7 @@ export default function SidebarModals({
   onConfirmDeleteProject,
   onConfirmDeleteSession,
   onConfirmDeleteSessions,
+  onConfirmRemoveProjects,
   showVersionModal,
   onCloseVersionModal,
   releaseInfo,
@@ -141,6 +144,40 @@ export default function SidebarModals({
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
                   {t('deleteConfirmation.deleteAllData')}
+                </Button>
+                <Button variant="ghost" className="w-full" onClick={onCancelDeletion}>
+                  {t('actions.cancel')}
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {pendingDeletion?.kind === 'projects' &&
+        ReactDOM.createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+              <div className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
+                    <AlertTriangle className="h-6 w-6 text-orange-600 dark:text-orange-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-2 text-lg font-semibold text-foreground">
+                      {t('deleteConfirmation.removeProjects', { count: pendingDeletion.projects.length })}
+                    </h3>
+                    <p className="mb-2 break-words text-sm font-medium text-foreground">
+                      {pendingDeletion.projects.map((project) => project.displayName || project.projectId).join(', ')}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{t('deleteConfirmation.removeProjectsNotice')}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 border-t border-border bg-muted/30 p-4">
+                <Button variant="outline" className="w-full justify-start" onClick={onConfirmRemoveProjects}>
+                  <EyeOff className="mr-2 h-4 w-4" />
+                  {t('contextMenu.removeFromList')}
                 </Button>
                 <Button variant="ghost" className="w-full" onClick={onCancelDeletion}>
                   {t('actions.cancel')}

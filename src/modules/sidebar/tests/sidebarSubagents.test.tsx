@@ -81,7 +81,7 @@ const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>>
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
   onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
-  onDeleteSelectedSessions: noop, t, ...overrides,
+  onDeleteSelectedSessions: noop, onSelectSessionRange: noop, t, ...overrides,
 });
 
 const openList = async (count: number) => fireEvent.click(await screen.findByRole('button', { name: `Subagenti (${count})` }));

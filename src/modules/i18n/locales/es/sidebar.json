@@ -167,7 +167,8 @@
     "forkSessionError": "No se pudo bifurcar esta sesión. Inténtalo de nuevo.",
     "deleteSessionsPartialFailure_one": "No se pudo eliminar {{count}} sesión de {{total}}. Inténtalo de nuevo.",
     "deleteSessionsPartialFailure_other": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo.",
-    "deleteSessionsPartialFailure_many": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo."
+    "deleteSessionsPartialFailure_many": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo.",
+    "removeProjectsPartialFailure": "No se pudieron quitar {{count}} de {{total}} proyectos."
   },
   "version": {
     "check": "Buscar actualizaciones",
@@ -236,7 +237,11 @@
     "deleteSessions_many": "Eliminar {{count}} sesiones",
     "selectedSessions_many": "{{count}} sesiones seleccionadas",
     "archiveSessions_many": "Archivar {{count}} sesiones",
-    "archiveSessionsNotice_many": "Archivar mantiene las sesiones fuera de la lista activa y conserva su historial."
+    "archiveSessionsNotice_many": "Archivar mantiene las sesiones fuera de la lista activa y conserva su historial.",
+    "removeProjects_one": "¿Quitar {{count}} proyecto de la lista?",
+    "removeProjects_other": "¿Quitar {{count}} proyectos de la lista?",
+    "removeProjects_many": "¿Quitar {{count}} proyectos de la lista?",
+    "removeProjectsNotice": "Se archivan: puedes restaurarlos desde los proyectos archivados. Sus archivos se quedan donde están."
   },
   "running": {
     "emptyTitle": "No hay sesiones en ejecución",
@@ -344,5 +349,10 @@
     "none": "Ninguna cuenta de {{agent}}",
     "expired": "Caducada: inicia sesión de nuevo en los ajustes",
     "manage": "Gestionar cuentas"
+  },
+  "projectSelection": {
+    "count_one": "{{count}} proyecto seleccionado",
+    "count_other": "{{count}} proyectos seleccionados",
+    "count_many": "{{count}} proyectos seleccionados"
   }
 }

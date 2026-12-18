@@ -73,11 +73,23 @@ type UseSidebarControllerArgs = {
   keepProjectsExpanded?: boolean;
 };
 
+type ProjectSelection = { ids: ReadonlySet<string>; anchorId: string | null };
+
+const EMPTY_PROJECT_SELECTION: ProjectSelection = { ids: new Set(), anchorId: null };
+
+/** The ids from one to the other, both included, in the order given; null when either is not there. */
+function rangeBetween(orderedIds: string[], fromId: string | null | undefined, toId: string): string[] | null {
+  const from = fromId ? orderedIds.indexOf(fromId) : -1;
+  const to = orderedIds.indexOf(toId);
+  if (from === -1 || to === -1) return null;
+  return orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+}
+
 /** Used by Sidebar to coordinate project navigation, expansion and session actions. */
 export function useSidebarController({
   projects,
   selectedProject,
-  selectedSession: _selectedSession,
+  selectedSession,
   activeSessions,
   backgroundSessionIds,
   isLoading,
@@ -147,6 +159,8 @@ export function useSidebarController({
   // feeds runs from this hook, and because holding a single selection is what
   // keeps a bulk delete from spanning two projects. See SidebarSessionSelection.
   const [sessionSelection, setSessionSelection] = useState<SidebarSessionSelection | null>(null);
+  // The projects ticked with Ctrl or Shift+click, and the one a Shift+click range starts from.
+  const [projectSelection, setProjectSelection] = useState<ProjectSelection>(EMPTY_PROJECT_SELECTION);
   // The ids a bulk delete has sent and not yet heard back about. A ref, not
   // state: nothing renders from it, it only stops a second confirmation of the
   // same rows (still on screen until the first settles) from sending them again.
@@ -851,8 +865,46 @@ export function useSidebarController({
       if (!sessionIds.delete(sessionId)) {
         sessionIds.add(sessionId);
       }
-      return { projectId, sessionIds };
+      return { projectId, sessionIds, anchorId: sessionId };
     });
+  }, []);
+
+  // Shift+click. Without a row ticked before, the range starts from the open session.
+  const selectedSessionId = selectedSession?.id;
+  const selectSessionRange = useCallback((projectId: string, sessionId: string, orderedIds: string[]) => {
+    setActiveRename(null);
+    setSessionSelection((previous) => {
+      const anchorId = (previous?.projectId === projectId ? previous.anchorId : undefined) ?? selectedSessionId;
+      const range = rangeBetween(orderedIds, anchorId, sessionId);
+      return range
+        ? { projectId, sessionIds: new Set(range), anchorId }
+        : { projectId, sessionIds: new Set([sessionId]), anchorId: sessionId };
+    });
+  }, [selectedSessionId]);
+
+  const toggleProjectSelected = useCallback((projectId: string) => {
+    setProjectSelection((previous) => {
+      const ids = new Set(previous.ids);
+      if (!ids.delete(projectId)) ids.add(projectId);
+      return { ids, anchorId: projectId };
+    });
+  }, []);
+
+  // Without a project ticked before, the range starts from the open project.
+  const selectedProjectId = selectedProject?.projectId;
+  const selectProjectRange = useCallback((projectId: string, orderedIds: string[]) => {
+    setProjectSelection((previous) => {
+      const anchorId = previous.anchorId ?? selectedProjectId;
+      const range = rangeBetween(orderedIds, anchorId, projectId);
+      return range && anchorId
+        ? { ids: new Set(range), anchorId }
+        : { ids: new Set([projectId]), anchorId: projectId };
+    });
+  }, [selectedProjectId]);
+
+  // Called by every plain click on a project, so it leaves the state alone when nothing is ticked.
+  const cancelProjectSelection = useCallback(() => {
+    setProjectSelection((previous) => (previous === EMPTY_PROJECT_SELECTION ? previous : EMPTY_PROJECT_SELECTION));
   }, []);
 
   const cancelSessionSelection = useCallback(() => {
@@ -946,6 +998,50 @@ export function useSidebarController({
       );
     }
   }, [activeSessions, backgroundSessionIds, fetchArchivedSessions, onSessionDelete, pendingDeletion, sessionSelection, t]);
+
+  const starSelectedProjects = useCallback(() => {
+    const ids = [...projectSelection.ids];
+    const starAll = !ids.every((projectId) => resolveProjectStarState(projectId));
+    ids.filter((projectId) => resolveProjectStarState(projectId) !== starAll).forEach(toggleStarProject);
+  }, [projectSelection, resolveProjectStarState, toggleStarProject]);
+
+  const requestSelectedProjectsRemoval = useCallback(() => {
+    const selected = projects.filter((project) => projectSelection.ids.has(project.projectId));
+    if (selected.length > 0) setPendingDeletion({ kind: 'projects', projects: selected });
+  }, [projects, projectSelection]);
+
+  // Removing from the list archives: the projects can be restored, their files stay where they are.
+  const confirmRemoveProjects = useCallback(async () => {
+    if (pendingDeletion?.kind !== 'projects') return;
+    const projectIds = pendingDeletion.projects
+      .map((project) => project.projectId)
+      .filter((projectId) => !deletingProjects.has(projectId));
+    setPendingDeletion(null);
+    setProjectSelection(EMPTY_PROJECT_SELECTION);
+    if (projectIds.length === 0) return;
+
+    setDeletingProjects((previous) => new Set([...previous, ...projectIds]));
+    const outcomes = await Promise.allSettled(projectIds.map(async (projectId) => {
+      const response = await api.deleteProject(projectId, false);
+      if (!response.ok) throw new Error(readApiErrorMessage(await response.json()) ?? `status ${response.status}`);
+    }));
+    setDeletingProjects((previous) => {
+      const next = new Set(previous);
+      projectIds.forEach((projectId) => next.delete(projectId));
+      return next;
+    });
+
+    const failedIds = projectIds.filter((_, index) => outcomes[index].status === 'rejected');
+    projectIds.filter((_, index) => outcomes[index].status === 'fulfilled').forEach((projectId) => onProjectDelete?.(projectId));
+    if (failedIds.length > 0) {
+      outcomes.forEach((outcome) => {
+        if (outcome.status === 'rejected') console.error('[Sidebar] Failed to remove project:', outcome.reason);
+      });
+      // The projects that stayed come back ticked, ready to retry.
+      setProjectSelection({ ids: new Set(failedIds), anchorId: null });
+      alert(t('messages.removeProjectsPartialFailure', { count: failedIds.length, total: projectIds.length }));
+    }
+  }, [deletingProjects, onProjectDelete, pendingDeletion, t]);
 
   const requestProjectDelete = useCallback(
     (project: Project) => {
@@ -1150,6 +1246,7 @@ export function useSidebarController({
   // rows, and a selection left behind would come back with them.
   const changeSearchMode = useCallback((mode: SidebarSearchMode) => {
     setSessionSelection(null);
+    setProjectSelection(EMPTY_PROJECT_SELECTION);
     setCollapsedRunningProjects(new Set());
     setSearchMode(mode);
   }, []);
@@ -1194,6 +1291,14 @@ export function useSidebarController({
     cancelSessionSelection,
     showDeleteSelectedSessionsConfirmation,
     confirmDeleteSessions,
+    selectSessionRange,
+    selectedProjectIds: projectSelection.ids,
+    toggleProjectSelected,
+    selectProjectRange,
+    cancelProjectSelection,
+    starSelectedProjects,
+    requestSelectedProjectsRemoval,
+    confirmRemoveProjects,
     requestProjectDelete,
     confirmDeleteProject,
     handleProjectSelect,

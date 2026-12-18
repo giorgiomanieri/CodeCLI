@@ -159,7 +159,8 @@
     "nestedSessionError": "Impossible de créer la session imbriquée. Veuillez réessayer.",
     "forkSessionError": "Impossible de dupliquer cette session. Veuillez réessayer.",
     "deleteSessionsPartialFailure_one": "{{count}} session sur {{total}} n’a pas pu être supprimée. Veuillez réessayer.",
-    "deleteSessionsPartialFailure_other": "{{count}} sessions sur {{total}} n’ont pas pu être supprimées. Veuillez réessayer."
+    "deleteSessionsPartialFailure_other": "{{count}} sessions sur {{total}} n’ont pas pu être supprimées. Veuillez réessayer.",
+    "removeProjectsPartialFailure": "{{count}} projets sur {{total}} n'ont pas pu être retirés."
   },
   "version": {
     "check": "Rechercher des mises à jour",
@@ -221,7 +222,11 @@
     "archiveSessions_one": "Archiver {{count}} session",
     "archiveSessions_other": "Archiver {{count}} sessions",
     "archiveSessionsNotice_one": "L’archivage retire la session de la liste active tout en conservant son historique.",
-    "archiveSessionsNotice_other": "L’archivage retire les sessions de la liste active tout en conservant leur historique."
+    "archiveSessionsNotice_other": "L’archivage retire les sessions de la liste active tout en conservant leur historique.",
+    "removeProjects_one": "Retirer {{count}} projet de la liste ?",
+    "removeProjects_other": "Retirer {{count}} projets de la liste ?",
+    "removeProjects_many": "Retirer {{count}} projets de la liste ?",
+    "removeProjectsNotice": "Ils sont archivés : vous pouvez les restaurer depuis les projets archivés. Leurs fichiers restent en place."
   },
   "running": {
     "emptyTitle": "Aucune session en cours",
@@ -329,5 +334,10 @@
     "none": "Aucun compte {{agent}}",
     "expired": "Expiré : reconnectez-vous dans les paramètres",
     "manage": "Gérer les comptes"
+  },
+  "projectSelection": {
+    "count_one": "{{count}} projet sélectionné",
+    "count_other": "{{count}} projets sélectionnés",
+    "count_many": "{{count}} projets sélectionnés"
   }
 }

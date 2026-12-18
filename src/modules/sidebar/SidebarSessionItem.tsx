@@ -50,6 +50,8 @@ type SidebarSessionItemProps = {
   activity?: SessionActivityState;
   /** Takes the owning projectId so this memoized row binds itself without the list making a closure per row. */
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
+  /** Shift+click: ticks the rows from the last one ticked to this one. */
+  onSelectSessionRange?: (projectId: string, sessionId: string) => void;
   t: TFunction;
 };
 
@@ -77,6 +79,7 @@ function SidebarSessionItem({
   isChecked,
   activity,
   onToggleSessionSelected,
+  onSelectSessionRange,
   t,
 }: SidebarSessionItemProps) {
   const isCompact = useCompactSidebar();
@@ -573,18 +576,26 @@ function SidebarSessionItem({
             isChecked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
             isAwaitingAnswer && !isSelecting && 'awaiting-answer',
           )}
-          // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
-          // native right-click menu use the href to open a new tab/window.
-          // While selecting, every click ticks the row instead.
+          // Left-click keeps in-app navigation; middle-click and the native
+          // right-click menu use the href to open a new tab/window. Ctrl/Cmd+click
+          // ticks the row and Shift+click the rows up to it, as in a file list;
+          // while selecting, every click ticks the row.
+          onMouseDown={(event) => {
+            // Shift would otherwise select the text of the rows in between.
+            if (event.shiftKey) event.preventDefault();
+          }}
           onClick={(event) => {
-            if (isSelecting) {
+            const isToggleClick = event.metaKey || event.ctrlKey;
+            const isRangeClick = event.shiftKey && !isToggleClick;
+            if (isSelecting || isToggleClick || isRangeClick) {
               event.preventDefault();
-              if (isSelectable) {
-                toggleSelected();
-              }
+              // A running session cannot be deleted, so it is never ticked.
+              if (isProcessing) return;
+              if (isRangeClick && onSelectSessionRange) onSelectSessionRange(project.projectId, session.id);
+              else toggleSelected();
               return;
             }
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (event.altKey) return;
             event.preventDefault();
             if (event.detail > 1) return;
             onSessionSelect(session, project.projectId);

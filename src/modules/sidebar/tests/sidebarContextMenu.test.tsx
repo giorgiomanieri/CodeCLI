@@ -70,7 +70,7 @@ const sessionProps = (overrides: Partial<ComponentProps<typeof SidebarProjectSes
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
   onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
-  onDeleteSelectedSessions: noop, t, ...overrides,
+  onDeleteSelectedSessions: noop, onSelectSessionRange: noop, t, ...overrides,
 });
 
 const renderSessions = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>> = {}) =>
@@ -253,6 +253,10 @@ test('a right click on a project offers its actions through the existing handler
     <SessionPinsProvider projects={[project]}>
       <SidebarProjectItem
         {...sessionProps({ onProjectSelect, onSetSessionSelection })}
+        isProjectChecked={false}
+        onToggleProjectSelected={noop}
+        onSelectProjectRange={noop}
+        onCancelProjectSelection={noop}
         onNewSession={onNewSession}
         project={project}
         selectedProject={null}

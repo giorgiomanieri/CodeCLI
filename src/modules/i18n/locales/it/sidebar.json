@@ -159,7 +159,8 @@
     "nestedSessionError": "Impossibile creare la sessione annidata. Riprova.",
     "forkSessionError": "Impossibile duplicare questa sessione. Riprova.",
     "deleteSessionsPartialFailure_one": "Impossibile eliminare {{count}} sessione su {{total}}. Riprova.",
-    "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova."
+    "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova.",
+    "removeProjectsPartialFailure": "{{count}} progetti su {{total}} non sono stati rimossi."
   },
   "version": {
     "check": "Cerca aggiornamenti",
@@ -221,7 +222,10 @@
     "archiveSessions_one": "Archivia {{count}} sessione",
     "archiveSessions_other": "Archivia {{count}} sessioni",
     "archiveSessionsNotice_one": "L'archiviazione rimuove la sessione dall'elenco attivo mantenendone la cronologia.",
-    "archiveSessionsNotice_other": "L'archiviazione rimuove le sessioni dall'elenco attivo mantenendone la cronologia."
+    "archiveSessionsNotice_other": "L'archiviazione rimuove le sessioni dall'elenco attivo mantenendone la cronologia.",
+    "removeProjects_one": "Rimuovere {{count}} progetto dalla lista?",
+    "removeProjects_other": "Rimuovere {{count}} progetti dalla lista?",
+    "removeProjectsNotice": "Vengono archiviati: puoi ripristinarli dai progetti archiviati. I loro file restano dove sono."
   },
   "running": {
     "emptyTitle": "Nessuna sessione in corso",
@@ -329,5 +333,9 @@
     "none": "Nessun account {{agent}}",
     "expired": "Scaduto: accedi di nuovo dalle impostazioni",
     "manage": "Gestisci account"
+  },
+  "projectSelection": {
+    "count_one": "{{count}} progetto selezionato",
+    "count_other": "{{count}} progetti selezionati"
   }
 }

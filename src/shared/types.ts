@@ -1854,6 +1854,19 @@ export type SidebarProjectListProps = SessionRowActions & {
   onCancelSessionSelection: () => void;
   /** Opens the bulk delete confirmation for the ids the list resolved as still deletable. */
   onDeleteSelectedSessions: (sessionIds: string[]) => void;
+  /** Shift+click: ticks the rows from the last one ticked to this one, in the order the list shows them. */
+  onSelectSessionRange: (projectId: string, sessionId: string, orderedIds: string[]) => void;
+  /** The projects ticked with Ctrl or Shift+click, for adding them to favourites or removing them together. */
+  selectedProjectIds: ReadonlySet<string>;
+  /** Ctrl/Cmd+click on a project. */
+  onToggleProjectSelected: (projectId: string) => void;
+  /** Shift+click on a project: ticks the projects from the last one ticked to this one, in the order shown. */
+  onSelectProjectRange: (projectId: string, orderedIds: string[]) => void;
+  onCancelProjectSelection: () => void;
+  /** Adds the ticked projects to favourites, or takes them all out when every one already is. */
+  onStarSelectedProjects: () => void;
+  /** Opens the confirmation for removing the ticked projects from the list. */
+  onRemoveSelectedProjects: () => void;
   t: TFunction;
 };
 
@@ -1929,7 +1942,8 @@ export type ActiveSidebarRename =
 export type PendingSidebarDeletion =
   | { kind: 'project'; project: Project; sessionCount: number }
   | { kind: 'session'; sessionId: string; sessionTitle: string }
-  | { kind: 'sessions'; sessionIds: string[] };
+  | { kind: 'sessions'; sessionIds: string[] }
+  | { kind: 'projects'; projects: Project[] };
 
 /**
  * The sessions ticked for a bulk action, scoped to the one project whose list
@@ -1939,6 +1953,8 @@ export type PendingSidebarDeletion =
 export type SidebarSessionSelection = {
   projectId: string;
   sessionIds: ReadonlySet<string>;
+  /** Where a Shift+click range starts: the row last ticked on its own. */
+  anchorId?: string;
 };
 
 /** Whether a TaskMaster MCP server is present and configured for a project, or null while that status is still unknown. */

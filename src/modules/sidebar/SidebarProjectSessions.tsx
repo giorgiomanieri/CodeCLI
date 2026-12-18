@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { ChevronRight, Trash2 } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ChevronRight, Pin, PinOff, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
@@ -70,6 +70,7 @@ type SidebarProjectSessionsProps = {
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
   onCancelSessionSelection: () => void;
   onDeleteSelectedSessions: (sessionIds: string[]) => void;
+  onSelectSessionRange: (projectId: string, sessionId: string, orderedIds: string[]) => void;
   t: TFunction;
 };
 
@@ -122,9 +123,17 @@ export default function SidebarProjectSessions({
   onToggleSessionSelected,
   onCancelSessionSelection,
   onDeleteSelectedSessions,
+  onSelectSessionRange,
   t,
 }: SidebarProjectSessionsProps) {
   const isCompact = useCompactSidebar();
+  // The rows a Shift+click can tick, in the order shown; read when the click lands,
+  // so every row keeps the same callback.
+  const rangeOrderRef = useRef<string[]>([]);
+  const selectSessionRange = useCallback(
+    (projectId: string, sessionId: string) => onSelectSessionRange(projectId, sessionId, rangeOrderRef.current),
+    [onSelectSessionRange],
+  );
   const pins = useSessionPins();
   const sessionActivity = useAllSessionActivity();
   // The sessions whose subagents are shown; kept here, so a filter that hides a row does not close it.
@@ -234,6 +243,15 @@ export default function SidebarProjectSessions({
     ? selectableSessionIds.filter((sessionId) => selectedSessionIds.has(sessionId))
     : [];
   const checkedSessionIds = new Set(effectiveSelectedIds);
+  rangeOrderRef.current = visibleRows.filter(({ session }) => !isSessionRunning(session)).map(({ session }) => session.id);
+  const areSelectedPinned = effectiveSelectedIds.length > 0 && effectiveSelectedIds.every((sessionId) => pins?.pinnedIds.has(sessionId));
+  // One at a time: the pins provider takes one change at a time.
+  const pinSelectedSessions = async () => {
+    if (!pins) return;
+    for (const sessionId of effectiveSelectedIds) {
+      if (pins.pinnedIds.has(sessionId) === areSelectedPinned) await pins.setPinned(sessionId, !areSelectedPinned);
+    }
+  };
   const allLoadedSelected =
     selectableSessionIds.length > 0 && effectiveSelectedIds.length === selectableSessionIds.length;
   // With more sessions on the server than on screen, the button only reaches the
@@ -349,6 +367,7 @@ export default function SidebarProjectSessions({
           isSelecting={isSelecting}
           isChecked={checkedSessionIds.has(session.id)}
           onToggleSessionSelected={onToggleSessionSelected}
+          onSelectSessionRange={selectSessionRange}
           t={t}
         />
         {session.__provider === 'claude' && (
@@ -395,6 +414,18 @@ export default function SidebarProjectSessions({
                   {t('actions.cancel')}
                 </Button>
               </div>
+              {pins && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-full justify-center gap-2 text-xs font-medium"
+                  onClick={() => { void pinSelectedSessions(); }}
+                  disabled={effectiveSelectedIds.length === 0 || !pins.ready || pins.pendingSessionId !== null}
+                >
+                  {areSelectedPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                  {areSelectedPinned ? t('contextMenu.unpin') : t('contextMenu.pin')}
+                </Button>
+              )}
               <Button
                 variant="destructive"
                 size="sm"

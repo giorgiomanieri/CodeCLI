@@ -159,7 +159,8 @@
     "nestedSessionError": "Could not create the nested session. Please try again.",
     "forkSessionError": "Could not fork this session. Please try again.",
     "deleteSessionsPartialFailure_one": "{{count}} session out of {{total}} could not be deleted. Please try again.",
-    "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again."
+    "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again.",
+    "removeProjectsPartialFailure": "{{count}} of {{total}} projects could not be removed."
   },
   "version": {
     "check": "Check for updates",
@@ -221,7 +222,10 @@
     "archiveSessions_one": "Archive {{count}} session",
     "archiveSessions_other": "Archive {{count}} sessions",
     "archiveSessionsNotice_one": "Archive keeps the session out of the active list while preserving its history.",
-    "archiveSessionsNotice_other": "Archive keeps the sessions out of the active list while preserving their history."
+    "archiveSessionsNotice_other": "Archive keeps the sessions out of the active list while preserving their history.",
+    "removeProjects_one": "Remove {{count}} project from the list?",
+    "removeProjects_other": "Remove {{count}} projects from the list?",
+    "removeProjectsNotice": "They are archived: you can restore them from the archived projects. Their files stay where they are."
   },
   "running": {
     "emptyTitle": "No sessions running",
@@ -329,5 +333,9 @@
     "none": "No {{agent}} account",
     "expired": "Expired: sign in again in the settings",
     "manage": "Manage accounts"
+  },
+  "projectSelection": {
+    "count_one": "{{count}} project selected",
+    "count_other": "{{count}} projects selected"
   }
 }
