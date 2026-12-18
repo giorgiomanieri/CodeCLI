@@ -729,6 +729,8 @@
     "agentReport": "Agent report",
     "sessionMessageFrom": "Message from “{{name}}”",
     "sessionMessage": "Message from another session",
+    "queuePause": "Queue: pause «{{task}}»",
+    "queueResume": "Queue: resume «{{task}}»",
     "openReport": "show the report",
     "showEarlierConversation": "Show the earlier conversation"
   },

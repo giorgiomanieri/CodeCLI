@@ -729,6 +729,8 @@
     "agentReport": "Bericht des Agenten",
     "sessionMessageFrom": "Nachricht von „{{name}}“",
     "sessionMessage": "Nachricht von einer anderen Sitzung",
+    "queuePause": "Warteschlange: pausieren «{{task}}»",
+    "queueResume": "Warteschlange: fortsetzen «{{task}}»",
     "openReport": "Bericht anzeigen",
     "showEarlierConversation": "Frühere Unterhaltung anzeigen"
   },

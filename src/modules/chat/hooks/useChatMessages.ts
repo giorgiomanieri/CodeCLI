@@ -140,6 +140,22 @@ function parseSessionMessage(content: string): ParsedTaskNotification | null {
 }
 
 /**
+ * Parses a pause or resume pressed in the queue panel: the line CodeCLI sends the session
+ * (server/modules/coda/coda-requests.service.ts, codaMessage). The person pressed a button
+ * rather than typing it, so it is a short row naming the task, not a bubble of theirs.
+ * Null for anything else, as in a prompt that only quotes one.
+ */
+function parseQueueRequest(content: string): ParsedTaskNotification | null {
+  const match = /^\s*\[CodeCLI queue\] (pause|resume) task [^:\n]+: «([^\n]*)»\s*$/.exec(content);
+  if (!match) return null;
+  return {
+    status: 'completed',
+    summary: i18n.t(match[1] === 'pause' ? 'chat:misc.queuePause' : 'chat:misc.queueResume', { task: match[2].trim() }),
+    result: '',
+  };
+}
+
+/**
  * Convert NormalizedMessage[] from the session store into ChatMessage[]
  * that the existing UI components expect.
  *
@@ -474,7 +490,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
 
         if (msg.role === 'user') {
           // Parse task notifications
-          const taskNotif = parseTaskNotification(content) ?? parseAgentReport(content) ?? parseSessionMessage(content);
+          const taskNotif = parseTaskNotification(content) ?? parseAgentReport(content) ?? parseSessionMessage(content) ?? parseQueueRequest(content);
           if (taskNotif) {
             converted.push({
               type: 'assistant',

@@ -371,3 +371,18 @@ test('an updated event finds a call launched before this page loaded through its
   const [row] = normalizedToChatMessages([workflowCall, launchAck, killed]);
   assert.equal(row?.taskStatus?.status, 'stopped');
 });
+
+test('a pause or resume from the queue panel is a short row naming the task, not a bubble of the user', () => {
+  for (const action of ['pause', 'resume'] as const) {
+    const content = `[CodeCLI queue] ${action} task c5: «In attesa: viso chiaro della spadaccina»`;
+    const [row, ...rest] = normalizedToChatMessages([message(`queue-${action}`, { role: 'user', content })]);
+    assert.equal(rest.length, 0);
+    assert.equal(row?.type, 'assistant');
+    assert.equal(row?.isTaskNotification, true);
+    assert.match(String(row?.content), new RegExp(`${action}.*«In attesa: viso chiaro della spadaccina»`, 'i'));
+    assert.doesNotMatch(String(row?.content), /CodeCLI queue|c5/);
+    assert.equal(row?.taskNotificationResult, undefined);
+  }
+  const [typed] = normalizedToChatMessages([message('queue-quoted', { role: 'user', content: 'cosa fa [CodeCLI queue] pause task c5: «Neve»?' })]);
+  assert.equal(typed?.type, 'user');
+});

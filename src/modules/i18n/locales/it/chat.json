@@ -729,6 +729,8 @@
     "agentReport": "Resoconto dell'agente",
     "sessionMessageFrom": "Messaggio da «{{name}}»",
     "sessionMessage": "Messaggio da un'altra sessione",
+    "queuePause": "Coda: in pausa «{{task}}»",
+    "queueResume": "Coda: riprendi «{{task}}»",
     "openReport": "mostra il resoconto",
     "showEarlierConversation": "Mostra la conversazione precedente"
   },

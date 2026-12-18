@@ -746,6 +746,8 @@
     "agentReport": "Informe del agente",
     "sessionMessageFrom": "Mensaje de «{{name}}»",
     "sessionMessage": "Mensaje de otra sesión",
+    "queuePause": "Cola: pausar «{{task}}»",
+    "queueResume": "Cola: reanudar «{{task}}»",
     "openReport": "mostrar el informe",
     "showEarlierConversation": "Mostrar la conversación anterior"
   },
