@@ -44,6 +44,7 @@ import {
 } from '@/modules/providers/services/provider-token-usage.service.js';
 import { codeModeSettingsEnv } from '@/shared/claude-code-mode.js';
 import { buildSessionPrompt } from '@/shared/claude-session-prompt.js';
+import { codaPromptFor } from '@/modules/coda/index.js';
 import { areTaskToolsEnabled, taskToolsSettingsEnv } from '@/shared/claude-task-list.js';
 import { buildNestedSessionsMcpServer, NESTED_SESSIONS_MCP_NAME } from '@/shared/nested-sessions-mcp.js';
 import { createCompleteMessage, createNormalizedMessage, errorMessage, resolveClaudeGlobalConfigPath } from '@/shared/utils.js';
@@ -450,7 +451,7 @@ export function mapCliOptionsToSDK(options: AnyRecord = {}) {
   sdkOptions.systemPrompt = {
     type: 'preset',
     preset: 'claude_code',
-    append: buildSessionPrompt(areTaskToolsEnabled()),
+    append: buildSessionPrompt(areTaskToolsEnabled(), codaPromptFor(typeof options.sessionId === 'string' ? options.sessionId : null)),
   };
 
   sdkOptions.settingSources = ['project', 'user', 'local'];

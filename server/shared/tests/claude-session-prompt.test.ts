@@ -22,3 +22,19 @@ test('sessions are told to name the image a question is about, with or without t
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('the extra paragraph goes last, and a session gets its own prompt file', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'session-prompt-'));
+  try {
+    const prompt = buildSessionPrompt(false, '# Work queue\nmine');
+    assert.ok(prompt.endsWith('# Work queue\nmine'));
+    assert.equal(buildSessionPrompt(false, null), buildSessionPrompt(false));
+
+    const own = writeSessionPrompt(false, path.join(directory, 'app'), 'abc', '# Work queue') as string;
+    assert.equal(own, path.join(directory, 'app', 'session-prompts', 'abc.md'));
+    assert.match(fs.readFileSync(own, 'utf8'), /# Work queue/);
+    assert.equal(writeSessionPrompt(false, path.join(directory, 'app')), path.join(directory, 'app', 'session-prompt.md'));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

@@ -63,6 +63,7 @@ import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
 import { codeModeUsageRoutes } from './modules/code-mode-usage/index.js';
+import { codaPromptFor } from './modules/coda/index.js';
 import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter, createSessionToolsService } from './modules/nested-sessions/index.js';
 import { createChromeTasks, createChromeTasksRouter } from './modules/chrome-tasks/index.js';
 import { userRoutes } from './modules/user/index.js';
@@ -208,7 +209,7 @@ const shellDependencies: Parameters<typeof openSessionTerminal>[1] = {
         appSessionResolver.expectFallback(appSessionId, fallbackSessionId),
     getMcpConfigPath: () => nestedSessionsMcpConfigPath,
     getClaudeSettingsEnv: (appSessionId) => ({ ...codeModeSettingsEnv(appSessionId), ...taskToolsSettingsEnv() }),
-    getSystemPromptPath: () => writeSessionPrompt(areTaskToolsEnabled()),
+    getSystemPromptPath: (appSessionId) => writeSessionPrompt(areTaskToolsEnabled(), undefined, appSessionId, codaPromptFor(appSessionId)),
     hasOpenHookRequest: (appSessionId) =>
         Boolean(appSessionId) && claudeHooksRegistry.hasOpenPermission(appSessionId as string),
     // A terminal that exits mid-tool sends no PostToolUse: clear its status line.

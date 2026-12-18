@@ -193,7 +193,7 @@ type ShellWebSocketDependencies = {
   /** The `--mcp-config` file that gives Claude the nested-sessions tool; null launches it without. */
   getMcpConfigPath?: () => string | null;
   /** The file added to Claude's system prompt, which tells it to keep the list of activities the chat shows; null launches it without. */
-  getSystemPromptPath?: () => string | null;
+  getSystemPromptPath?: (appSessionId: string | null) => string | null;
   /** The `env` settings chosen by the app (Code Mode, task tools); null leaves them to Claude's own configuration. */
   getClaudeSettingsEnv?: (appSessionId: string | null) => Record<string, string> | null;
 };
@@ -402,7 +402,7 @@ function buildShellCommand(
   // The tool that creates nested sessions; only for a session of the app, which is what it nests under.
   const mcpConfigPath = readString(message.sessionId) ? dependencies.getMcpConfigPath?.() ?? null : null;
   const mcpFlag = mcpConfigPath ? ` --mcp-config ${quoteShellArgument(mcpConfigPath)}` : '';
-  const promptPath = dependencies.getSystemPromptPath?.() ?? null;
+  const promptPath = dependencies.getSystemPromptPath?.(readString(message.sessionId) || null) ?? null;
   const promptFlag = promptPath ? ` --append-system-prompt-file ${quoteShellArgument(promptPath)}` : '';
   const launchFlags = `${bypassFlag}${theme.flag}${mcpFlag}${promptFlag}`;
   if (

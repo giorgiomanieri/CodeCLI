@@ -1037,6 +1037,19 @@ test('a Claude session is told to keep the list of activities, a plain shell is 
   assert.deepEqual(calls, [`claude --session-id "${providerSessionId}" --append-system-prompt-file '/home/me/.codecli/tasks.md'`, 'ls']);
 });
 
+test('the prompt file of a terminal is the one of its session', () => {
+  const providerSessionId = randomUUID();
+  const { calls, dependencies } = preassignedRecorder(providerSessionId, false);
+  const asked: (string | null)[] = [];
+  const withPrompt = { ...dependencies, getSystemPromptPath: (appSessionId: string | null) => { asked.push(appSessionId); return `/p/${appSessionId}.md`; } };
+
+  initPreassigned(withPrompt);
+
+  assert.equal(asked.length, 1);
+  assert.ok(asked[0]);
+  assert.ok(calls[0].endsWith(`--append-system-prompt-file '/p/${asked[0]}.md'`));
+});
+
 test('the trust dialog reaches the chat, refuses typed text and takes its answer', async () => {
   const pty = createFakePty();
   const writes: string[] = [];
