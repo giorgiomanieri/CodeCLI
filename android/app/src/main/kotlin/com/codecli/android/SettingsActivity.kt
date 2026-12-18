@@ -30,6 +30,9 @@ class SettingsActivity : FragmentActivity() {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
         findViewById<Button>(R.id.update_check).setOnClickListener { checkForUpdate() }
+        val automatic = findViewById<Switch>(R.id.update_auto)
+        automatic.isChecked = AppUpdate(applicationContext).isAutomatic
+        automatic.setOnCheckedChangeListener { _, isChecked -> AppUpdate(applicationContext).isAutomatic = isChecked }
         // Both ways ask first: whoever finds the app open cannot take the lock away.
         lock.setOnClickListener {
             lock.isChecked = AppLock.isEnabled(this)

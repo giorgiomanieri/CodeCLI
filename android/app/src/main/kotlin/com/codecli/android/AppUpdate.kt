@@ -55,8 +55,14 @@ class AppUpdate(private val context: Context) {
     private val preferences = context.getSharedPreferences("update", Context.MODE_PRIVATE)
     private val folder = File(context.cacheDir, "update")
 
-    /** The newer app, downloaded and whole; null when there is none, or it is not time to ask. Blocks: not for the main thread. */
+    /** Whether the chat looks by itself each time the app opens: the switch of the settings, on until turned off. */
+    var isAutomatic: Boolean
+        get() = preferences.getBoolean("automatic", true)
+        set(value) = preferences.edit().putBoolean("automatic", value).apply()
+
+    /** The newer app, downloaded and whole; null when there is none, it is not time to ask, or the person looks only by hand. Blocks: not for the main thread. */
     fun fetch(): File? {
+        if (!isAutomatic) return null
         val now = System.currentTimeMillis()
         if (!isTimeToAsk(preferences.getLong("askedAt", 0), now) || now - preferences.getLong("checkedAt", 0) in 0 until HOUR_MS) return null
         return (check() as? UpdateCheck.Ready)?.apk
