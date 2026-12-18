@@ -271,7 +271,8 @@ export class DesktopWindowManager {
 
   configurePermissions() {
     const isAllowedPermission = (webContents, permission) => {
-      const allowedPermissions = new Set(['clipboard-read', 'clipboard-sanitized-write', 'media', 'notifications']);
+      // fullscreen: il pulsante schermo intero dei video nella chat.
+      const allowedPermissions = new Set(['clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'media', 'notifications']);
       return isAllowedPermissionOrigin(webContents.getURL()) && allowedPermissions.has(permission);
     };
 

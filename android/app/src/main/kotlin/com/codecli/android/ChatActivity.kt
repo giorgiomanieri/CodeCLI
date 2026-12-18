@@ -62,6 +62,7 @@ class ChatActivity : FragmentActivity() {
     private val dictation = Dictation(this)
     private val photos = SharedPhotos(this, updates)
     private val clipboard = WebClipboard(this, updates)
+    private val fullScreen = VideoFullScreen(this)
     private var web: WebView? = null
     private var popup: WebView? = null
 
@@ -124,7 +125,8 @@ class ChatActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val page = web
-                if (shown == Shown.PAGE && page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
+                if (fullScreen.isShown) fullScreen.hide()
+                else if (shown == Shown.PAGE && page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
             }
         })
         createWeb()
@@ -462,6 +464,14 @@ class ChatActivity : FragmentActivity() {
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             files.show(callback, params)
             return true
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            fullScreen.show(view, callback)
+        }
+
+        override fun onHideCustomView() {
+            fullScreen.hide()
         }
 
         /** Only the microphone, and only for the paired computer's page. */
