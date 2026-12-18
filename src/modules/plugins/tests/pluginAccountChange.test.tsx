@@ -32,3 +32,15 @@ test.each([['claude-usage', 1], ['terminal', 0]])('the tab of %s shows the Code 
   // The box's quiet line after the failed request stands for the box (this tab loads the real English texts).
   await waitFor(() => expect(screen.queryAllByText('The Code Mode token count could not be read.')).toHaveLength(boxes));
 });
+
+
+test('the Code Mode box comes after the Claude usage plugin, at the bottom of the page', async () => {
+  const { container } = render(<PluginTabContent pluginName="claude-usage" selectedProject={null} selectedSession={null} />);
+  const box = await screen.findByText('The Code Mode token count could not be read.');
+  const scroll = container.firstElementChild as HTMLElement;
+  const children = Array.from(scroll.children);
+  const boxIndex = children.findIndex((child) => child.contains(box));
+  // The first child is the plugin's own container; the box follows it.
+  expect(boxIndex).toBeGreaterThan(0);
+  expect(children[0].contains(box)).toBe(false);
+});
