@@ -174,7 +174,11 @@ export class AppUpdater {
     }
   }
 
-  /** At startup. Says nothing when there is no update, GitHub is out of reach or the version was skipped. */
+  /**
+   * At startup, before the server: asks also when the app started hidden with Windows (the question
+   * then stands on its own, without the window). Says nothing when there is no update, GitHub is out
+   * of reach or the version was skipped.
+   */
   async checkAtStartup() {
     try {
       this.update = await fetchUpdate(this.currentVersion, this.fetchImpl);
@@ -187,10 +191,11 @@ export class AppUpdater {
       return;
     }
     this.onChange();
-    await this.offerWhenVisible();
+    if (this.isBusy || this.readSkippedVersion() === this.update.version) return;
+    await this.offer();
   }
 
-  /** The question, once per run: an app started hidden with Windows asks when its window is opened. */
+  /** The question, once per run, when the window is opened: for an update found while the app was in the tray. */
   async offerWhenVisible() {
     if (!this.update || this.hasOffered || this.isBusy || !this.isWindowVisible()) return;
     if (this.readSkippedVersion() === this.update.version) return;

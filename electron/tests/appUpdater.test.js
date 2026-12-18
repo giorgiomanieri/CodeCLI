@@ -99,14 +99,20 @@ test('a skipped version is not proposed again at startup, but is from the tray',
   assert.equal(seen.asked.length, 1);
 });
 
-test('started hidden, it asks once, when the window opens', async () => {
+test('started hidden, it asks at startup all the same, and not again when the window opens', async () => {
   const { updater, seen, options } = setup({ visible: false });
   await updater.checkAtStartup();
-  assert.equal(seen.asked.length, 0);
+  assert.equal(seen.asked.length, 1);
   options.visible = true;
   await updater.offerWhenVisible();
-  await updater.offerWhenVisible();
   assert.equal(seen.asked.length, 1);
+});
+
+test('started hidden, update now installs before the server is started', async () => {
+  const { updater, seen } = setup({ visible: false, answers: [0] });
+  await updater.checkAtStartup();
+  assert.equal(seen.launched.length, 1);
+  assert.equal(seen.quits, 1);
 });
 
 test('without releases or without network the startup stays silent', async () => {

@@ -535,6 +535,13 @@ export class LocalServerController {
     return child;
   }
 
+  /** The server agents may be at work on: the one in use or, before the start, the one a previous run left on. */
+  async getRunningServerUrl() {
+    if (this.localServerUrl) return this.localServerUrl;
+    const record = await this.readOwnedRecord();
+    return record ? `http://${HOST}:${record.port}` : null;
+  }
+
   async readOwnedRecord() {
     try {
       const record = JSON.parse(await fs.readFile(this.ownedServerPath, 'utf8'));

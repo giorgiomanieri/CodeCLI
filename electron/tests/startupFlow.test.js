@@ -8,6 +8,7 @@ import Database from 'better-sqlite3';
 
 import {
   bringToFront,
+  checkUpdateThenStart,
   decideAllWindowsClosed,
   decideQuitAsksAboutAgents,
   decideReveal,
@@ -216,4 +217,38 @@ test('importFailedOnceIsOfferedAgainOnTheNextStartupAndReplacesTheFreshEmptyData
   // Done once: the third startup asks nothing.
   assert.equal((await runStartup({ ...makeHarness({ ensure }).deps, prepareData })).ok, true);
   assert.equal(asked, 2);
+});
+
+function updateHarness({ check = async () => {}, quitting = false } = {}) {
+  const order = [];
+  const deps = {
+    checkForUpdate: async () => { order.push('check'); await check(); },
+    onCheckError: async (error) => { order.push(`error:${error.message}`); },
+    isQuitting: () => quitting,
+    startServer: async () => { order.push('server'); },
+  };
+  return { order, deps };
+}
+
+test('checkUpdateThenStart: the server starts only after the update check', async () => {
+  let finishCheck;
+  const { order, deps } = updateHarness({ check: () => new Promise((resolve) => { finishCheck = resolve; }) });
+  const running = checkUpdateThenStart(deps);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ['check']);
+  finishCheck();
+  assert.equal(await running, true);
+  assert.deepEqual(order, ['check', 'server']);
+});
+
+test('checkUpdateThenStart: a failed check or install is told, then the server starts', async () => {
+  const { order, deps } = updateHarness({ check: async () => { throw new Error('rete'); } });
+  assert.equal(await checkUpdateThenStart(deps), true);
+  assert.deepEqual(order, ['check', 'error:rete', 'server']);
+});
+
+test('checkUpdateThenStart: no server once the installer has made the app quit', async () => {
+  const { order, deps } = updateHarness({ quitting: true });
+  assert.equal(await checkUpdateThenStart(deps), false);
+  assert.deepEqual(order, ['check']);
 });

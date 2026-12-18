@@ -12,7 +12,7 @@ import { DesktopNotificationsController } from './desktopNotifications.js';
 import { getNodeRuntime, LocalServerController } from './localServer.js';
 import { ServerSupervisor } from './serverSupervisor.js';
 import { APP_NAME, APP_USER_MODEL_ID, appDataDir, legacyAppDataDir } from './appIdentity.js';
-import { bringToFront, decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
+import { bringToFront, checkUpdateThenStart, decideAllWindowsClosed, decideQuitAsksAboutAgents, decideReveal, decideWindowClose, runStartup } from './startup/flow.js';
 import { backupSqliteDatabase, countSqliteUsers, findLegacyLoginItems, offerLegacyImport } from './startup/legacyImport.js';
 import { createStartupBridge, isLocalAppSender } from './startup/startupBridge.js';
 
@@ -259,7 +259,8 @@ async function retryStartup() {
 function confirmEndOfServer(endsServer) {
   return confirmIfAgentsBusy({
     endsServer,
-    countBusy: () => fetchBusyAgentCount(localServer.getLocalServerUrl()),
+    // Before the start (an update installed at once) this is the server a previous run left on.
+    countBusy: async () => fetchBusyAgentCount(await localServer.getRunningServerUrl()),
     ask: async (message) => {
       const { response } = await dialog.showMessageBox(desktopWindow?.getMainWindow() || undefined, {
         type: 'warning',
@@ -707,13 +708,24 @@ async function bootstrap() {
   registerAppEvents();
   // Con --hidden (avvio con Windows) si parte solo nel tray, senza finestra.
   await createDesktopWindow({ showWindow: !startHidden });
-  await startServer();
+  // The update question comes before the server, also when started hidden with Windows (then it
+  // stands on its own): the server starts only once there is nothing to install or the person has
+  // said no. Meanwhile the window, if there is one, shows the startup page.
+  if (desktopWindow.getMainWindow()) {
+    await desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs());
+  }
+  const started = await checkUpdateThenStart({
+    checkForUpdate: async () => updater?.checkAtStartup(),
+    onCheckError: (error) => showError(t('updateFailed'), error),
+    isQuitting: () => quitRequested,
+    startServer,
+  });
+  if (!started) return;
   new DuplicateServerCleaner({
     getOwnPort: () => localServer.localServerPort,
     log: (line) => localServer.appendStartupLog(line),
   }).start();
   if (updater) setInterval(() => void updater.checkQuietly(), UPDATE_CHECK_INTERVAL_MS);
-  await updater?.checkAtStartup().catch((error) => showError(t('updateFailed'), error));
 }
 
 if (registerSingleInstance()) {

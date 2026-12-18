@@ -50,6 +50,23 @@ export function decideQuitAsksAboutAgents({ ownsServer }) {
   return Boolean(ownsServer);
 }
 
+/**
+ * All'avvio si cerca prima un aggiornamento, e il server parte solo dopo: senza aggiornamento,
+ * con la domanda rifiutata o rimandata, o se il controllo o l'installazione non riescono (lo si
+ * dice con onCheckError). Se parte l'installatore l'app sta uscendo e il server non si avvia.
+ * @returns {Promise<boolean>} se il server è stato avviato
+ */
+export async function checkUpdateThenStart({ checkForUpdate, onCheckError, isQuitting, startServer }) {
+  try {
+    await checkForUpdate();
+  } catch (error) {
+    await onCheckError(error);
+  }
+  if (isQuitting()) return false;
+  await startServer();
+  return true;
+}
+
 function logAsyncError(error) {
   console.error('[Startup] errore:', error?.message || error);
 }
