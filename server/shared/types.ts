@@ -2095,3 +2095,44 @@ export type TuiRegion = { row: number; col: number; cols: number; rows: TuiRun[]
 
 /** What Claude Code's mods draw on the terminal (the shell socket's `tui_mods`): their pane and the bands above the prompt. */
 export type TuiMods = { pane: TuiRegion | null; bands: TuiRegion | null };
+
+// ---------------------------
+
+//----------------- WORK QUEUE ------------
+
+/** Where a task stands in a session's queue file: being done, waiting its turn, or paused by the person. */
+export type CodaTaskState = 'inCorso' | 'inCoda' | 'inPausa';
+
+/**
+ * One task of a session's queue, as the session wrote it in `.codecli/coda/<session id>.json`.
+ * `id` is short and stays the same for the task's whole life; the queue panel's pause and resume name it.
+ * Read by the coda module's reader and its pause/resume requests.
+ */
+export type CodaTask = { id: string; text: string; state: CodaTaskState };
+
+/**
+ * One session's part of the queue: its name, when it last wrote the file, its tasks and what waits for the person.
+ * `error` is a one-line reason when the file could not be read; then `tasks` and `waiting` are empty.
+ */
+export type CodaSession = {
+  sessionId: string;
+  name: string;
+  updatedAt: string | null;
+  tasks: CodaTask[];
+  waiting: string[];
+  error: string | null;
+  archived: boolean;
+};
+
+/**
+ * A project's whole queue: the sessions that have a file, in the order given, and the coordinator's
+ * project file (`progetto.json`): what waits for the person and the waiting list per session name.
+ * Sent by `GET /api/coda`.
+ */
+export type CodaSnapshot = {
+  projectPath: string;
+  sessions: CodaSession[];
+  user: string[];
+  later: Record<string, string[]>;
+  updatedAt: string | null;
+};
