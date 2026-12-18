@@ -1,6 +1,6 @@
 {
   "name": "codecli",
-  "version": "1.57.4",
+  "version": "1.57.5",
   "productName": "CodeCLI",
   "desktopName": "com.codecli.desktop.desktop",
   "description": "A web-based UI for Claude Code CLI",
