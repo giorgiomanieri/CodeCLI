@@ -62,7 +62,7 @@ test('a Claude session upsert carries when its cache runs out, read from its tra
       await broadcastSessionUpserted('other-1');
 
       const [claude, other] = connection.frames as Array<{ session: Record<string, unknown> }>;
-      assert.deepEqual(claude.session.cache, { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 300_000 });
+      assert.deepEqual(claude.session.cache, { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 });
       assert.equal('cache' in other.session, false);
     } finally {
       await rm(directory, { recursive: true, force: true });

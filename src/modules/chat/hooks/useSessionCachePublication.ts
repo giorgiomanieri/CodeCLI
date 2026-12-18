@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { localToServerMs, publishSessionCache, type SessionCacheInfo } from '@/shared/sessionCache';
 
-const DEFAULT_TTL_MS = 300_000;
+/** Claude Code keeps its prompt cache for an hour; used until the server has read the real lifetime. */
+const DEFAULT_TTL_MS = 3_600_000;
 
 /**
  * Publishes the open session's prompt-cache timer for the header and the

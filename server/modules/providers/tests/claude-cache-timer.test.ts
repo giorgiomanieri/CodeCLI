@@ -54,3 +54,10 @@ test("a subagent's sidechain rows do not restart the session's timer", () => {
 test('a session with no response yet has no cache timer', () => {
   assert.equal(deriveCacheTimer([]), null);
 });
+
+test('without a 5 minute write the lifetime is the hour Claude Code uses', () => {
+  const unsplit = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 500 };
+  assert.equal(deriveCacheTimer([row('2026-07-10T10:00:00.000Z', readOnly)])?.ttlMs, 3_600_000);
+  assert.equal(deriveCacheTimer([row('2026-07-10T10:00:00.000Z', unsplit)])?.ttlMs, 3_600_000);
+  assert.equal(deriveCacheTimer([row('2026-07-10T10:00:00.000Z', fiveMinute), row('2026-07-10T10:01:00.000Z', oneHour), row('2026-07-10T10:02:00.000Z', readOnly)])?.ttlMs, 3_600_000);
+});

@@ -14,15 +14,15 @@ const count = (value: unknown): number => (typeof value === 'number' && Number.i
  * When the model last answered and how long the prompt cache it left behind
  * lasts: the newest assistant row with usage gives the time (a locally
  * fabricated `<synthetic>` row and a subagent's `isSidechain` row are not a
- * request of this session's cache), and the lifetime is 1 h when that response
- * wrote a 1 h cache entry, or only read the cache and the last entry written
- * before it was a 1 h one. Otherwise it is the default 5 minutes. Null for a
+ * request of this session's cache). The lifetime is the 1 h Claude Code uses,
+ * except when that response wrote only a 5 minute cache entry, or only read the
+ * cache and the last entry written before it was a 5 minute one. Null for a
  * session with no such row.
  */
 export const deriveCacheTimer = (rawMessages: AnyRecord[]): ClaudeCacheTimer | null => {
   let lastRequestAt: string | null = null;
-  let lastWriteWasOneHour = false;
-  let ttlMs = CACHE_TTL_5_MINUTES_MS;
+  let lastWriteWasFiveMinutes = false;
+  let ttlMs = CACHE_TTL_1_HOUR_MS;
 
   for (const raw of rawMessages) {
     if (raw?.isSidechain === true) {
@@ -44,16 +44,17 @@ export const deriveCacheTimer = (rawMessages: AnyRecord[]): ClaudeCacheTimer | n
     const fiveMinutesWritten = count(creation?.ephemeral_5m_input_tokens);
     const written = count(usage.cache_creation_input_tokens);
 
+    // A write without the split by lifetime (an older Claude Code) says nothing about it.
     if (oneHourWritten > 0) {
-      lastWriteWasOneHour = true;
-    } else if (fiveMinutesWritten > 0 || written > 0) {
-      lastWriteWasOneHour = false;
+      lastWriteWasFiveMinutes = false;
+    } else if (fiveMinutesWritten > 0) {
+      lastWriteWasFiveMinutes = true;
     }
 
     lastRequestAt = timestamp;
-    ttlMs = oneHourWritten > 0 || (written === 0 && count(usage.cache_read_input_tokens) > 0 && lastWriteWasOneHour)
-      ? CACHE_TTL_1_HOUR_MS
-      : CACHE_TTL_5_MINUTES_MS;
+    const wroteOnlyFiveMinutes = fiveMinutesWritten > 0 && oneHourWritten === 0;
+    const onlyReadFiveMinutes = written === 0 && lastWriteWasFiveMinutes;
+    ttlMs = wroteOnlyFiveMinutes || onlyReadFiveMinutes ? CACHE_TTL_5_MINUTES_MS : CACHE_TTL_1_HOUR_MS;
   }
 
   return lastRequestAt ? { lastRequestAt, ttlMs } : null;

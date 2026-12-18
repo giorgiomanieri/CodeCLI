@@ -58,7 +58,7 @@ test('a session that was never working keeps the server value, and one with no v
 
   const withWork = render({ working: true });
   withWork.rerender({ working: false });
-  assert.equal(withWork.result.current?.ttlMs, 300_000);
+  assert.equal(withWork.result.current?.ttlMs, 3_600_000);
   assert.equal(withWork.result.current?.lastRequestAt, NOW.toISOString());
 });
 
