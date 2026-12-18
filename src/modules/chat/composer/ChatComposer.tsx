@@ -152,6 +152,8 @@ type ChatComposerProps = {
   textareaRef: RefObject<HTMLTextAreaElement>;
   input: string;
   onVoiceTranscript?: (text: string, send?: boolean) => void;
+  /** Adds text after the draft and focuses the textarea; a question card hands an answer over with it. */
+  onInsertText?: (text: string) => void;
   onInputChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
   onTextareaClick: (event: MouseEvent<HTMLTextAreaElement>) => void;
   onTextareaKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -244,6 +246,7 @@ export default function ChatComposer({
   textareaRef,
   input,
   onVoiceTranscript,
+  onInsertText,
   onInputChange,
   onTextareaClick,
   onTextareaKeyDown,
@@ -365,6 +368,7 @@ export default function ChatComposer({
             handlePermissionDecision={handlePermissionDecision}
             handleGrantToolPermission={handleGrantToolPermission}
             onShowShell={onShowShell}
+            onInsertText={onInsertText}
           />
         </div>
       )}

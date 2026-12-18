@@ -675,7 +675,8 @@
     "customAnswer": "(personalizada)",
     "skipped": "Omitida",
     "noAnswer": "Sin respuesta",
-    "enterKey": "Enter"
+    "enterKey": "Enter",
+    "copyHint": "Ctrl+clic: copiar en la barra de texto"
   },
   "misc": {
     "copyToClipboard": "Copiar al portapapeles",

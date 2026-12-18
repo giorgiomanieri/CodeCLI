@@ -34,6 +34,8 @@ type PermissionRequestsBannerProps = {
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   /** Split view: brings the hidden terminal back when a hook request is left to the terminal. */
   onShowShell?: () => void;
+  /** Adds text to the composer below, for a panel that hands an answer over to be edited there. */
+  onInsertText?: (text: string) => void;
 };
 
 /** A permission held by Claude Code's PermissionRequest hook in the terminal (split view). */
@@ -72,6 +74,7 @@ export default function PermissionRequestsBanner({
   handlePermissionDecision,
   handleGrantToolPermission,
   onShowShell,
+  onInsertText,
 }: PermissionRequestsBannerProps) {
   const { t } = useTranslation();
   // Filter out plan tool requests — they are handled inline by PlanDisplay.
@@ -104,6 +107,7 @@ export default function PermissionRequestsBanner({
                 agentLabel={providerLabel}
                 onDecision={handlePermissionDecision}
                 onDeferToTerminal={deferToTerminal}
+                onInsertText={onInsertText}
               />
             );
           }
@@ -170,6 +174,7 @@ export default function PermissionRequestsBanner({
               request={request}
               agentLabel={providerLabel}
               onDecision={handlePermissionDecision}
+              onInsertText={onInsertText}
             />
           );
         }

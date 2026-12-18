@@ -31,6 +31,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   agentLabel,
   onDecision,
   onDeferToTerminal,
+  onInsertText,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
@@ -48,7 +49,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   const recentImages = useRecentImages();
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const otherInputRef = useRef<HTMLInputElement>(null);
+  const otherInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     requestAnimationFrame(() => setMounted(true));
@@ -100,6 +101,16 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
     setOtherTexts(prev => { const next = new Map(prev); next.set(qIdx, text); return next; });
   }, []);
 
+  // The typed answer wraps and the field grows with it, up to a few lines, then
+  // scrolls: on one line a long answer ran past the field's edge out of sight.
+  const otherValue = otherTexts.get(currentStep) || '';
+  useEffect(() => {
+    const field = otherInputRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [otherValue, otherActive, currentStep]);
+
   const buildAnswers = useCallback(() => {
     const answers: Record<string, string> = {};
     questions.forEach((q, idx) => {
@@ -142,7 +153,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   // Keyboard handler for number keys and navigation
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     // Don't capture keys when typing in the "Other" input
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
     const q = questions[currentStep];
     if (!q) return;
@@ -317,7 +328,16 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 <button
                   key={opt.label}
                   type="button"
-                  onClick={() => toggleOption(currentStep, opt.label, multi)}
+                  // Ctrl/Cmd+click copies the answer into the chat's text bar, to edit
+                  // or extend it there, instead of picking it.
+                  onClick={(event) => {
+                    if (onInsertText && (event.ctrlKey || event.metaKey)) {
+                      onInsertText(questionDisplayText(opt.label));
+                      return;
+                    }
+                    toggleOption(currentStep, opt.label, multi);
+                  }}
+                  title={onInsertText && !isMobile ? t('chat:questionCard.copyHint', { defaultValue: 'Ctrl+click: copy into the text bar' }) : undefined}
                   className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 ${isMobile ? 'min-h-12 py-3' : 'py-2'} text-left transition-all duration-150 ${
                     isSelected
                       ? 'border-primary/50 bg-primary/10 ring-1 ring-primary/20'
@@ -399,13 +419,14 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             {q.custom !== false && isOtherOn && (
               <div className="pl-[30px] pr-0.5">
                 <div className="relative">
-                  <input
+                  <textarea
                     ref={otherInputRef}
-                    type="text"
-                    value={otherTexts.get(currentStep) || ''}
+                    rows={1}
+                    value={otherValue}
                     onChange={(e) => setOtherText(currentStep, e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      // Shift+Enter starts a new line; Enter alone moves on, as before.
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         if (isLast) handleSubmit();
                         else setCurrentStep(s => s + 1);
@@ -414,9 +435,9 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                       e.stopPropagation();
                     }}
                     placeholder={t('chat:misc.typeAnswer')}
-                    className={`w-full rounded-lg border-0 bg-background px-3 ${isMobile ? 'py-3 text-base' : 'py-1.5 text-[13px]'} text-foreground outline-none ring-1 ring-border transition-shadow duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/60`}
+                    className={`block max-h-40 w-full resize-none overflow-y-auto whitespace-pre-wrap break-words rounded-lg border-0 bg-background py-1.5 pl-3 pr-14 ${isMobile ? 'py-3 text-base' : 'text-[13px] leading-snug'} text-foreground outline-none ring-1 ring-border transition-shadow duration-200 placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/60`}
                   />
-                  <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
+                  <kbd className="pointer-events-none absolute bottom-1.5 right-2 rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
                     {t('chat:questionCard.enterKey')}
                   </kbd>
                 </div>

@@ -1040,6 +1040,8 @@ export type PermissionPanelProps = {
   ) => void;
   /** A terminal hook's request: leave the answer to the terminal's own prompt. Absent for chat runs. */
   onDeferToTerminal?: () => void;
+  /** Adds text to this chat's composer (the question card's Ctrl+click on an answer). */
+  onInsertText?: (text: string) => void;
 };
 
 // ---------------------------

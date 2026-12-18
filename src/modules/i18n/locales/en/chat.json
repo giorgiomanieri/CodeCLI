@@ -660,7 +660,8 @@
     "customAnswer": "(custom)",
     "skipped": "Skipped",
     "noAnswer": "No answer provided",
-    "enterKey": "Enter"
+    "enterKey": "Enter",
+    "copyHint": "Ctrl+click: copy into the text bar"
   },
   "misc": {
     "copyToClipboard": "Copy to clipboard",

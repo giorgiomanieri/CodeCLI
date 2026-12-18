@@ -660,7 +660,8 @@
     "customAnswer": "(personnalisée)",
     "skipped": "Ignorée",
     "noAnswer": "Aucune réponse fournie",
-    "enterKey": "Entrée"
+    "enterKey": "Entrée",
+    "copyHint": "Ctrl+clic : copier dans la barre de texte"
   },
   "misc": {
     "copyToClipboard": "Copier dans le presse-papiers",

@@ -660,7 +660,8 @@
     "customAnswer": "(eigene Antwort)",
     "skipped": "Übersprungen",
     "noAnswer": "Keine Antwort gegeben",
-    "enterKey": "Enter"
+    "enterKey": "Enter",
+    "copyHint": "Strg+Klick: in die Textleiste kopieren"
   },
   "misc": {
     "copyToClipboard": "In die Zwischenablage kopieren",
