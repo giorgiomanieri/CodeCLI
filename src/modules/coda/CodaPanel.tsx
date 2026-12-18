@@ -32,6 +32,16 @@ export function CodaPanel({ snapshot, hasError, onClose, onOpenSession }: CodaPa
 
   useEffect(() => () => { timers.current.forEach((id) => window.clearTimeout(id)); }, []);
 
+  // A request is answered once the file shows another state (or no task): forget it, so the task
+  // going back to its old state later is not taken for a request still waiting.
+  useEffect(() => {
+    const states = new Map((snapshot?.sessions ?? []).flatMap((session) => session.tasks.map((task) => [keyOf(session.sessionId, task.id), task.state] as const)));
+    setPending((all) => {
+      const kept = Object.entries(all).filter(([key, request]) => states.get(key) === request.pressedState);
+      return kept.length === Object.keys(all).length ? all : Object.fromEntries(kept);
+    });
+  }, [snapshot]);
+
   const press = async (session: CodaSession, task: CodaTask) => {
     const key = keyOf(session.sessionId, task.id);
     setPending((all) => ({ ...all, [key]: { pressedState: task.state, expired: false, error: null } }));

@@ -117,3 +117,15 @@ test('without session files it shows the empty state', () => {
   renderPanel(snapshot({ sessions: [], user: [], later: {} }));
   expect(screen.getByText('coda.empty')).toBeTruthy();
 });
+
+test('an old sent state does not come back when the task returns to its earlier state', async () => {
+  const { rerender } = renderPanel(snapshot());
+  await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'coda.pause' })[0]); });
+  const paused = snapshot();
+  paused.sessions[0].tasks[0] = { id: 'c1', text: 'Neve', state: 'inPausa' };
+  rerender(<CodaPanel snapshot={paused} hasError={false} onClose={vi.fn()} onOpenSession={vi.fn()} />);
+  rerender(<CodaPanel snapshot={snapshot()} hasError={false} onClose={vi.fn()} onOpenSession={vi.fn()} />);
+  const row = screen.getByTestId('coda-task-s1-c1').textContent ?? '';
+  expect(row).not.toContain('coda.sent');
+  expect(row).not.toContain('coda.noConfirm');
+});
