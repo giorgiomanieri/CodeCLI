@@ -123,7 +123,9 @@ export const BackgroundTasksStrip = memo(({ messages, tasks, sessionId, sendMess
     <div
       role="status"
       aria-label={t('workflow.backgroundTasks', 'Background tasks')}
-      className="flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border/60 bg-background/95 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur"
+      // Opaque and without backdrop-blur: a blur from this sticky strip over the scrolling transcript is the likely
+      // cause of the desktop app's chat going blank, until the next scroll, while Claude works.
+      className="flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 py-1 text-[11px] text-muted-foreground shadow-sm"
     >
       {running.map((message) => {
         const { kind, name, progress } = describeTask(message, t);
