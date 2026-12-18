@@ -35,6 +35,7 @@ import {
   writeDraftText,
 } from '@/shared/chatDrafts';
 import { escapeRegExp } from '@/modules/chat/utils/chatFormatting';
+import { continueNumberedList } from '@/modules/chat/utils/numberedList';
 import { describeBackgroundTask, ownBackgroundTasks } from '@/modules/chat/utils/backgroundTasks';
 import { useFileMentions } from '@/modules/chat/hooks/useFileMentions';
 import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
@@ -431,6 +432,8 @@ export function useChatComposerState({
   const [commandModalPayload, setCommandModalPayload] = useState<CommandModalPayload | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Where the cursor goes once a new numbered-list line is in the text.
+  const pendingCursorRef = useRef<number | null>(null);
   const inputHighlightRef = useRef<HTMLDivElement>(null);
   const textareaLineHeightRef = useRef<number | null>(null);
   const lastAutosizedInputRef = useRef<string | null>(null);
@@ -2177,6 +2180,15 @@ export function useChatComposerState({
     resizeTextarea(textareaRef.current);
   }, [input, resizeTextarea]);
 
+  // The cursor after the number a new list line added, once the text holds it.
+  useEffect(() => {
+    const cursor = pendingCursorRef.current;
+    if (cursor === null || !textareaRef.current) return;
+    pendingCursorRef.current = null;
+    textareaRef.current.setSelectionRange(cursor, cursor);
+    setCursorPosition(cursor);
+  }, [input, setCursorPosition]);
+
   useEffect(() => {
     if (!textareaRef.current || input.trim()) {
       return;
@@ -2263,6 +2275,15 @@ export function useChatComposerState({
         ) {
           event.preventDefault();
           handleSubmit(event);
+        } else if (!event.ctrlKey && !event.metaKey) {
+          // A new line inside a numbered list starts the next number.
+          const textarea = event.currentTarget ?? textareaRef.current;
+          const next = textarea && continueNumberedList(textarea.value, textarea.selectionStart, textarea.selectionEnd);
+          if (next) {
+            event.preventDefault();
+            pendingCursorRef.current = next.cursor;
+            setInput(next.value);
+          }
         }
       }
     },
@@ -2275,6 +2296,7 @@ export function useChatComposerState({
       handleSubmit,
       sendByCtrlEnter,
       sessionKey,
+      setInput,
       showCommandMenu,
       showFileDropdown,
     ],

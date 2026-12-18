@@ -166,6 +166,24 @@ test('a physical keyboard paired to a tablet keeps its Ctrl+Enter chord', async 
   assert.equal(sendMessage.mock.calls.length, 1);
 });
 
+test('Shift+Enter after a numbered item starts the next number instead of a bare line', async () => {
+  const sendMessage = vi.fn();
+  const view = renderComposer(sendMessage);
+  const text = 'Spesa:\n1. pane';
+  await act(async () => {
+    view.result.current.setInput(text);
+  });
+  const enter = enterEvent({ shiftKey: true });
+  const event = { ...enter.event, currentTarget: { value: text, selectionStart: text.length, selectionEnd: text.length } } as unknown as KeyboardEvent<HTMLTextAreaElement>;
+  await act(async () => {
+    view.result.current.handleKeyDown(event);
+  });
+
+  assert.equal(sendMessage.mock.calls.length, 0);
+  assert.equal(enter.wasPrevented(), true);
+  assert.equal(view.result.current.input, 'Spesa:\n1. pane\n2. ');
+});
+
 test('Shift+Enter stays a newline in every environment', async () => {
   coarsePointer = true;
   const sendMessage = vi.fn();
