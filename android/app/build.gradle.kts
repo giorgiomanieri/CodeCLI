@@ -10,8 +10,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Raise both with every change to the app: the phones update only to a higher code, and a release checks it.
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
         // Another address only to try an update.
         val updateUrl = providers.gradleProperty("updateUrl").getOrElse("https://github.com/giorgiomanieri/CodeCLI/releases/latest/download")
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
