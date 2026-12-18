@@ -20,22 +20,38 @@ describe('the background tasks strip', () => {
   it('leads to the row of a command the terminal runs, which the chat cannot stop', () => {
     const onReveal = vi.fn();
     const row = toolRow({ toolName: 'Bash', toolId: 'toolu_shell' });
+    const other = toolRow({ toolName: 'Bash', toolId: 'toolu_shell_2' });
+    const task = { taskId: 'b1', toolUseId: 'toolu_shell', taskType: 'local_bash', description: 'npm test', startedAt: 1, isInTerminal: true } as const;
     render(
       <BackgroundTasksStrip
         sessionId="session-1"
         sendMessage={() => {}}
         onReveal={onReveal}
         onLoadAll={() => {}}
-        messages={[row]}
-        tasks={[{ taskId: 'b1', toolUseId: 'toolu_shell', taskType: 'local_bash', description: 'npm test', startedAt: 1, isInTerminal: true }]}
+        messages={[row, other]}
+        tasks={[task, { ...task, taskId: 'b2', toolUseId: 'toolu_shell_2', description: 'npm run build' }]}
       />,
     );
     const chips = screen.getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Commandnpm test']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Commandnpm test', 'Commandnpm run build']);
     fireEvent.click(chips[0]);
     expect(onReveal).toHaveBeenCalledWith(row);
   });
 
+  it('leaves a lone task the chat cannot stop to the composer\'s activity tab', () => {
+    // The tab above the composer already names it; the strip would only repeat it.
+    const { container } = render(
+      <BackgroundTasksStrip
+        sessionId="session-1"
+        sendMessage={() => {}}
+        onReveal={() => {}}
+        onLoadAll={() => {}}
+        messages={[toolRow({ toolName: 'Bash', toolId: 'toolu_shell' })]}
+        tasks={[{ taskId: 'b1', toolUseId: 'toolu_shell', taskType: 'local_bash', description: 'npm test', startedAt: 1, isInTerminal: true }]}
+      />,
+    );
+    expect(container.innerHTML).toBe('');
+  });
   it('lists a running workflow and a running agent with what each has got to', () => {
     render(
       <BackgroundTasksStrip
@@ -88,6 +104,7 @@ describe('the background tasks strip', () => {
             toolId: 'toolu_workflow_1',
             taskStatus: {
               status: 'running',
+              taskId: 'task-1',
               workflowName: 'frontend-architecture-audit',
               summary: 'Evidence-based audit of the frontend',
               agents: [
@@ -102,7 +119,7 @@ describe('the background tasks strip', () => {
       />,
     );
 
-    expect(screen.getByRole('button').textContent).toBe('Workflowfrontend-architecture-audit· 2/4 agents · audit:sidebar');
+    expect(screen.getAllByRole('button')[0].textContent).toBe('Workflowfrontend-architecture-audit· 2/4 agents · audit:sidebar');
   });
 
   it('calls a running Monitor a monitor, not an agent', () => {
@@ -159,6 +176,8 @@ describe('the background tasks strip', () => {
           toolRow({
             toolName: 'Workflow',
             toolId: 'toolu_workflow_1',
+            // The launch acknowledgement names the task, so the chat can stop it.
+            toolResult: { content: '', isError: false, toolUseResult: { taskId: 'task-1' } } as ChatMessage['toolResult'],
             workflow: {
               runId: 'wf_1',
               name: 'frontend-architecture-audit',
@@ -174,7 +193,7 @@ describe('the background tasks strip', () => {
       />,
     );
 
-    expect(screen.getByRole('button').textContent).toBe('Workflowfrontend-architecture-audit· 1/2');
+    expect(screen.getAllByRole('button')[0].textContent).toBe('Workflowfrontend-architecture-audit· 1/2');
   });
 
   it('asks the pane to reveal the task\'s row when its chip is clicked', () => {
@@ -185,12 +204,12 @@ describe('the background tasks strip', () => {
     const row = toolRow({
       toolName: 'Workflow',
       toolId: 'toolu_workflow_1',
-      taskStatus: { status: 'running', workflowName: 'frontend-architecture-audit' },
+      taskStatus: { status: 'running', taskId: 'task-1', workflowName: 'frontend-architecture-audit' },
     });
 
     render(<BackgroundTasksStrip sessionId="session-1" sendMessage={() => {}} onReveal={onReveal} onLoadAll={() => {}} messages={[row]} />);
 
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getAllByRole('button')[0]);
     expect(onReveal).toHaveBeenCalledWith(row);
   });
 
@@ -208,12 +227,12 @@ describe('the background tasks strip', () => {
           toolName: 'Workflow',
           toolId: 'toolu_workflow_1',
           toolInput: JSON.stringify({ description: 'Audit the frontend', script: '' }),
-          taskStatus: { status: 'running', workflowName: 'frontend-architecture-audit', summary },
+          taskStatus: { status: 'running', taskId: 'task-1', workflowName: 'frontend-architecture-audit', summary },
         })]}
       />,
     );
 
-    const chip = screen.getByRole('button');
+    const chip = screen.getAllByRole('button')[0];
     const progress = chip.lastElementChild as HTMLElement;
     expect(progress.textContent).toBe(`· ${summary}`);
     expect(progress.className).toContain('truncate');
@@ -270,13 +289,13 @@ describe('the background tasks strip', () => {
             toolName: 'Workflow',
             toolId: 'toolu_workflow_1',
             toolInput: JSON.stringify({ script: "export const meta = {\n  name: 'audit',\n  description: 'Evidence-based audit of the frontend',\n}\nreturn 1" }),
-            taskStatus: { status: 'running', workflowName: 'audit', summary: 'Evidence-based audit of the frontend' },
+            taskStatus: { status: 'running', taskId: 'task-1', workflowName: 'audit', summary: 'Evidence-based audit of the frontend' },
           }),
         ]}
       />,
     );
 
-    expect(screen.getByRole('button').textContent).toBe('Workflowaudit');
+    expect(screen.getAllByRole('button')[0].textContent).toBe('Workflowaudit');
   });
 
   it('stops a task over the websocket from its chip, by the id its events or acknowledgement named', () => {
@@ -448,12 +467,12 @@ describe('the background tasks strip, for tasks only the activity map has a word
         messages={[toolRow({
           toolName: 'Workflow',
           toolId: 'toolu_workflow_1',
-          taskStatus: { status: 'running', workflowName: 'audit', agents: [{ index: 0, label: 'only', agentId: 'a1', state: 'running' }] },
+          taskStatus: { status: 'running', taskId: 'task-1', workflowName: 'audit', agents: [{ index: 0, label: 'only', agentId: 'a1', state: 'running' }] },
         })]}
       />,
     );
 
-    expect(screen.getByRole('button').textContent).toBe('Workflowaudit· 0/1 agent · only');
+    expect(screen.getAllByRole('button')[0].textContent).toBe('Workflowaudit· 0/1 agent · only');
   });
 });
 

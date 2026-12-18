@@ -101,7 +101,8 @@ function describeTask(message: ChatMessage, t: TFunction) {
  * Rendered by chat's ChatMessagesPane above the transcript: one chip per
  * background task — workflow, agent or command — that is still running, each
  * scrolling to its card when clicked and stoppable from its ✕. Renders
- * nothing while nothing runs, which is most of the time.
+ * nothing while nothing runs, which is most of the time, and nothing for a
+ * single task the chat cannot stop: the composer's activity tab names it.
  */
 export const BackgroundTasksStrip = memo(({ messages, tasks, sessionId, sendMessage, onReveal, onLoadAll }: BackgroundTasksStripProps) => {
   const { t } = useTranslation();
@@ -115,7 +116,13 @@ export const BackgroundTasksStrip = memo(({ messages, tasks, sessionId, sendMess
   );
   const fromMap = ownBackgroundTasks(tasks ?? []).filter((task) => !settledToolIds.has(task.toolUseId));
 
-  if (running.length === 0 && fromMap.length === 0) {
+  // The composer's activity tab already names a lone task; the strip is for
+  // what that tab cannot do: stop a task, or tell several apart.
+  const canStopOne = Boolean(sessionId) && (
+    running.some((message) => readBackgroundTaskId(message))
+    || fromMap.some((task) => !task.isInTerminal)
+  );
+  if (running.length + fromMap.length < 2 && !canStopOne) {
     return null;
   }
 
