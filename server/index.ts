@@ -63,7 +63,7 @@ import projectModuleRoutes from './modules/projects/projects.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import { createClaudeModsRoutes } from './modules/claude-mods/index.js';
 import { codeModeUsageRoutes } from './modules/code-mode-usage/index.js';
-import { codaPromptFor } from './modules/coda/index.js';
+import { codaPromptFor, createCodaRouter, createCodaService } from './modules/coda/index.js';
 import { createNestedSessionsRouter, createNestedSessionsService, createNestedSessionsToolRouter, createSessionToolsService } from './modules/nested-sessions/index.js';
 import { createChromeTasks, createChromeTasksRouter } from './modules/chrome-tasks/index.js';
 import { userRoutes } from './modules/user/index.js';
@@ -226,6 +226,20 @@ const sessionToolsService = createSessionToolsService({
     isOpen: isSessionOpen,
     hasServerTurn: (sessionId) => chatRunRegistry.getRun(sessionId)?.status === 'running',
     openTerminal: (input) => openSessionTerminal(input, shellDependencies),
+});
+
+// The queue panel beside the chat: pause and resume reach the session the way a nested session's message does.
+const codaService = createCodaService({
+    findSession: (sessionId) => sessionsDb.getSessionById(sessionId),
+    listSessions: (projectPath) => sessionsDb.getSessionsByProjectPathIncludingArchived(projectPath),
+    isOpen: isSessionOpen,
+    hasServerTurn: (sessionId) => chatRunRegistry.getRun(sessionId)?.status === 'running',
+    typeInTerminal: (input) => openSessionTerminal(input, shellDependencies),
+    steer: (sessionId, message) => providerRuntimeService.steer('claude', sessionId, message, {}),
+    runTurn: (sessionId, message) => runDetachedChatTurn(
+        { sessionId, userId: userDb.getFirstUser()?.id ?? null, content: message },
+        { runtime: providerRuntimeService },
+    ),
 });
 
 // Access from outside through the person's own domain: the tunnel leads to a
@@ -446,6 +460,7 @@ app.use('/api/session-moves', authenticateToken, parseAuthenticatedBody, createS
 // Claude Code's installed mods, for the Mods tab (protected)
 // Tokens in Code Mode and in classic mode, for the Claude usage tab (protected)
 app.use('/api/code-mode-usage', authenticateToken, codeModeUsageRoutes);
+app.use('/api/coda', authenticateToken, createCodaRouter(codaService));
 
 app.use('/api/claude-mods', authenticateToken, parseAuthenticatedBody, createClaudeModsRoutes((sessionId, isTurnedOff) => {
     if (isTurnedOff) return endSessionTerminalWhenIdle(sessionId, isSessionBusy);
