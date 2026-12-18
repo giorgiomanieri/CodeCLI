@@ -114,19 +114,40 @@ export function ActionMenu({
     };
   }, [isOpen, setMenuOpen]);
 
+  // Where the portalled menu goes: under its button, or above it when there is no room below.
+  const measurePosition = React.useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return null;
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 260;
+    const estimatedHeight = (header ? 52 : 0)
+      + items.reduce((height, item) => height + (item.description ? 58 : 40) + (item.showDividerBefore ? 9 : 0), 12);
+    return {
+      top: rect.bottom + 6 + estimatedHeight <= window.innerHeight - 8
+        ? rect.bottom + 6
+        : Math.max(8, rect.top - estimatedHeight - 6),
+      left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
+    };
+  }, [header, items]);
+
+  // Follows its button instead of closing: on a phone the tap that opens it also
+  // closes the keyboard, and the window resizing right after would shut it again.
   React.useEffect(() => {
     if (!isOpen || !portal) {
       return;
     }
 
-    const closeOnViewportChange = () => setMenuOpen(false);
-    window.addEventListener('resize', closeOnViewportChange);
-    window.addEventListener('scroll', closeOnViewportChange, true);
-    return () => {
-      window.removeEventListener('resize', closeOnViewportChange);
-      window.removeEventListener('scroll', closeOnViewportChange, true);
+    const followTrigger = () => {
+      const position = measurePosition();
+      if (position) setPortalPosition(position);
     };
-  }, [isOpen, portal, setMenuOpen]);
+    window.addEventListener('resize', followTrigger);
+    window.addEventListener('scroll', followTrigger, true);
+    return () => {
+      window.removeEventListener('resize', followTrigger);
+      window.removeEventListener('scroll', followTrigger, true);
+    };
+  }, [isOpen, portal, measurePosition]);
 
   // Move focus into the menu on open and back to the trigger on a keyboard or
   // selection close, so keyboard and screen-reader navigation match the menu role.
@@ -168,17 +189,8 @@ export function ActionMenu({
       return;
     }
 
-    if (portal && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      const menuWidth = 260;
-      const estimatedHeight = (header ? 52 : 0)
-        + items.reduce((height, item) => height + (item.description ? 58 : 40) + (item.showDividerBefore ? 9 : 0), 12);
-      setPortalPosition({
-        top: rect.bottom + 6 + estimatedHeight <= window.innerHeight - 8
-          ? rect.bottom + 6
-          : Math.max(8, rect.top - estimatedHeight - 6),
-        left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
-      });
+    if (portal) {
+      setPortalPosition(measurePosition());
     }
     setMenuOpen(true);
   };
