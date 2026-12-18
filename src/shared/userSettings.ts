@@ -31,6 +31,8 @@ export type UserPreferences = {
   selectedProvider: string;
   /** Width in px of the side questions panel beside the chat. */
   sideQuestionsPanelWidth: number;
+  /** Width in px of the work queue panel beside the chat. */
+  codaPanelWidth: number;
   /** Palette, accent colour and fonts; the per-device font scale is deliberately not part of it. */
   appearance: AppearancePreferences;
   /** "Chiudi le sessioni inattive dopo": a detached, idle terminal is ended never (the default) or after 2 hours; the server reads it. */
@@ -80,6 +82,7 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   selectedProvider: 'selected-provider',
   // Born after the migration: no legacy location (an empty key reads as unset).
   sideQuestionsPanelWidth: '',
+  codaPanelWidth: '',
   appearance: '',
   idleSessionClose: '',
   notificationSound: '',

@@ -1,7 +1,7 @@
 import { AppError } from '@/shared/utils.js';
 import type { CodaSnapshot, CodaTask } from '@/shared/types.js';
 
-import { readCodaSnapshot } from './coda.service.js';
+import { hideWaitingItem, readCodaSnapshot, USER_WAITING_SOURCE } from './coda.service.js';
 
 type CodaAction = 'pause' | 'resume';
 type SessionRow = { session_id: string; custom_name?: string | null; project_path?: string | null; provider: string; isArchived?: number | boolean | null };
@@ -39,6 +39,23 @@ export function createCodaService(dependencies: CodaServiceDependencies) {
   return {
     snapshot(projectPath: string): CodaSnapshot {
       return readCodaSnapshot(projectPath, known(dependencies.listSessions(projectPath)));
+    },
+
+    /** The ✕ beside a "waiting for you" item: `source` is the session that wrote it, or `utente` for the project file. */
+    hideWaiting(input: { projectPath: string; source: string; text: string }): { hidden: true } {
+      const sessions = known(dependencies.listSessions(input.projectPath));
+      // Only a project CodeCLI knows, and only one of its sessions: nothing else is written.
+      if (sessions.length === 0) {
+        throw new AppError('This project has no queue.', { code: 'CODA_PROJECT_NOT_FOUND', statusCode: 404 });
+      }
+      if (input.source !== USER_WAITING_SOURCE && !sessions.some((session) => session.sessionId === input.source)) {
+        throw new AppError('This session is not in the queue.', { code: 'CODA_SESSION_NOT_FOUND', statusCode: 404 });
+      }
+      if (!input.text.trim()) {
+        throw new AppError('The item is empty.', { code: 'CODA_ITEM_REQUIRED', statusCode: 400 });
+      }
+      hideWaitingItem(input.projectPath, input.source, input.text);
+      return { hidden: true };
     },
 
     async send(input: { sessionId: string; taskId: string; action: CodaAction }): Promise<{ via: 'terminal' | 'turn' | 'new-turn' }> {

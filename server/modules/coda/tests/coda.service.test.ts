@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ensureCodaDir, readCodaSnapshot } from '../coda.service.js';
+import { ensureCodaDir, hideWaitingItem, readCodaSnapshot } from '../coda.service.js';
 
 const withProject = async (run: (project: string, dir: string) => Promise<void>) => {
   const project = await mkdtemp(path.join(os.tmpdir(), 'coda-'));
@@ -103,5 +103,37 @@ test('the name falls back to the session name when nome is empty', async () => {
   await withProject(async (project, dir) => {
     await put(dir, 'a1.json', { nome: '  ', compiti: [] });
     assert.equal(readCodaSnapshot(project, known).sessions[0].name, 'Clima');
+  });
+});
+
+test('a hidden waiting item leaves the panel while its session keeps it, and comes back once dropped and written again', async () => {
+  await withProject(async (project, dir) => {
+    await put(dir, 'a1.json', { attesa: ['Scegliere il vento', 'Ascoltare la pioggia'] });
+    await put(dir, 'progetto.json', { utente: ['Scegliere le cornici'] });
+    hideWaitingItem(project, 'a1', 'Scegliere  il vento');
+    hideWaitingItem(project, 'utente', 'Scegliere le cornici');
+    let snapshot = readCodaSnapshot(project, known);
+    assert.deepEqual(snapshot.sessions[0].waiting, ['Ascoltare la pioggia']);
+    assert.deepEqual(snapshot.user, []);
+    // The session's own file is left as it wrote it.
+    assert.deepEqual(JSON.parse(await readFile(path.join(dir, 'a1.json'), 'utf8')).attesa, ['Scegliere il vento', 'Ascoltare la pioggia']);
+
+    await put(dir, 'a1.json', { attesa: ['Ascoltare la pioggia'] });
+    readCodaSnapshot(project, known);
+    await put(dir, 'a1.json', { attesa: ['Scegliere il vento'] });
+    snapshot = readCodaSnapshot(project, known);
+    assert.deepEqual(snapshot.sessions[0].waiting, ['Scegliere il vento']);
+    assert.deepEqual(snapshot.user, []);
+  });
+});
+
+test('a session file being written keeps what was hidden in it', async () => {
+  await withProject(async (project, dir) => {
+    await put(dir, 'a1.json', { attesa: ['Scegliere il vento'] });
+    hideWaitingItem(project, 'a1', 'Scegliere il vento');
+    await put(dir, 'a1.json', '{ "attesa": [');
+    readCodaSnapshot(project, known);
+    await put(dir, 'a1.json', { attesa: ['Scegliere il vento'] });
+    assert.deepEqual(readCodaSnapshot(project, known).sessions[0].waiting, []);
   });
 });

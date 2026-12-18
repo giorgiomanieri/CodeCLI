@@ -557,6 +557,9 @@
     }
   },
   "coda": {
+    "remove": "Aus der Liste entfernen",
+    "notRemoved": "Der Eintrag konnte nicht entfernt werden.",
+    "resize": "Größe des Warteschlangen-Bereichs ändern",
     "toggle": "Warteschlange",
     "toggleHint": "Die Arbeitswarteschlange dieses Projekts",
     "title": "Arbeitswarteschlange",

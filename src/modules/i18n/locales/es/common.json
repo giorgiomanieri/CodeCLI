@@ -574,6 +574,9 @@
     }
   },
   "coda": {
+    "remove": "Quitar de la lista",
+    "notRemoved": "No se ha podido quitar el elemento.",
+    "resize": "Cambiar el tamaño del panel de la cola",
     "toggle": "Cola",
     "toggleHint": "La cola de trabajo de este proyecto",
     "title": "Cola de trabajo",

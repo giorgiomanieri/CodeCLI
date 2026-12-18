@@ -98,3 +98,20 @@ test('the snapshot lists only the Claude sessions of the project', async () => {
     assert.equal(snapshot.sessions[0].tasks.length, 2);
   } finally { await s.done(); }
 });
+
+test('hides a waiting item only of a known session or of the project list', async () => {
+  const s = await setup();
+  try {
+    await writeFile(path.join(s.project, '.codecli', 'coda', 's1.json'), JSON.stringify({ attesa: ['Scegliere il vento'] }));
+    assert.deepEqual(s.service.hideWaiting({ projectPath: s.project, source: 's1', text: 'Scegliere il vento' }), { hidden: true });
+    assert.deepEqual(s.service.snapshot(s.project).sessions[0].waiting, []);
+    assert.equal(code(catchError(() => s.service.hideWaiting({ projectPath: s.project, source: 'x9', text: 'a' }))), 'CODA_SESSION_NOT_FOUND');
+    assert.equal(code(catchError(() => s.service.hideWaiting({ projectPath: s.project, source: 'utente', text: ' ' }))), 'CODA_ITEM_REQUIRED');
+    assert.deepEqual(s.service.hideWaiting({ projectPath: s.project, source: 'utente', text: 'Cornici' }), { hidden: true });
+  } finally { await s.done(); }
+});
+
+const catchError = (run: () => unknown): unknown => {
+  try { run(); } catch (error) { return error; }
+  return null;
+};

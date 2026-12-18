@@ -558,6 +558,9 @@
     }
   },
   "coda": {
+    "remove": "Togli dalla lista",
+    "notRemoved": "Non è stato possibile togliere la voce.",
+    "resize": "Ridimensiona il pannello della coda",
     "toggle": "Coda",
     "toggleHint": "La coda dei lavori di questo progetto",
     "title": "Coda dei lavori",

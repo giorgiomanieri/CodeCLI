@@ -557,6 +557,9 @@
     }
   },
   "coda": {
+    "remove": "Remove from the list",
+    "notRemoved": "The item could not be removed.",
+    "resize": "Resize the queue panel",
     "toggle": "Queue",
     "toggleHint": "The work queue of this project",
     "title": "Work queue",

@@ -558,6 +558,9 @@
     }
   },
   "coda": {
+    "remove": "Retirer de la liste",
+    "notRemoved": "L'élément n'a pas pu être retiré.",
+    "resize": "Redimensionner le panneau de la file",
     "toggle": "File",
     "toggleHint": "La file de travail de ce projet",
     "title": "File de travail",
