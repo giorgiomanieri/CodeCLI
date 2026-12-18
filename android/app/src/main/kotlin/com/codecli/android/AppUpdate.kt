@@ -1,6 +1,8 @@
 package com.codecli.android
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,6 +15,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Executor
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -31,6 +34,15 @@ data class AppRelease(val versionCode: Int, val sha256: String) {
     }
 }
 
+/** What a search for a newer app found. */
+sealed interface UpdateCheck {
+    /** A newer app, downloaded and whole, ready to install. */
+    data class Ready(val apk: File) : UpdateCheck
+    data object UpToDate : UpdateCheck
+    /** No network, or GitHub did not answer. */
+    data object Unreachable : UpdateCheck
+}
+
 /** Whoever says "later" is asked again the next day. */
 fun isTimeToAsk(askedAt: Long, now: Long): Boolean = now - askedAt !in 0 until 24 * HOUR_MS
 
@@ -47,18 +59,44 @@ class AppUpdate(private val context: Context) {
     fun fetch(): File? {
         val now = System.currentTimeMillis()
         if (!isTimeToAsk(preferences.getLong("askedAt", 0), now) || now - preferences.getLong("checkedAt", 0) in 0 until HOUR_MS) return null
-        return try {
-            val release = AppRelease.parse(open("CodeCLI-Android.json") { it.reader().readText() })
-            val apk = if (release != null && release.versionCode > BuildConfig.VERSION_CODE) download(release) else null
-            if (apk == null) folder.deleteRecursively()
+        return (check() as? UpdateCheck.Ready)?.apk
+    }
+
+    /** Looks now, whenever it last looked or asked: the "Check for updates" button of the settings. Blocks: not for the main thread. */
+    fun check(): UpdateCheck = try {
+        val release = AppRelease.parse(open("CodeCLI-Android.json") { it.reader().readText() })
+        val apk = if (release != null && release.versionCode > BuildConfig.VERSION_CODE) download(release) else null
+        if (apk == null) {
+            folder.deleteRecursively()
+            preferences.edit().putLong("checkedAt", System.currentTimeMillis()).apply()
+            // A newer app whose download did not come out whole is tried again at the next look.
+            if (release != null && release.versionCode > BuildConfig.VERSION_CODE) UpdateCheck.Unreachable else UpdateCheck.UpToDate
+        } else {
             // One that is ready is looked up again until it can be proposed.
-            else return apk
-            preferences.edit().putLong("checkedAt", now).apply()
-            null
-        } catch (_: IOException) {
-            // No network, or no app in the latest release.
-            null
+            UpdateCheck.Ready(apk)
         }
+    } catch (_: IOException) {
+        // No network, or no app in the latest release.
+        UpdateCheck.Unreachable
+    }
+
+    /** The question before the install, from the chat and the settings: Android closes the app to replace it. */
+    fun offer(activity: Activity, apk: File, worker: Executor) {
+        noteAsked()
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.update_title)
+            .setMessage(R.string.update_text)
+            .setNegativeButton(R.string.update_later, null)
+            .setPositiveButton(R.string.update_now) { _, _ ->
+                worker.execute {
+                    try {
+                        install(apk)
+                    } catch (_: IOException) {
+                        activity.runOnUiThread { Toast.makeText(activity, R.string.update_failed, Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }
+            .show()
     }
 
     fun noteAsked() = preferences.edit().putLong("askedAt", System.currentTimeMillis()).apply()

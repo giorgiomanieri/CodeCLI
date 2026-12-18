@@ -198,21 +198,7 @@ class ChatActivity : FragmentActivity() {
             val apk = update.fetch() ?: return@execute
             main.post {
                 if (isFinishing || isLocked || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@post
-                update.noteAsked()
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.update_title)
-                    .setMessage(R.string.update_text)
-                    .setNegativeButton(R.string.update_later, null)
-                    .setPositiveButton(R.string.update_now) { _, _ ->
-                        updates.execute {
-                            try {
-                                update.install(apk)
-                            } catch (_: IOException) {
-                                main.post { Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show() }
-                            }
-                        }
-                    }
-                    .show()
+                update.offer(this, apk, updates)
             }
         }
     }

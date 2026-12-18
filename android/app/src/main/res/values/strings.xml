@@ -46,5 +46,9 @@
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
     <string name="update_failed">The update was not installed. The app will try again.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">The app is up to date (version %1$s).</string>
+    <string name="update_unreachable">Could not check for updates: check the connection and try again.</string>
     <string name="share_failed">A photo could not be read.</string>
 </resources>

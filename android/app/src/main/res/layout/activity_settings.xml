@@ -15,5 +15,7 @@
         <TextView style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/lock_text" />
         <TextView android:id="@+id/lock_unavailable" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/lock_unavailable" />
         <TextView android:id="@+id/version" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="32dp" />
+        <Button android:id="@+id/update_check" style="@style/SecondaryButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/update_check" />
+        <TextView android:id="@+id/update_state" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

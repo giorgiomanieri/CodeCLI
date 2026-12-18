@@ -45,5 +45,9 @@
     <string name="update_now">Mettre à jour</string>
     <string name="update_later">Plus tard</string>
     <string name="update_failed">La mise à jour n’a pas été installée. L’application réessaiera.</string>
+    <string name="update_check">Rechercher des mises à jour</string>
+    <string name="update_checking">Recherche des mises à jour…</string>
+    <string name="update_none">L’app est à jour (version %1$s).</string>
+    <string name="update_unreachable">Impossible de rechercher les mises à jour : vérifie la connexion et réessaie.</string>
     <string name="share_failed">Une photo n’a pas pu être lue.</string>
 </resources>
