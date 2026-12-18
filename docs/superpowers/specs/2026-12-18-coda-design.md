@@ -61,5 +61,13 @@ CodeCLI aggiunge alle istruzioni di ogni sessione di Claude che avvia, chat e te
 - La mod `coda` legge `.codecli/coda/` e mostra tutte le sessioni.
 - `catture/coda.json` e `catture/coda/` restano dove sono come archivio.
 
+## Scelte di chi ha scritto il documento (dopo la rilettura)
+- **Chiave del file:** l'id della sessione CodeCLI, che resta lo stesso dopo `/clear`, dopo un riavvio e quando la sessione si riprende (cambia solo l'id interno di Claude). Le regole vengono riscritte a ogni avvio.
+- **Progetto:** la cartella del progetto di CodeCLI a cui la sessione appartiene (quella della barra laterale), non la cartella in cui lavora: una sessione in una sottocartella o in un worktree scrive nella coda del suo progetto, con il percorso assoluto dato nelle regole. Il pannello mostra le sessioni di quel progetto.
+- **Terminale:** le regole arrivano con un file di istruzioni per ogni sessione, passato all'avvio come oggi quello comune. Pausa e ripresa arrivano al terminale come un messaggio scritto nella sua casella; Claude Code lo legge al passo successivo anche a metà turno.
+- **Ordine del coordinatore:** nessun campo apposito. Il coordinatore scrive i propri compiti nel proprio file (per esempio "Seguo il piano prove: compiti dati a Prove e Clima") e le liste `utente` e `domani` nel file del progetto; ogni sessione scrive i suoi compiti.
+- **Tasto senza risposta:** "inviato" resta al massimo 2 minuti, poi il tasto torna com'era con l'avviso "nessuna conferma dalla sessione". Una sessione archiviata o eliminata non ha tasti; un compito che non c'è più nel file sparisce con il suo tasto.
+- **Pianeta:** il lavoro comprende la modifica del suo `CLAUDE.md`, la creazione di `.codecli/coda/progetto.json` con le voci di oggi e l'aggiornamento della mod. Nel repository di Pianeta non si fa commit: le modifiche si mostrano alla persona, che decide.
+
 ## Lasciato a chi costruisce
 Nomi di file e funzioni, API del server e modo di avvisare il pannello dei cambiamenti, disposizione esatta.
