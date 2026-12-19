@@ -35,7 +35,7 @@ import {
   writeDraftText,
 } from '@/shared/chatDrafts';
 import { escapeRegExp } from '@/modules/chat/utils/chatFormatting';
-import { continueNumberedList } from '@/modules/chat/utils/numberedList';
+import { continueList } from '@/modules/chat/utils/listContinuation';
 import { describeBackgroundTask, ownBackgroundTasks } from '@/modules/chat/utils/backgroundTasks';
 import { useFileMentions } from '@/modules/chat/hooks/useFileMentions';
 import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
@@ -2276,9 +2276,9 @@ export function useChatComposerState({
           event.preventDefault();
           handleSubmit(event);
         } else if (!event.ctrlKey && !event.metaKey) {
-          // A new line inside a numbered list starts the next number.
+          // A new line inside a numbered or bulleted list starts the next item.
           const textarea = event.currentTarget ?? textareaRef.current;
-          const next = textarea && continueNumberedList(textarea.value, textarea.selectionStart, textarea.selectionEnd);
+          const next = textarea && continueList(textarea.value, textarea.selectionStart, textarea.selectionEnd);
           if (next) {
             event.preventDefault();
             pendingCursorRef.current = next.cursor;
