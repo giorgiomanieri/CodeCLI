@@ -8,7 +8,7 @@ import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/datab
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
-import { chatRunRegistry } from '@/modules/websocket/index.js';
+import { chatRunRegistry, runDetachedChatTurn } from '@/modules/websocket/index.js';
 
 const PROJECT_PATH = '/tmp/context-clear-project';
 
@@ -207,5 +207,104 @@ test('a session cleared before its transcript was indexed gets its history once 
 
     const history = await sessionsService.fetchHistory(sessionId);
     assert.deepEqual(history.messages.map((message) => message.content), ['one', 'reply one', 'Context cleared']);
+  });
+});
+
+/** A runtime gateway that records each prompt it is given, and fails when asked to. */
+function recordingRuntime(prompts: string[], fail = false) {
+  return {
+    runtime: {
+      hasRuntime: () => true,
+      run: async (_provider: string, command: string) => {
+        prompts.push(command);
+        if (fail) {
+          throw new Error('runtime down');
+        }
+      },
+      abort: async () => false,
+    },
+  } as unknown as Parameters<typeof runDetachedChatTurn>[1];
+}
+
+test('switching agent clears the context, moves the session and keeps the handoff for the next prompt', { concurrency: false }, async () => {
+  await withIsolatedSessions(async (directory) => {
+    const sessionId = 'switching-session';
+    indexTranscript(sessionId, await writeClaudeTranscript(directory, sessionId, ['one', 'reply one']));
+
+    await assert.rejects(
+      sessionsService.switchSessionAgent(sessionId, { provider: 'claude', model: 'claude-opus-5-5', handoff: null }),
+      isAppError('SESSION_ALREADY_ON_PROVIDER', 409),
+    );
+
+    const result = await sessionsService.switchSessionAgent(sessionId, { provider: 'codex', model: 'gpt-5.5', handoff: 'We were fixing the login.' });
+    assert.deepEqual(result, { sessionId, provider: 'codex', model: 'gpt-5.5', hasHandoff: true });
+
+    const session = sessionsDb.getSessionById(sessionId);
+    assert.equal(session?.provider, 'codex');
+    assert.equal(session?.model, 'gpt-5.5');
+    assert.equal(session?.provider_session_id, null);
+    assert.equal(sessionsService.resolveProviderSessionId(sessionId), null);
+
+    // The Claude part is still read, by Claude's reader, though the session now runs on Codex.
+    const history = await sessionsService.fetchHistory(sessionId);
+    assert.deepEqual(history.messages.map((message) => message.content), ['one', 'reply one', 'Context cleared']);
+
+    // The first prompt carries the handoff; the next one does not.
+    const prompts: string[] = [];
+    await runDetachedChatTurn({ sessionId, userId: null, content: 'go on' }, recordingRuntime(prompts));
+    await runDetachedChatTurn({ sessionId, userId: null, content: 'and then' }, recordingRuntime(prompts));
+    assert.deepEqual(prompts, [
+      '<handoff from="claude">\nWe were fixing the login.\n</handoff>\n\ngo on',
+      'and then',
+    ]);
+    assert.equal(sessionsDb.getPendingHandoff(sessionId), null);
+  });
+});
+
+test('a handoff whose turn never reached the new agent waits for the next prompt', { concurrency: false }, async () => {
+  await withIsolatedSessions(async (directory) => {
+    const sessionId = 'failed-switch';
+    indexTranscript(sessionId, await writeClaudeTranscript(directory, sessionId, ['one', 'reply one']));
+    await sessionsService.switchSessionAgent(sessionId, { provider: 'codex', model: 'gpt-5.5', handoff: 'Context.' });
+
+    const prompts: string[] = [];
+    await runDetachedChatTurn({ sessionId, userId: null, content: 'first' }, recordingRuntime(prompts, true));
+    await runDetachedChatTurn({ sessionId, userId: null, content: 'retry' }, recordingRuntime(prompts));
+    assert.deepEqual(prompts, [
+      '<handoff from="claude">\nContext.\n</handoff>\n\nfirst',
+      '<handoff from="claude">\nContext.\n</handoff>\n\nretry',
+    ]);
+  });
+});
+
+test('switching agent is refused while the session is working', { concurrency: false }, async () => {
+  await withIsolatedSessions(async (directory) => {
+    const sessionId = 'busy-switch';
+    indexTranscript(sessionId, await writeClaudeTranscript(directory, sessionId, ['one', 'reply one']));
+    chatRunRegistry.startRun({ appSessionId: sessionId, provider: 'claude', providerSessionId: sessionId, connection: null, userId: null });
+
+    await assert.rejects(
+      sessionsService.switchSessionAgent(sessionId, { provider: 'codex', model: 'gpt-5.5', handoff: 'x' }),
+      isAppError('SESSION_BUSY', 409),
+    );
+    assert.equal(sessionsDb.getSessionById(sessionId)?.provider, 'claude');
+    assert.equal(sessionsDb.getPendingHandoff(sessionId), null);
+  });
+});
+
+test('when the agent left could not write a handoff, the new agent is sent to read its transcript', { concurrency: false }, async () => {
+  await withIsolatedSessions(async (directory) => {
+    const sessionId = 'transcript-handoff';
+    const transcript = await writeClaudeTranscript(directory, sessionId, ['one', 'reply one']);
+    indexTranscript(sessionId, transcript);
+
+    const result = await sessionsService.switchSessionAgent(sessionId, {
+      provider: 'codex', model: 'gpt-5.5', handoff: null, handoffFromTranscript: true,
+    });
+    assert.equal(result.hasHandoff, true);
+
+    const handoff = sessionsDb.getPendingHandoff(sessionId);
+    assert.equal(handoff?.fromProvider, 'claude');
+    assert.ok(handoff?.content.includes(transcript), 'the handoff names the transcript it left');
   });
 });

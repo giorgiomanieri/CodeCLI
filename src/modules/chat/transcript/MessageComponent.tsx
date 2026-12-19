@@ -4,6 +4,7 @@ import { Bot, ChevronRight, GitBranchIcon, PencilIcon, Wrench, XIcon } from 'luc
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project,QuoteReference } from '@/shared/types';
 import { LinkifiedText } from '@/shared/ui/LinkifiedText';
+import { AGENT_DISPLAY_NAMES } from '@/shared/constants';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHideToolResult } from '@/modules/chat/tools';
 import { Shimmer } from '@/shared/ui';
@@ -103,8 +104,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
     });
   }, [dismissSideQuestion, message.sideQuestion]);
   // A picture sent through the terminal is a path in the text: it is drawn as a thumbnail instead.
-  const { text: userCopyContent, images: userImages } = useMemo(
-    () => (message.type === 'user' ? readUserMessage(String(message.content || ''), message.images) : { text: String(message.content || ''), images: [] }),
+  // A handoff from the agent a session left is drawn folded above the prompt it rode in on.
+  const { text: userCopyContent, images: userImages, handoff: userHandoff } = useMemo(
+    () => (message.type === 'user'
+      ? readUserMessage(String(message.content || ''), message.images)
+      : { text: String(message.content || ''), images: [], handoff: undefined }),
     [message.content, message.images, message.type],
   );
   const formattedMessageContent = useMemo(
@@ -238,6 +242,21 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
         /* User turn on the right: claude.ai-style attachment cards above the bubble */
         <div className="flex w-full items-end sm:w-auto sm:max-w-[85%]">
           <div className="flex min-w-0 flex-1 flex-col items-end gap-2 sm:flex-initial">
+            {userHandoff && (
+              <details className="max-w-full rounded-2xl border border-border/60 px-4 py-2 text-sm text-muted-foreground">
+                <summary className="cursor-pointer select-none">
+                  {t('agentSwitch.handoffFrom', {
+                    agent: AGENT_DISPLAY_NAMES[userHandoff.from as LLMProvider] ?? userHandoff.from,
+                    defaultValue: 'Handoff from {{agent}}',
+                  })}
+                </summary>
+                <div dir="auto" className="mt-2 break-words text-foreground">
+                  <Markdown breaks className="chat-prose prose prose-sm max-w-none dark:prose-invert">
+                    {userHandoff.text}
+                  </Markdown>
+                </div>
+              </details>
+            )}
             {userImages.length > 0 && (
               <ChatMessageImages
                 images={userImages}

@@ -582,6 +582,8 @@ export type SessionPinRecord = {
  */
 export type ClearedContextSegment = {
   providerSessionId: string;
+  /** The agent that segment ran under: a session moved to another agent reads each part with its own reader. */
+  provider: string;
   jsonlPath: string | null;
   clearedAt: string;
 };

@@ -381,7 +381,7 @@
       "config": "Apri impostazioni e configurazione",
       "status": "Mostra lo stato del sistema e le informazioni sulla versione"
     },
-    "otherProviderHeading": "{{name}} · nuova sessione"
+    "otherProviderHeading": "{{name}} · cambia agente"
   },
   "providerSelection": {
     "title": "Scegli il tuo assistente AI",
@@ -997,9 +997,15 @@
     "stop": "Ferma",
     "stopFailed": "Impossibile fermare il lavoro nel tuo Chrome"
   },
-  "continueElsewhere": {
-    "you": "Io",
-    "empty": "(ancora nessun messaggio)",
-    "intro": "Proseguo qui una conversazione di un'altra sessione. Eccone l'ultima parte:"
+  "agentSwitch": {
+    "confirm": "Spostare questa sessione su {{agent}}? L'agente attuale scriverà un handoff, il contesto verrà azzerato e l'handoff sarà messo in testa al tuo prossimo messaggio a {{agent}}.",
+    "handoffPrompt": "Questa conversazione passa a {{agent}}, che non ne vedrà nulla. Scrivi un handoff completo per quell'agente: obiettivo, stato attuale, decisioni prese, file coinvolti, cosa resta da fare e prossimi passi. Non usare strumenti e non modificare nulla: rispondi solo con il testo dell'handoff.",
+    "ready": "Questa sessione ora usa {{agent}}.",
+    "readyWithHandoff": "Questa sessione ora usa {{agent}}. L'handoff sarà messo in testa al tuo prossimo messaggio.",
+    "failed": "Impossibile spostare la sessione su {{agent}}: {{message}}",
+    "busy": "Aspetta che la risposta finisca, o fermala, prima di cambiare agente.",
+    "handoffFrom": "Handoff da {{agent}}",
+    "readyFromTranscript": "L'agente precedente non è riuscito a scrivere l'handoff. Questa sessione ora usa {{agent}}, che leggerà la conversazione fin qui quando invierai il prossimo messaggio.",
+    "confirmOutOfTokens": "{{from}} ha finito i token e non può scrivere l'handoff. Spostare questa sessione su {{agent}}? {{agent}} leggerà la conversazione fin qui quando invierai il prossimo messaggio."
   }
 }

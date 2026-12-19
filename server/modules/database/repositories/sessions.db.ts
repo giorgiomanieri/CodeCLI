@@ -457,6 +457,57 @@ export const sessionsDb = {
   },
 
   /**
+   * Moves a session to another agent: clears its context the way
+   * `clearProviderSessionContext` does, then records the new provider and
+   * model. The effort and permission mode are dropped, since each agent names
+   * its own. One transaction, so the session is never seen under the new agent
+   * still pointing at the old agent's transcript.
+   */
+  moveSessionToProvider(sessionId: string, provider: string, model: string): void {
+    const db = getConnection();
+    db.transaction(() => {
+      sessionsDb.clearProviderSessionContext(sessionId);
+      db.prepare(
+        `UPDATE sessions SET
+           provider = ?,
+           model = ?,
+           effort = NULL,
+           permission_mode = NULL,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE session_id = ?`
+      ).run(provider, model, sessionId);
+    })();
+  },
+
+  /** Keeps the handoff a session's next prompt starts with, replacing any earlier one. */
+  setPendingHandoff(sessionId: string, fromProvider: string, content: string): void {
+    const db = getConnection();
+    db.prepare(
+      `INSERT INTO session_handoffs (session_id, from_provider, content)
+       VALUES (?, ?, ?)
+       ON CONFLICT(session_id) DO UPDATE SET
+         from_provider = excluded.from_provider,
+         content = excluded.content,
+         created_at = CURRENT_TIMESTAMP`
+    ).run(sessionId, fromProvider, content);
+  },
+
+  /** The handoff waiting for a session's next prompt, or null. */
+  getPendingHandoff(sessionId: string): { fromProvider: string; content: string } | null {
+    const db = getConnection();
+    const row = db
+      .prepare('SELECT from_provider, content FROM session_handoffs WHERE session_id = ?')
+      .get(sessionId) as { from_provider: string; content: string } | undefined;
+    return row ? { fromProvider: row.from_provider, content: row.content } : null;
+  },
+
+  /** Deletes a session's waiting handoff; true when there was one. */
+  deletePendingHandoff(sessionId: string): boolean {
+    const db = getConnection();
+    return db.prepare('DELETE FROM session_handoffs WHERE session_id = ?').run(sessionId).changes > 0;
+  },
+
+  /**
    * The provider sessions a session's context was cleared off, oldest first:
    * the earlier parts of its conversation, in the order they happened.
    */
@@ -464,14 +515,15 @@ export const sessionsDb = {
     const db = getConnection();
     const rows = db
       .prepare(
-        `SELECT provider_session_id, jsonl_path, created_at FROM superseded_provider_sessions
+        `SELECT provider_session_id, provider, jsonl_path, created_at FROM superseded_provider_sessions
          WHERE session_id = ? AND reason = 'context_cleared'
          ORDER BY created_at ASC, rowid ASC`
       )
-      .all(sessionId) as Array<{ provider_session_id: string; jsonl_path: string | null; created_at: string }>;
+      .all(sessionId) as Array<{ provider_session_id: string; provider: string; jsonl_path: string | null; created_at: string }>;
 
     return rows.map((row) => ({
       providerSessionId: row.provider_session_id,
+      provider: row.provider,
       jsonlPath: row.jsonl_path,
       clearedAt: normalizeTimestamp(row.created_at) ?? row.created_at,
     }));

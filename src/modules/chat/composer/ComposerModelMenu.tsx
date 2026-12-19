@@ -27,8 +27,8 @@ type ComposerModelMenuProps = {
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
   /**
-   * Another agent's models, each of which starts a new session under that
-   * agent: a session cannot change agent, since each keeps its own history.
+   * Another agent's models, each of which moves the session to that agent
+   * after a handoff (chat's ChatInterface does the move).
    */
   otherProviders?: { provider: LLMProvider; name: string; options: ProviderModelOption[] }[];
   onSelectOtherProviderModel?: (provider: LLMProvider, model: string) => void;
@@ -173,7 +173,7 @@ function ComposerModelMenu({
                     <div key={other.provider}>
                       <ComposerMenuSeparator />
                       <ComposerMenuHeading>
-                        {t('composer.otherProviderHeading', { name: other.name, defaultValue: '{{name}} · new session' })}
+                        {t('composer.otherProviderHeading', { name: other.name, defaultValue: '{{name}} · change agent' })}
                       </ComposerMenuHeading>
                       {other.options.map((option) => (
                         <ComposerMenuItem

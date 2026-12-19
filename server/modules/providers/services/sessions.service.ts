@@ -171,6 +171,67 @@ function resolveProjectDisplayName(
  * an anchor is what "edit this message" and "fork from here" address, and
  * neither can reach a transcript the session no longer runs on.
  */
+/**
+ * Checks that a session's context can be cleared now and indexes its
+ * transcript first, for clearSessionContext and switchSessionAgent.
+ *
+ * Refused for a provider that cannot clear, and while the session is working:
+ * a turn or background task still writing to the old transcript would be
+ * answering into a context the user has already left.
+ */
+async function readySessionForContextClear(session: NonNullable<ReturnType<typeof sessionsDb.getSessionById>>): Promise<void> {
+  const sessionId = session.session_id;
+  const provider = session.provider as LLMProvider;
+  if (!providerCapabilitiesService.getProviderCapabilities(provider)?.supportsContextClearing) {
+    throw new AppError(`Context cannot be cleared for provider "${provider}".`, {
+      code: 'CONTEXT_CLEAR_NOT_SUPPORTED',
+      params: { provider },
+      statusCode: 409,
+    });
+  }
+
+  const hasBackgroundWork = (providerRegistry.resolveProvider(provider).runtime.listBackgroundWork?.() ?? [])
+    .some((entry) => entry.sessionId === sessionId);
+  if (chatRunRegistry.isProcessing(sessionId) || hasBackgroundWork) {
+    throw new AppError('Wait for the session to finish, or stop it, before clearing its context.', {
+      code: 'SESSION_BUSY',
+      statusCode: 409,
+    });
+  }
+
+  // A session cleared seconds after a turn may not have been indexed yet,
+  // and the transcript path is what the earlier conversation is read back
+  // through. Index what was written since the session began, so the path is
+  // on the row before the row lets go of it. Best effort: the indexer also
+  // records the path when it meets the file later.
+  if (session.provider_session_id && !session.jsonl_path) {
+    try {
+      await providerRegistry.resolveProvider(provider).sessionSynchronizer
+        .synchronize(new Date(session.created_at));
+    } catch (error) {
+      console.warn(`[Sessions] Could not index session ${sessionId} before clearing its context:`, error);
+    }
+  }
+}
+
+/**
+ * The handoff a session moved to another agent carries when the agent it left
+ * could not write one: it sends the new agent to read that agent's transcript.
+ * Used by switchSessionAgent.
+ */
+function buildTranscriptHandoff(fromProvider: LLMProvider, transcriptPath: string | null): string {
+  const intro = `The previous agent (${fromProvider}) could not write a handoff for this conversation, for example because it ran out of tokens.`;
+  if (!transcriptPath) {
+    return `${intro} Its transcript could not be located, so ask the user what the conversation was about before going on.`;
+  }
+  return [
+    intro,
+    `Before answering the message below, read the transcript of the conversation so far: ${transcriptPath}`,
+    'It is a JSONL file, one event per line; the user and assistant messages carry the conversation, tool calls and their output show what was done. It can be long: read the end first, then go back as far as you need.',
+    'From it, work out the goal, where things stand, the decisions taken, the files involved and what is left to do, then answer the message below.',
+  ].join('\n');
+}
+
 async function readClearedContextSegment(
   sessionId: string,
   provider: LLMProvider,
@@ -751,37 +812,7 @@ export const sessionsService = {
       });
     }
 
-    const provider = session.provider as LLMProvider;
-    if (!providerCapabilitiesService.getProviderCapabilities(provider)?.supportsContextClearing) {
-      throw new AppError(`Context cannot be cleared for provider "${provider}".`, {
-        code: 'CONTEXT_CLEAR_NOT_SUPPORTED',
-        params: { provider },
-        statusCode: 409,
-      });
-    }
-
-    const hasBackgroundWork = (providerRegistry.resolveProvider(provider).runtime.listBackgroundWork?.() ?? [])
-      .some((entry) => entry.sessionId === sessionId);
-    if (chatRunRegistry.isProcessing(sessionId) || hasBackgroundWork) {
-      throw new AppError('Wait for the session to finish, or stop it, before clearing its context.', {
-        code: 'SESSION_BUSY',
-        statusCode: 409,
-      });
-    }
-
-    // A session cleared seconds after a turn may not have been indexed yet,
-    // and the transcript path is what the earlier conversation is read back
-    // through. Index what was written since the session began, so the path is
-    // on the row before the row lets go of it. Best effort: the indexer also
-    // records the path when it meets the file later.
-    if (session.provider_session_id && !session.jsonl_path) {
-      try {
-        await providerRegistry.resolveProvider(provider).sessionSynchronizer
-          .synchronize(new Date(session.created_at));
-      } catch (error) {
-        console.warn(`[Sessions] Could not index session ${sessionId} before clearing its context:`, error);
-      }
-    }
+    await readySessionForContextClear(session);
 
     const cleared = sessionsDb.clearProviderSessionContext(sessionId);
     if (cleared) {
@@ -791,6 +822,70 @@ export const sessionsService = {
     }
 
     return { sessionId, cleared };
+  },
+
+  /**
+   * Moves a session to another agent, keeping its id, its name and its whole
+   * visible history. Its context is cleared, so the new agent reads none of
+   * the conversation; `handoff`, written by the agent it leaves, is kept
+   * instead and put in front of the session's next prompt (dispatchRun in the
+   * websocket module). A null handoff keeps one an earlier move left unsent.
+   * With `handoffFromTranscript` (the agent it leaves could not write one, as
+   * when its tokens ran out) the handoff points the new agent at the
+   * transcript it leaves behind, so the new agent reads it and catches up.
+   *
+   * Used by chat's model menu when a model of another agent is picked.
+   */
+  async switchSessionAgent(
+    sessionId: string,
+    input: { provider: LLMProvider; model: string; handoff: string | null; handoffFromTranscript?: boolean },
+  ): Promise<{ sessionId: string; provider: LLMProvider; model: string; hasHandoff: boolean }> {
+    const session = sessionsDb.getSessionById(sessionId);
+    if (!session) {
+      throw new AppError(`Session "${sessionId}" was not found.`, {
+        code: 'SESSION_NOT_FOUND',
+        statusCode: 404,
+      });
+    }
+
+    const fromProvider = session.provider as LLMProvider;
+    if (fromProvider === input.provider) {
+      throw new AppError(`The session already runs on "${input.provider}".`, {
+        code: 'SESSION_ALREADY_ON_PROVIDER',
+        statusCode: 409,
+      });
+    }
+    // Throws for a provider this server does not run.
+    providerRegistry.resolveProvider(input.provider);
+
+    // A session that never ran has no context to clear, and its provider
+    // needs no clearing support to be left.
+    if (session.provider_session_id) {
+      await readySessionForContextClear(session);
+    } else if (chatRunRegistry.isProcessing(sessionId)) {
+      throw new AppError('Wait for the session to finish, or stop it, before clearing its context.', {
+        code: 'SESSION_BUSY',
+        statusCode: 409,
+      });
+    }
+
+    // Read after the indexing above, which may have just found the file.
+    const leftTranscriptPath = sessionsDb.getSessionById(sessionId)?.jsonl_path ?? null;
+    sessionsDb.moveSessionToProvider(sessionId, input.provider, input.model);
+    const handoff = input.handoff
+      ?? (input.handoffFromTranscript ? buildTranscriptHandoff(fromProvider, leftTranscriptPath) : null);
+    if (handoff) {
+      sessionsDb.setPendingHandoff(sessionId, fromProvider, handoff);
+    }
+    sessionHistoryCache.invalidate(sessionId);
+    await broadcastSessionUpserted(sessionId);
+
+    return {
+      sessionId,
+      provider: input.provider,
+      model: input.model,
+      hasHandoff: sessionsDb.getPendingHandoff(sessionId) !== null,
+    };
   },
 
   async fetchHistory(
@@ -816,7 +911,9 @@ export const sessionsService = {
     if (clearedSegments.length > 0) {
       const messages: NormalizedMessage[] = [];
       for (const segment of clearedSegments) {
-        messages.push(...await readClearedContextSegment(sessionId, provider, projectPath, segment));
+        // A session moved to another agent has parts written by each.
+        const segmentProvider = (segment.provider || provider) as LLMProvider;
+        messages.push(...await readClearedContextSegment(sessionId, segmentProvider, projectPath, segment));
       }
 
       // Nothing has run since the last clear until the next run announces its

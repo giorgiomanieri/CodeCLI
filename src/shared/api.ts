@@ -325,6 +325,11 @@ export const api = {
   // visible; `cleared` is false when there was no context to clear.
   clearSessionContext: (sessionId: string) =>
     post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/clear-context`),
+  // Moves the session to another agent: its context is cleared, and the
+  // handoff (optional) is put in front of its next prompt by the server; with
+  // handoffFromTranscript the new agent is sent to read the transcript instead.
+  switchSessionAgent: (sessionId: string, body: { provider: string; model: string; handoff: string | null; handoffFromTranscript?: boolean }) =>
+    post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/switch-agent`, body),
   // The subagents a Claude session has launched, newest activity first, and one
   // subagent's transcript. Both are read from disk when asked for.
   sessionSubagents: (sessionId: string) =>

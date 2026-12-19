@@ -381,7 +381,7 @@
       "config": "Ouvrir les paramètres et la configuration",
       "status": "Afficher l’état du système et les informations de version"
     },
-    "otherProviderHeading": "{{name}} · nouvelle session"
+    "otherProviderHeading": "{{name}} · changer d’agent"
   },
   "providerSelection": {
     "title": "Choisissez votre assistant IA",
@@ -997,9 +997,15 @@
     "stop": "Arrêter",
     "stopFailed": "Impossible d'arrêter le travail dans votre Chrome"
   },
-  "continueElsewhere": {
-    "you": "Moi",
-    "empty": "(aucun message pour l’instant)",
-    "intro": "Je poursuis ici une conversation d’une autre session. En voici la dernière partie :"
+  "agentSwitch": {
+    "confirm": "Déplacer cette session vers {{agent}} ? L’agent actuel rédigera une passation, le contexte sera vidé et la passation sera placée devant ton prochain message à {{agent}}.",
+    "handoffPrompt": "Cette conversation passe à {{agent}}, qui n’en verra rien. Rédige une passation complète pour cet agent : l’objectif, l’état actuel, les décisions prises, les fichiers concernés, ce qui reste à faire et les prochaines étapes. N’utilise aucun outil et ne modifie rien : réponds uniquement avec le texte de la passation.",
+    "ready": "Cette session utilise maintenant {{agent}}.",
+    "readyWithHandoff": "Cette session utilise maintenant {{agent}}. La passation sera placée devant ton prochain message.",
+    "failed": "Impossible de déplacer la session vers {{agent}} : {{message}}",
+    "busy": "Attends la fin de la réponse, ou arrête-la, avant de changer d’agent.",
+    "handoffFrom": "Passation de {{agent}}",
+    "readyFromTranscript": "L’agent précédent n’a pas pu rédiger la passation. Cette session utilise maintenant {{agent}}, qui lira la conversation jusqu’ici quand tu enverras ton prochain message.",
+    "confirmOutOfTokens": "{{from}} n’a plus de tokens et ne peut pas rédiger la passation. Déplacer cette session vers {{agent}} ? {{agent}} lira la conversation jusqu’ici quand tu enverras ton prochain message."
   }
 }

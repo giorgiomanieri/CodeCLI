@@ -22,8 +22,9 @@ import type {
   SessionNavigationOptions,
 } from '@/shared/types';
 import { appendQuoteToDraft, buildQuoteBlock, setPendingQuoteJump } from '@/modules/chat/utils/quoteReply';
-import { buildConversationExcerpt } from '@/modules/chat/utils/conversationExcerpt';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
+import { AGENT_DISPLAY_NAMES } from '@/shared/constants';
+import { endsWithLimitNotice, isSpokenReply, readHandoffReply } from '@/modules/chat/utils/agentHandoff';
 import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
@@ -127,6 +128,7 @@ type ChatInterfaceProps = {
  * project session's chat tab; it owns the session, provider, realtime and
  * composer state that ChatMessagesPane and ChatComposer render.
  */
+
 function ChatInterface({
   isActive,
   selectedProject,
@@ -846,55 +848,135 @@ function ChatInterface({
           : t('messageTypes.claude');
 
   /**
-   * The model menu's other agent: a session keeps its agent, so a model of
-   * another one opens a new session under it, in this project, with the latest
-   * part of this conversation in its composer and a link back to this session.
+   * The model menu's other agent moves this session to it. The agent it
+   * leaves is asked for a handoff first, as an ordinary turn the person can
+   * read; once that turn ends, the session's context is cleared, it changes
+   * agent, and the server keeps the handoff to put in front of the next
+   * prompt the person sends. Nothing is sent to the new agent until then.
    */
-  const handleContinueWithProviderModel = useCallback((targetProvider: LLMProvider, model: string) => {
-    if (!selectedProject || !onStartNewSession) return;
-    const excerpt = buildConversationExcerpt(chatMessages, {
-      user: t('continueElsewhere.you', { defaultValue: 'Me' }),
-      assistant: selectedProviderLabel,
-    });
-    const quoteBlock = buildQuoteBlock(excerpt || t('continueElsewhere.empty', { defaultValue: '(no messages yet)' }), quoteSourceSessionId ? {
-      sessionId: quoteSourceSessionId,
-      title: quoteSourceTitle || t('quote.untitledSource'),
-    } : undefined);
-    const draft = `${t('continueElsewhere.intro', { defaultValue: 'I am continuing here a conversation from another session. Its latest part:' })}\n\n${quoteBlock}\n\n`;
+  const agentSwitchRef = useRef<{
+    sessionId: string;
+    provider: LLMProvider;
+    model: string;
+    prompt: string;
+    sawRun: boolean;
+  } | null>(null);
+
+  const completeAgentSwitch = useCallback(async (
+    sessionId: string,
+    targetProvider: LLMProvider,
+    model: string,
+    handoff: string | null,
+    handoffFromTranscript = false,
+  ) => {
+    const agent = AGENT_DISPLAY_NAMES[targetProvider];
+    try {
+      const response = await api.switchSessionAgent(sessionId, { provider: targetProvider, model, handoff, handoffFromTranscript });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(readApiErrorMessage(payload) ?? `HTTP ${response.status}`);
+      }
+      setStoredProviderModel(targetProvider, model);
+      setProvider(targetProvider);
+      writeSelectedProvider(targetProvider);
+      // The counter described the context that was just left behind.
+      setTokenBudget(null);
+      // Brings in the divider the server now ends the history with.
+      await requestLatestMessages(sessionId, true);
+      addMessage({
+        type: 'assistant',
+        content: handoffFromTranscript
+          ? t('agentSwitch.readyFromTranscript', { agent, defaultValue: 'The previous agent could not write the handoff. This session now runs on {{agent}}, which will read the conversation so far when you send your next message.' })
+          : payload?.data?.hasHandoff
+          ? t('agentSwitch.readyWithHandoff', { agent, defaultValue: 'This session now runs on {{agent}}. The handoff will be put in front of your next message.' })
+          : t('agentSwitch.ready', { agent, defaultValue: 'This session now runs on {{agent}}.' }),
+        timestamp: Date.now(),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addMessage({ type: 'error', content: t('agentSwitch.failed', { agent, message, defaultValue: 'Could not move the session to {{agent}}: {{message}}' }), timestamp: Date.now() });
+    }
+  }, [addMessage, requestLatestMessages, setProvider, setStoredProviderModel, setTokenBudget, t]);
+
+  const handleSwitchAgent = useCallback(async (targetProvider: LLMProvider, model: string) => {
+    const sessionId = selectedSession?.id || currentSessionId;
+    if (!sessionId || agentSwitchRef.current) return;
+    const agent = AGENT_DISPLAY_NAMES[targetProvider];
+    if (isProcessing) {
+      addMessage({ type: 'assistant', content: t('agentSwitch.busy', { defaultValue: 'Wait for the answer to finish, or stop it, before changing agent.' }), timestamp: Date.now() });
+      return;
+    }
+    // Only what was said since the last clear is in the context the handoff describes.
+    const lastClear = chatMessages.reduce((found, message, index) => (message.contextCleared ? index : found), -1);
+    const hasConversation = chatMessages.slice(lastClear + 1).some(isSpokenReply);
+    // An agent whose last word was that its limit is reached cannot write a
+    // handoff: the person is told now, and the new agent reads the transcript.
+    const isOutOfTokens = hasConversation && endsWithLimitNotice(chatMessages, lastClear + 1);
+    const confirmText = isOutOfTokens
+      ? t('agentSwitch.confirmOutOfTokens', {
+        from: AGENT_DISPLAY_NAMES[provider],
+        agent,
+        defaultValue: '{{from}} has run out of tokens, so it cannot write the handoff. Move this session to {{agent}}? {{agent}} will read the conversation so far when you send your next message.',
+      })
+      : t('agentSwitch.confirm', { agent, defaultValue: 'Move this session to {{agent}}?' });
+    if (!window.confirm(confirmText)) return;
     if (editingAnchorId) {
       cancelEditMessage();
     }
-    const newChatDraftScope = `project:${selectedProject.projectId}`;
-    writeDraftText(newChatDraftScope, draft);
-    setProvider(targetProvider);
-    writeSelectedProvider(targetProvider);
-    setStoredProviderModel(targetProvider, model);
-    onStartNewSession(selectedProject);
-    focusComposerAfterQuote(quoteBlock);
-  }, [
-    cancelEditMessage,
-    chatMessages,
-    editingAnchorId,
-    focusComposerAfterQuote,
-    onStartNewSession,
-    quoteSourceSessionId,
-    quoteSourceTitle,
-    selectedProject,
-    selectedProviderLabel,
-    setProvider,
-    setStoredProviderModel,
-    t,
-  ]);
+
+    if (!hasConversation || isOutOfTokens) {
+      await completeAgentSwitch(sessionId, targetProvider, model, null, isOutOfTokens);
+      return;
+    }
+
+    const pending = {
+      sessionId,
+      provider: targetProvider,
+      model,
+      prompt: t('agentSwitch.handoffPrompt', { agent, defaultValue: 'This conversation is moving to {{agent}}, which will see none of it. Write a complete handoff for it: the goal, where things stand, the decisions taken, the files involved, what is left to do and the next steps. Do not use tools or change anything: reply with the handoff text only.' }),
+      sawRun: false,
+    };
+    agentSwitchRef.current = pending;
+    // A send that never starts a turn must not hold the menu forever.
+    setTimeout(() => {
+      if (agentSwitchRef.current === pending && !pending.sawRun) {
+        agentSwitchRef.current = null;
+      }
+    }, 15_000);
+    await sendAnswer(pending.prompt);
+  }, [addMessage, cancelEditMessage, chatMessages, completeAgentSwitch, currentSessionId, editingAnchorId, isProcessing, provider, selectedSession?.id, sendAnswer, t]);
+
+  // Waits for the handoff turn to end, then takes its reply and moves the session.
+  useEffect(() => {
+    const pending = agentSwitchRef.current;
+    if (!pending) return;
+    if ((selectedSession?.id || currentSessionId) !== pending.sessionId) {
+      agentSwitchRef.current = null;
+      return;
+    }
+    if (isProcessing) {
+      pending.sawRun = true;
+      return;
+    }
+    if (!pending.sawRun) return;
+    agentSwitchRef.current = null;
+
+    // No handoff (an error, an empty turn, or only a notice that the agent's
+    // limit is reached): the new agent reads the transcript itself instead.
+    const handoff = readHandoffReply(chatMessages, pending.prompt);
+    void completeAgentSwitch(pending.sessionId, pending.provider, pending.model, handoff, handoff === null);
+  }, [addMessage, chatMessages, completeAgentSwitch, currentSessionId, isProcessing, selectedSession?.id, t]);
 
   // Only Claude and Codex are offered: they are the agents a session here is
   // usually moved between, and each keeps the other's menu short.
   const otherProviderModels = useMemo(() => {
-    if (!(selectedSession?.id || currentSessionId) || !onStartNewSession) return undefined;
-    const names: Partial<Record<LLMProvider, string>> = { claude: 'Claude', codex: 'OpenAI Codex' };
-    return (Object.keys(names) as LLMProvider[])
-      .filter((other) => other !== provider && (providerModelCatalog[other]?.OPTIONS.length ?? 0) > 0)
-      .map((other) => ({ provider: other, name: names[other] as string, options: providerModelCatalog[other]!.OPTIONS }));
-  }, [currentSessionId, onStartNewSession, provider, providerModelCatalog, selectedSession?.id]);
+    if (readOnly || !(selectedSession?.id || currentSessionId)) return undefined;
+    const offered: LLMProvider[] = ['claude', 'codex'];
+    return offered.flatMap((other) => {
+      const options = providerModelCatalog?.[other]?.OPTIONS ?? [];
+      return other !== provider && options.length > 0 ? [{ provider: other, name: AGENT_DISPLAY_NAMES[other], options }] : [];
+    });
+  }, [currentSessionId, provider, providerModelCatalog, readOnly, selectedSession?.id]);
 
   if (!selectedProject) {
     return (
@@ -1192,7 +1274,7 @@ function ChatInterface({
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
           otherProviderModels={otherProviderModels}
-          onSelectOtherProviderModel={handleContinueWithProviderModel}
+          onSelectOtherProviderModel={(target, model) => void handleSwitchAgent(target, model)}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}
           onClearContext={supportsContextClearing && (currentSessionId || selectedSession?.id) ? handleClearContextClick : undefined}

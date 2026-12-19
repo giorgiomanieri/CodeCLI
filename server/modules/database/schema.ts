@@ -292,6 +292,25 @@ CREATE TABLE IF NOT EXISTS session_pins (
 CREATE INDEX IF NOT EXISTS idx_session_pins_user_order ON session_pins(user_id, pin_id DESC);
 `;
 
+/**
+ * Database migrations create the handoff a session carries to its next agent.
+ *
+ * When a session is moved to another agent, the agent it leaves writes a
+ * handoff of the conversation; the session's context is then cleared, so the
+ * new agent knows nothing of it. The handoff waits here and is put in front of
+ * the next prompt the session sends, then deleted. One per session: a second
+ * move replaces it.
+ */
+export const SESSION_HANDOFFS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_handoffs (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(session_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    -- The agent that wrote it, named to the next one.
+    from_provider TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
 /** Database migrations create the phones that reach CodeCLI through the Cloudflare tunnel; only the hash of each key is kept. */
 export const PAIRED_PHONES_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS paired_phones (

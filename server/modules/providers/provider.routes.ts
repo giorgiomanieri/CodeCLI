@@ -356,6 +356,36 @@ const parseProvider = (value: unknown): LLMProvider => {
   });
 };
 
+/** A handoff longer than this is refused: it rides in front of a prompt. */
+const MAX_HANDOFF_CHARS = 100_000;
+
+/**
+ * The agent and model a session moves to, and the handoff written for it
+ * (optional), or `handoffFromTranscript` to have the new agent read the
+ * transcript instead.
+ */
+const parseSessionAgentSwitchPayload = (payload: unknown): { provider: LLMProvider; model: string; handoff: string | null; handoffFromTranscript: boolean } => {
+  if (!payload || typeof payload !== 'object') {
+    throw new AppError('Request body must be an object.', {
+      code: 'INVALID_REQUEST_BODY',
+      statusCode: 400,
+    });
+  }
+
+  const body = payload as Record<string, unknown>;
+  const provider = parseProvider(body.provider);
+  const model = typeof body.model === 'string' ? body.model.trim() : '';
+  if (!model) {
+    throw new AppError('A model is required.', { code: 'INVALID_REQUEST_BODY', statusCode: 400 });
+  }
+  const handoff = typeof body.handoff === 'string' ? body.handoff.trim() : '';
+  if (handoff.length > MAX_HANDOFF_CHARS) {
+    throw new AppError('The handoff is too long.', { code: 'INVALID_REQUEST_BODY', statusCode: 400 });
+  }
+
+  return { provider, model, handoff: handoff || null, handoffFromTranscript: body.handoffFromTranscript === true };
+};
+
 /** Both fields are optional: an empty body forks the whole conversation. */
 const parseSessionForkPayload = (payload: unknown): { upToAnchorId?: string; title?: string } => {
   if (payload === undefined || payload === null) {
@@ -1181,6 +1211,17 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
     const result = await sessionsService.clearSessionContext(sessionId);
+    res.json(createApiSuccessResponse(result));
+  }),
+);
+
+// Moves the session to another agent: its context is cleared and the handoff
+// waits for its next prompt.
+router.post(
+  '/sessions/:sessionId/switch-agent',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = parseSessionId(req.params.sessionId);
+    const result = await sessionsService.switchSessionAgent(sessionId, parseSessionAgentSwitchPayload(req.body));
     res.json(createApiSuccessResponse(result));
   }),
 );

@@ -381,7 +381,7 @@
       "config": "Einstellungen und Konfiguration öffnen",
       "status": "Systemstatus und Versionsinformationen anzeigen"
     },
-    "otherProviderHeading": "{{name}} · neue Sitzung"
+    "otherProviderHeading": "{{name}} · Agent wechseln"
   },
   "providerSelection": {
     "title": "KI-Assistent wählen",
@@ -997,9 +997,15 @@
     "stop": "Stoppen",
     "stopFailed": "Die Arbeit in deinem Chrome konnte nicht gestoppt werden"
   },
-  "continueElsewhere": {
-    "you": "Ich",
-    "empty": "(noch keine Nachrichten)",
-    "intro": "Ich setze hier eine Unterhaltung aus einer anderen Sitzung fort. Ihr letzter Teil:"
+  "agentSwitch": {
+    "confirm": "Diese Sitzung zu {{agent}} verschieben? Der aktuelle Agent schreibt eine Übergabe, der Kontext wird geleert, und die Übergabe wird deiner nächsten Nachricht an {{agent}} vorangestellt.",
+    "handoffPrompt": "Diese Unterhaltung wechselt zu {{agent}}, das nichts davon sehen wird. Schreibe eine vollständige Übergabe dafür: Ziel, aktueller Stand, getroffene Entscheidungen, beteiligte Dateien, was noch zu tun ist und die nächsten Schritte. Verwende keine Werkzeuge und ändere nichts: antworte nur mit dem Text der Übergabe.",
+    "ready": "Diese Sitzung läuft jetzt mit {{agent}}.",
+    "readyWithHandoff": "Diese Sitzung läuft jetzt mit {{agent}}. Die Übergabe wird deiner nächsten Nachricht vorangestellt.",
+    "failed": "Die Sitzung konnte nicht zu {{agent}} verschoben werden: {{message}}",
+    "busy": "Warte, bis die Antwort fertig ist, oder stoppe sie, bevor du den Agenten wechselst.",
+    "handoffFrom": "Übergabe von {{agent}}",
+    "readyFromTranscript": "Der vorherige Agent konnte keine Übergabe schreiben. Diese Sitzung läuft jetzt mit {{agent}}, das die bisherige Unterhaltung liest, wenn du deine nächste Nachricht sendest.",
+    "confirmOutOfTokens": "{{from}} hat keine Tokens mehr und kann keine Übergabe schreiben. Diese Sitzung zu {{agent}} verschieben? {{agent}} liest die bisherige Unterhaltung, wenn du deine nächste Nachricht sendest."
   }
 }

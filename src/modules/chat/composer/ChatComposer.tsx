@@ -83,7 +83,7 @@ type ChatComposerProps = {
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
-  /** Another agent's models, for a new session under it (ComposerModelMenu). */
+  /** Another agent's models, which move the session to it (ComposerModelMenu). */
   otherProviderModels?: { provider: LLMProvider; name: string; options: ProviderModelOption[] }[];
   onSelectOtherProviderModel?: (provider: LLMProvider, model: string) => void;
   tokenBudget: Record<string, unknown> | null;

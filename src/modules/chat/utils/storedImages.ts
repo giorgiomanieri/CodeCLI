@@ -20,12 +20,28 @@ function splitStoredImages(content: string): { text: string; images: ChatImage[]
 const IMAGE_PLACEHOLDER = /\[Image #\d+\]\s*/g;
 
 /**
+ * The handoff the server puts in front of a session's first prompt after it
+ * moved to another agent (prefixHandoff in the server's websocket module).
+ * Its shape must match that function's.
+ */
+const HANDOFF_PREFIX = /^<handoff from="([a-z]+)">\n([\s\S]*?)\n<\/handoff>(?:\n\n|$)/;
+
+/**
  * A user's message as text and pictures, whether the pictures are attached or named by path. The same
  * message reads alike in its two forms: the path the composer sent, and the `[Image #1]` with the
- * picture attached that Claude makes of a path sent alone. Used by MessageComponent and by
+ * picture attached that Claude makes of a path sent alone. A handoff in front of the message is
+ * returned apart, so the text is what the person typed. Used by MessageComponent and by
  * sessionMessageReconciliation.
  */
-export function readUserMessage(content: string, attached: ChatImage[] | undefined): { text: string; images: ChatImage[] } {
-  const stored = splitStoredImages(content);
-  return attached?.length ? { text: stored.text.replace(IMAGE_PLACEHOLDER, '').trim(), images: attached } : stored;
+export function readUserMessage(
+  content: string,
+  attached: ChatImage[] | undefined,
+): { text: string; images: ChatImage[]; handoff?: { from: string; text: string } } {
+  const handoffMatch = HANDOFF_PREFIX.exec(content);
+  const typed = handoffMatch ? content.slice(handoffMatch[0].length) : content;
+  const handoff = handoffMatch ? { handoff: { from: handoffMatch[1], text: handoffMatch[2] } } : {};
+  const stored = splitStoredImages(typed);
+  return attached?.length
+    ? { text: stored.text.replace(IMAGE_PLACEHOLDER, '').trim(), images: attached, ...handoff }
+    : { ...stored, ...handoff };
 }

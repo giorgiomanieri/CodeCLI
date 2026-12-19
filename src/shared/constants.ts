@@ -132,6 +132,18 @@ export const FILE_STATUS_GROUPS: GitStatusGroupEntry[] = [
 
 // ---------------------------
 
+//----------------- AGENT NAMES ------------
+
+/** The name each agent goes by in the chat, used by the model menu and by the handoff a session carries between agents. */
+export const AGENT_DISPLAY_NAMES: Record<LLMProvider, string> = {
+  claude: 'Claude',
+  codex: 'OpenAI Codex',
+  cursor: 'Cursor',
+  opencode: 'OpenCode',
+};
+
+// ---------------------------
+
 //----------------- MCP SERVER CAPABILITIES ------------
 
 /** Display name for each provider that can host MCP servers, used in headings and buttons. */

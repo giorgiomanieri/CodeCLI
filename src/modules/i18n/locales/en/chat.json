@@ -381,7 +381,7 @@
       "config": "Open settings and configuration",
       "status": "Show system status and version information"
     },
-    "otherProviderHeading": "{{name}} · new session"
+    "otherProviderHeading": "{{name}} · change agent"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -997,9 +997,15 @@
     "stop": "Stop",
     "stopFailed": "The work in your Chrome could not be stopped"
   },
-  "continueElsewhere": {
-    "you": "Me",
-    "empty": "(no messages yet)",
-    "intro": "I am continuing here a conversation from another session. Its latest part:"
+  "agentSwitch": {
+    "confirm": "Move this session to {{agent}}? The current agent will write a handoff, the context will be cleared, and the handoff will be put in front of your next message to {{agent}}.",
+    "handoffPrompt": "This conversation is moving to {{agent}}, which will see none of it. Write a complete handoff for it: the goal, where things stand, the decisions taken, the files involved, what is left to do and the next steps. Do not use tools or change anything: reply with the handoff text only.",
+    "ready": "This session now runs on {{agent}}.",
+    "readyWithHandoff": "This session now runs on {{agent}}. The handoff will be put in front of your next message.",
+    "failed": "Could not move the session to {{agent}}: {{message}}",
+    "busy": "Wait for the answer to finish, or stop it, before changing agent.",
+    "handoffFrom": "Handoff from {{agent}}",
+    "readyFromTranscript": "The previous agent could not write the handoff. This session now runs on {{agent}}, which will read the conversation so far when you send your next message.",
+    "confirmOutOfTokens": "{{from}} has run out of tokens, so it cannot write the handoff. Move this session to {{agent}}? {{agent}} will read the conversation so far when you send your next message."
   }
 }

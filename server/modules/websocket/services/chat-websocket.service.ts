@@ -239,6 +239,15 @@ function readVerifiedAttachments(clientOptions: AnyRecord): ChatAttachmentDescri
  * `extraRuntimeOptions` is how an edited message asks the provider to resume
  * partway instead of continuing from the tip; a normal send passes nothing.
  */
+/**
+ * A prompt with the handoff of the agent a session left in front of it. The
+ * tag is what chat's readUserMessage looks for to draw the handoff apart from
+ * the prompt, so its shape must not change on one side only.
+ */
+function prefixHandoff(handoff: { fromProvider: string; content: string }, prompt: string): string {
+  return `<handoff from="${handoff.fromProvider}">\n${handoff.content}\n</handoff>\n\n${prompt}`;
+}
+
 async function dispatchRun(
   ws: WebSocket | null,
   userId: string | number | null,
@@ -272,7 +281,15 @@ async function dispatchRun(
   }
 
   const clientOptions = (data.options ?? {}) as AnyRecord;
-  const command = typeof data.content === 'string' ? data.content : '';
+  // A session just moved to another agent starts its first prompt there with
+  // the handoff the agent it left wrote. Taken now, so it rides on exactly one
+  // turn; given back below when that turn never reached the provider.
+  const handoff = sessionsDb.getPendingHandoff(sessionId);
+  if (handoff) {
+    sessionsDb.deletePendingHandoff(sessionId);
+  }
+  const prompt = typeof data.content === 'string' ? data.content : '';
+  const command = handoff ? prefixHandoff(handoff, prompt) : prompt;
 
   const uniqueAttachments = readVerifiedAttachments(clientOptions);
 
@@ -315,6 +332,11 @@ async function dispatchRun(
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(`[Chat] Provider runtime "${provider}" failed`, { sessionId, error: failure });
+    // No provider session means the new agent never received the prompt, so
+    // the handoff waits for the next one.
+    if (handoff && !sessionsDb.getSessionById(sessionId)?.provider_session_id && !sessionsDb.getPendingHandoff(sessionId)) {
+      sessionsDb.setPendingHandoff(sessionId, handoff.fromProvider, handoff.content);
+    }
   } finally {
     // Safety net: a runtime that crashed (or resolved) without emitting its
     // terminal `complete` would otherwise leave the session stuck in

@@ -390,7 +390,7 @@
       "config": "Abrir los ajustes y la configuración",
       "status": "Mostrar el estado del sistema y la información de versión"
     },
-    "otherProviderHeading": "{{name}} · nueva sesión"
+    "otherProviderHeading": "{{name}} · cambiar de agente"
   },
   "providerSelection": {
     "title": "Elige tu asistente de IA",
@@ -1014,9 +1014,15 @@
     "stop": "Detener",
     "stopFailed": "No se pudo detener el trabajo en tu Chrome"
   },
-  "continueElsewhere": {
-    "you": "Yo",
-    "empty": "(todavía no hay mensajes)",
-    "intro": "Continúo aquí una conversación de otra sesión. Esta es su última parte:"
+  "agentSwitch": {
+    "confirm": "¿Mover esta sesión a {{agent}}? El agente actual escribirá un traspaso, el contexto se vaciará y el traspaso irá delante de tu próximo mensaje a {{agent}}.",
+    "handoffPrompt": "Esta conversación pasa a {{agent}}, que no verá nada de ella. Escribe un traspaso completo para ese agente: el objetivo, cómo están las cosas, las decisiones tomadas, los archivos implicados, lo que queda por hacer y los próximos pasos. No uses herramientas ni cambies nada: responde solo con el texto del traspaso.",
+    "ready": "Esta sesión ahora usa {{agent}}.",
+    "readyWithHandoff": "Esta sesión ahora usa {{agent}}. El traspaso irá delante de tu próximo mensaje.",
+    "failed": "No se pudo mover la sesión a {{agent}}: {{message}}",
+    "busy": "Espera a que termine la respuesta, o detenla, antes de cambiar de agente.",
+    "handoffFrom": "Traspaso de {{agent}}",
+    "readyFromTranscript": "El agente anterior no pudo escribir el traspaso. Esta sesión ahora usa {{agent}}, que leerá la conversación hasta aquí cuando envíes tu próximo mensaje.",
+    "confirmOutOfTokens": "{{from}} se ha quedado sin tokens y no puede escribir el traspaso. ¿Mover esta sesión a {{agent}}? {{agent}} leerá la conversación hasta aquí cuando envíes tu próximo mensaje."
   }
 }
