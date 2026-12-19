@@ -55,7 +55,7 @@ test('a Claude session in the list carries when its cache runs out', async () =>
 
     const [project] = await getProjectsWithSessions({ skipSynchronization: true });
     const byId = new Map(project.sessions.map((session) => [session.id, session]));
-    assert.deepEqual(byId.get('one')?.cache, { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 300_000 });
+    assert.deepEqual(byId.get('one')?.cache, { lastRequestAt: '2026-12-14T10:00:00.000Z', ttlMs: 3_600_000 });
     assert.equal(byId.get('two')?.cache, null);
   } finally {
     closeConnection();
