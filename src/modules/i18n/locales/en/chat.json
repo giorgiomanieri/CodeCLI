@@ -380,7 +380,8 @@
       "memory": "Open CLAUDE.md memory file for editing",
       "config": "Open settings and configuration",
       "status": "Show system status and version information"
-    }
+    },
+    "otherProviderHeading": "{{name}} · new session"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -995,5 +996,10 @@
     "running": "Claude is working in your Chrome",
     "stop": "Stop",
     "stopFailed": "The work in your Chrome could not be stopped"
+  },
+  "continueElsewhere": {
+    "you": "Me",
+    "empty": "(no messages yet)",
+    "intro": "I am continuing here a conversation from another session. Its latest part:"
   }
 }

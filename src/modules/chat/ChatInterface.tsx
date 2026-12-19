@@ -22,6 +22,8 @@ import type {
   SessionNavigationOptions,
 } from '@/shared/types';
 import { appendQuoteToDraft, buildQuoteBlock, setPendingQuoteJump } from '@/modules/chat/utils/quoteReply';
+import { buildConversationExcerpt } from '@/modules/chat/utils/conversationExcerpt';
+import { writeSelectedProvider } from '@/shared/selectedProvider';
 import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
@@ -260,6 +262,7 @@ function ChatInterface({
     providerModelsLoading,
     providerModelActions,
     selectProviderModel,
+    setStoredProviderModel,
     seedSessionSelection,
     savesPickOnSession,
     selectProviderEffort,
@@ -538,6 +541,7 @@ function ChatInterface({
 
   const quoteSourceSessionId = selectedSession?.id || currentSessionId;
   const quoteSourceTitle = selectedSession?.summary || selectedSession?.title;
+
   /**
    * Opens a new session in this project with the selected text quoted in its
    * composer. The quote is written to the new chat's draft first, so it is
@@ -841,6 +845,57 @@ function ChatInterface({
             ? t('messageTypes.opencode', { defaultValue: 'OpenCode' })
           : t('messageTypes.claude');
 
+  /**
+   * The model menu's other agent: a session keeps its agent, so a model of
+   * another one opens a new session under it, in this project, with the latest
+   * part of this conversation in its composer and a link back to this session.
+   */
+  const handleContinueWithProviderModel = useCallback((targetProvider: LLMProvider, model: string) => {
+    if (!selectedProject || !onStartNewSession) return;
+    const excerpt = buildConversationExcerpt(chatMessages, {
+      user: t('continueElsewhere.you', { defaultValue: 'Me' }),
+      assistant: selectedProviderLabel,
+    });
+    const quoteBlock = buildQuoteBlock(excerpt || t('continueElsewhere.empty', { defaultValue: '(no messages yet)' }), quoteSourceSessionId ? {
+      sessionId: quoteSourceSessionId,
+      title: quoteSourceTitle || t('quote.untitledSource'),
+    } : undefined);
+    const draft = `${t('continueElsewhere.intro', { defaultValue: 'I am continuing here a conversation from another session. Its latest part:' })}\n\n${quoteBlock}\n\n`;
+    if (editingAnchorId) {
+      cancelEditMessage();
+    }
+    const newChatDraftScope = `project:${selectedProject.projectId}`;
+    writeDraftText(newChatDraftScope, draft);
+    setProvider(targetProvider);
+    writeSelectedProvider(targetProvider);
+    setStoredProviderModel(targetProvider, model);
+    onStartNewSession(selectedProject);
+    focusComposerAfterQuote(quoteBlock);
+  }, [
+    cancelEditMessage,
+    chatMessages,
+    editingAnchorId,
+    focusComposerAfterQuote,
+    onStartNewSession,
+    quoteSourceSessionId,
+    quoteSourceTitle,
+    selectedProject,
+    selectedProviderLabel,
+    setProvider,
+    setStoredProviderModel,
+    t,
+  ]);
+
+  // Only Claude and Codex are offered: they are the agents a session here is
+  // usually moved between, and each keeps the other's menu short.
+  const otherProviderModels = useMemo(() => {
+    if (!(selectedSession?.id || currentSessionId) || !onStartNewSession) return undefined;
+    const names: Partial<Record<LLMProvider, string>> = { claude: 'Claude', codex: 'OpenAI Codex' };
+    return (Object.keys(names) as LLMProvider[])
+      .filter((other) => other !== provider && (providerModelCatalog[other]?.OPTIONS.length ?? 0) > 0)
+      .map((other) => ({ provider: other, name: names[other] as string, options: providerModelCatalog[other]!.OPTIONS }));
+  }, [currentSessionId, onStartNewSession, provider, providerModelCatalog, selectedSession?.id]);
+
   if (!selectedProject) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -1136,6 +1191,8 @@ function ChatInterface({
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
+          otherProviderModels={otherProviderModels}
+          onSelectOtherProviderModel={handleContinueWithProviderModel}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}
           onClearContext={supportsContextClearing && (currentSessionId || selectedSession?.id) ? handleClearContextClick : undefined}

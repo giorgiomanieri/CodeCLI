@@ -380,7 +380,8 @@
       "memory": "Speicherdatei CLAUDE.md zum Bearbeiten öffnen",
       "config": "Einstellungen und Konfiguration öffnen",
       "status": "Systemstatus und Versionsinformationen anzeigen"
-    }
+    },
+    "otherProviderHeading": "{{name}} · neue Sitzung"
   },
   "providerSelection": {
     "title": "KI-Assistent wählen",
@@ -995,5 +996,10 @@
     "running": "Claude arbeitet in deinem Chrome",
     "stop": "Stoppen",
     "stopFailed": "Die Arbeit in deinem Chrome konnte nicht gestoppt werden"
+  },
+  "continueElsewhere": {
+    "you": "Ich",
+    "empty": "(noch keine Nachrichten)",
+    "intro": "Ich setze hier eine Unterhaltung aus einer anderen Sitzung fort. Ihr letzter Teil:"
   }
 }

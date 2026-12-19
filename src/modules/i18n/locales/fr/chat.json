@@ -380,7 +380,8 @@
       "memory": "Ouvrir le fichier de mémoire CLAUDE.md pour le modifier",
       "config": "Ouvrir les paramètres et la configuration",
       "status": "Afficher l’état du système et les informations de version"
-    }
+    },
+    "otherProviderHeading": "{{name}} · nouvelle session"
   },
   "providerSelection": {
     "title": "Choisissez votre assistant IA",
@@ -995,5 +996,10 @@
     "running": "Claude travaille dans votre Chrome",
     "stop": "Arrêter",
     "stopFailed": "Impossible d'arrêter le travail dans votre Chrome"
+  },
+  "continueElsewhere": {
+    "you": "Moi",
+    "empty": "(aucun message pour l’instant)",
+    "intro": "Je poursuis ici une conversation d’une autre session. En voici la dernière partie :"
   }
 }

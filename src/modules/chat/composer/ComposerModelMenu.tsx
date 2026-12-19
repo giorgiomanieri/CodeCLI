@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
-import type { ProviderModelOption } from '@/shared/types';
+import type { LLMProvider, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { translateServerText } from '@/shared/utils';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
@@ -26,6 +26,12 @@ type ComposerModelMenuProps = {
   modelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /**
+   * Another agent's models, each of which starts a new session under that
+   * agent: a session cannot change agent, since each keeps its own history.
+   */
+  otherProviders?: { provider: LLMProvider; name: string; options: ProviderModelOption[] }[];
+  onSelectOtherProviderModel?: (provider: LLMProvider, model: string) => void;
 };
 
 /**
@@ -40,6 +46,8 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  otherProviders,
+  onSelectOtherProviderModel,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -160,6 +168,25 @@ function ComposerModelMenu({
                         setIsOpen(false);
                       }}
                     />
+                  ))}
+                  {onSelectOtherProviderModel && otherProviders?.map((other) => (
+                    <div key={other.provider}>
+                      <ComposerMenuSeparator />
+                      <ComposerMenuHeading>
+                        {t('composer.otherProviderHeading', { name: other.name, defaultValue: '{{name}} · new session' })}
+                      </ComposerMenuHeading>
+                      {other.options.map((option) => (
+                        <ComposerMenuItem
+                          key={option.value}
+                          label={translateServerText(option.label || option.value)}
+                          isSelected={false}
+                          onSelect={() => {
+                            onSelectOtherProviderModel(other.provider, option.value);
+                            setIsOpen(false);
+                          }}
+                        />
+                      ))}
+                    </div>
                   ))}
                 </>
               )}

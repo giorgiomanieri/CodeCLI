@@ -16,7 +16,7 @@ import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { usePhoneDictation } from '@/modules/chat/hooks/usePhoneDictation';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,SubagentSummary,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,SubagentSummary,PendingPermissionRequest,PermissionMode,ProviderModelOption,LLMProvider } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -83,6 +83,9 @@ type ChatComposerProps = {
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /** Another agent's models, for a new session under it (ComposerModelMenu). */
+  otherProviderModels?: { provider: LLMProvider; name: string; options: ProviderModelOption[] }[];
+  onSelectOtherProviderModel?: (provider: LLMProvider, model: string) => void;
   tokenBudget: Record<string, unknown> | null;
   onShowTokenUsage: () => void;
   /** Clears the session's context; absent when the session cannot be cleared. */
@@ -193,6 +196,8 @@ export default function ChatComposer({
   availableModelOptions,
   onSelectModel,
   modelsLoading,
+  otherProviderModels,
+  onSelectOtherProviderModel,
   tokenBudget,
   onClearContext,
   onShowTokenUsage,
@@ -631,6 +636,8 @@ export default function ChatComposer({
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
+              otherProviders={otherProviderModels}
+              onSelectOtherProviderModel={onSelectOtherProviderModel}
             />
 
             {!isMobile && codeModeSessionId && <CodeModeToggle key={codeModeSessionId} sessionId={codeModeSessionId} />}
