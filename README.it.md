@@ -44,6 +44,12 @@ L'interfaccia di CodeCLI è pensata per sfruttare la Code Mode:
 
 Essendo sperimentale, può cambiare o sparire con un aggiornamento di Claude Code, e non sempre costa meno. Tutto il resto di CodeCLI funziona anche con la Code Mode spenta.
 
+## Nella chat
+
+- Scegliendo un modello Codex dal menu dei modelli la sessione passa a Codex, e torna a Claude allo stesso modo: l'agente attuale scrive un passaggio di consegne, il contesto viene svuotato e il passaggio viene messo davanti al tuo primo messaggio al nuovo agente. Se il primo agente ha finito i token, CodeCLI lo dice e il nuovo agente legge la trascrizione.
+- Un percorso scritto nella chat, anche della cartella utente o di sistema, apre la sua cartella con il file selezionato.
+- Gli elenchi continuano mentre scrivi: andando a capo dopo una voce "- " o "1." parte la successiva; andando a capo su una voce vuota l'elenco finisce.
+
 ## Requisiti
 
 - Windows 11 (piattaforma principale); macOS e Linux funzionano per la parte web.
