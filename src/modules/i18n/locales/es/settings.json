@@ -611,7 +611,8 @@
         "notStarted": "No se pudo iniciar el actualizador.",
         "busy": "Este agente está trabajando en una sesión. Espera a que termine o detenlo y luego actualiza.",
         "requestFailed": "La actualización no se ejecutó: {{error}}",
-        "unconfirmed": "No llegó ninguna respuesta del servidor ({{error}}). Es posible que la actualización se haya ejecutado igualmente; la versión de arriba es la última que informó el servidor."
+        "unconfirmed": "No llegó ninguna respuesta del servidor ({{error}}). Es posible que la actualización se haya ejecutado igualmente; la versión de arriba es la última que informó el servidor.",
+        "fileInUse": "No se pudo reemplazar la CLI: está en uso (Windows no permite reemplazar un programa en ejecución). Cierra las sesiones que la usan, o reinicia CodeCLI, y vuelve a actualizar."
       }
     },
     "subscriptionOverride": {

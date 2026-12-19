@@ -190,16 +190,12 @@ describe('ProviderCliVersion', () => {
     expect(await screen.findByText('Updated to v2.1.300.')).toBeTruthy();
   });
 
-  it('says the CLI was already up to date, or that the version did not change when the newest is unknown', async () => {
+  it('offers no update for a CLI on the newest release, and says when the version did not change while the newest is unknown', async () => {
     responses.status = [claudeStatus({ installedVersion: '2.1.300', updateAvailable: false })];
-    responses.update = () => json({
-      success: true,
-      data: updateResult({ previousVersion: '2.1.300', output: 'Claude Code is up to date (2.1.300)' }),
-    });
     const { unmount } = renderRow('2.1.300');
-    // Without an update hint the button says what it does: run the updater.
-    fireEvent.click(await screen.findByRole('button', { name: 'Run updater' }));
-    expect(await screen.findByText('Already up to date (v2.1.300).')).toBeTruthy();
+    // Already on the newest release: there is nothing to run.
+    expect(await screen.findByText('Up to date')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run updater' })).toBeNull();
     unmount();
 
     // Cursor has no npm release to compare with.

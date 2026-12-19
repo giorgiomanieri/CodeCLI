@@ -1560,7 +1560,7 @@ export type ProviderCliUpdateResult = {
   output: string;
   previousVersion: string | null;
   installedVersion: string | null;
-  failure: 'permission_denied' | 'timed_out' | 'failed' | null;
+  failure: 'permission_denied' | 'file_in_use' | 'timed_out' | 'failed' | null;
 };
 
 // ---------------------------

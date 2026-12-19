@@ -588,7 +588,8 @@
         "notStarted": "The updater could not be started.",
         "busy": "This agent is working in a session. Wait for it to finish or stop it, then update.",
         "requestFailed": "The update did not run: {{error}}",
-        "unconfirmed": "No answer came back from the server ({{error}}). The update may have run anyway; the version above is the last one the server reported."
+        "unconfirmed": "No answer came back from the server ({{error}}). The update may have run anyway; the version above is the last one the server reported.",
+        "fileInUse": "Could not replace the CLI: it is in use (Windows does not let a running program be replaced). Close the sessions that use it, or restart CodeCLI, then update again."
       }
     },
     "subscriptionOverride": {

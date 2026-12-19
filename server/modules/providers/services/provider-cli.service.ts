@@ -30,6 +30,13 @@ const UPDATE_RAW_OUTPUT_LIMIT = 256_000;
 // only passes on npm's exit code, which is 243 (errno -13, EACCES).
 const PERMISSION_DENIED_PATTERN = /\bEACCES\b|\bEPERM\b|permission denied|insufficient permissions|exit code 243\b/i;
 const FAILURE_PATTERN = /\bfailed\b/i;
+// npm's "warn cleanup" lines report temporary folders it could not remove after
+// the install; they are never why an update failed, so they are not read for one.
+const NPM_CLEANUP_WARNING = /^npm warn cleanup\b.*$/gim;
+// On Windows a running program's file cannot be deleted or replaced: npm then
+// reports EPERM or EBUSY on unlink or rename. That is the CLI being in use,
+// not a missing permission.
+const FILE_IN_USE_PATTERN = /\b(?:EPERM|EBUSY)\b[^\n]*\b(?:unlink|rename|rmdir|resource busy)\b|\b(?:unlink|rename|rmdir)\b[^\n]*\b(?:EPERM|EBUSY)\b/i;
 
 /** One updater run: what is spawned, and how the settings page shows it. */
 type CliUpdateCommand = {
@@ -104,7 +111,7 @@ const CLI_UPDATERS: Partial<Record<LLMProvider, CliUpdater>> = {
 type CliUpdateUnavailableReason = 'bundled' | 'platform';
 
 /** Why an update run went wrong, as read from its exit code and output. */
-type CliUpdateFailure = 'permission_denied' | 'timed_out' | 'failed';
+type CliUpdateFailure = 'permission_denied' | 'file_in_use' | 'timed_out' | 'failed';
 
 type ProviderCliUpdateResult = {
   provider: LLMProvider;
@@ -168,6 +175,8 @@ type ProviderCliServiceDependencies = {
   latestVersionTimeoutMs: number;
   updateTimeoutMs: number;
   updateKillGraceMs: number;
+  /** The server's platform: on Windows a CLI in use cannot be replaced, which is told apart from a refused write. */
+  platform: NodeJS.Platform;
 };
 
 const defaultDependencies: ProviderCliServiceDependencies = {
@@ -179,6 +188,7 @@ const defaultDependencies: ProviderCliServiceDependencies = {
   latestVersionTimeoutMs: LATEST_VERSION_TIMEOUT_MS,
   updateTimeoutMs: UPDATE_TIMEOUT_MS,
   updateKillGraceMs: UPDATE_KILL_GRACE_MS,
+  platform: process.platform,
 };
 
 /** Renders the updater as a user would type it, for display only; it is spawned without a shell. */
@@ -299,6 +309,7 @@ function classifyUpdateFailure(
   run: UpdaterRun,
   previousVersion: string | null,
   installedVersion: string | null,
+  platform: NodeJS.Platform,
 ): CliUpdateFailure | null {
   if (run.spawnErrorCode) {
     return run.spawnErrorCode === 'EACCES' || run.spawnErrorCode === 'EPERM' ? 'permission_denied' : 'failed';
@@ -306,7 +317,12 @@ function classifyUpdateFailure(
   if (run.timedOut) {
     return 'timed_out';
   }
-  const permissionDenied = PERMISSION_DENIED_PATTERN.test(run.output);
+  const meaningfulOutput = run.output.replace(NPM_CLEANUP_WARNING, '');
+  const fileInUse = platform === 'win32' && FILE_IN_USE_PATTERN.test(meaningfulOutput);
+  const permissionDenied = !fileInUse && PERMISSION_DENIED_PATTERN.test(meaningfulOutput);
+  if (fileInUse && (run.exitCode !== 0 || previousVersion === installedVersion)) {
+    return 'file_in_use';
+  }
   if (run.exitCode !== 0) {
     return permissionDenied ? 'permission_denied' : 'failed';
   }
@@ -314,7 +330,7 @@ function classifyUpdateFailure(
     if (permissionDenied) {
       return 'permission_denied';
     }
-    if (FAILURE_PATTERN.test(run.output)) {
+    if (FAILURE_PATTERN.test(meaningfulOutput)) {
       return 'failed';
     }
   }
@@ -397,7 +413,7 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
       output: note ? [run.output, note].filter(Boolean).join('\n\n') : run.output,
       previousVersion: before.version,
       installedVersion,
-      failure: classifyUpdateFailure(run, before.version, installedVersion),
+      failure: classifyUpdateFailure(run, before.version, installedVersion, dependencies.platform),
     };
   };
 
@@ -500,6 +516,27 @@ export function createProviderCliService(dependencyOverrides: Partial<ProviderCl
           params: { provider: getProviderLabel(provider.id) },
           statusCode: 409,
         });
+      }
+
+      // Already on the newest release the settings page was shown: the updater
+      // is not run, since it would only reinstall the same version (and on
+      // Windows fail to replace a CLI that is running). Only the cached answer
+      // is read, so this never waits on the registry.
+      const npmPackage = CLI_UPDATERS[provider.id]?.npmPackage;
+      const cachedLatest = npmPackage ? latestVersionCache.get(npmPackage) : undefined;
+      if (
+        before.version && cachedLatest?.version && cachedLatest.expiresAt > dependencies.now()
+        && !isNewerVersion(cachedLatest.version, before.version)
+      ) {
+        return {
+          provider: provider.id,
+          command: displayUpdateCommand(update),
+          exitCode: 0,
+          output: '',
+          previousVersion: before.version,
+          installedVersion: before.version,
+          failure: null,
+        };
       }
 
       // Registered only now that the updater starts, so a refused request is

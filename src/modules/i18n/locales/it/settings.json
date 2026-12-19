@@ -588,7 +588,8 @@
         "notStarted": "Impossibile avviare l'aggiornamento.",
         "busy": "Questo agente sta lavorando in una sessione. Attendi che finisca o interrompilo, poi aggiorna.",
         "requestFailed": "L'aggiornamento non è stato eseguito: {{error}}",
-        "unconfirmed": "Nessuna risposta dal server ({{error}}). L'aggiornamento potrebbe essere stato eseguito comunque; la versione qui sopra è l'ultima comunicata dal server."
+        "unconfirmed": "Nessuna risposta dal server ({{error}}). L'aggiornamento potrebbe essere stato eseguito comunque; la versione qui sopra è l'ultima comunicata dal server.",
+        "fileInUse": "Impossibile sostituire la CLI: è in uso (Windows non permette di sostituire un programma in esecuzione). Chiudi le sessioni che la usano, o riavvia CodeCLI, poi aggiorna di nuovo."
       }
     },
     "subscriptionOverride": {

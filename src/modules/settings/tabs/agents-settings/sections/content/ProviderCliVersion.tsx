@@ -26,6 +26,8 @@ function UpdateResult({ result, latestVersion }: UpdateResultProps) {
   let message: string;
   if (result.failure === 'permission_denied') {
     message = t('agents.cli.result.permissionDenied', { command: result.command });
+  } else if (result.failure === 'file_in_use') {
+    message = t('agents.cli.result.fileInUse', { command: result.command });
   } else if (result.failure === 'timed_out') {
     message = t('agents.cli.result.timedOut', { command: result.command });
   } else if (result.failure === 'failed') {
@@ -140,8 +142,10 @@ export default function ProviderCliVersion({ agent, installedVersion, textClass,
             ) : null}
           </div>
         </div>
-        {/* The server refuses to update a CLI it cannot start. */}
-        {updateCommand && !missing && (
+        {/* The server refuses to update a CLI it cannot start. A CLI known to be on
+            the newest release has nothing to update; with no registry answer the
+            updater is still offered, since it may know of a release. */}
+        {updateCommand && !missing && (status?.updateAvailable || !status?.latestVersion) && (
           <Button
             type="button"
             size="sm"

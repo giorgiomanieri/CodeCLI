@@ -936,3 +936,39 @@ test('updateCli flags a failure that the updater only prints, as `opencode upgra
     assert.equal((await createService().updateCli('opencode')).failure, null);
   });
 });
+
+test('on Windows a CLI that is running is reported as in use, not as a refused write', async () => {
+  await withIsolatedCliEnv(async (binDir) => {
+    const claude = await createFakeCli(binDir, 'claude');
+    await claude.set('version', '2.1.200 (Claude Code)\n');
+    await claude.set('update-stderr', "npm error code EPERM\nnpm error Error: EPERM: operation not permitted, unlink 'C:\\npm\\node_modules\\x\\codex.exe'\n");
+    await claude.set('update-exit', '1');
+    assert.equal((await createService({ platform: 'win32' }).updateCli('claude')).failure, 'file_in_use');
+    assert.equal((await createService({ platform: 'linux' }).updateCli('claude')).failure, 'permission_denied');
+  });
+});
+
+test('npm cleanup warnings after a finished install are not a failure', async () => {
+  await withIsolatedCliEnv(async (binDir) => {
+    const claude = await createFakeCli(binDir, 'claude');
+    await claude.set('version', '2.1.300 (Claude Code)\n');
+    await claude.set('update-stderr', "npm warn cleanup Failed to remove some directories [\nnpm warn cleanup   [Error: EPERM: operation not permitted, unlink 'C:\\x\\codex.exe'] {\n");
+    await claude.set('update-exit', '0');
+    assert.equal((await createService({ platform: 'win32' }).updateCli('claude')).failure, null);
+  });
+});
+
+test('updateCli does not run the updater when the CLI is already on the newest release', async () => {
+  await withIsolatedCliEnv(async (binDir) => {
+    const claude = await createFakeCli(binDir, 'claude');
+    await claude.set('version', '2.1.300 (Claude Code)\n');
+    const registry = createFakeRegistry(async () => jsonResponse({ version: '2.1.300' }));
+    const service = createService({ fetch: registry.fetch });
+
+    await service.getCliStatus('claude');
+    const result = await service.updateCli('claude');
+    assert.equal(result.failure, null);
+    assert.equal(result.installedVersion, '2.1.300');
+    assert.equal(await claude.read('update-count'), null);
+  });
+});

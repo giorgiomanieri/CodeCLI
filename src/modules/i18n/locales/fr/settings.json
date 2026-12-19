@@ -611,7 +611,8 @@
         "notStarted": "Le programme de mise à jour n’a pas pu être lancé.",
         "busy": "Cet agent travaille dans une session. Attendez qu’il ait terminé ou arrêtez-le, puis lancez la mise à jour.",
         "requestFailed": "La mise à jour n’a pas été lancée : {{error}}",
-        "unconfirmed": "Aucune réponse du serveur ({{error}}). La mise à jour a peut-être quand même eu lieu ; la version ci-dessus est la dernière signalée par le serveur."
+        "unconfirmed": "Aucune réponse du serveur ({{error}}). La mise à jour a peut-être quand même eu lieu ; la version ci-dessus est la dernière signalée par le serveur.",
+        "fileInUse": "Impossible de remplacer la CLI : elle est en cours d’utilisation (Windows ne permet pas de remplacer un programme en cours d’exécution). Ferme les sessions qui l’utilisent, ou redémarre CodeCLI, puis relance la mise à jour."
       }
     },
     "subscriptionOverride": {
