@@ -15,6 +15,7 @@ import { normalizeInlineCodeFences } from '@/modules/chat/utils/chatFormatting';
 import { normalizeLatexDelimiters } from '@/modules/chat/utils/latexDelimiters';
 import { remarkFilePaths } from '@/modules/chat/utils/remarkFilePaths';
 import { copyTextToClipboard } from '@/shared/utils';
+import { CHAT_LINK_CLASS, isWebUrl } from '@/shared/ui/LinkifiedText';
 import { SyntaxHighlighter } from '@/shared/syntaxHighlighter';
 import { usePaletteOps } from '@/modules/command-palette';
 import { buildSyntaxTheme } from '@/modules/chat/utils/syntaxHighlightTheme';
@@ -257,6 +258,14 @@ const CodeBlock = ({ node: _node, className, children, forceBlock, 'data-file-pa
   if (shouldInline) {
     const inlineClassName = `whitespace-pre-wrap break-words rounded-md border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[0.875em] text-foreground ${className || ''}`;
     if (filePath) return <FilePathCode path={filePath} className={inlineClassName}>{children}</FilePathCode>;
+    // An address written as code is still a link: it opens in the system browser.
+    if (isWebUrl(raw)) {
+      return (
+        <a href={raw.trim()} target="_blank" rel="noopener noreferrer" className={CHAT_LINK_CLASS}>
+          <code className={inlineClassName} {...props}>{children}</code>
+        </a>
+      );
+    }
     return (
       <code
         className={inlineClassName}

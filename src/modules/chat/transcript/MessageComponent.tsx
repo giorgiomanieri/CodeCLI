@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bot, ChevronRight, GitBranchIcon, PencilIcon, Wrench, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project,QuoteReference } from '@/shared/types';
+import { LinkifiedText } from '@/shared/ui/LinkifiedText';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHideToolResult } from '@/modules/chat/tools';
 import { Shimmer } from '@/shared/ui';
@@ -556,7 +557,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     />
                   ) : (
                     <div className="whitespace-pre-wrap">
-                      {content}
+                      <LinkifiedText text={String(content)} />
                     </div>
                   );
                 })()}
