@@ -1795,6 +1795,27 @@ export const formatBedrockGeography = (profileId: string, vendor: string): strin
 };
 
 // ---------------------------
+//----------------- TRANSCRIPT QUESTIONS ------------
+/** A line of a list: options under a question, not the question itself. */
+const QUESTION_LIST_ITEM = /^\s*(?:[-*+•]|\d{1,2}[.)]|[A-Za-z][.)])\s|^\s{2,}\S/;
+
+/**
+ * Whether a reply ends by asking the person something: its last paragraph
+ * outside a list, with code and web addresses left out, has a question mark.
+ * A question mark in code or in an address asks nothing. Used by the session
+ * tail readers of Claude and Codex for the red dot of a session that waits.
+ */
+export function textEndsWithQuestion(text: string): boolean {
+  const lines = text
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/`[^`]*`|https?:\/\/\S+/g, '_')
+    .split('\n')
+    .filter((line) => line.trim());
+  const closing = lines.filter((line) => !QUESTION_LIST_ITEM.test(line)).at(-1) ?? '';
+  return /[?？]/.test(closing);
+}
+
+// ---------------------------
 //----------------- PROCESSES ------------
 /**
  * Stops a process together with those it started, and resolves once the order

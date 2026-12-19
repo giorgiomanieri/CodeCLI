@@ -15,8 +15,9 @@ export { providerModelsService } from './services/provider-models.service.js';
 export { sessionsService } from './services/sessions.service.js';
 
 // readSessionModelFromTranscriptTail: used by the projects module to tell the sidebar
-// which model a delegated sub-session runs on.
-export { readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail } from './services/session-model.service.js';
+// which model a delegated sub-session runs on. readCodexRolloutStatus: the same
+// module's red dot for a Codex session whose last reply asks something.
+export { readCodexRolloutStatus, readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail } from './services/session-model.service.js';
 
 // reapOrphanedOpenCodeServers: used by the server entrypoint at startup to stop
 // OpenCode turn servers a killed CodeCLI process left running.

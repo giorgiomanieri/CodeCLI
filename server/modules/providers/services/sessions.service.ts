@@ -7,6 +7,7 @@ import { broadcastSessionUpserted, chatRunRegistry } from '@/modules/websocket/i
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { listRunningTerminalShells } from '@/modules/providers/services/claude-background-shells.service.js';
 import { listBusyClaudeCliSessions } from '@/modules/providers/services/claude-cli-liveness.service.js';
+import { readCodexRolloutStatus } from '@/modules/providers/services/session-model.service.js';
 import {
   listClaudeSubagents,
   readClaudeSubagentMessages,
@@ -50,6 +51,9 @@ type RunningSessionEntry = {
   statusText?: string;
   tasks?: BackgroundTaskSummary[];
 };
+
+/** How many of the latest active sessions the running-sessions poll reads for Codex turns run outside CodeCLI. */
+const CODEX_SESSIONS_SCANNED = 40;
 
 type CreateAppSessionResult = {
   sessionId: string;
@@ -367,6 +371,24 @@ export const sessionsService = {
         lastSeq: chatRunRegistry.getRun(session.session_id)?.lastSeq ?? 0,
         // There is no run here to abort: the turn belongs to a CLI process
         // CodeCLI does not own, so it can be reported but not interrupted.
+        canInterrupt: false,
+      });
+      runningById.set(session.session_id, entries[entries.length - 1]);
+    }
+
+    // Codex run outside CodeCLI (`codex` in a terminal) has no chat run here
+    // either: its rollout says whether a turn is under way. Only the sessions
+    // most recently active are read, since a working one is among them.
+    for (const session of sessionsDb.getRecentSessionsPage(CODEX_SESSIONS_SCANNED, 0).sessions) {
+      if (session.provider !== 'codex' || runningById.has(session.session_id)) continue;
+      const status = await readCodexRolloutStatus(session.jsonl_path);
+      if (!status.busy) continue;
+      entries.push({
+        sessionId: session.session_id,
+        provider: 'codex',
+        startedAt: status.startedAt ?? Date.now(),
+        lastSeq: chatRunRegistry.getRun(session.session_id)?.lastSeq ?? 0,
+        // The turn belongs to a Codex process CodeCLI does not own.
         canInterrupt: false,
       });
       runningById.set(session.session_id, entries[entries.length - 1]);

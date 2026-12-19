@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
-import { readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail, sessionSynchronizerService } from '@/modules/providers/index.js';
+import { readCodexRolloutStatus, readSessionAsksUserFromTranscriptTail, readSessionCacheFromTranscriptTail, readSessionModelFromTranscriptTail, sessionSynchronizerService } from '@/modules/providers/index.js';
 import { WS_OPEN_STATE, connectedClients } from '@/modules/websocket/index.js';
 import type { RealtimeClientConnection, SessionForkAncestor } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
@@ -150,6 +150,9 @@ async function mapSessionRowToSummary(row: SessionRepositoryRow): Promise<Sessio
   if (row.provider === 'claude') {
     summary.cache = await readSessionCacheFromTranscriptTail(row.jsonl_path);
     summary.asksUser = await readSessionAsksUserFromTranscriptTail(row.jsonl_path);
+  }
+  if (row.provider === 'codex') {
+    summary.asksUser = (await readCodexRolloutStatus(row.jsonl_path)).asksUser;
   }
   return summary;
 }
