@@ -1,7 +1,11 @@
 import type { Nodes, Root } from 'mdast';
 
-/** A drive path in running text, up to the first space or a character no Windows name has. */
-const DRIVE_PATH = /(?<![\w/\\])[A-Za-z]:[\\/](?![\\/])[^\s<>"|?*`]+/g;
+/**
+ * A path in running text, up to the first space or a character no Windows name
+ * has: a drive path, or a home or system path (`~/`, `/Users/`, `/home/`...).
+ * Not inside a word or a URL, which the look-behind keeps out.
+ */
+const DRIVE_PATH = /(?<![\w/\\:.])(?:[A-Za-z]:[\\/](?![\\/])|~[\\/]|\/(?:home|Users|tmp|mnt|opt|srv|root|var|etc)\/)[^\s<>"|?*`]+/g;
 const LINE_SUFFIX = /:\d+(?::\d+)?$/;
 
 /**

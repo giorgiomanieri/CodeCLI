@@ -7,17 +7,12 @@ import ImageZoomViewer from '@/shared/components/ImageZoomViewer';
 import { cn } from '@/shared/utils';
 import { useMarkdownWorkspaceProjectId } from '@/modules/chat/context/MarkdownWorkspaceContext';
 import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
+import { isThisComputer, revealInFileManager } from '@/modules/chat/utils/revealPath';
 
 const FAILURE_MS = 4000;
 /** The types the session images route serves. */
 const IMAGE_PATH = /\.(?:png|jpe?g|gif|webp)$/i;
 
-/** Whether this browser is on the computer the server runs on, where a folder window can be seen. */
-const isThisComputer = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-
-/** Set by the desktop app (electron/preload.cjs); absent in a browser. */
-type DesktopFolders = { reveal?: (path: string) => Promise<void> };
-const getDesktopReveal = () => (window as Window & { codecliDesktopFolders?: DesktopFolders }).codecliDesktopFolders?.reveal;
 
 type FilePathCodeProps = { path: string; className: string; children?: ReactNode };
 
@@ -62,17 +57,7 @@ export default function FilePathCode({ path, className, children }: FilePathCode
 
   const reveal = async () => {
     setHasFailed(false);
-    try {
-      const revealInDesktop = getDesktopReveal();
-      const response = await api.system.revealPath(path, projectId, Boolean(revealInDesktop));
-      if (response.ok && revealInDesktop) {
-        const body = await response.json() as { data: { path: string } };
-        await revealInDesktop(body.data.path);
-      }
-      setHasFailed(!response.ok);
-    } catch {
-      setHasFailed(true);
-    }
+    setHasFailed(!await revealInFileManager(path, projectId));
   };
 
   const open = async (event: MouseEvent | KeyboardEvent) => {

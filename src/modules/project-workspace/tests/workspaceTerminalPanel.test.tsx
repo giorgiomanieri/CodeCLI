@@ -38,7 +38,10 @@ const state = {
   setPreference: vi.fn(),
 };
 
+const revealState = vi.hoisted(() => ({ isThisComputer: false, reveal: (..._args: unknown[]) => Promise.resolve(true) }));
 vi.mock('@/modules/chat', () => ({
+  isThisComputer: () => revealState.isThisComputer,
+  revealInFileManager: (...args: unknown[]) => revealState.reveal(...args),
   ChatInterface: (props: ChatProps) => {
     captured.chat = props;
     return <div data-testid="chat" />;

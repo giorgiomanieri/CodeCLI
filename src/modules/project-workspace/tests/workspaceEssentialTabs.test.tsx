@@ -15,7 +15,10 @@ import type { AppTab, Project, ProjectSession } from '@/shared/types';
 const state = { browserUse: false };
 const captured: { onFileOpen?: (path: string) => void } = {};
 
+const revealState = vi.hoisted(() => ({ isThisComputer: false, reveal: (..._args: unknown[]) => Promise.resolve(true) }));
 vi.mock('@/modules/chat', () => ({
+  isThisComputer: () => revealState.isThisComputer,
+  revealInFileManager: (...args: unknown[]) => revealState.reveal(...args),
   ChatInterface: (props: { onFileOpen?: (path: string) => void }) => {
     captured.onFileOpen = props.onFileOpen;
     return <div data-testid="chat" />;
@@ -179,6 +182,24 @@ test('fileClickCopiesPathAndShowsToast', async () => {
 
   assert.deepEqual(writeText.mock.calls, [['/repo/src/a.ts']]);
   assert.equal(screen.getByRole('status').textContent, 'Percorso copiato');
+});
+
+test('onThisComputerAFileClickOpensItsFolder', async () => {
+  const reveal = vi.fn((..._args: unknown[]) => Promise.resolve(true));
+  revealState.isThisComputer = true;
+  revealState.reveal = reveal;
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    renderWorkspace('chat');
+    await act(async () => { captured.onFileOpen?.('/repo/src/a.ts'); });
+    assert.equal(reveal.mock.calls.length, 1);
+    assert.equal(reveal.mock.calls[0][0], '/repo/src/a.ts');
+    assert.equal(writeText.mock.calls.length, 0);
+  } finally {
+    revealState.isThisComputer = false;
+    revealState.reveal = () => Promise.resolve(true);
+  }
 });
 
 test('clipboardFailureShowsThePath', async () => {

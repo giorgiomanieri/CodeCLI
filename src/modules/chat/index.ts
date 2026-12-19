@@ -7,3 +7,6 @@ export {
   useOnSideQuestionThreadStarted,
   useSideQuestionThreadCount,
 } from '@/modules/chat/side-questions/useSideQuestionThreads';
+// revealInFileManager, isThisComputer: used by the project workspace so a file
+// link or tool card in the chat opens its folder, like a path in the text.
+export { isThisComputer, revealInFileManager } from '@/modules/chat/utils/revealPath';

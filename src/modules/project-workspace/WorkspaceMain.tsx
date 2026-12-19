@@ -232,12 +232,13 @@ function WorkspaceMain({
   }, [shouldShowBrowserTab, activeTab, setActiveTab]);
 
   // The app has no file editor or file tree any more: every file or folder
-  // reference in the chat (message links, tool cards) copies its path instead.
-  const { notice: copyPathNotice, copyPath } = useCopyPathNotice();
+  // reference in the chat (message links, tool cards) opens its folder on this
+  // computer, and copies its path elsewhere.
+  const { notice: copyPathNotice, openPath } = useCopyPathNotice(selectedProject?.projectId ?? null);
 
   // Stable arguments keep usePaletteOpsRegister's effect from tearing down and
   // rewriting the whole palette registry on every render.
-  usePaletteOpsRegister({ openFileInEditor: copyPath, openDirectory: copyPath });
+  usePaletteOpsRegister({ openFileInEditor: openPath, openDirectory: openPath });
 
   if (isLoading) {
     return <WorkspaceStateView mode="loading" isMobile={isMobile} onMenuClick={onMenuClick} />;
@@ -306,7 +307,7 @@ function WorkspaceMain({
                 // Nothing is subscribed over the socket for a subagent: its transcript is read from disk.
                 ws={routeAgentId ? null : ws}
                 sendMessage={sendMessage}
-                onFileOpen={copyPath}
+                onFileOpen={openPath}
                 onNavigateToSession={onNavigateToSession}
                 onStartNewSession={onNewSession}
                 onSessionEstablished={onSessionEstablished}

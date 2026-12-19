@@ -85,3 +85,12 @@ test('an image that cannot be shown is looked for in its folder', async () => {
   fireEvent.click(screen.getByTitle("Apri l'anteprima"));
   await waitFor(() => expect(revealPath).toHaveBeenCalledTimes(1));
 });
+
+test('home and system paths in the text are shown too, but not inside a URL', async () => {
+  render(<Markdown>{'Leggi ~/.claude/projects/a.jsonl e /Users/me/notes.md, non https://x.dev/home/a.ts'}</Markdown>);
+  const buttons = screen.getAllByRole('button');
+  expect(buttons).toHaveLength(2);
+  buttons.forEach((button) => fireEvent.click(button));
+  await waitFor(() => expect(revealPath).toHaveBeenCalledTimes(2));
+  expect(revealPath.mock.calls.map(([path]) => path)).toEqual(['~/.claude/projects/a.jsonl', '/Users/me/notes.md']);
+});
