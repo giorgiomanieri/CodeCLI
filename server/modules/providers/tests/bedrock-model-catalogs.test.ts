@@ -128,14 +128,13 @@ test('Claude off Bedrock answers with the built-in catalog', async () => {
 
   const catalog = await models.getSupportedModels();
   assert.equal(await models.refreshSupportedModels(), catalog);
-  assert.deepEqual(
-    catalog.OPTIONS.map(({ label: _label, ...option }) => option),
-    CLAUDE_PREDEFINED_MODELS.OPTIONS.map(({ label: _label, ...option }) => option),
-  );
-  // An alias says which version it runs; the pinned row of that version keeps its own name.
-  const label = (value: string) => catalog.OPTIONS.find((option) => option.value === value)?.label;
-  assert.equal(label('opus'), `${label('claude-opus-5-5')} (latest)`);
-  assert.equal(label('sonnet[1m]'), `${label('claude-sonnet-5-5')} (latest, 1M context)`);
+  // Each release once, under its version: no alias repeats one of them.
+  const values = catalog.OPTIONS.map((option) => option.value);
+  assert.ok(values.length > 0);
+  assert.ok(values.every((value) => value.startsWith('claude-')), values.join(', '));
+  assert.equal(new Set(catalog.OPTIONS.map((option) => option.label)).size, values.length);
+  assert.ok(values.includes(catalog.DEFAULT));
+  assert.ok(values.every((value) => CLAUDE_PREDEFINED_MODELS.OPTIONS.some((option) => option.value === value)));
 });
 
 test('Claude on Bedrock lists the aliases, then one row per Anthropic inference profile whose model Bedrock lists', async () => {
