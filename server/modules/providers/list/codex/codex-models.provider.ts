@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import TOML from '@iarna/toml';
 
+import { sessionsDb } from '@/modules/database/index.js';
 import { CodexProviderAuth } from '@/modules/providers/list/codex/codex-auth.provider.js';
 import { createCodexProcessEnv, resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
 import { bedrockModelsService } from '@/modules/providers/services/bedrock-models.service.js';
@@ -325,6 +326,76 @@ type CodexProviderModelsDependencies = {
   readCliCatalog?: () => Promise<unknown>;
   readAccountCatalog?: () => Promise<unknown>;
   readConfiguredModel?: () => Promise<string | undefined>;
+  /** Where a session's rollout file is, or nothing for a session not indexed yet. */
+  readSessionRolloutPath?: (sessionId: string) => string | null | undefined;
+};
+
+/** The end of a rollout is read first: every response there names its model. */
+const ROLLOUT_TAIL_BYTES = 256 * 1024;
+
+/**
+ * The model one rollout row names, if any: `turn_context` (each turn's
+ * settings), `thread_settings_applied` (a settings change) and
+ * `token_usage_record` (each response) all carry it.
+ */
+const readRowModel = (line: string): string | undefined => {
+  // Cheap filter first: most rows are messages and tool output.
+  if (!line.includes('"model"')) return undefined;
+  try {
+    const row = JSON.parse(line);
+    const payload = row?.payload;
+    if (row?.type === 'turn_context' || row?.type === 'token_usage_record') return readOptionalString(payload?.model);
+    if (row?.type === 'event_msg' && payload?.type === 'thread_settings_applied') {
+      return readOptionalString(payload.thread_settings?.model);
+    }
+  } catch {
+    // The window's first line is cut, or a row is still being written.
+  }
+  return undefined;
+};
+
+/** The last model a run of rollout lines names. */
+const readLastModel = (lines: string[]): string | undefined => {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const model = readRowModel(lines[index]);
+    if (model) return model;
+  }
+  return undefined;
+};
+
+/** Per rollout, until the file changes: a long session is read through only once. */
+// Keyed by size as well: on Windows a file Codex keeps open keeps its old mtime while it grows.
+const rolloutModelCache = new Map<string, { size: number; mtimeMs: number; model: string | undefined }>();
+
+/**
+ * The model a Codex session last ran on, from its rollout file. A session
+ * started as `codex -m X` runs on X whatever config.toml says, and only the
+ * rollout records it. The tail usually names it; a long turn with no response
+ * in the tail is read from the start. Undefined when the file is missing,
+ * unreadable or has no turn yet.
+ */
+const readRolloutModel = async (rolloutPath: string): Promise<string | undefined> => {
+  try {
+    const handle = await open(rolloutPath, 'r');
+    try {
+      const { size, mtimeMs } = await handle.stat();
+      const cached = rolloutModelCache.get(rolloutPath);
+      if (cached && cached.mtimeMs === mtimeMs && cached.size === size) return cached.model;
+      const length = Math.min(size, ROLLOUT_TAIL_BYTES);
+      const buffer = Buffer.alloc(length);
+      await handle.read(buffer, 0, length, size - length);
+      let model = readLastModel(buffer.toString('utf8').split('\n'));
+      if (!model && size > length) {
+        model = readLastModel((await handle.readFile('utf8')).split('\n'));
+      }
+      rolloutModelCache.set(rolloutPath, { size, mtimeMs, model });
+      return model;
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return undefined;
+  }
 };
 
 /** The `model` of ~/.codex/config.toml, which the CLI runs when a chat names none. */
@@ -344,6 +415,7 @@ export class CodexProviderModels implements IProviderModels {
   private readonly readCliCatalog: () => Promise<unknown>;
   private readonly readAccountCatalog: () => Promise<unknown>;
   private readonly readConfiguredModel: () => Promise<string | undefined>;
+  private readonly readSessionRolloutPath: (sessionId: string) => string | null | undefined;
 
   constructor(dependencies: CodexProviderModelsDependencies = {}) {
     this.readBedrockTarget = dependencies.readBedrockTarget
@@ -352,6 +424,8 @@ export class CodexProviderModels implements IProviderModels {
     this.readCliCatalog = dependencies.readCliCatalog ?? readCodexCliCatalog;
     this.readAccountCatalog = dependencies.readAccountCatalog ?? readCodexModelsCache;
     this.readConfiguredModel = dependencies.readConfiguredModel ?? readCodexConfiguredModel;
+    this.readSessionRolloutPath = dependencies.readSessionRolloutPath
+      ?? ((sessionId) => sessionsDb.getSessionById(sessionId)?.jsonl_path);
   }
 
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
@@ -415,7 +489,15 @@ export class CodexProviderModels implements IProviderModels {
     };
   }
 
-  async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {
+  /**
+   * A session's own model from its rollout (`-m` at launch, or a later
+   * switch), before config.toml's `model`, which only says what a new chat
+   * without a model would run on.
+   */
+  async getCurrentActiveModel(sessionId?: string): Promise<ProviderCurrentActiveModel> {
+    const rolloutPath = sessionId?.trim() ? this.readSessionRolloutPath(sessionId.trim()) : null;
+    const sessionModel = rolloutPath ? await readRolloutModel(rolloutPath) : undefined;
+    if (sessionModel) return { model: sessionModel };
     const model = await this.readConfiguredModel();
     return model ? { model } : buildDefaultProviderCurrentActiveModel(await this.getSupportedModels());
   }
