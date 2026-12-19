@@ -53,7 +53,7 @@ type GetFullHistoryArgs = {
  * even when it alone exceeds the budget — evicting it would just re-parse the
  * same file on the next request.
  */
-const MAX_CACHED_TRANSCRIPT_FILE_BYTES = 256 * 1024 * 1024;
+const MAX_CACHED_TRANSCRIPT_FILE_BYTES = 128 * 1024 * 1024;
 const MAX_CACHE_ENTRIES = 8;
 
 export function createSessionHistoryCache(

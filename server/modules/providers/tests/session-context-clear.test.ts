@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
+import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import { chatRunRegistry, runDetachedChatTurn } from '@/modules/websocket/index.js';
@@ -306,5 +307,52 @@ test('when the agent left could not write a handoff, the new agent is sent to re
     const handoff = sessionsDb.getPendingHandoff(sessionId);
     assert.equal(handoff?.fromProvider, 'claude');
     assert.ok(handoff?.content.includes(transcript), 'the handoff names the transcript it left');
+  });
+});
+
+test('a page of the current context does not read the cleared parts again', { concurrency: false }, async () => {
+  await withIsolatedSessions(async (directory) => {
+    const sessionId = 'lazy-first';
+    indexTranscript(sessionId, await writeClaudeTranscript(directory, sessionId, ['one', 'reply one']));
+    await sessionsService.clearSessionContext(sessionId);
+    sessionsDb.assignProviderSessionId(sessionId, 'lazy-second');
+    indexTranscript('lazy-second', await writeClaudeTranscript(directory, 'lazy-second', ['two', 'reply two']));
+    await sessionsService.clearSessionContext(sessionId);
+    sessionsDb.assignProviderSessionId(sessionId, 'lazy-third');
+    indexTranscript('lazy-third', await writeClaudeTranscript(directory, 'lazy-third', ['three', 'reply three', 'four', 'reply four']));
+
+    const claudeSessions = providerRegistry.resolveProvider('claude').sessions;
+    const originalFetch = claudeSessions.fetchHistory.bind(claudeSessions);
+    const read: string[] = [];
+    claudeSessions.fetchHistory = (id, options) => {
+      read.push(options?.providerSessionId ?? 'current');
+      return originalFetch(id, options);
+    };
+    try {
+      const first = await sessionsService.fetchHistory(sessionId, { limit: 2, offset: 0 });
+      assert.deepEqual(first.messages.map((message) => message.content), ['four', 'reply four']);
+      assert.equal(first.total, 10);
+      assert.equal(first.hasMore, true);
+
+      read.length = 0;
+      const again = await sessionsService.fetchHistory(sessionId, { limit: 3, offset: 0 });
+      assert.deepEqual(again.messages.map((message) => message.content), ['reply three', 'four', 'reply four']);
+      assert.equal(again.total, 10);
+      assert.ok(!read.includes('lazy-first') && !read.includes('lazy-second'), `read: ${read.join(', ')}`);
+
+      // Scrolling back reads only the part the page reaches, and cuts across its marker.
+      read.length = 0;
+      const back = await sessionsService.fetchHistory(sessionId, { limit: 3, offset: 4 });
+      assert.deepEqual(back.messages.map((message) => message.content), ['two', 'reply two', 'Context cleared']);
+      assert.ok(!read.includes('lazy-first'), `read: ${read.join(', ')}`);
+
+      const whole = await sessionsService.fetchHistory(sessionId, { limit: 20, offset: 0 });
+      assert.deepEqual(whole.messages.map((message) => message.content), [
+        'one', 'reply one', 'Context cleared', 'two', 'reply two', 'Context cleared', 'three', 'reply three', 'four', 'reply four',
+      ]);
+      assert.equal(whole.hasMore, false);
+    } finally {
+      claudeSessions.fetchHistory = originalFetch;
+    }
   });
 });

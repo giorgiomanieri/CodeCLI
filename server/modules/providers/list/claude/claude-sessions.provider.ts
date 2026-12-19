@@ -486,7 +486,8 @@ type CachedTranscript = { rows: AnyRecord[]; state: JsonlTail['state'] };
 /** The transcripts read last, so a new line costs the reading of that line alone. Oldest first. */
 const cachedTranscripts = new Map<string, CachedTranscript>();
 const MAX_CACHED_TRANSCRIPTS = 4;
-const MAX_CACHED_TRANSCRIPT_BYTES = 256 * 1024 * 1024;
+// In file bytes: the parsed rows take two to three times as much memory.
+const MAX_CACHED_TRANSCRIPT_BYTES = 128 * 1024 * 1024;
 /** Reads of one transcript wait for each other: they extend the same rows. */
 const transcriptReads = new Map<string, Promise<unknown>>();
 

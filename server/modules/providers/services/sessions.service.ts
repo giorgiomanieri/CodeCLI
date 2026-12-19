@@ -232,6 +232,43 @@ function buildTranscriptHandoff(fromProvider: LLMProvider, transcriptPath: strin
   ].join('\n');
 }
 
+/**
+ * How many messages each cleared part of a session reads as, with the file it
+ * was counted from: a part whose file is unchanged is not read to know it.
+ * Keyed by app session id and provider session id. Holds numbers only.
+ */
+const clearedSegmentLengths = new Map<string, { jsonlPath: string; mtimeMs: number; size: number; count: number }>();
+const MAX_CLEARED_SEGMENT_LENGTHS = 2000;
+const clearedSegmentKey = (sessionId: string, segment: ClearedContextSegment) => `${sessionId}|${segment.providerSessionId}`;
+
+async function clearedSegmentFile(segment: ClearedContextSegment): Promise<{ mtimeMs: number; size: number } | null> {
+  if (!segment.jsonlPath) return null;
+  try {
+    const stat = await fsp.stat(segment.jsonlPath);
+    return stat.isFile() ? { mtimeMs: stat.mtimeMs, size: stat.size } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function knownClearedSegmentLength(sessionId: string, segment: ClearedContextSegment): Promise<number | null> {
+  const known = clearedSegmentLengths.get(clearedSegmentKey(sessionId, segment));
+  if (!known || known.jsonlPath !== segment.jsonlPath) return null;
+  const current = await clearedSegmentFile(segment);
+  return current && current.mtimeMs === known.mtimeMs && current.size === known.size ? known.count : null;
+}
+
+async function rememberClearedSegmentLength(sessionId: string, segment: ClearedContextSegment, count: number): Promise<void> {
+  const current = await clearedSegmentFile(segment);
+  if (!current || !segment.jsonlPath) return;
+  const key = clearedSegmentKey(sessionId, segment);
+  clearedSegmentLengths.delete(key);
+  clearedSegmentLengths.set(key, { jsonlPath: segment.jsonlPath, ...current, count });
+  if (clearedSegmentLengths.size > MAX_CLEARED_SEGMENT_LENGTHS) {
+    clearedSegmentLengths.delete(clearedSegmentLengths.keys().next().value!);
+  }
+}
+
 async function readClearedContextSegment(
   sessionId: string,
   provider: LLMProvider,
@@ -909,28 +946,69 @@ export const sessionsService = {
     // earlier part, each closed by its marker, then whatever has run since.
     const clearedSegments = sessionsDb.getClearedContextSegments(sessionId);
     if (clearedSegments.length > 0) {
-      const messages: NormalizedMessage[] = [];
-      for (const segment of clearedSegments) {
+      const readSegment = (segment: ClearedContextSegment) =>
         // A session moved to another agent has parts written by each.
-        const segmentProvider = (segment.provider || provider) as LLMProvider;
-        messages.push(...await readClearedContextSegment(sessionId, segmentProvider, projectPath, segment));
-      }
+        readClearedContextSegment(sessionId, (segment.provider || provider) as LLMProvider, projectPath, segment);
 
       // Nothing has run since the last clear until the next run announces its
       // provider session, and an explicit null usage says so — leaving it out
       // would let the client keep showing the cleared context's numbers.
       let tokenUsage: unknown = null;
+      let currentMessages: NormalizedMessage[] = [];
       if (session.provider_session_id) {
         const current = await readCurrentContextHistory(session, null, 0);
-        messages.push(...current.messages);
+        currentMessages = current.messages;
         tokenUsage = current.tokenUsage;
       }
 
-      const { page, hasMore } = sliceTailPage(messages, requestedLimit, Math.max(0, requestedOffset));
+      if (requestedLimit === null) {
+        const messages: NormalizedMessage[] = [];
+        for (const segment of clearedSegments) messages.push(...await readSegment(segment));
+        messages.push(...currentMessages);
+        const { page, hasMore } = sliceTailPage(messages, requestedLimit, Math.max(0, requestedOffset));
+        return {
+          messages: page.map((message) => ({ ...message, sessionId })),
+          total: messages.length,
+          hasMore,
+          offset: requestedOffset,
+          limit: requestedLimit,
+          tokenUsage,
+        };
+      }
+
+      // A cleared part never changes, so once its length is known it is read
+      // again only when the page reaches it: the earlier parts of a long
+      // session can be hundreds of megabytes, which every page read held in
+      // memory and parsed again.
+      const parts: Array<{ count: number; messages: NormalizedMessage[] | null; segment: ClearedContextSegment | null }> = [];
+      for (const segment of clearedSegments) {
+        const known = await knownClearedSegmentLength(sessionId, segment);
+        if (known !== null) {
+          parts.push({ count: known, messages: null, segment });
+        } else {
+          const messages = await readSegment(segment);
+          await rememberClearedSegmentLength(sessionId, segment, messages.length);
+          parts.push({ count: messages.length, messages, segment });
+        }
+      }
+      parts.push({ count: currentMessages.length, messages: currentMessages, segment: null });
+
+      const total = parts.reduce((sum, part) => sum + part.count, 0);
+      const end = Math.max(0, total - Math.max(0, requestedOffset));
+      const start = Math.max(0, end - Math.max(0, requestedLimit));
+      const page: NormalizedMessage[] = [];
+      let position = 0;
+      for (const part of parts) {
+        const partStart = position;
+        position += part.count;
+        if (position <= start || partStart >= end) continue;
+        const messages = part.messages ?? await readSegment(part.segment!);
+        page.push(...messages.slice(Math.max(0, start - partStart), Math.min(part.count, end - partStart)));
+      }
       return {
         messages: page.map((message) => ({ ...message, sessionId })),
-        total: messages.length,
-        hasMore,
+        total,
+        hasMore: start > 0,
         offset: requestedOffset,
         limit: requestedLimit,
         tokenUsage,
